@@ -42,12 +42,17 @@ fun CamViewModel.deleteCardStereo(photos: List<CameraSave.Photo>) = viewModelSco
         val files = listOfNotNull(folder to f.name to (stereoData(f, hold = false, swap = false) ?: bytes(f.uri)), if (f.flat) null else runCatching {
             folder to flatName to bytes(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, "$folder/$flatName")) }.getOrNull())
         val d = java.io.File(cardBinDir, "${now}-${f.name}").apply { deleteRecursively(); mkdirs() }
-        files.forEachIndexed { k, (fn, data) -> java.io.File(d, "$k").writeBytes(data) }
+        try { files.forEachIndexed { k, (fn, data) -> java.io.File(d, "$k").writeBytes(data) }
         java.io.File(d, "meta.txt").writeText((listOf(listOf(f.name, f.uri, f.date, f.size, if (f.flat) 1 else 0, now).joinToString("\t")) +
             files.map { (fn, _) -> "${fn.first}\t${fn.second}" }).joinToString("\n"))
+        } catch (e: Exception) { d.deleteRecursively(); throw e }
         d
     }.getOrNull() } }
-    val gone = dropStereo(t) { i, then -> animateOut(i, soft = binHours != 0, then = then) }
+    // No copy (the phone is full, say): it stays on the card.
+    val safe = t.filter { dirs[it.stereo] != null }
+    if (safe.size < t.size) { sfx(Sfx.ERROR); message = if (t.size == 1) "Couldn't keep a copy, so it stays on the card." else "Couldn't keep a copy of ${t.size - safe.size}, so they stay on the card." }
+    if (safe.isEmpty()) return@launch
+    val gone = dropStereo(safe) { i, then -> animateOut(i, soft = binHours != 0, then = then) }
     withContext(Dispatchers.IO) { dirs.filterKeys { it !in gone }.values.filterNotNull().forEach { it.deleteRecursively() } }
     val kept = gone.mapNotNull { dirs[it] }.toSet()
     purgeCardBin(keep = kept)
@@ -65,15 +70,20 @@ internal fun CamViewModel.recoverCard(dirs: List<java.io.File>) = viewModelScope
     if (tree == null || bins.isEmpty()) return@launch
     var failed = 0
     withContext(Dispatchers.IO) { for (b in bins) {
-        val ok = runCatching { heldOf(b) }.getOrDefault(emptyList()).count { (folder, name, data) -> runCatching {
-            val out = android.provider.DocumentsContract.createDocument(r, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, folder), "application/octet-stream", name)!!
-            r.openFileDescriptor(out, "w")!!.use { fd -> java.io.FileOutputStream(fd.fileDescriptor).run { write(data); flush() }; fd.fileDescriptor.sync() }; true
-        }.getOrDefault(false) }
-        if (ok > 0) b.dir.deleteRecursively() else failed++
+        // The photo itself first, then the left eye's JPG: without the photo nothing is written, and the bin keeps both.
+        var ok = false
+        for ((k, held) in runCatching { heldOf(b) }.getOrDefault(emptyList()).withIndex()) { val (folder, name, data) = held; var made: Uri? = null
+            val put = runCatching {
+                val out = android.provider.DocumentsContract.createDocument(r, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, folder), "application/octet-stream", name)!!.also { made = it }
+                r.openFileDescriptor(out, "w")!!.use { fd -> java.io.FileOutputStream(fd.fileDescriptor).run { write(data); flush() }; fd.fileDescriptor.sync() }; true
+            }.getOrElse { made?.let { u -> runCatching { android.provider.DocumentsContract.deleteDocument(r, u) } }; false }
+            if (k == 0) { ok = put; if (!put) break }
+        }
+        if (ok) b.dir.deleteRecursively() else failed++
     } }
     cardBin = readCardBin()
     scanStereo()
-    if (failed > 0) { sfx(Sfx.ERROR); message = if (failed == bins.size) "Put the SD card in to recover them." else "Couldn't put $failed back. Is the SD card in?" } else sfx(Sfx.HEAVENLY)
+    if (failed > 0) { sfx(Sfx.ERROR); message = if (failed == bins.size) if (failed == 1) "Couldn't put it back. Is the SD card in, with room on it?" else "Couldn't put them back. Is the SD card in, with room on it?" else "Couldn't put $failed back. Is there room on the SD card?" } else sfx(Sfx.HEAVENLY)
 }
 /** Binned card photos gone for good. */
 internal fun CamViewModel.forgetCard(photos: List<CameraSave.Photo>) = viewModelScope.launch {

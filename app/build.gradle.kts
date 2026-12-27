@@ -20,8 +20,8 @@ android {
         applicationId = "dev.vibribbonee.camdump"
         minSdk = 29
         targetSdk = 36
-        versionCode = 193
-        versionName = "0.4.64"
+        versionCode = 194
+        versionName = "0.4.65"
     }
 
     signingConfigs {

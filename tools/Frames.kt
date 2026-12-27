@@ -966,7 +966,14 @@ abstract class AnimBase {
       hit("HNI_0002", long = true); hit("HNI_0003"); step(300); snap("card picked $n")
       hit("Cancel")
       if (look == null) { r.runOnUiThread { vm.copyToCard(vm.ownStereoFiles) }; repeat(20) { Thread.sleep(80); step(100) }; println("\nCARD copied ${nin.list()!!.sorted()} says ${vm.message}"); val new = vm.cardStereo.firstOrNull { it.name == "HNI_0010.MPO" }
-        if (new != null) { r.runOnUiThread { vm.binStereo(listOf(vm.stereoPhotoOf(new))) }; repeat(20) { Thread.sleep(60); step(100) }; println("\nCARD deleted ${nin.list()!!.sorted()} says ${vm.message} left ${vm.cardStereo.map { it.name }}") } }
+        if (new != null) { r.runOnUiThread { vm.deleteCardStereo(listOf(vm.stereoPhotoOf(new))) }; repeat(20) { Thread.sleep(60); step(100) }; println("\nCARD deleted ${nin.list()!!.sorted()} says ${vm.undoOffer ?: vm.message} left ${vm.cardStereo.map { it.name }} bin ${vm.cardBin.map { it.f.name }}")
+          r.runOnUiThread { vm.recoverCard(vm.cardBin.map { it.dir }) }; repeat(20) { Thread.sleep(60); step(100) }; println("\nCARD put back ${nin.list()!!.sorted()} left ${vm.cardStereo.map { it.name }} bin ${vm.cardBin.size}")
+          // The card gives out for the photo but not for its JPG: the bin keeps it. No room for the copy: the photo stays.
+          val again = { vm.cardStereo.first { it.name == "HNI_0010.MPO" } }
+          r.runOnUiThread { vm.deleteCardStereo(listOf(vm.stereoPhotoOf(again()))) }; repeat(20) { Thread.sleep(60); step(100) }
+          TestCard.full = ".MPO"; r.runOnUiThread { vm.recoverCard(vm.cardBin.map { it.dir }) }; repeat(20) { Thread.sleep(60); step(100) }; println("\nCARD full ${nin.list()!!.sorted()} bin ${vm.cardBin.size} says ${vm.message}")
+          TestCard.full = null; r.runOnUiThread { vm.recoverCard(vm.cardBin.map { it.dir }) }; repeat(20) { Thread.sleep(60); step(100) }; println("\nCARD room again ${nin.list()!!.sorted()} bin ${vm.cardBin.size}")
+          val bin = File(app.filesDir, "card-bin"); bin.deleteRecursively(); bin.writeText("x"); r.runOnUiThread { vm.deleteCardStereo(listOf(vm.stereoPhotoOf(again()))) }; repeat(20) { Thread.sleep(60); step(100) }; println("\nCARD no copy ${nin.list()!!.sorted()} says ${vm.message}"); bin.delete() } }
       r.runOnUiThread { vm.wantPage = Page.STEREO }; Thread.sleep(600); step(1500); snap("library $n")
       hit("HNI_0001"); repeat(30) { Thread.sleep(80); step(80) }; snap("viewer $n"); r.runOnUiThread { vm.wantPage = Page.ALBUM }; step(800) }
     board("sdCard", 3, 5) }
@@ -2139,7 +2146,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
 
 /** An SD card for the scenes, as Android hands one over (a documents provider), over the folder [root]. */
 class TestCard : android.content.ContentProvider() {
-  companion object { lateinit var root: File; const val DIR = android.provider.DocumentsContract.Document.MIME_TYPE_DIR }
+  companion object { lateinit var root: File; /** Files ending in this can't be written: the card is full. */ var full: String? = null; const val DIR = android.provider.DocumentsContract.Document.MIME_TYPE_DIR }
   private fun file(id: String) = File(root, id.substringAfter(':')); private fun id(f: File) = "card:" + f.relativeTo(root).path
   override fun onCreate() = true
   override fun query(uri: android.net.Uri, cols: Array<String>?, a: String?, b: Array<String>?, c: String?): android.database.Cursor {
@@ -2147,7 +2154,7 @@ class TestCard : android.content.ContentProvider() {
     for (k in if (uri.lastPathSegment == "children") f.listFiles().orEmpty().toList() else listOf(f)) out.addRow(cols.map { col -> when (col) { "document_id" -> id(k); "_display_name" -> k.name; "mime_type" -> if (k.isDirectory) DIR else "application/octet-stream"
       "last_modified" -> k.lastModified(); "_size" -> k.length(); else -> null } })
     return out }
-  override fun openFile(uri: android.net.Uri, mode: String) = android.os.ParcelFileDescriptor.open(file(android.provider.DocumentsContract.getDocumentId(uri)), android.os.ParcelFileDescriptor.parseMode(mode))
+  override fun openFile(uri: android.net.Uri, mode: String) = if ('w' in mode && full?.let { file(android.provider.DocumentsContract.getDocumentId(uri)).name.endsWith(it) } == true) throw java.io.FileNotFoundException("full") else android.os.ParcelFileDescriptor.open(file(android.provider.DocumentsContract.getDocumentId(uri)), android.os.ParcelFileDescriptor.parseMode(mode))
   override fun call(method: String, arg: String?, x: android.os.Bundle?): android.os.Bundle { val uri = x!!.getParcelable<android.net.Uri>("uri")!!; val f = file(android.provider.DocumentsContract.getDocumentId(uri))
     if (method == "android:deleteDocument") { check(f.delete()) { "gone" }; return android.os.Bundle() }
     check(method == "android:createDocument") { method }
