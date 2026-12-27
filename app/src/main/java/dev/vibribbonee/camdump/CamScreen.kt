@@ -662,12 +662,12 @@ internal fun ReaderCard(vm: CamViewModel, onOpenBackup: () -> Unit, onSdCard: ()
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.openFrom = at; onOpenBackup() },
                         modifier = Modifier.weight(1.65f).height(52.dp).onGloballyPositioned { at = it.boundsInRoot().center },
                         contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        GbIcon(Icons.Default.FolderOpen); Text("Open a backup…", maxLines = 1)
+                        GbIcon(Icons.Default.FolderOpen); Text("Open a backup…", maxLines = 2)
                     }
                     // An SD card opens here like a cartridge: 3D photos, games, LSDj (Library is in the menu).
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); onSdCard() }, modifier = Modifier.weight(1f).height(52.dp),
                         contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        GbIcon(Icons.Default.SdCard); Text("SD card", maxLines = 1)
+                        GbIcon(Icons.Default.SdCard); Text("SD card", maxLines = 2)
                     }
                 } else AppButton(shape = btnShape(), onClick = { vm.readCamera() }, modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = lit, contentColor = litText)) {

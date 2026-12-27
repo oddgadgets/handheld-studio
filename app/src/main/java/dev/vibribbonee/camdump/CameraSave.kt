@@ -60,6 +60,8 @@ class CameraSave(val data: ByteArray) {
     /** One of the photos an animation or merge is made of ([color]: a colour picture, [pixels] its grey version). */
     class Part(val width: Int, val height: Int, val pixels: ByteArray, val color: ColorCombine.Layers? = null)
 
+    /** Whether the camera's own marks are in it: the album's, or any photo's (another game's save has none). */
+    val real: Boolean
     val photos: List<Photo>
     val gameFace: Photo
     val lastSeen: Photo
@@ -84,6 +86,7 @@ class CameraSave(val data: ByteArray) {
         ordered += deletedSlots
 
         val infos = (0 until 30).map { slotOffset(it) + GbPicture.INFO_AT }.map { data.copyOfRange(it, it + GbPicture.INFO_BYTES) }
+        real = hasMagic || infos.any(GbPicture::infoLooksValid)
         val japanese = PhotoInfo.japanese(infos.filter(GbPicture::infoLooksValid))
         photos = ordered.mapIndexed { position, slot ->
             val px = decode(0x2000 + slot * 0x1000, lastSeen = false)

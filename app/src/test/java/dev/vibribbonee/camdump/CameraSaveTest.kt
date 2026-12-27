@@ -3,6 +3,7 @@ package dev.vibribbonee.camdump
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,6 +50,19 @@ class CameraSaveTest {
         assertEquals(0, s.activeCount)
         assertTrue(s.photos.all { it.deleted })
         assertTrue(s.hasMagic)
+    }
+
+    @Test fun onlySavesWithTheCamerasMarksAreReal() {
+        assertTrue(CameraSave(CameraSave.erasedImage()).real)
+        assertFalse(CameraSave(ByteArray(CameraSave.SAVE_SIZE)).real)
+        assertFalse(CameraSave(ByteArray(CameraSave.SAVE_SIZE) { 0xFF.toByte() }).real)
+        // As big as a camera's, but LSDj's.
+        assertFalse(CameraSave(LsdjSave.empty(LsdjRescue.blank(9)).bytes).real)
+    }
+
+    @Test fun filesAreReadUpToALimit() {
+        assertEquals(100, readUpTo(ByteArray(100).inputStream(), 100).size)
+        assertThrows(java.io.IOException::class.java) { readUpTo(ByteArray(101).inputStream(), 100) }
     }
 
     @Test fun albumOrderMapsSlotsToPositions() {

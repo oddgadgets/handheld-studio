@@ -181,13 +181,20 @@ internal fun CamViewModel.ownStereo(): List<StereoFile> { val taken = Storage.ta
     return (taken + stereoDir.listFiles().orEmpty().filter { it.isFile && !it.name.startsWith(".") && taken.none { t -> t.size == it.length() } }.map { f ->
         StereoFile(f.name, Uri.fromFile(f), f.lastModified(), flat = !stereoName(f.name), size = f.length()) }).sortedByDescending { it.date } }
 
+/** Whether [f] is what its name says: a broken one isn't kept. */
+private fun opens(f: java.io.File): Boolean = when {
+    f.name.endsWith(".avi", true) -> StereoVideo.isAvi(f.inputStream().use { s -> ByteArray(16).also { s.read(it) } })
+    stereoName(f.name) -> Stereo.eyes(f.readBytes()) != null
+    else -> android.graphics.BitmapFactory.Options().run { inJustDecodeBounds = true; android.graphics.BitmapFactory.decodeFile(f.path, this); outWidth > 0 }
+}
 /** Photos picked one by one: copied into GBCam, so they are still there next time. The same one twice is kept once. */
 fun CamViewModel.openStereoFiles(uris: List<Uri>) = viewModelScope.launch {
     val r = ctx.contentResolver
     val got = withContext(Dispatchers.IO) { uris.mapNotNull { u -> runCatching {
         val name = (runCatching { r.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull()
             ?: u.lastPathSegment?.substringAfterLast('/') ?: "Photo").replace(Regex("[/\\\\:]"), "_").trimStart('.').ifEmpty { "Photo" }
-        StereoKeep.keep(stereoDir, name, r.openInputStream(u)!!.use { it.readBytes() })
+        val f = StereoKeep.keep(stereoDir, name) { out -> r.openInputStream(u)!!.use { it.copyTo(out, 65536) } }
+        if (opens(f)) f else { f.delete(); null }
     }.getOrNull() } }
     if (got.size < uris.size) { sfx(Sfx.ERROR); message = "Couldn't open ${if (uris.size == 1) "it" else "${uris.size - got.size} of them"}." }
     if (got.isEmpty()) return@launch
@@ -257,7 +264,7 @@ fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
  */
 fun CamViewModel.keepStereo(files: List<StereoFile>) = viewModelScope.launch {
     val r = ctx.contentResolver
-    val got = withContext(Dispatchers.IO) { files.mapNotNull { f -> runCatching { StereoKeep.keep(stereoDir, f.name, stereoData(f)!!) }.getOrNull() } }
+    val got = withContext(Dispatchers.IO) { files.mapNotNull { f -> runCatching { StereoKeep.keep(stereoDir, f.name) { stereoWrite(f, it) } }.getOrNull() } }
     if (got.size < files.size) { sfx(Sfx.ERROR); message = "Couldn't keep ${files.size - got.size}." }
     if (got.isEmpty()) return@launch
     ownStereoFiles = withContext(Dispatchers.IO) { ownStereo() }; fingerprints(ownStereoFiles + cardStereo)
@@ -366,7 +373,7 @@ internal fun CamViewModel.ctrPhoto(mpo: ByteArray, time: Long, sample: CtrPhoto.
 fun CamViewModel.exportVideo(f: StereoFile, layout: Stereo.Layout?, share: Boolean = false, at: androidx.compose.ui.geometry.Offset? = stereoDepth(f), atFrame: Int = stereoDepthFrame(f)) = viewModelScope.launch {
     val kind = layout
     if (busy != null) return@launch
-    val b = stereoData(f) ?: run { sfx(Sfx.ERROR); message = "Can't read it. Is the SD card still in?"; return@launch }
+    val b = stereoData(f) ?: run { sfx(Sfx.ERROR); message = cantOpen(f); return@launch }
     val a = StereoVideo.parse(b) ?: run { sfx(Sfx.ERROR); message = "Not a 3D video."; return@launch }
     val stem = f.name.substringBeforeLast('.')
     var made: Pair<java.io.File, String>? = null
@@ -384,7 +391,7 @@ fun CamViewModel.exportVideo(f: StereoFile, layout: Stereo.Layout?, share: Boole
 }
 /** The two eyes of an MPO, decoded (left, right), or null with a message. */
 suspend fun CamViewModel.stereoPair(f: StereoFile): Pair<android.graphics.Bitmap, android.graphics.Bitmap>? = withContext(Dispatchers.IO) {
-    val bytes = stereoData(f) ?: run { withContext(Dispatchers.Main) { sfx(Sfx.ERROR); message = "Can't read it. Is the SD card still in?" }; return@withContext null }
+    val bytes = stereoData(f) ?: run { withContext(Dispatchers.Main) { sfx(Sfx.ERROR); message = cantOpen(f) }; return@withContext null }
     val pair = bytes?.let(Stereo::eyes)
     val l = pair?.first?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
     val r = pair?.second?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
@@ -401,3 +408,9 @@ suspend fun CamViewModel.stereoData(f: StereoFile, hold: Boolean = true, swap: B
             ?: runCatching { ctx.contentResolver.openInputStream(f.uri)!!.use { it.readBytes() } }.getOrNull())
             ?.let { if (turn) Stereo.swapped(it) ?: it else it }?.also { if (hold) stereoHeld.put(key, it) } }
 }
+/** The same, written to [out] piece by piece: a long video needn't fit in memory (turned round, it must). */
+internal fun CamViewModel.stereoWrite(f: StereoFile, out: java.io.OutputStream, swap: Boolean = true) =
+    ((binFile(f) ?: cardCopy(f).takeIf { it.exists() })?.inputStream() ?: ctx.contentResolver.openInputStream(f.uri)!!).use { s ->
+        if (swap && !f.flat && stereoSwapped(f)) { val b = s.readBytes(); out.write(Stereo.swapped(b) ?: b) } else { s.copyTo(out, 65536); Unit } }
+/** Why a 3D file can't be opened. */
+internal fun cantOpen(f: StereoFile) = if (f.video && f.size > Runtime.getRuntime().maxMemory() / 3) "That video is too long." else "Can't read it. Is the SD card still in?"

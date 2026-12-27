@@ -164,7 +164,7 @@ internal fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             androidx.compose.runtime.CompositionLocalProvider(LocalRowTint provides if (ctr) pg.ctrTint else null) { RowIcon(pg.icon) }
-                            Column(Modifier.weight(1f)) {
+                            Column(Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(pg.title, style = MaterialTheme.typography.titleMedium)
                                 Text(pg.summary, style = MaterialTheme.typography.bodySmall)
                             }
@@ -424,24 +424,24 @@ internal fun SettingsScreen(
                                 PxChip(!vm.extraFx, { vm.sfx(Sfx.CLICK); vm.pickExtraFx(false) }, { Text("Off") })
                             }
                         }
-                        if (!vm.gbMode) Text("More effects in Retro mode.", style = MaterialTheme.typography.bodySmall)
+                        if (!vm.gbMode && vm.retroShown) Text("More effects in Retro mode.", style = MaterialTheme.typography.bodySmall)
                     }
                     SettingsPage.EXTRAS -> ExtrasSettings(vm)
                     SettingsPage.ABOUT -> {
                         Group("Updates", Icons.Default.SystemUpdate) {
                             SettingRow("Look for updates", icon = Icons.Default.SystemUpdate, subtitle = "When GBCam opens") { PxSwitch(auto, { updater.setAutomatic(it) }) }
-                            SettingRow("Version ${updater.installed}", icon = Icons.Default.Info, subtitle = null) {
+                            SettingRow("Version", icon = Icons.Default.Info, subtitle = updater.installed) {
                                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = !update.checking, onClick = { updater.check() }) {
-                                    Text(if (update.checking) "Checking…" else "Check now")
+                                    Text(if (update.checking) "Checking…" else "Check")
                                 }
                             }
-                            // What Check now found, right here (the same card as on the Cartridge page).
+                            // What Check found, right here (the same card as on the Cartridge page).
                             update.newer?.let { r -> UpdateCard(vm, r, update.progress, onUpdate = updater::install) }
                         }
                         val openAll = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { it?.let(vm::openSaveFile) }
                         Group("Backup of GBCam", Icons.Default.SaveAlt) {
                             Text("Photos, borders, songs, 3D and settings in one file.", style = MaterialTheme.typography.bodySmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ChipRow {
                                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.backUpAll() }) { Text("Back up") }
                                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { openAll.launch(arrayOf("*/*")) }) { Text("Restore…") }
                             }

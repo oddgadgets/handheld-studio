@@ -18,11 +18,30 @@ fun CamViewModel.convertLayers(src: Bitmap): ColorCombine.Layers =
     cameraChannels(src, convertZoom, convertX, convertY).map { GbPicture.fromLuma(it, convertBrightness, convertContrast) }
         .let { (r, g, b) -> ColorCombine.Layers(GbPicture.W, GbPicture.H, listOf(r, g, b, null)) }
 
+/** A picture the way up it was taken, at most some 13 million pixels: a phone's biggest don't fit in memory. */
+internal fun CamViewModel.readPicture(uri: Uri): Bitmap {
+    fun <T> open(f: (java.io.InputStream) -> T): T = ctx.contentResolver.openInputStream(uri)!!.use(f)
+    val b = android.graphics.BitmapFactory.Options().run {
+        inJustDecodeBounds = true; open { android.graphics.BitmapFactory.decodeStream(it, null, this) }
+        inSampleSize = 1; while (outWidth.toLong() / inSampleSize * (outHeight / inSampleSize) > 13_000_000) inSampleSize *= 2
+        inJustDecodeBounds = false; open { android.graphics.BitmapFactory.decodeStream(it, null, this) }
+    } ?: throw java.io.IOException("That file isn't a picture GBCam can open.")
+    val note = runCatching { open { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) } }.getOrDefault(1)
+    if (note !in 2..8) return b
+    // The eight notes: turned 0, 180, 90 or 270 degrees, four of them mirrored first.
+    val m = android.graphics.Matrix().apply { if (note in listOf(2, 4, 5, 7)) postScale(-1f, 1f); postRotate(when (note) { 3, 4 -> 180f; 6, 7 -> 90f; 5, 8 -> 270f; else -> 0f }) }
+    return Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, false)
+}
+/** What to say when something went wrong: never a path or a code. */
+internal fun why(e: Throwable): String = when {
+    e is java.io.FileNotFoundException || e is SecurityException -> "Couldn't open that file."
+    "ENOSPC" in e.message.orEmpty() -> "No space left on the phone."
+    else -> e.message ?: "That didn't work."
+}
 fun CamViewModel.startConvert(uri: Uri) = viewModelScope.launch {
     if (dsPhoto(uri)) return@launch
     try {
-        val src = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) } }
-            ?: throw java.io.IOException("That file isn't a picture GBCam can open.")
+        val src = withContext(Dispatchers.IO) { readPicture(uri) }
         // Already a Game Boy photo: pixel for pixel, nothing to set.
         val exact = withContext(Dispatchers.Default) {
             val px = IntArray(src.width * src.height).also { src.getPixels(it, 0, src.width, 0, 0, src.width, src.height) }
@@ -40,7 +59,7 @@ fun CamViewModel.startConvert(uri: Uri) = viewModelScope.launch {
         }
         convertBrightness = GbPicture.DEFAULT_BRIGHTNESS; convertContrast = GbPicture.DEFAULT_CONTRAST
         convertZoom = 1f; convertX = 0.5f; convertY = 0.5f
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 fun CamViewModel.cancelConvert() { converting = null }
 
@@ -55,7 +74,7 @@ fun CamViewModel.keepConverted() = viewModelScope.launch {
         library = withContext(Dispatchers.IO) { Library.add(ctx, p); Library.load(ctx) }
         // From the preview straight onto its own tile.
         converting = null; sfx(Sfx.SAVED); flyShot(p, convertAt, onto = library.firstOrNull { it.id !in had }?.id); message = "It's in the library."
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
 /** Slots a photo put on the camera would go into: empty ones first, then ones holding deleted photos. */
@@ -171,7 +190,7 @@ fun CamViewModel.copyTo(list: List<CameraSave.Photo>, uri: Uri?) {
             withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(out.data + data.drop(CameraSave.SAVE_SIZE).toByteArray()) } }
             playSave(SaveFx.Kind.BACKUP)
             sfx(Sfx.SAVED); message = said(slots.size, "that backup")
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
     }
 }
 /** A camera photo's info block (owner data, its own checksums), from [s]'s first valid one. */
@@ -201,7 +220,7 @@ fun CamViewModel.toggleLight() {
     try {
         ctx.getSystemService(android.hardware.camera2.CameraManager::class.java).setTorchMode(id, !light)
         light = !light; sfx(Sfx.CLICK)
-    } catch (e: Exception) { message = e.message }
+    } catch (e: Exception) { message = why(e) }
 }
 fun CamViewModel.lightOff() { if (light) toggleLight() }
 

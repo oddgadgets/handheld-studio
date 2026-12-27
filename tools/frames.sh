@@ -1,7 +1,7 @@
 #!/bin/sh
 # Draws scenes of the app as pictures, no phone or emulator needed (Robolectric, in a copy of the project).
 #   sh tools/frames.sh land folder combine arrive      -> frames next to each other, one PNG per scene
-#   sh tools/frames.sh landWide                        -> the same with the phone on its side
+#   sh tools/frames.sh landWide                        -> the same with the phone on its side (also: Small, Tablet, Big = large text)
 # The scenes are the functions in tools/Frames.kt. Needs JAVA_HOME (21) and ANDROID_HOME.
 set -e
 R=$(cd "$(dirname "$0")/.." && pwd); W=${FRAMES_DIR:-${TMPDIR:-/tmp}/gbcam-frames}; mkdir -p "$W/app" "$W/out"
@@ -25,7 +25,9 @@ open(p, "w").write(s)
 PY
 T=$W/app/src/test/java/dev/vibribbonee/camdump; rm -rf "$T"; mkdir -p "$T"; cp "$R/tools/Frames.kt" "$T/AnimBase.kt"
 for t in "$@"; do
-  case $t in *Wide) q=w860dp-h411dp-420dpi; f=${t%Wide};; *) q=w411dp-h860dp-420dpi; f=$t;; esac
-  printf 'package dev.vibribbonee.camdump\n@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)\n@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)\n@org.robolectric.annotation.Config(sdk = [35], qualifiers = "%s")\nclass Shot_%s : AnimBase() { init { tag = "%s" }\n  @org.junit.Test fun shot() = %s() }\n' "$q" "$t" "${t#"$f"}" "$f" > "$T/Shot_$t.kt"
+  big=1f
+  case $t in *Wide) q=w860dp-h411dp-420dpi; f=${t%Wide};; *Small) q=w320dp-h568dp-xhdpi; f=${t%Small};; *Tablet) q=w800dp-h1280dp-xhdpi; f=${t%Tablet};;
+    *Big) q=w411dp-h860dp-420dpi; f=${t%Big}; big=1.5f;; *) q=w411dp-h860dp-420dpi; f=$t;; esac
+  printf 'package dev.vibribbonee.camdump\n@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)\n@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)\n@org.robolectric.annotation.Config(sdk = [35], qualifiers = "%s")\nclass Shot_%s : AnimBase() { init { tag = "%s" }\n  @org.junit.Test fun shot() { org.robolectric.RuntimeEnvironment.setFontScale(%s); %s() } }\n' "$q" "$t" "${t#"$f"}" "$big" "$f" > "$T/Shot_$t.kt"
 done
 cd "$W" && ./gradlew -q testDebugUnitTest; echo "Pictures: $W/out"

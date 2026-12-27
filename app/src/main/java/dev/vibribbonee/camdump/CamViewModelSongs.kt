@@ -66,7 +66,7 @@ internal val CamViewModel.songsRepaired get() = songsUri?.path?.endsWith("/lsdj-
 /** Makes the change on the cartridge (only the blocks and header it touches, checked first) or the open backup. */
 internal fun CamViewModel.changeSongs(label: String, done: () -> String?, make: (LsdjSave) -> Pair<LsdjSave, List<IntRange>>) {
     val old = lsdj ?: return
-    val (new, ranges) = try { make(old) } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message; return }
+    val (new, ranges) = try { make(old) } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return }
     val uri = songsUri
     if (uri != null) { viewModelScope.launch {
         try {
@@ -114,7 +114,7 @@ fun CamViewModel.renameSong(slot: Int, name: String) = changeSongs("Renaming…"
 fun CamViewModel.moveSong(slot: Int, by: Int) = changeSongs("Moving…", { null }) { (it.moved(slot, by) ?: it) to listOf(HEAD) }
 fun CamViewModel.renameKept(k: KeptSong, name: String) = viewModelScope.launch {
     try { withContext(Dispatchers.IO) { val f = LsdjSave.SongFile(name, k.song.version, k.song.song); keptFile(f).writeBytes(f.bytes()); k.file.delete() } }
-    catch (e: Exception) { sfx(Sfx.ERROR); message = e.message; return@launch }
+    catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch }
     loadKept(); sfx(Sfx.SAVED)
 }
 /** A free file name for [f] among the kept songs. */
@@ -162,7 +162,7 @@ fun CamViewModel.keepSongs(files: List<LsdjSave.SongFile>) = viewModelScope.laun
                 keptFile(f).writeBytes(b); have += b; true
             }
         }
-    } } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message; return@launch }
+    } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch }
     loadKept()
     sfx(if (added > 0) Sfx.SAVED else Sfx.CLICK)
     message = when { added == 0 -> "Already kept."; files.size == 1 -> "Kept ${files[0].name}."; else -> "Kept $added songs." }
@@ -241,7 +241,7 @@ fun CamViewModel.closeLsdj(keep: Boolean) {
     } else if (songsUri == null && !readerPresent) viewModelScope.launch {
         // No cartridge to write to: the work isn't lost.
         try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, now, "LSDj-${Storage.stamp()}.sav", "LSDj") }; sfx(Sfx.WARNING); message = "No cartridge in. Saved a backup to Download/GBCam/LSDj." }
-        catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+        catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
     } else changeSongs("Writing songs…", { if (songsUri != null) "Put on the backup." else "Put on the cartridge." }) { old ->
         // Only the parts that changed (512 bytes at a time).
         val ranges = (0 until LsdjSave.SIZE step 0x200).filter { o -> (o until o + 0x200).any { now[it] != old.bytes[it] } }.map { it until it + 0x200 }
@@ -441,7 +441,7 @@ fun CamViewModel.make3d(shots: List<StereoShot>, focal: Float = StereoTurn.FOCAL
         sfx(Sfx.DETECTED)
         stereoFresh = shot; stereoOpen = shot
         if (turnedBy > 10f) message = "Keep the phone straight as it slides."
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
     finally { busy = null }
 }
 /** The newest LSDj there is: on the card (kept from then on) or kept from before. */

@@ -93,7 +93,7 @@ internal fun FrameTile(label: String, sel: Boolean, picture: ImageBitmap?, ratio
         picture?.let { Image(it, null, (it.width.toFloat() / it.height).let { r -> if (r < ratio * 0.9f) Modifier.fillMaxHeight().aspectRatio(r, matchHeightConstraintsFirst = true) else Modifier.fillMaxWidth().aspectRatio(r) }.noGrid(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Low) }
         if (marked) PickedMark(ring = false)
     }
-    Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 2, minLines = 2, color = if (sel && LocalPlayerLook.current) Color(0xFFF0D030) else Color.Unspecified, softWrap = ' ' in label, overflow = TextOverflow.Visible,
+    Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 3, minLines = 2, color = if (sel && LocalPlayerLook.current) Color(0xFFF0D030) else Color.Unspecified, softWrap = ' ' in label, overflow = TextOverflow.Visible,
         textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp).graphicsLayer { alpha = (1f - near.value).coerceIn(0f, 1f) })
 } }
 

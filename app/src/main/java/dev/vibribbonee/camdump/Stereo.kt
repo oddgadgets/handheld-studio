@@ -450,8 +450,10 @@ object StereoTurn {
 /** Photos kept in a folder of the app's own. */
 internal object StereoKeep {
     /** [data] in [dir] as [name]; there already = that one; another photo with the name = "name (2)". */
-    fun keep(dir: java.io.File, name: String, data: ByteArray): java.io.File {
-        val part = java.io.File(dir, ".part"); part.writeBytes(data)
+    fun keep(dir: java.io.File, name: String, data: ByteArray) = keep(dir, name) { it.write(data) }
+    fun keep(dir: java.io.File, name: String, write: (java.io.OutputStream) -> Unit): java.io.File {
+        val part = java.io.File(dir, ".part")
+        try { part.outputStream().use(write) } catch (e: Throwable) { part.delete(); throw e }
         return keep(dir, name, part)
     }
     /** The same with what's in [part] (in the same folder), which goes: a long video needn't fit in memory. */

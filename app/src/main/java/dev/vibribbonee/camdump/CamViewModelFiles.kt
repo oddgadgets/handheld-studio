@@ -40,7 +40,10 @@ internal suspend fun CamViewModel.playerIn(uri: Uri): Kept? = withContext(Dispat
         }
     }
 }
-internal suspend fun CamViewModel.bytes(uri: Uri) = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
+/** A whole file, up to 64 MB (the biggest game is 32): a film picked by accident must not take all memory. */
+internal suspend fun CamViewModel.bytes(uri: Uri): ByteArray = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { readUpTo(it, 64 shl 20) } }
+internal fun readUpTo(s: java.io.InputStream, most: Int): ByteArray { val o = java.io.ByteArrayOutputStream(); val b = ByteArray(65536)
+    while (true) { val k = s.read(b); if (k < 0) return o.toByteArray(); if (o.size() + k > most) throw java.io.IOException("That file is too big."); o.write(b, 0, k) } }
 /** Borders and frames out of several files at once. */
 fun CamViewModel.openGames(uris: List<Uri>, fromCard: Boolean = false) {
     if (uris.size == 1 && !fromCard) { openSaveFile(uris[0]); return }
@@ -87,9 +90,11 @@ fun CamViewModel.openShared(uris: List<Uri>) = viewModelScope.launch {
         }
     }
     if (asked.isNotEmpty()) importAsk = asked
-    if (three.isEmpty() && unzipped.isEmpty() && made.isEmpty() && asked.isEmpty()) (other ?: zips.firstOrNull())?.let { openSaveFile(it) }
+    if (three.isEmpty() && unzipped.isEmpty() && made.isEmpty() && asked.isEmpty()) (other ?: zips.firstOrNull())?.let { u ->
+        // An ordinary picture becomes a photo in the library, as Add a picture… does it.
+        if (StereoImport.isPicture(fileName(u).orEmpty()) || ctx.contentResolver.getType(u).orEmpty().startsWith("image/")) { wantPage = Page.LIBRARY; startConvert(u) } else openSaveFile(u) }
 }
-private fun CamViewModel.picture(u: Uri): android.graphics.Bitmap = ctx.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it) }!!
+private fun CamViewModel.picture(u: Uri): android.graphics.Bitmap = readPicture(u)
 /** The two pictures of a phone's spatial photo ([HeicPair]), or null for an ordinary HEIC. */
 private fun CamViewModel.heicEyes(u: Uri): Pair<android.graphics.Bitmap, android.graphics.Bitmap>? {
     // The list of pictures is at the start; a whole one can be many MB.
@@ -199,7 +204,7 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
             return@launch
         }
         // Anything else (a log, a picture, a cut-off file) gets a plain message, not a parser error.
-        val s = data.takeIf { it.size >= CameraSave.SAVE_SIZE }?.let { runCatching { CameraSave(it) }.getOrNull() }
+        val s = data.takeIf { it.size >= CameraSave.SAVE_SIZE }?.let { runCatching { CameraSave(it) }.getOrNull() }?.takeIf { it.real }
             ?: run { sfx(Sfx.ERROR); message = "That's not a Game Boy Camera backup."; return@launch }
         fileCart = FileCart(data.copyOf().copyOf(CameraSave.SAVE_SIZE)); backupUri = uri; backupChanged = false
         // Its photos are on the Cartridge page: go there first, so they're seen coming in.
@@ -219,7 +224,7 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
         letGo(); save = s
         saveSource = "Opened from file"
         sfx(Sfx.SHUTTER)
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
 /** Everything in GBCam as one file in Download, where it stays when the app goes. */
@@ -264,7 +269,7 @@ fun CamViewModel.exportSav() = viewModelScope.launch {
         withContext(Dispatchers.IO) { Storage.saveSav(ctx, s.data, "GBCamera-${Storage.stamp()}") }
         playSave(SaveFx.Kind.BACKUP)
         sfx(Sfx.SAVED); message = "Backup saved to Download/GBCam."
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
 fun CamViewModel.exportBitmap(photo: CameraSave.Photo, turn: Int = turnOf(photo)): Bitmap = framed(photo, scale = scale, lcd = lcd).let { b ->
@@ -336,5 +341,5 @@ fun CamViewModel.saveAll(only: List<CameraSave.Photo>? = null) = viewModelScope.
             skipped > 0 -> "Saved ${saved.size} new photos to Pictures/GBCam/$folder ($skipped already saved)."
             else -> "Saved ${saved.size} photos to Pictures/GBCam/$folder."
         }
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message } finally { busy = null; progress = null }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } finally { busy = null; progress = null }
 }

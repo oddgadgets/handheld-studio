@@ -165,5 +165,5 @@ internal suspend fun CamViewModel.snapOne(px: ByteArray) {
     try {
         library = withContext(Dispatchers.IO) { Library.add(ctx, p); Library.load(ctx) }
         message = "Taken. It's in the library."
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }

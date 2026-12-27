@@ -190,7 +190,7 @@ internal fun CamViewModel.keepDrawing(src: CameraSave.Photo, px: ByteArray) = vi
         val had = library.mapTo(HashSet()) { it.id }
         library = withContext(Dispatchers.IO) { Library.add(ctx, p); Library.load(ctx) }
         sfx(Sfx.SAVED); flyShot(p, drawAt, onto = library.firstOrNull { it.id !in had }?.id); message = "It's in the library."
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 internal fun CamViewModel.flyShot(p: CameraSave.Photo, from: androidx.compose.ui.geometry.Rect? = finder, slot: Int? = null, onto: Long? = null) {
     val f = from?.takeIf { gbMode && shotLook && shots.size < MANY }

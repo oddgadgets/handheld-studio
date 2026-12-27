@@ -24,7 +24,7 @@ fun CamViewModel.saveBackup() = viewModelScope.launch {
         backupChanged = false; saveSource = "Opened from file"
         playSave(SaveFx.Kind.BACKUP)
         sfx(Sfx.SAVED); message = "Backup saved to $where."
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
 internal fun CamViewModel.runOp(label: String, quiet: Boolean = false, onDone: ((Boolean) -> Unit)? = null,
@@ -419,9 +419,10 @@ fun CamViewModel.forgetPhotos(list: List<CameraSave.Photo>) {
 
 fun CamViewModel.restoreSave(uri: Uri) = viewModelScope.launch {
     val data = try {
-        withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message; return@launch }
-    if (data.size != CameraSave.SAVE_SIZE) { sfx(Sfx.ERROR); message = "That file is ${data.size} bytes; a Game Boy Camera save is 131072 bytes."; return@launch }
+        bytes(uri)
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch }
+    // An LSDj save is just as big: only one with the camera's marks may go on the cartridge.
+    if (data.size != CameraSave.SAVE_SIZE || !CameraSave(data).real) { sfx(Sfx.ERROR); message = "That's not a Game Boy Camera backup."; return@launch }
     // Some of the backup's photos hop into the cartridge and push for as long as the write takes.
     val written = kotlinx.coroutines.CompletableDeferred<Boolean>()
     val inIt = runCatching { CameraSave(data).photos.filter { !it.deleted && !it.empty } }.getOrDefault(emptyList())

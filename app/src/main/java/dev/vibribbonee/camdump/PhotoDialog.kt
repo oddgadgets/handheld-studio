@@ -162,7 +162,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     var renaming by remember(p.index) { mutableStateOf(false) }
                     var name by remember(p.index) { mutableStateOf(p.title) }
                     val canRename = p.inLibrary && !p.deleted && p.stereo == null
-                    Text(name + if (p.deleted) " (deleted)" else "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    Text(name + if (p.deleted) " (deleted)" else "", style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).then(if (canRename) Modifier.clickable { renaming = true } else Modifier))
                     if (renaming) {
                         var text by remember { mutableStateOf(p.title.substringBefore(" · ")) }

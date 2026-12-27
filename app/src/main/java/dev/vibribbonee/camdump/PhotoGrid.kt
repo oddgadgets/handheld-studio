@@ -109,18 +109,17 @@ fun PhotosHeader(
     Column {
         if (title != null) Text(title, style = MaterialTheme.typography.titleLarge)
         // Two lines reserved, so the big pixel font fits and nothing below moves when the text changes.
-        Text(line, style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (showDeleted != null) CheckRow(showDeleted, { onShowDeleted?.invoke() }, "Show deleted photos", enabled = onShowDeleted != null)
         if (filters.isNotEmpty()) ChipRow {
             PxChip(only !in filters, { onOnly(null) }, { Text("All") })
             filters.forEach { f -> PxChip(only == f, { onOnly(if (only == f) null else f) }, { Text(if (f == FAVORITES) "Favorites" else f) }, icon = if (f == FAVORITES) Icons.Default.Star else null) }
         }
         if (filters.isNotEmpty() && (LocalCtrLook.current || LocalPlayerLook.current)) Spacer(Modifier.height(6.dp))
-        if (showAll) Row(verticalAlignment = Alignment.CenterVertically) {
+        if (showAll) ChipRow {
             AppTonalButton(shape = btnShape(), border = pxBorder(), onClick = { onSaveAll?.invoke() }, enabled = onSaveAll != null) {
                 GbIcon(Icons.Default.Collections); Text("Save all")
             }
-            Spacer(Modifier.width(6.dp))
             AppTonalButton(shape = btnShape(), border = pxBorder(), onClick = { onShareAll?.invoke() }, enabled = onShareAll != null) {
                 GbIcon(Icons.Default.Share); Text("Share all")
             }

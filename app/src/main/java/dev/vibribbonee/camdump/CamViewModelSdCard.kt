@@ -39,10 +39,10 @@ fun CamViewModel.deleteCardStereo(photos: List<CameraSave.Photo>) = viewModelSco
     val dirs = withContext(Dispatchers.IO) { t.mapNotNull { it.stereo }.associateWith { f -> runCatching {
         val id = android.provider.DocumentsContract.getDocumentId(f.uri); val folder = id.substringBeforeLast('/')
         val flatName = id.substringAfterLast('/').substringBeforeLast('.') + ".JPG"
-        val files = listOfNotNull(folder to f.name to (stereoData(f, hold = false, swap = false) ?: bytes(f.uri)), if (f.flat) null else runCatching {
+        val files = listOfNotNull(folder to f.name to null, if (f.flat) null else runCatching {
             folder to flatName to bytes(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, "$folder/$flatName")) }.getOrNull())
         val d = java.io.File(cardBinDir, "${now}-${f.name}").apply { deleteRecursively(); mkdirs() }
-        try { files.forEachIndexed { k, (fn, data) -> java.io.File(d, "$k").writeBytes(data) }
+        try { files.forEachIndexed { k, (fn, data) -> java.io.File(d, "$k").outputStream().use { if (data == null) stereoWrite(f, it, swap = false) else it.write(data) } }
         java.io.File(d, "meta.txt").writeText((listOf(listOf(f.name, f.uri, f.date, f.size, if (f.flat) 1 else 0, now).joinToString("\t")) +
             files.map { (fn, _) -> "${fn.first}\t${fn.second}" }).joinToString("\n"))
         } catch (e: Exception) { d.deleteRecursively(); throw e }
@@ -93,7 +93,7 @@ internal fun CamViewModel.cardBinOf(photos: List<CameraSave.Photo>) = cardBin.fi
 fun CamViewModel.saveStereoFiles(photos: List<CameraSave.Photo>) = viewModelScope.launch {
     val t = photos.mapNotNull { it.stereo }.filter { f -> Storage.taken3d(ctx).none { it.uri == f.uri } }
     if (t.isEmpty()) { sfx(Sfx.SAVED); message = "They're in Download/GBCam/3D."; return@launch }
-    val n = withContext(Dispatchers.IO) { t.count { f -> runCatching { Storage.saveDownload(ctx, stereoData(f)!!, f.name, "3D") }.isSuccess } }
+    val n = withContext(Dispatchers.IO) { t.count { f -> runCatching { Storage.saveDownload(ctx, f.name, "application/octet-stream", "3D") { stereoWrite(f, it) } }.isSuccess } }
     playSave(SaveFx.Kind.PHOTO, emptyList())
     sfx(Sfx.SAVED); message = if (n < t.size) "Couldn't save ${t.size - n}." else "In Download/GBCam/3D."
     ownStereoFiles = withContext(Dispatchers.IO) { ownStereo() }
@@ -105,14 +105,16 @@ suspend fun CamViewModel.stereoShareUris(photos: List<CameraSave.Photo>): ArrayL
     fun uri(f: java.io.File) = Storage.uriOf(ctx, f)
     if (files.size > 1) {
         val zip = java.io.File(dir, "3D photos.zip"); val names = HashSet<String>(); var put = 0
+        val part = java.io.File(dir, ".part")
         java.util.zip.ZipOutputStream(zip.outputStream().buffered()).use { z ->
-            for (f in files) { val data = stereoData(f, hold = false) ?: continue
+            for (f in files) { if (runCatching { part.outputStream().use { stereoWrite(f, it) } }.isFailure) continue
                 var n = f.name; var k = 2; while (!names.add(n.lowercase())) n = "${f.name.substringBeforeLast('.')} (${k++}).${f.name.substringAfterLast('.')}"
-                z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(data); z.closeEntry(); put++ }
+                z.putNextEntry(java.util.zip.ZipEntry(n)); part.inputStream().use { it.copyTo(z) }; z.closeEntry(); put++ }
         }
+        part.delete()
         if (put == 0) error("Couldn't read those files.")
         arrayListOf(uri(zip))
-    } else ArrayList(files.map { f -> uri(java.io.File(dir, f.name).also { it.writeBytes(stereoData(f) ?: error("Couldn't read ${f.name}.")) }) })
+    } else ArrayList(files.map { f -> uri(java.io.File(dir, f.name).also { to -> if (runCatching { to.outputStream().use { stereoWrite(f, it) } }.isFailure) { to.delete(); error("Couldn't read ${f.name}.") } }) })
 } ?: arrayListOf()
 /** What [stereoShareUris] made is, for the share sheet. */
 fun CamViewModel.stereoShareMime(uris: List<Uri>) = uris.singleOrNull()?.lastPathSegment.orEmpty().let { n ->

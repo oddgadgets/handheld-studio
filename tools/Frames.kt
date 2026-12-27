@@ -518,6 +518,32 @@ abstract class AnimBase {
   fun matrixCTR() = matrix(IntroStyle.CTR)
   fun crtFull() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     start("gbMode" to true, "intro" to "GBP", "theme" to "GBP", "gbGrid" to true); hit("Later"); step(600); snap("crt"); board("crtFull", 1, 1) }
+  /** Wrong, damaged and huge files, opened from every place that takes one: what GBCam says (WRONG lines), and nothing crashes. */
+  fun wrongFiles() { val app = RuntimeEnvironment.getApplication(); val d = File(app.cacheDir, "wrong").apply { deleteRecursively(); mkdirs() }
+    val rnd = java.util.Random(4); fun noise(n: Int) = ByteArray(n).also { rnd.nextBytes(it) }
+    val cam = save(6); val pic = jpeg(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888))
+    val files = linkedMapOf("empty.sav" to ByteArray(0), "note.txt" to "hello".toByteArray(), "picture.jpg" to pic, "noise128k.sav" to noise(131072), "blank128k.sav" to ByteArray(131072) { -1 }, "lsdj.sav" to LsdjSave.empty(LsdjRescue.blank(9)).bytes,
+      "half.sav" to cam.copyOf(65536), "longer.sav" to cam + noise(500), "game.gb" to ByteArray(0x8000), "broken.lsdsng" to noise(40), "broken.mpo" to noise(5000), "broken.avi" to noise(5000), "broken.zip" to noise(5000), "broken.mp4" to noise(5000), "broken.heic" to noise(5000), "good.sav" to cam)
+    val all = files.map { (n, b) -> File(d, n).apply { writeBytes(b) } } + File(d, "film.bin").apply { java.io.RandomAccessFile(this, "rw").use { it.setLength(900L shl 20) } } + File(d, "gone.sav")
+    start("nosave" to true); hit("Later"); step(500)
+    fun wait(name: String, go: () -> Unit) { vm.message = null; vm.save = null; r.runOnUiThread { go() }; var n = 0; while (n++ < 60) { Thread.sleep(25); step(50); if (vm.message != null && n > 8) break }
+      println("\nWRONG $name -> ${vm.message ?: "(nothing)"}${vm.save?.let { " [${it.activeCount} photos shown]" } ?: ""}${vm.importAsk?.let { " [asks 3D]" } ?: ""} busy=${vm.busy}"); vm.importAsk = null; vm.message = null }
+    for (f in all) { val u = android.net.Uri.fromFile(f)
+      wait("open ${f.name}") { vm.openSaveFile(u) }; wait("share ${f.name}") { vm.openShared(listOf(u)) }; wait("restore ${f.name}") { vm.restoreSave(u) }; wait("songs ${f.name}") { vm.addSongs(listOf(u)) }; wait("3D ${f.name}") { vm.openStereoFiles(listOf(u)) } }
+    wait("games") { vm.openGames(all.map { android.net.Uri.fromFile(it) }) }
+    println("\nWRONG kept in 3D photos: ${vm.ownStereoFiles.map { it.name }}, 3DS theme unlocked=${IntroStyle.CTR in vm.unlocked}")
+    // A phone photo taken upright: stored on its side, with a note which way is up.
+    val side = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888).also { android.graphics.Canvas(it).apply { drawColor(0xFFFFFFFF.toInt()); for (i in 0 until 60) drawRect(i * 5f, i * i / 12f, i * 5f + 30, 300f, Paint().apply { color = 0xFF000000.toInt() or i * 0x40302 }) } }
+    val up = File(d, "upright.jpg")
+    // Every note a photo can have: the corner that was top left when taken must be top left again.
+    for (n in 1..8) { up.writeBytes(jpeg(Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888).also { b -> android.graphics.Canvas(b).apply { drawColor(0xFFFFFFFF.toInt())
+        val (x, y) = when (n) { 1, 5 -> 0 to 0; 2, 6 -> 0 to 1; 3, 7 -> 1 to 1; else -> 1 to 0 }.let { (a, c) -> if (n == 2) 1 to 0 else if (n == 4) 0 to 1 else if (n == 6) 0 to 1 else if (n == 8) 1 to 0 else a to c }
+        drawRect(x * 300f, y * 200f, x * 300f + 100, y * 200f + 100, Paint().apply { color = 0xFF000000.toInt() }) } }))
+      android.media.ExifInterface(up.path).apply { setAttribute("Orientation", "$n"); saveAttributes() }
+      val p = vm.readPicture(android.net.Uri.fromFile(up)); println("\nTURNED $n: ${p.width} x ${p.height}, top left ${if (p.getPixel(20, 20) and 255 < 90) "right" else "WRONG"}") }
+    up.writeBytes(jpeg(side)); android.media.ExifInterface(up.path).apply { setAttribute("Orientation", "6"); saveAttributes() }
+    wait("share upright.jpg") { vm.openShared(listOf(android.net.Uri.fromFile(up))) }; println("\nWRONG upright is ${vm.converting?.let { "${it.width} x ${it.height}" }}"); step(1500); snap("add picture")
+    board("wrongFiles", 1, 1) }
   /** Edge cases, checked in code (EDGE lines): effects cut short by a rotation or a page switch must still finish. */
   fun edgeCases() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for (look in listOf("DMG", "GBP", "CTR")) {
@@ -951,6 +977,16 @@ abstract class AnimBase {
       r.runOnUiThread { vm.addToLibrary(photos.take(4)); vm.wantPage = Page.ALBUM }; step(1500); rows(n, { vm.showDeleted }, "Show deleted photos"); hit(photos[0].title, last = false); repeat(10) { Thread.sleep(40); step(80) }; unnamed("$n viewer"); snap("viewer $n")
       hit("Palette"); step(300); unnamed("$n palettes"); back(); hit("Close"); step(400) }
     board("names", 2, 6) }
+  /** GBCam as someone sees it who just installed it: every page and Settings page with nothing plugged in, kept or found. [looks]: which looks. */
+  fun fresh(vararg looks: String?) { for (t in looks) { val n = t ?: "plain"; start("nosave" to true, "gbMode" to (t != null), "intro" to (t ?: "OFF"), "theme" to (t ?: "DMG"), "phoneCamera" to true, "songsOn" to true, "stereoOn" to true)
+      snap("first $n"); hit("Later")
+      for (p in Page.entries) { r.runOnUiThread { vm.wantPage = p }; step(1300); snap("${p.name} $n") }
+      for (g in SETTINGS) { r.runOnUiThread { vm.openSettings(g) }; step(900); snap("$g $n") } } }
+  fun freshPlain() { fresh(null); board("freshPlain", 2, 8) }
+  fun freshSgb() { fresh("SGB"); board("freshSgb", 2, 8) }
+  fun freshGbp() { fresh("GBP"); board("freshGbp", 2, 8) }
+  fun freshCtr() { fresh("CTR"); board("freshCtr", 2, 8) }
+  fun freshDmg() { fresh("DMG"); board("freshDmg", 2, 8) }
   /** What the camera wrote down with a photo (owner, comment, traded), in the viewer, from a Japanese camera too. INFO lines say what was read and kept. */
   fun photoInfo() { val app = RuntimeEnvironment.getApplication()
     fun mark(b: ByteArray, s: Int, name: IntArray, comment: IntArray, copy: Int) { val o = 0x2000 + s * 0x1000 + 0xF00

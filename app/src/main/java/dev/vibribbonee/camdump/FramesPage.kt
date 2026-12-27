@@ -1,5 +1,6 @@
 package dev.vibribbonee.camdump
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -136,8 +137,8 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit) {
             SavedPreview(vm)
             // The picked one: its name, and what can be done with it.
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(shown?.name ?: frameName(vm), style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(shown?.name ?: frameName(vm), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     @Composable fun act(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) =
                         AppIconButton(label, onClick = onClick) { SmallIcon(icon) }
                     if (shown != null) {

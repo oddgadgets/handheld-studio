@@ -250,7 +250,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     init { viewModelScope.launch {
         val b = withContext(Dispatchers.IO) { parked.takeIf { it.exists() }?.readBytes() } ?: return@launch
         try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, b, "LSDj-${Storage.stamp()}.sav", "LSDj"); parked.delete() }; message = "LSDj was closed. Your work is in Download/GBCam/LSDj." }
-        catch (e: Exception) { message = e.message }
+        catch (e: Exception) { message = why(e) }
     } }
 
     // ----- LSDj saves on an SD card (EZ-Flash Junior, EverDrive): found by themselves once the card's folder is allowed -----
@@ -825,7 +825,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             val new = library.firstOrNull { it.id !in had }?.id
             if (c != null && new != null) { c.landOn = new; kotlinx.coroutines.withTimeoutOrNull(1500) { c.landed.await() }; arrivals.remove(new) }
             sfx(Sfx.SAVED); message = done
-        } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+        } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
         finally { if (c != null && combining === c) combining = null }
     }
     /** Saving to the phone plays a folder taking it in (GB mode, Look & sound → Saving). */
@@ -1126,7 +1126,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             }
             splitInto(item, new, now)
             sfx(Sfx.SAVED); message = "Split into photos."
-        } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+        } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
     }
 
     /** The photos as an animated GIF at the export size, in the palette; saved to Pictures/GBCam or shared. */

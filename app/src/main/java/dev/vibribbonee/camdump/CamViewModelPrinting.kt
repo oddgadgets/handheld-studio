@@ -50,7 +50,7 @@ fun CamViewModel.listenPrinter() {
                 withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { runCatching { log.flush() }; runCatching { port.close() } }
             }
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
-        } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message
+        } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e)
         } finally { printerListening = false }
     }
 }
@@ -67,7 +67,7 @@ fun CamViewModel.importPrinterLog(uri: Uri) = viewModelScope.launch {
         }
         kotlinx.coroutines.delay(100)
         if (printerReceived == 0) { sfx(Sfx.ERROR); message = "No pictures in that file." }
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
 internal fun CamViewModel.storePrinters(list: List<SavedPrinter>) {
@@ -214,10 +214,7 @@ fun CamViewModel.readStrip(p: SavedPrinter, uri: Uri) = viewModelScope.launch {
     readingStrip = true; stripSeen = null
     try {
         val got = withContext(Dispatchers.Default) {
-            val b = BitmapFactory.Options().run { inJustDecodeBounds = true; ctx.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, this) }
-                // As big as fits in memory: the printer's dots are averaged as light, not by the decoder.
-                inSampleSize = 1; while (outWidth.toLong() / inSampleSize * (outHeight / inSampleSize) > 13_000_000) inSampleSize *= 2
-                inJustDecodeBounds = false; ctx.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, this) } } ?: throw java.io.IOException("That file isn't a picture.")
+            val b = readPicture(uri)
             StripPhoto.read(StripPhoto.shrink(b.width, b.height) { y, row -> b.getPixels(row, 0, b.width, 0, y, b.width, 1) }).also { b.recycle() }
         }
         when (got) {

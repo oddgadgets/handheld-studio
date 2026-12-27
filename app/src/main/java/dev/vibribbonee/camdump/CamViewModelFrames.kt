@@ -404,7 +404,7 @@ fun CamViewModel.splitColor(id: Long) = viewModelScope.launch {
         }
         splitInto(item, new, now)
         sfx(Sfx.SAVED); message = "Split into photos."
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
 /** Renders every photo for the share sheet; returns content URIs, or null if there was nothing to share. */

@@ -25,7 +25,7 @@ fun CamViewModel.renameLibrary(p: CameraSave.Photo, name: String) = viewModelSco
     try {
         library = withContext(Dispatchers.IO) { Library.rename(ctx, item, n); Library.load(ctx) }
         sfx(Sfx.CLICK)
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
 fun CamViewModel.addToLibrary(photos: List<CameraSave.Photo>) = viewModelScope.launch {
@@ -49,7 +49,7 @@ fun CamViewModel.addToLibrary(photos: List<CameraSave.Photo>) = viewModelScope.l
         playSend(all, move = false)
         sfx(Sfx.SAVED)
         message = if (all.size == 1) "Kept ${all[0].title} in the library." else "Kept ${all.size} photos in the library."
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
 /**
@@ -106,9 +106,7 @@ fun CamViewModel.toggleShowDeleted() {
 
 fun CamViewModel.setCustomFrame(uri: Uri) = viewModelScope.launch {
     try {
-        val bmp = withContext(Dispatchers.IO) {
-            ctx.contentResolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it) }
-        } ?: throw IllegalArgumentException("That file isn't a picture.")
+        val bmp = withContext(Dispatchers.IO) { readPicture(uri) }
         // The picture itself is kept (at most 1024 on its long side), so its zoom can change later.
         val keep = withContext(Dispatchers.Default) {
             val k = 1024f / maxOf(bmp.width, bmp.height)
@@ -118,7 +116,7 @@ fun CamViewModel.setCustomFrame(uri: Uri) = viewModelScope.launch {
         val border = bmp.width == SgbBorder.W && bmp.height == SgbBorder.H && bmp.getPixel(128, 112) ushr 24 < 128
         val f = keepFrame(if (border) "Border" else "My frame", if (border) bmp else keep, border)
         if (border) pickAround(f.id) else pickMyFrame(f.id)
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
 /** What a favorite is remembered by: a 3D photo's name and size, so it's still one after a restore. */
