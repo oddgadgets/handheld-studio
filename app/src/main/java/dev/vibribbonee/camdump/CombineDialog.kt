@@ -82,7 +82,7 @@ internal fun ConvertDialog(vm: CamViewModel, src: android.graphics.Bitmap) {
 
 /** What the Combine colors dialog opens with: source photos, or a library colour picture to tweak ([editing]). */
 internal class Combine(val photos: List<CameraSave.Photo>, val picks: List<ColorCombine.Channel>? = null,
-                      val gains: FloatArray? = null, val editing: Long? = null,
+                      val gains: FloatArray? = null, val editing: Long? = null, val mix: ColorCombine.Mix = ColorCombine.Mix.BRIGHTNESS,
                       /** Just taken: the shots aren't in the library. */
                       val fresh: Boolean = false) {
     companion object {
@@ -90,7 +90,7 @@ internal class Combine(val photos: List<CameraSave.Photo>, val picks: List<Color
         fun edit(id: Long, c: ColorCombine.Layers): Combine {
             val used = c.layers.withIndex().filter { it.value != null }
             return Combine(used.map { (ch, px) -> CameraSave.Photo(90 + ch, -1, c.width, c.height, px!!, deleted = false, empty = false,
-                label = ColorCombine.Channel.entries[ch].label) }, used.map { ColorCombine.Channel.entries[it.index] }, c.gains.copyOf(), id)
+                label = ColorCombine.Channel.entries[ch].label) }, used.map { ColorCombine.Channel.entries[it.index] }, c.gains.copyOf(), id, c.mix)
         }
     }
 }
@@ -109,13 +109,14 @@ internal fun CombineDialog(vm: CamViewModel, job: Combine, onDismiss: () -> Unit
     var picks by remember(job) { mutableStateOf(job.picks ?: photos.indices.map { order[it] }) }
     // Strength per channel as 1..16 blocks, 8 = as taken.
     var levels by remember(job) { mutableStateOf(List(4) { ch -> ((job.gains?.get(ch) ?: 1f) * 8).roundToInt().coerceIn(1, 16) }) }
+    var mix by remember(job) { mutableStateOf(job.mix) }
     val w = photos[0].width; val h = photos[0].height
     // Per photo: how far it's moved to line up with the others (the camera moved a little between filter shots).
     val line = remember(job) { LineUp(photos.size) }; val shifts = line.shifts
-    val layers = remember(picks, levels, shifts) {
+    val layers = remember(picks, levels, shifts, mix) {
         ColorCombine.Layers(w, h, order.map { ch -> picks.indexOf(ch).takeIf { it >= 0 }?.let { k ->
             photos.getOrNull(k)?.pixels?.let { ColorCombine.shift(it, w, h, shifts[k].first, shifts[k].second) } } },
-            FloatArray(4) { levels[it] / 8f })
+            FloatArray(4) { levels[it] / 8f }, mix)
     }
     val color = remember(layers) {
         if (!layers.complete) null else android.graphics.Bitmap.createBitmap(layers.argb(), w, h, android.graphics.Bitmap.Config.ARGB_8888)
@@ -136,6 +137,8 @@ internal fun CombineDialog(vm: CamViewModel, job: Combine, onDismiss: () -> Unit
                     else Text("Pick red, green and blue.", color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(16.dp))
                 }
                 LineUpControls(vm, line, photos, picks.map { if (it == ColorCombine.Channel.LIGHT) "Light" else it.label }, picks.indexOf(ColorCombine.Channel.GREEN).coerceAtLeast(0))
+                if (photos.size > 3) { GroupLabel("Shot without a filter")
+                    ChipRow { ColorCombine.Mix.entries.forEach { m -> PxChip(mix == m, { vm.sfx(Sfx.CLICK); mix = m }, { Text(m.label) }) } } }
                 GroupLabel("Strength")
                 photos.forEachIndexed { i, p ->
                     // The photo and its strength, then its channel: one row of equal buttons under them.
@@ -147,6 +150,8 @@ internal fun CombineDialog(vm: CamViewModel, job: Combine, onDismiss: () -> Unit
                             val ch = picks[i].ordinal
                             Box(Modifier.padding(start = 8.dp).weight(1f)) { Level(levels[ch]) { v -> levels = levels.toMutableList().also { it[ch] = v } } }
                         }
+                        // Four don't fit as equal ones in every look ("GREE"): those are as wide as their names.
+                        val equal = photos.size <= 3
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             order.filter { it != ColorCombine.Channel.LIGHT || photos.size > 3 }.forEach { ch ->
                                 // Picking a channel that another photo has swaps the two.
@@ -156,8 +161,8 @@ internal fun CombineDialog(vm: CamViewModel, job: Combine, onDismiss: () -> Unit
                                     picks = picks.toMutableList().also { l -> if (j >= 0) l[j] = l[i]; l[i] = ch }
                                 }, {
                                     Text(if (ch == ColorCombine.Channel.LIGHT) "Light" else ch.label, maxLines = 1,
-                                        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                }, modifier = Modifier.weight(1f))
+                                        modifier = if (equal) Modifier.fillMaxWidth() else Modifier, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                }, modifier = if (equal) Modifier.weight(1f) else Modifier)
                             }
                         }
                     }

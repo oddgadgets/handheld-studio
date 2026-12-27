@@ -31,9 +31,10 @@ class LiveCapture(private val cart: GbxCart) : AutoCloseable {
 
     /**
      * Takes one picture: 128×112 pixels, 0..3, 0 = lightest. [brightness] and [contrast] are 1..16 like the camera's.
-     * [sharpen] is the camera's edge enhancement in both directions (off: horizontal only).
+     * [manual]: this exposure, whatever the light; else the camera's own. [sharpen] is the camera's edge enhancement in both directions (off: horizontal only).
      */
-    fun capture(brightness: Int = GbPicture.DEFAULT_BRIGHTNESS, contrast: Int = GbPicture.DEFAULT_CONTRAST, sharpen: Boolean = true): ByteArray {
+    fun capture(brightness: Int = GbPicture.DEFAULT_BRIGHTNESS, contrast: Int = GbPicture.DEFAULT_CONTRAST, sharpen: Boolean = true, manual: Int? = null): ByteArray {
+        if (manual != null) exposure = manual.coerceIn(SHORTEST, LONGEST)
         val b = brightness.coerceIn(1, 16); val c = contrast.coerceIn(1, 16)
         cart.selectRamBank(REGISTERS)
         if (c != contrastSet) { cart.writeRam(6, GbPicture.thresholdMatrix(c)); contrastSet = c }
@@ -43,7 +44,7 @@ class LiveCapture(private val cart: GbxCart) : AutoCloseable {
         if (busy()) { Thread.sleep(100); if (busy()) throw IOException("The Game Boy Camera isn't responding. Reseat it and try again.") }
         cart.selectRamBank(0)
         val pixels = cart.readRam(0x100, GbPicture.PICTURE_BYTES)
-        exposure = nextExposure(exposure, pixels, b)
+        if (manual == null) exposure = nextExposure(exposure, pixels, b)
         return GbPicture.decodeTiles(pixels, 0, GbPicture.W, GbPicture.H)
     }
 
@@ -60,6 +61,16 @@ class LiveCapture(private val cart: GbxCart) : AutoCloseable {
     companion object {
         /** The camera's register bank (A000 status, A001.. settings, A006.. thresholds). */
         const val REGISTERS = 0x10
+
+        /** The exposures the camera uses, in steps of 16 clocks (15 µs): 0.24 ms to 1 s. */
+        const val SHORTEST = 0x10; const val LONGEST = 0xFFFF
+        fun exposureMs(e: Int) = e * 16 / 1048.576
+        fun exposureText(e: Int) = exposureMs(e).let { if (it < 10) "%.2f ms".format(it) else if (it < 100) "%.1f ms".format(it) else "%.0f ms".format(it) }
+        /** A sixth of a stop up or down; in the brightest light the sensor's smallest step. */
+        fun finer(e: Int, up: Boolean): Int = (e * Math.pow(2.0, if (up) 1 / 6.0 else -1 / 6.0)).let { if (up) maxOf(e + 1, Math.round(it).toInt()) else minOf(e - 1, Math.round(it).toInt()) }.coerceIn(SHORTEST, LONGEST)
+        /** The whole range on a 1..16 slider, and back. */
+        fun levelOf(e: Int) = 1 + Math.round(15 * Math.log(e / SHORTEST.toDouble()) / Math.log(LONGEST / SHORTEST.toDouble())).toInt()
+        fun ofLevel(l: Int) = Math.round(SHORTEST * Math.pow(LONGEST / SHORTEST.toDouble(), (l.coerceIn(1, 16) - 1) / 15.0)).toInt()
 
         fun clocksFor(exposure: Int, sharpen: Boolean): Long = 32446L + (if (sharpen) 0 else 512) + 16L * exposure + 1024
 
@@ -89,7 +100,7 @@ class LiveCapture(private val cart: GbxCart) : AutoCloseable {
             val divisor = 12 * (17 - brightness.coerceIn(1, 16))
             val level = minOf(159, total / divisor)
             val step = exposure shr EXPOSURE_SHIFTS[level]
-            return (if (level < 36) exposure - step else exposure + step).coerceIn(0x10, 0xFFFF)
+            return (if (level < 36) exposure - step else exposure + step).coerceIn(SHORTEST, LONGEST)
         }
     }
 }

@@ -1,6 +1,7 @@
 package dev.vibribbonee.camdump
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ColorCombineTest {
@@ -25,6 +26,17 @@ class ColorCombineTest {
     @Test fun brightnessPhotoSetsTheLevelOfAGrey() {
         // A mid grey from the filters, but the unfiltered photo says white: the grey becomes white.
         assertEquals(0xFFFFFFFF.toInt(), ColorCombine.combine(px(2), px(2), px(2), px(0))[0])
+    }
+
+    @Test fun `ways to lay the unfiltered shot over the colors`() {
+        val all = ByteArray(16) { (it / 4).toByte() }; val l = ByteArray(16) { (it % 4).toByte() }; val dark = ByteArray(16) { 3 }; val g = FloatArray(4) { 1f }
+        fun red(m: ColorCombine.Mix, under: ByteArray = all, over: ByteArray = l) = ColorCombine.combine(under, dark, dark, over, g, m).map { it shr 16 and 255 }
+        // White over a color with Multiply, and black with Screen, leave it as it was.
+        val plain = ColorCombine.combine(all, dark, dark).map { it shr 16 and 255 }
+        assertEquals(plain, red(ColorCombine.Mix.MULTIPLY, over = ByteArray(16))); assertEquals(plain, red(ColorCombine.Mix.SCREEN, over = dark))
+        assertEquals(List(16) { 0 }, red(ColorCombine.Mix.MULTIPLY, over = dark)); assertEquals(List(16) { 255 }, red(ColorCombine.Mix.SCREEN, over = ByteArray(16)))
+        for (m in ColorCombine.Mix.entries.drop(1)) { val out = red(m); for (row in 0 until 4) for (k in 0 until 3) { assertTrue("$m lighter shot, lighter picture", out[row * 4 + k] >= out[row * 4 + k + 1]); assertTrue("$m", out[k * 4 + row] >= out[k * 4 + 4 + row]) } }
+        for (m in listOf(ColorCombine.Mix.OVERLAY, ColorCombine.Mix.SOFT)) { val out = red(m); assertEquals("$m keeps white", 255, out[0]); assertEquals("$m keeps black", 0, out[15]) }
     }
 
     @org.junit.Test fun shiftMovesAndFillsFromTheEdge() {

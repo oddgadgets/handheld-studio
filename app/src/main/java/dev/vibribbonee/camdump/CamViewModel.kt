@@ -1264,6 +1264,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var liveBrightness by mutableStateOf(prefs.getInt("liveBrightness", GbPicture.DEFAULT_BRIGHTNESS)); internal set
     var liveContrast by mutableStateOf(prefs.getInt("liveContrast", GbPicture.DEFAULT_CONTRAST)); internal set
     var liveSharpen by mutableStateOf(prefs.getBoolean("liveSharpen", true)); internal set
+    /** The camera cart's exposure ([LiveCapture]): the one in use, and whether it stays there instead of following the light. */
+    var liveExposure by mutableStateOf(prefs.getInt("liveExposure", 0x1000)); internal set
+    var exposureHeld by mutableStateOf(prefs.getBoolean("exposureHeld", false)); internal set
     internal var liveJob: kotlinx.coroutines.Job? = null
 
     // ----- the phone's own camera, with the Game Boy Camera's limits (same viewfinder, levels and Take picture) -----

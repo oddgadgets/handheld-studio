@@ -50,6 +50,15 @@ class LibraryTest {
         assertEquals(0.5f, c.gains[2], 0f)
     }
 
+    @Test fun `how the unfiltered shot goes in is kept`() {
+        val px = ByteArray(128 * 112) { (it % 4).toByte() }
+        for (m in ColorCombine.Mix.entries) for (light in listOf(px, null)) {
+            val c = ColorCombine.Layers(128, 112, listOf(px, px, px, light), floatArrayOf(1f, 0.5f, 1.5f, 0.75f), m)
+            val back = Library.decode(Library.encode(Library.Item(5L, 6L, "x", 128, 112, px, c)))!!.color!!
+            assertEquals(if (light == null) ColorCombine.Mix.BRIGHTNESS else m, back.mix); assertArrayEquals(c.argb(), back.argb())
+        }
+    }
+
     @Test fun greyPhotosHaveNoColour() {
         assertNull(Library.decode(Library.encode(Library.Item(1L, 2L, "x", 128, 112, pixels)))!!.color)
     }

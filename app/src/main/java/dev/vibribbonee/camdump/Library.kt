@@ -40,7 +40,7 @@ object Library {
     private fun DataOutputStream.color(c: ColorCombine.Layers?) {
         val layers = c?.layers?.withIndex()?.filter { it.value != null }.orEmpty()
         writeByte(layers.size)
-        for ((ch, px) in layers) { writeByte(ch); writeFloat(c!!.gains[ch]); write(pack(px!!)) }
+        for ((ch, px) in layers) { writeByte(if (ch == 3) 3 or (c!!.mix.ordinal shl 4) else ch); writeFloat(c!!.gains[ch]); write(pack(px!!)) }
     }
     private fun DataInputStream.pixels(n: Int): ByteArray {
         val packed = ByteArray((n + 3) / 4).also { readFully(it) }
@@ -48,9 +48,10 @@ object Library {
     }
     private fun DataInputStream.color(w: Int, h: Int): ColorCombine.Layers? {
         val n = readUnsignedByte(); if (n == 0) return null
-        val layers = arrayOfNulls<ByteArray>(4); val gains = FloatArray(4) { 1f }
-        repeat(n) { val ch = readUnsignedByte().coerceIn(0, 3); gains[ch] = readFloat(); layers[ch] = pixels(w * h) }
-        return ColorCombine.Layers(w, h, layers.toList(), gains)
+        val layers = arrayOfNulls<ByteArray>(4); val gains = FloatArray(4) { 1f }; var mix = ColorCombine.Mix.BRIGHTNESS
+        // The brightness photo's number also says how it goes in; versions before 0.4.67 take it as plain brightness.
+        repeat(n) { val b = readUnsignedByte(); val ch = (b and 15).coerceIn(0, 3); ColorCombine.Mix.entries.getOrNull(b shr 4)?.let { if (ch == 3) mix = it }; gains[ch] = readFloat(); layers[ch] = pixels(w * h) }
+        return ColorCombine.Layers(w, h, layers.toList(), gains, mix)
     }
 
     fun encode(item: Item): ByteArray = ByteArrayOutputStream().also { bytes ->

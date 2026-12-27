@@ -24,7 +24,7 @@ GBFlash and Joey Jr readers should work too, but nobody has tried them yet.
 
 **Photos**
 - Reads the 30 photos, the Game Face, the last seen image, deleted photos, and photos the camera just overwrote
-- Palettes, frames and borders (yours too), saved at 1× to 10× with sharp pixels
+- Palettes, frames and borders (yours too), saved at 1× to 10× with sharp pixels. Frames grow with a panorama
 - **Rotate** in the viewer for photos taken with the Game Boy on its side: saved, shared and shown that way
 - **Favorites**: the star in the viewer, or on a selection; **Only favorites** in the Library shows just those (3D photos too)
 - Settings → **Palettes** → **Share** sends a palette as text; **Add…** takes one from there, from Lospec or from gb-printer-web
@@ -43,13 +43,13 @@ GBFlash and Joey Jr readers should work too, but nobody has tried them yet.
 - Photos deleted off the SD card go to the same bin: they stay marked deleted, with **Recover** (back onto the card) and **Delete forever**, even after the card comes out. The bin time is one setting for everything (Settings → **Bin**).
 
 **Combine**
-- **Color**: three shots through red, green and blue filters become one color picture
+- **Color**: three shots through red, green and blue filters become one color picture; a fourth without a filter can go in as brightness, Multiply, Screen, Overlay or Soft light
 - **Game saves**: put any game in the reader (nanoloop, Pokémon, …) to back up its save, or put a backup on it
 - **Merge**: double exposure, HDR, panorama (finds where the photos overlap), montage (halves, quarters, or eyes, nose and mouth from different faces, like the camera's own) or a looping GIF. Lighter-and-darker runs of one shot (Photo!'s bracketing) are offered as an HDR set
 - Everything can be edited or split again later
 
 **Camera**
-- See live what the Game Boy Camera sees, on your phone
+- See live what the Game Boy Camera sees, on your phone. Exposure by itself, or by hand in fine steps from 0.24 ms to 1 s
 - Or use the phone's camera with the Game Boy Camera's limits
 - **Stream** makes it a camera for OBS on your computer. Anyone on your Wi-Fi can watch while it's on
 

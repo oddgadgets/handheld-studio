@@ -11,10 +11,18 @@ import kotlin.math.abs
 object ColorCombine {
     enum class Channel(val label: String) { RED("Red"), GREEN("Green"), BLUE("Blue"), LIGHT("Brightness") }
 
-    /**
-     * A colour picture kept as what it's made of: the photo for each channel (red, green, blue, and optionally
-     * brightness; same size) and each channel's strength (1.0 = as taken). Can be re-tweaked or split again.
-     */
+    /** How the photo without a filter goes in: its brightness instead of the colors' own, or laid over them. */
+    enum class Mix(val label: String) { BRIGHTNESS("Brightness"), MULTIPLY("Multiply"), SCREEN("Screen"), OVERLAY("Overlay"), SOFT("Soft light") }
+
+    /** [c] (a color's light) under [l] (the unfiltered photo's), both 0..1, the way picture editors do it. */
+    private fun lay(c: Float, l: Float, mix: Mix): Float = when (mix) {
+        Mix.BRIGHTNESS -> l
+        Mix.MULTIPLY -> c * l
+        Mix.SCREEN -> c + l - c * l
+        Mix.OVERLAY -> if (c <= 0.5f) 2 * c * l else 1 - 2 * (1 - c) * (1 - l)
+        Mix.SOFT -> if (l <= 0.5f) c - (1 - 2 * l) * c * (1 - c) else c + (2 * l - 1) * ((if (c <= 0.25f) ((16 * c - 12) * c + 4) * c else kotlin.math.sqrt(c)) - c)
+    }
+
     /** A layer moved by [dx], [dy] pixels to line it up with the others; the edge pixels fill the gap. */
     fun shift(px: ByteArray, w: Int, h: Int, dx: Int, dy: Int): ByteArray {
         if (dx == 0 && dy == 0) return px
@@ -48,10 +56,14 @@ object ColorCombine {
         return best
     }
 
-    class Layers(val width: Int, val height: Int, val layers: List<ByteArray?>, val gains: FloatArray = FloatArray(4) { 1f }) {
+    /**
+     * A colour picture kept as what it's made of: the photo for each channel (red, green, blue, and optionally
+     * brightness; same size), each channel's strength (1.0 = as taken) and how the brightness goes in ([mix]). Can be re-tweaked or split again.
+     */
+    class Layers(val width: Int, val height: Int, val layers: List<ByteArray?>, val gains: FloatArray = FloatArray(4) { 1f }, val mix: Mix = Mix.BRIGHTNESS) {
         init { require(layers.size == 4 && gains.size == 4) }
         val complete get() = layers[0] != null && layers[1] != null && layers[2] != null
-        fun argb(): IntArray = combine(layers[0]!!, layers[1]!!, layers[2]!!, layers[3], gains)
+        fun argb(): IntArray = combine(layers[0]!!, layers[1]!!, layers[2]!!, layers[3], gains, mix)
         /** The picture's brightness in the camera's four shades: for prints and for putting it on the camera. */
         fun grey(): ByteArray = argb().let { px -> ByteArray(px.size) { i ->
             val c = px[i]; val y = (299 * (c shr 16 and 255) + 587 * (c shr 8 and 255) + 114 * (c and 255)) / 1000
@@ -68,6 +80,7 @@ object ColorCombine {
         val cs = photos.map { p -> p.color?.takeIf { it.complete } }
         val first = cs.firstNotNullOfOrNull { it } ?: return null
         val alike = cs.all { it != null && it.gains.contentEquals(first.gains) }
+        val mix = cs.firstOrNull { it?.layers?.get(3) != null }?.mix ?: Mix.BRIGHTNESS
         fun layer(i: Int, ch: Int): ByteArray {
             val c = cs[i] ?: return photos[i].pixels
             val px = c.layers[ch] ?: return photos[i].pixels
@@ -78,7 +91,7 @@ object ColorCombine {
         val bright = cs.any { it?.layers?.get(3) != null }
         val out = (0..3).map { ch -> if (ch == 3 && !bright) null else each(photos.indices.map { layer(it, ch) }) ?: return null }
         val (_, w, h) = out[0]!!
-        return Layers(w, h, out.map { it?.first }, if (alike) first.gains else FloatArray(4) { 1f })
+        return Layers(w, h, out.map { it?.first }, if (alike) first.gains else FloatArray(4) { 1f }, mix)
     }
 
     /** A photo pixel (0 lightest .. 3 darkest) as light, 0..255. */
@@ -86,13 +99,16 @@ object ColorCombine {
 
     /**
      * ARGB pixels from same-size photos: [r], [g], [b] give the channels; [l], if there, replaces the brightness
-     * (BT.601 luma) while keeping each pixel's colour.
+     * (BT.601 luma) while keeping each pixel's colour, or goes over them as [mix] says.
      */
-    fun combine(r: ByteArray, g: ByteArray, b: ByteArray, l: ByteArray? = null, gains: FloatArray = FloatArray(4) { 1f }): IntArray {
+    fun combine(r: ByteArray, g: ByteArray, b: ByteArray, l: ByteArray? = null, gains: FloatArray = FloatArray(4) { 1f }, mix: Mix = Mix.BRIGHTNESS): IntArray {
         require(r.size == g.size && g.size == b.size && (l == null || l.size == r.size)) { "The photos must be the same size." }
         return IntArray(r.size) { i ->
             var rr = light(r[i]) * gains[0]; var gg = light(g[i]) * gains[1]; var bb = light(b[i]) * gains[2]
-            if (l != null) {
+            if (l != null && mix != Mix.BRIGHTNESS) {
+                val o = (light(l[i]) * gains[3] / 255f).coerceIn(0f, 1f); fun on(v: Float) = lay((v / 255f).coerceIn(0f, 1f), o, mix) * 255f
+                rr = on(rr); gg = on(gg); bb = on(bb)
+            } else if (l != null) {
                 val y = 0.299f * rr + 0.587f * gg + 0.114f * bb
                 val target = light(l[i]) * gains[3]
                 // Shift every channel by the same amount: keeps the colour difference, takes the new brightness.

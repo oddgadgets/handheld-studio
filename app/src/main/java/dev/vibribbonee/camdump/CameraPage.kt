@@ -1,5 +1,9 @@
 package dev.vibribbonee.camdump
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -117,8 +121,21 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     GbIcon(Icons.Default.PhotoCamera); Text("Take picture")
                 }
             }
+            // The camera cart follows the light (Brightness says how bright it aims), or stays at one exposure.
+            val held = !vm.phoneSource && vm.exposureHeld
+            if (!vm.phoneSource) { GroupLabel("Exposure")
+                ChipRow { PxChip(!held, { vm.holdExposure(false) }, { Text("Auto") }); PxChip(held, { vm.holdExposure(true) }, { Text("Manual") }) } }
+            if (held) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { GroupLabel(LiveCapture.exposureText(vm.liveExposure)) }
+                    for (up in listOf(false, true)) AppIconButton(onClick = { vm.sfx(Sfx.CLICK); vm.updateExposure(LiveCapture.finer(vm.liveExposure, up)) }, enabled = vm.liveExposure != if (up) LiveCapture.LONGEST else LiveCapture.SHORTEST,
+                        modifier = Modifier.semantics { contentDescription = if (up) "A bit lighter" else "A bit darker" }) { SmallIcon(if (up) Icons.Default.Add else Icons.Default.Remove) }
+                }
+                Level(LiveCapture.levelOf(vm.liveExposure)) { if (it != LiveCapture.levelOf(vm.liveExposure)) vm.updateExposure(LiveCapture.ofLevel(it)) }
+            } else {
             LevelLabel("Brightness ${vm.liveBrightness}", vm.liveBrightness != GbPicture.DEFAULT_BRIGHTNESS) { vm.sfx(Sfx.CLICK); vm.updateLiveBrightness(GbPicture.DEFAULT_BRIGHTNESS) }
             Level(vm.liveBrightness) { vm.updateLiveBrightness(it) }
+            }
             LevelLabel("Contrast ${vm.liveContrast}", vm.liveContrast != GbPicture.DEFAULT_CONTRAST) { vm.sfx(Sfx.CLICK); vm.updateLiveContrast(GbPicture.DEFAULT_CONTRAST) }
             Level(vm.liveContrast) { vm.updateLiveContrast(it) }
             if (vm.phoneSource) SettingRow("Front camera", icon = Icons.Default.Cameraswitch, subtitle = null) {

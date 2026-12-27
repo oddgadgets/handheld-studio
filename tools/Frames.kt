@@ -901,6 +901,33 @@ abstract class AnimBase {
     r.runOnUiThread { vm.cardRoms = emptyList(); vm.forgetLsdjRom() }; step(300); hit("Kits"); repeat(6) { Thread.sleep(50); step(50) }; say("none here"); r.runOnUiThread { vm.useLsdjRom(android.net.Uri.fromFile(File(out, "../lsdj.gb"))) }; repeat(20) { Thread.sleep(50); step(50) }; say("picked, ${vm.kits?.size}"); r.runOnUiThread { vm.closeKits() }; step(400)
     for (t in listOf("DMG", "SGB", "GBP", "CTR")) { start("gbMode" to true, "intro" to t, "theme" to t); hit("Later"); r.runOnUiThread { vm.wantPage = Page.SONGS }; step(900); if (t == "DMG") snap("page $t"); hit("Kits"); repeat(20) { Thread.sleep(50); step(50) }; snap("list $t"); r.runOnUiThread { vm.kitOpen = 1 }; step(500); snap("kit $t"); r.runOnUiThread { vm.closeKits() }; step(500) }
     board("kitsWindow", 3, 7) }
+  /** The camera cart's exposure: automatic, then by hand. EXPOSURE lines say what the buttons did. */
+  fun exposure() { for (t in listOf("OFF", "DMG", "SGB", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "exposureHeld" to false, "liveExposure" to 0x18, "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
+      r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1500); if (t == "OFF" || t == "DMG") snap("auto $t"); hit("Manual"); step(400); snap("by hand $t")
+      if (t == "OFF") { val was = vm.liveExposure; hit("A bit lighter"); step(100); val up = vm.liveExposure; repeat(3) { hit("A bit darker"); step(80) }; println("\nEXPOSURE $was up $up down ${vm.liveExposure} ${LiveCapture.exposureText(vm.liveExposure)}"); repeat(12) { hit("A bit darker"); step(60) }; snap("shortest"); println("\nEXPOSURE shortest ${vm.liveExposure}"); hit("Auto"); step(200); println("\nEXPOSURE held ${vm.exposureHeld}") } }
+    board("exposure", 2, 4) }
+  /** Combine colors with a fourth shot, each way to lay it over; kept, opened again. MIX lines say what was kept. */
+  fun colorMix() { for (t in listOf("OFF", "DMG", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
+      val px = (0..3).map { k -> ByteArray(128 * 112) { i -> val x = i % 128; val y = i / 128; val d = kotlin.math.hypot(x - 40.0 - k * 22, y - 56.0); (if (k == 3) (x + y) / 61 else if (d < 34) 0 else if (d < 44) 1 else 3).coerceIn(0, 3).toByte() } }
+      r.runOnUiThread { vm.combineRequest = px.map { CameraSave.Photo(99, -1, 128, 112, it, deleted = false, empty = false, label = "Shot") } }; step(1200); snap("brightness $t")
+      if (t == "OFF") { for (m in listOf("Multiply", "Screen", "Overlay", "Soft light")) { hit(m); step(300); snap(m) }; hit("Keep in library"); repeat(30) { Thread.sleep(40); step(150) }
+        val it = Library.load(RuntimeEnvironment.getApplication()).last { l -> l.color != null }; println("\nMIX kept ${it.color!!.mix}") } }
+    board("colorMix", 2, 4) }
+  /** Frames round pictures of another size: every built-in one, wide, tall and cropped, as they'd be saved. */
+  fun frameGrow() { start("gbMode" to false, "intro" to "OFF"); hit("Later")
+    fun pic(w: Int, h: Int) = CameraSave.Photo(CameraSave.LIBRARY_BASE + 5, -1, w, h, ByteArray(w * h) { i -> val x = i % w; val y = i / w; (((kotlin.math.sin(x / 19.0) + kotlin.math.cos(y / 13.0)) + 2) * 0.99).toInt().coerceIn(0, 3).toByte() }, deleted = false, empty = false, label = "Panorama")
+    val pal = vm.palette; fun bmp(px: IntArray, h: Int) = android.graphics.Bitmap.createBitmap(IntArray(px.size) { if (px[it] < 0) 0 else pal.argb(px[it]) }, 160, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val list = listOf("camera.gb", "pocket.gb").map { File(out, "../$it") }.filter { it.exists() }.flatMap { f -> val rom = f.readBytes(); fun banks(n: Int, k: Int) = rom.copyOfRange(n * 0x4000, (n + k) * 0x4000)
+      (0 until CartFrames.COUNT).mapNotNull { CartFrames.decode(banks(CartFrames.FIRST_BANK, 2), it) }.map { bmp(it, 144) to 16 } + CartFrames.tall(banks(CartFrames.TALL_BANK, CartFrames.TALL_BANKS)).map { bmp(it, CartFrames.TALL_H) to CartFrames.TALL_TOP } }
+    println("\nGROW ${list.size} frames")
+    for ((n, s) in listOf("wide" to (331 to 112), "tall" to (128 to 300), "cropped" to (117 to 103))) { val p = pic(s.first, s.second); val t0 = System.nanoTime(); val all = list.map { (f, top) -> PhotoRenderer.export(p, pal, 1, FrameMode.CUSTOM, f, frameTop = top) }; println("\nGROW $n ${(System.nanoTime() - t0) / 1000000 / all.size.coerceAtLeast(1)} ms each")
+      val cols = if (n == "wide") 5 else 11; val cw = all.maxOf { it.width } + 6; val chh = all.maxOf { it.height } + 6; val sheet = android.graphics.Bitmap.createBitmap(cw * cols, chh * ((all.size + cols - 1) / cols), android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(sheet); c.drawColor(0xFF606060.toInt()); all.forEachIndexed { i, b -> c.drawBitmap(b, (i % cols) * cw.toFloat(), (i / cols) * chh.toFloat(), null) }
+      File(out, "../grow_$n.png").outputStream().use { sheet.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+    // As someone sees it: a panorama in the library, opened with a frame on.
+    val app = RuntimeEnvironment.getApplication(); r.runOnUiThread { vm.updateFrame(FrameMode.FLASHGBX) }; for ((a, b) in listOf(331 to 112, 128 to 300)) { Library.add(app, pic(a, b)); Thread.sleep(5) }
+    for (t in listOf("OFF", "DMG", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "frame" to "FLASHGBX", "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
+      r.runOnUiThread { vm.wantPage = Page.LIBRARY }; repeat(20) { Thread.sleep(50); step(80) }; if (t == "OFF") snap("library"); for (p in vm.libraryPhotos.filter { it.width == 331 || it.height == 300 }) { hit(p.title, last = p.width != 331); repeat(16) { Thread.sleep(50); step(80) }; snap("${p.width} $t"); back(); step(600) } }
+    board("frameGrow", 2, 5) }
   /** Favorites: stars on tiles, only those shown, the star in the viewer and in the bar while picking, in every look. */
   fun favorites() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     var three: List<CameraSave.Photo>? = null

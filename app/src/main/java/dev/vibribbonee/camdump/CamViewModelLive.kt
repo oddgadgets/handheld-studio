@@ -12,6 +12,9 @@ import kotlinx.coroutines.withContext
 
 fun CamViewModel.updateLiveBrightness(v: Int) { liveBrightness = v.coerceIn(1, 16); prefs.edit().putInt("liveBrightness", liveBrightness).apply() }
 fun CamViewModel.updateLiveContrast(v: Int) { liveContrast = v.coerceIn(1, 16); prefs.edit().putInt("liveContrast", liveContrast).apply() }
+/** Held, the exposure starts from what the camera had picked. */
+fun CamViewModel.holdExposure(on: Boolean) { if (on == exposureHeld) return; exposureHeld = on; prefs.edit().putBoolean("exposureHeld", on).putInt("liveExposure", liveExposure).apply(); sfx(Sfx.CLICK) }
+fun CamViewModel.updateExposure(v: Int) { liveExposure = v.coerceIn(LiveCapture.SHORTEST, LiveCapture.LONGEST); prefs.edit().putInt("liveExposure", liveExposure).apply() }
 fun CamViewModel.toggleLiveSharpen() { liveSharpen = !liveSharpen; prefs.edit().putBoolean("liveSharpen", liveSharpen).apply(); sfx(Sfx.CLICK) }
 fun CamViewModel.startLive() {
     if (liveJob != null || busy != null || cartBusy) return
@@ -27,10 +30,11 @@ fun CamViewModel.startLive() {
                         cam.start()
                         var last = System.nanoTime()
                         while (isActive) {
-                            val px = cam.capture(liveBrightness, liveContrast, liveSharpen)
+                            val px = cam.capture(liveBrightness, liveContrast, liveSharpen, if (exposureHeld) liveExposure else null)
                             val t = System.nanoTime(); val fps = 1e9f / (t - last).coerceAtLeast(1); last = t
                             withContext(Dispatchers.Main) {
                                 if (!liveRunning) sfx(Sfx.DETECTED)
+                                if (!exposureHeld) liveExposure = cam.exposure
                                 liveFrame = px; liveRunning = true; liveStarting = false
                                 liveFps = if (liveFps == 0f) fps else liveFps * 0.8f + fps * 0.2f
                             }

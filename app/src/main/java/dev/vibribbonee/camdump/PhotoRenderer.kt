@@ -196,14 +196,22 @@ object PhotoRenderer {
             if (base != null) {
                 val left = base.width / 2 - 64
                 val top = frameTop?.takeIf { frame == FrameMode.CUSTOM } ?: (base.height / 2 - 56)
-                pic = if (frame == FrameMode.CUSTOM && hasWindow(base, left, top)) {
+                val window = frame == FrameMode.CUSTOM && hasWindow(base, left, top)
+                // Bigger than one photo (a panorama): the frame grows with it. Smaller: in the middle of the window.
+                val nw = maxOf(pic.width, GbPicture.W); val nh = maxOf(pic.height, GbPicture.H)
+                if (pic.width < nw || pic.height < nh) pic = Bitmap.createBitmap(nw, nh, Bitmap.Config.ARGB_8888).also { b -> Canvas(b).apply { drawColor(paper); drawBitmap(pic, ((nw - pic.width) / 2).toFloat(), ((nh - pic.height) / 2).toFloat(), null) } }
+                val sized = if (nw == GbPicture.W && nh == GbPicture.H) base else {
+                    val px = IntArray(base.width * base.height).also { base.getPixels(it, 0, base.width, 0, 0, base.width, base.height) }
+                    Bitmap.createBitmap(FrameGrow.grow(px, base.width, base.height, left, top, nw, nh, window), base.width + nw - GbPicture.W, base.height + nh - GbPicture.H, Bitmap.Config.ARGB_8888).copy(Bitmap.Config.ARGB_8888, true)
+                }
+                pic = if (window) {
                     // A see-through window: the photo goes underneath, so the frame's own art can overlap its edges.
-                    Bitmap.createBitmap(base.width, base.height, Bitmap.Config.ARGB_8888).also { out ->
-                        Canvas(out).apply { drawColor(paper); drawBitmap(pic, left.toFloat(), top.toFloat(), null); drawBitmap(base, 0f, 0f, null) }
+                    Bitmap.createBitmap(sized.width, sized.height, Bitmap.Config.ARGB_8888).also { out ->
+                        Canvas(out).apply { drawColor(paper); drawBitmap(pic, left.toFloat(), top.toFloat(), null); drawBitmap(sized, 0f, 0f, null) }
                     }
                 } else {
                     // Opaque where the photo goes (or a built-in frame): the photo sits on top, as if a hole was cut.
-                    Canvas(base).drawBitmap(pic, left.toFloat(), top.toFloat(), null); base
+                    Canvas(sized).drawBitmap(pic, left.toFloat(), top.toFloat(), null); sized
                 }
             }
         }
