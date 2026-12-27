@@ -1882,6 +1882,16 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1300); r.runOnUiThread { vm.openSettings("SOUND") }; peek("window", 4, 50); step(700); got += "window open" to front()
     val d = org.robolectric.shadows.ShadowDialog.getShownDialogs().lastOrNull { it.isShowing }; if (d is androidx.activity.ComponentDialog) r.runOnUiThread { d.onBackPressedDispatcher.onBackPressed() }; peek("shut", 3, 45)
     board("feel$t", 3, 14) }
+  /** Player's block up close: closed glass front and open; at rest in the grid, picked, and turned. */
+  fun glassUp() { inLook(IntroStyle.GBP, 9)
+    for (closed in listOf(true, false)) { r.runOnUiThread { PlayerLook.closedFront = closed }; step(400); val f = frame(); val n = r.onAllNodes(hasContentDescription(photos[0].title)).onFirst().fetchSemanticsNode().boundsInRoot
+      got += (if (closed) "grid, glass front" else "grid, open") to Bitmap.createBitmap(f, 0, n.top.toInt() - 20, f.width, (n.height * 2.4f).toInt())
+      val pic = photos[1].let { ph -> Bitmap.createBitmap(ph.width, ph.height, Bitmap.Config.ARGB_8888).also { b -> for (y in 0 until ph.height) for (x in 0 until ph.width) b.setPixel(x, y, intArrayOf(0xFFF0E8C0.toInt(), 0xFFD8B860.toInt(), 0xFF785830.toInt(), 0xFF282020.toInt())[ph.pixels[y * ph.width + x].toInt() and 3]) } }
+      val big = Bitmap.createBitmap(f.width, 380, Bitmap.Config.ARGB_8888); big.eraseColor(0xFF0A080C.toInt())
+      androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(2.6f), androidx.compose.ui.unit.LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(big.asImageBitmap()), androidx.compose.ui.geometry.Size(big.width.toFloat(), 380f)) {
+        val w = size.width / 4.6f; for ((k, a) in listOf(0f to 0f, 0.15f to 0.45f, -0.3f to -0.7f).withIndex()) drawGlassCube(pic.asImageBitmap(), 0, 0, pic.width, pic.height, androidx.compose.ui.geometry.Offset(size.width * (0.2f + 0.3f * k), 190f), w, w * 0.875f, a.first, a.second, 1f, tint = if (k == 2) androidx.compose.ui.graphics.Color(0xFFFF2030) else null) }
+      got += "turned" to big }
+    board("glassUp", 1, 2) }
   /** One button up close in every look: at rest, held, let go. */
   private fun press(vararg looks: IntroStyle) { for (t in looks) { inLook(t, 6); val v = act.window.decorView; var down = 0L
       for (name in listOf("Share all", "Open a backup")) { val n = r.onAllNodes(hasText(name, substring = true, ignoreCase = true) and hasClickAction()).onFirst().fetchSemanticsNode().boundsInRoot

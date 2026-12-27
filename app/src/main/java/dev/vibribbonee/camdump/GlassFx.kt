@@ -132,6 +132,16 @@ internal class GlassShell(private val p: Array<Offset>, private val a: Float, pr
     private fun glass(w: Wall, solid: Boolean): Brush { val k = if (solid) 1.9f else 1f
         fun c(c: Long, picked: Long, al: Float, less: Float) = mix(c, picked).copy(alpha = ((al - less * lit) * k).coerceAtMost(0.85f) * a)
         return Brush.linearGradient(listOf(c(w.light, 0xFFC8F4FF, 0.5f, 0.15f), c(0xFF2048FF, 0xFF6CD0F8, 0.32f, 0.12f), c(0xFF0C1CB0, 0xFF3CA8E8, 0.45f, 0.2f)), (p[w.i] + p[w.j]) / 2f, (p[w.i + 4] + p[w.j + 4]) / 2f) }
+    /**
+     * **Glass front**: the light on the front, the sides' own glass (pale where the light comes in, blue, then deep), thin
+     * enough for the picture, inside the same bright edge. No streaks in it. It slides over as the block leans or turns, as a reflection does.
+     */
+    private fun sheen(): Brush { val lean = ((p[4] + p[7]) - (p[0] + p[3])) / 2f
+        fun c(c: Long, picked: Long, al: Float) = mix(c, picked).copy(alpha = (al + 0.06f * lit) * a)
+        val key = listOf(c(0xFFC8DCFF, 0xFFE8FCFF, 0.5f), c(0xFF4878FF, 0xFF8CE0FF, 0.1f), c(0xFF1C3CE0, 0xFF3CA8E8, 0.36f))
+        // Eased from one to the next: a bend in the light would be a line across a white picture.
+        val stops = Array(17) { k -> val x = k / 16f * 2f; val n = x.toInt().coerceAtMost(1); val u = x - n; x / 2f to androidx.compose.ui.graphics.lerp(key[n], key[n + 1], u * u * (3f - 2f * u)) }
+        return Brush.linearGradient(*stops, start = p[0] + lean * 1.6f, end = p[3] + lean * 1.6f) }
     private fun half(i: Int) = (p[i] + p[i + 4]) / 2f
     private val front = quad(p[0], p[1], p[3], p[2]); private val rear = quad(p[4], p[5], p[7], p[6])
 
@@ -158,25 +168,20 @@ internal class GlassShell(private val p: Array<Offset>, private val a: Float, pr
         // Only the real edges: each corner from front to back, and round the back. (Each side is drawn in two halves,
         // round the picture; outlining the halves drew a ring halfway back that isn't an edge.)
         val edge = g(Color(0xFFA8C4FF))
-        for (i in 0..3) drawLine(edge.copy(alpha = 0.7f * a), p[i], half(i), line)
-        backEdges(this, rest)
+        // Behind a glass front they stop at the picture: past it they were loose dashes over it.
+        for (i in 0..3) drawLine(edge.copy(alpha = 0.7f * a), p[i], if (PlayerLook.closedFront) p[i] + (p[i + 4] - p[i]) * (0.5f - 0.3f * rest) else half(i), line)
+        if (!PlayerLook.closedFront) backEdges(this, rest)
         for (w in walls) if (w.on) { val f = quad(p[w.i], p[w.j], p[w.j + 4], p[w.i + 4]); drawPath(f, glass(w, true)); drawPath(f, edge.copy(alpha = 0.7f * a), style = Stroke(line)) }
         if (backOn) drawPath(rear, Brush.linearGradient(listOf(mix(0xFF1C40F0, 0xFF7CD8FF).copy(alpha = 0.8f * a), mix(0xFF0A18A0, 0xFF3CA8E8).copy(alpha = 0.9f * a)), p[5], p[6]))
         if (frontOn) pane(this, 1f)
     }
-    /** The front: a faint pane with its thickness as a lighter band round its edge and a bright rim; or, with **Glass front**, one even pane catching the light. */
+    /** The front: a faint pane with its thickness as a lighter band round its edge and a bright rim; or, with **Glass front**, one even pane of the sides' glass ([sheen]). */
     private fun pane(d: DrawScope, much: Float) = with(d) {
         val a = a * much; val shut = PlayerLook.closedFront
         /** A spot on the front, 0..1 across and down. */
         fun on(x: Float, y: Float): Offset { val t = p[0] + (p[1] - p[0]) * x; val b = p[2] + (p[3] - p[2]) * x; return t + (b - t) * y }
-        drawPath(front, g(Color(0xFF2848FF)).copy(alpha = (if (shut) 0.13f else 0.06f) * a))
-        if (shut) {
-            // A soft sheen from the top left corner, and one thin streak across it.
-            drawPath(quad(on(0f, 0f), on(0.62f, 0f), on(0.2f, 1f), on(0f, 1f)), Brush.linearGradient(listOf(Color.White.copy(alpha = 0.2f * a), Color.White.copy(alpha = 0.05f * a), Color.Transparent), on(0f, 0f), on(0.5f, 0.6f)))
-            drawLine(Brush.linearGradient(listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.35f * a), Color.White.copy(alpha = 0f)), on(0.72f, 0f), on(0.3f, 1f)), on(0.72f, 0f), on(0.3f, 1f), line * 1.5f)
-            if (lit > 0.01f) drawPath(front, Color(0xFF8CE0FF).copy(alpha = 0.14f * lit * a))
-            return@with
-        }
+        if (shut) { drawPath(front, sheen()); drawPath(front, mix(0xFFA8C4FF, 0xFFE8FCFF).copy(alpha = (0.7f + 0.3f * lit) * a), style = Stroke(line * (1f + lit))); return@with }
+        drawPath(front, g(Color(0xFF2848FF)).copy(alpha = 0.06f * a))
         if (fine) {
             val sy = slab; val sx = slab * ((p[2] - p[0]).getDistance() / (p[1] - p[0]).getDistance().coerceAtLeast(1f)).coerceIn(0.2f, 5f)
             val inner = quad(on(sx, sy), on(1f - sx, sy), on(1f - sx, 1f - sy), on(sx, 1f - sy))

@@ -382,7 +382,7 @@ object PlayerLook {
     }
 
     /** Settings → Glass front: the photo blocks shut by one even pane, no bright rim (more like the console, less bold). */
-    internal var closedFront by androidx.compose.runtime.mutableStateOf(false)
+    internal var closedFront by androidx.compose.runtime.mutableStateOf(true)
     /**
      * [near] (0..1, read while drawing): the block comes toward you, as the console's picked save does: bigger, swaying
      * further and quicker, lit up light blue.
