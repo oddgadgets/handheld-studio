@@ -117,14 +117,15 @@ object Library {
     fun hoursLeft(binnedAt: Long, now: Long = System.currentTimeMillis(), hours: Int = binHours): Long? =
         if (hours < 0) null else ((hours * HOUR_MS - (now - binnedAt) + HOUR_MS - 1) / HOUR_MS).coerceAtLeast(1)
 
-    private fun binFile(ctx: Context) = File(dir(ctx), "bin.txt")
     /** id → when it went in the bin. */
-    private fun readBin(ctx: Context): Map<Long, Long> = runCatching {
-        binFile(ctx).readLines().mapNotNull { l -> l.split(' ').takeIf { it.size == 2 }?.let { (a, b) -> a.toLongOrNull()?.let { id -> b.toLongOrNull()?.let { id to it } } } }.toMap()
+    fun binOf(dir: File): Map<Long, Long> = runCatching {
+        File(dir, "bin.txt").readLines().mapNotNull { l -> l.split(' ').takeIf { it.size == 2 }?.let { (a, b) -> a.toLongOrNull()?.let { id -> b.toLongOrNull()?.let { id to it } } } }.toMap()
     }.getOrDefault(emptyMap())
-    private fun writeBin(ctx: Context, bin: Map<Long, Long>) {
-        if (bin.isEmpty()) binFile(ctx).delete() else binFile(ctx).writeText(bin.entries.joinToString("\n") { "${it.key} ${it.value}" })
+    fun binOf(dir: File, bin: Map<Long, Long>) = File(dir, "bin.txt").let { f ->
+        if (bin.isEmpty()) { f.delete(); Unit } else f.writeText(bin.entries.joinToString("\n") { "${it.key} ${it.value}" })
     }
+    private fun readBin(ctx: Context) = binOf(dir(ctx))
+    private fun writeBin(ctx: Context, bin: Map<Long, Long>) = binOf(dir(ctx), bin)
     fun bin(ctx: Context, ids: Collection<Long>, now: Long = System.currentTimeMillis()) = writeBin(ctx, readBin(ctx) + ids.associateWith { now })
     fun unbin(ctx: Context, ids: Collection<Long>) = writeBin(ctx, readBin(ctx) - ids.toSet())
 

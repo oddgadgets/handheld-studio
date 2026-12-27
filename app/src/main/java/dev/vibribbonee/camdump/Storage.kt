@@ -63,6 +63,10 @@ object Storage {
     fun saveDownload(context: Context, data: ByteArray, fileName: String, sub: String = "", mime: String = "application/octet-stream"): Uri =
         write(context, MediaStore.Downloads.EXTERNAL_CONTENT_URI, under(Environment.DIRECTORY_DOWNLOADS, sub), fileName, mime) { it.write(data) }
 
+    /** A big one, written as it's made ([body]). */
+    fun saveDownload(context: Context, fileName: String, mime: String, body: (java.io.OutputStream) -> Unit): Uri =
+        write(context, MediaStore.Downloads.EXTERNAL_CONTENT_URI, under(Environment.DIRECTORY_DOWNLOADS, ""), fileName, mime, body)
+
     data class Taken(val name: String, val uri: Uri, val at: Long, val size: Long)
     /** The 3D photos GBCam took (Download/GBCam/3D, `.MPO`): ones thrown away with another app are gone from it. */
     fun taken3d(context: Context): List<Taken> = runCatching {

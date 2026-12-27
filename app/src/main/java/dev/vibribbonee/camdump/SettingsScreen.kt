@@ -83,7 +83,7 @@ private enum class SettingsPage(val title: String, val summary: String, val icon
     CARTRIDGE("Cartridge", "Reading and backups", Icons.Default.Usb),
     /** The phone camera, and what was found (songs, 3D) once it is. */
     EXTRAS("Extras", "Phone camera, songs, 3D", Icons.Default.ViewInAr),
-    ABOUT("Updates & about", "Version and credits", Icons.Default.Info);
+    ABOUT("Updates & backup", "Version, backup, credits", Icons.Default.Info);
     /** Its colour in the 3DS theme: the list's icons and the page's rows, as its settings screens colour each part. */
     val ctrTint get() = when (this) {
         LOOK -> Color(0xFFF59A23); SOUND -> Color(0xFFD45AB0); EFFECTS -> Color(0xFF8AC43A); PICTURES -> Color(0xFFE8504A)
@@ -413,6 +413,14 @@ internal fun SettingsScreen(
                             }
                             // What Check now found, right here (the same card as on the Cartridge page).
                             update.newer?.let { r -> UpdateCard(vm, r, update.progress, onUpdate = updater::install) }
+                        }
+                        val openAll = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { it?.let(vm::openSaveFile) }
+                        Group("Backup of GBCam", Icons.Default.SaveAlt) {
+                            Text("Photos, borders, songs, 3D and settings in one file.", style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.backUpAll() }) { Text("Back up") }
+                                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { openAll.launch(arrayOf("*/*")) }) { Text("Restore…") }
+                            }
                         }
                         Text("Credits", style = MaterialTheme.typography.titleSmall)
                         Text("Based on FlashGBX by Lesserkuma (GPL-3.0). Brother printing follows brother_ql and ptouch.",

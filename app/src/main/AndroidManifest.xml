@@ -24,6 +24,7 @@
         android:label="GBCam"
         android:icon="@drawable/ic_launcher_modern"
         android:theme="@style/Theme.GBCam"
+        android:hasFragileUserData="true"
         android:allowBackup="false">
         <service
             android:name=".CartService"

@@ -42,6 +42,8 @@ abstract class AnimBase {
   private fun save(n: Int): ByteArray { val b = CameraSave.erasedImage(); val order = ByteArray(30) { if (it < n) it.toByte() else -1 }
     CameraSave.albumBlock(order).let { it.copyInto(b, 0x11B2); it.copyInto(b, 0x11D7) }
     for (s in 0 until n) GbPicture.slotPicture(if (s < 3) shot(0, s) else shot(s)).copyInto(b, 0x2000 + s * 0x1000); return b }
+  /** A setter of the view model's that isn't public (its name gets the module's behind it). */
+  private fun setter(n: String) = CamViewModel::class.java.declaredMethods.first { it.name.substringBefore('$') == n }.apply { isAccessible = true }
   fun step(ms: Long) { var t = 0L; while (t < ms) { shadows(16); r.mainClock.advanceTimeBy(16); t += 16 } }
   private fun shadows(ms: Long) { Thread.sleep(1); Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms)) }
   fun start(vararg p: Pair<String, Any>) {
@@ -82,13 +84,13 @@ abstract class AnimBase {
     val l = ColorCombine.Layers(128, 112, listOf(photos[0].pixels, photos[1].pixels, photos[2].pixels, null))
     vm.keepColor(l, null, photos.take(3), ColorCombine.Channel.entries.take(3)); step(200); sheet("combinePlayer", 24, 100) }
   fun drawer() { vm.askPeek() }
-  fun arrive() { start(); vm.addToLibrary(photos.take(2)); step(200); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); step(50); sheet("arrive", 24, 60) }
+  fun arrive() { start(); vm.addToLibrary(photos.take(2)); step(200); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(50); sheet("arrive", 24, 60) }
   fun land() { start("menuRight" to false); vm.addToLibrary(photos.take(1)); step(1500); sheet("land", 16, 100, 4, 4) }
   fun folder3() { start("saveStyle" to 0); vm.viewModelScopeSave(photos); step(16); sheet("folder3", 24, 60) }
-  fun lib() { start(); vm.addToLibrary(photos.take(3)); step(200); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); step(5000)
+  fun lib() { start(); vm.addToLibrary(photos.take(3)); step(200); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(5000)
     val l = vm.libraryPhotos; vm.keepColor(ColorCombine.Layers(128, 112, l.map { it.pixels } + null), null, l, ColorCombine.Channel.entries.take(3)); step(200); sheet("lib", 40, 80) }
   fun CamViewModel.viewModelScopeSave(p: List<CameraSave.Photo>) { kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Main) { playSave(SaveFx.Kind.PHOTO, p) } }
-  fun libPage(n: Int) { start(); vm.addToLibrary(photos.take(n)); step(200); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); step(5000) }
+  fun libPage(n: Int) { start(); vm.addToLibrary(photos.take(n)); step(200); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(5000) }
   fun pano() { libPage(3); val l = vm.libraryPhotos; val m = Merge.panorama(l.map { Triple(it.pixels, it.width, it.height) }, false)
     vm.keepMerged(m.first, m.second, m.third, "Panorama", l, null, CombineMix.BESIDE); step(200); sheet("pano", 32, 90) }
   fun landLeft() { start("menuRight" to false); vm.addToLibrary(photos.take(1)); step(1600); sheet("landLeft", 12, 80, 3, 5) }
@@ -99,7 +101,7 @@ abstract class AnimBase {
   fun shortSend() { start("sendLook" to 1, "menuRight" to false); vm.addToLibrary(photos.take(2)); step(100); sheet("shortSend", 24, 80) }
   fun plain() { start("gbMode" to false); vm.addToLibrary(photos.take(2)); step(600); sheet("plain", 1, 16, 1, 2) }
   fun flip() { libPage(3); vm.keepAnimation(vm.libraryPhotos, 250); step(200); sheet("flip", 24, 90) }
-  fun away() { start(); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); step(600); vm.addToLibrary(photos.take(3)); step(50); sheet("away", 24, 60) }
+  fun away() { start(); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(600); vm.addToLibrary(photos.take(3)); step(50); sheet("away", 24, 60) }
   /** Every page and the main dialogs, one picture each. */
   fun go(p: String) { r.onAllNodes(hasText("MENU") and hasClickAction()).onFirst().performClick(); step(900); r.onAllNodes(hasText(p, ignoreCase = true) and hasClickAction()).onLast().performClick(); step(900) }
   fun shots(gb: Boolean) { start("gbMode" to gb, "phoneCamera" to true)
@@ -158,7 +160,7 @@ abstract class AnimBase {
   fun full(name: String) { val f = frame(); File(out, "rm-$name.png").outputStream().use { f.compress(Bitmap.CompressFormat.PNG, 100, it) } }
   /** Pictures for the README. */
   fun readme() { start(); step(500); full("cart")
-    vm.addToLibrary(photos.take(5)); step(300); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); step(5000)
+    vm.addToLibrary(photos.take(5)); step(300); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(5000)
     // The same view through red, green and blue, as one colour picture, and a matched panorama.
     val v = cuts(); val n = 128 * 112
     fun px(f: (Int, Int) -> Int) = ByteArray(n) { f(it % 128, it / 128).coerceIn(0, 3).toByte() }
@@ -804,7 +806,7 @@ abstract class AnimBase {
     fun eye(dx: Int, k: Int) = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); c.drawColor(0xFF88AACC.toInt() + k * 0x203010); val p = Paint()
       for (i in 0 until 40) { p.color = 0xFF000000.toInt() or ((i + k) * 0x5A3C71 and 0xFFFFFF); c.drawRect((i * 53 % 300 + dx).toFloat(), (i * 37 % 220).toFloat(), (i * 53 % 300 + dx + 22).toFloat(), (i * 37 % 220 + 16).toFloat(), p) } }
     val files = (1..4).map { k -> File(app.cacheDir, "HNI_020$k.MPO").apply { writeBytes(Stereo.mpo(jpeg(eye(0, k)), jpeg(eye(5, k)))) } }
-    val setCard = CamViewModel::class.java.getDeclaredMethod("setCardStereo", List::class.java).apply { isAccessible = true }
+    val setCard = setter("setCardStereo")
     app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for ((n, look) in listOf("plain" to null, "gb" to "DMG", "3ds" to "CTR")) {
       // One deleted an hour ago (between the card's own in age), as deleteCardStereo leaves it.
@@ -830,14 +832,14 @@ abstract class AnimBase {
     fun eye(dx: Int, k: Int) = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); c.drawColor(0xFF88AACC.toInt() + k * 0x203010); val p = android.graphics.Paint()
       for (i in 0 until 40) { p.color = 0xFF000000.toInt() or ((i + k) * 0x5A3C71 and 0xFFFFFF); c.drawRect((i * 53 % 300 + dx).toFloat(), (i * 37 % 220).toFloat(), (i * 53 % 300 + dx + 22).toFloat(), (i * 37 % 220 + 18).toFloat(), p) } }
     val files = (1..4).map { k -> File(app.cacheDir, "HNI_000$k.MPO").apply { writeBytes(Stereo.mpo(jpeg(eye(0, k)), jpeg(eye(5, k)))) } }
-    val setCard = CamViewModel::class.java.getDeclaredMethod("setCardStereo", List::class.java).apply { isAccessible = true }
+    val setCard = setter("setCardStereo")
     app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for ((n, look) in listOf("plain" to null, "gb" to "DMG", "3ds" to "CTR")) {
       start("gbMode" to (look != null), "intro" to (look ?: "OFF"), "theme" to (look ?: "DMG"), "stereoOpen" to true); hit("Later")
       r.runOnUiThread { vm.openStereoFiles(listOf(android.net.Uri.fromFile(files[0]))) }; repeat(12) { Thread.sleep(50); step(48) }; r.runOnUiThread { vm.stereoOpen = null; vm.message = null }
       r.runOnUiThread { vm.wantPage = Page.ALBUM }; step(1500); snap("cartridge $n")
       r.runOnUiThread { vm.sdOpen = true; vm.wantPage = Page.ALBUM }; step(1500)
-      val setGames = CamViewModel::class.java.getDeclaredMethod("setCardGames", List::class.java).apply { isAccessible = true }
+      val setGames = setter("setCardGames")
       r.runOnUiThread { setCard.invoke(vm, files.map { StereoFile(it.name, android.net.Uri.fromFile(it), it.lastModified(), size = it.length()) }); setGames.invoke(vm, List(12) { android.net.Uri.parse("content://example/game$it.gb") }) }; Thread.sleep(600); step(800); snap("card $n")
       hit("HNI_0002", long = true); hit("HNI_0003"); step(300); snap("card picked $n")
       hit("Cancel"); r.runOnUiThread { vm.wantPage = Page.STEREO }; Thread.sleep(600); step(1500); snap("library $n")
@@ -963,7 +965,19 @@ abstract class AnimBase {
     }
   }
   fun epson() = vm.addPrinter(SavedPrinter(PrinterModel.EPSON, "Receipt printer", "192.0.2.10", 9100, PrinterModel.EPSON.media.first().id))
-  fun settings() { start("phoneCamera" to true); hit("Later"); toPage("SETTINGS"); for (n in listOf("Look", "Sound & feel", "Effects", "Palettes", "Cartridge", "Updates & about")) { hit(n); snap(n); back() }; board("settings", 3, 6) }
+  /** Settings → Backup of GBCam, and what a backup asks before it's put back. */
+  private fun backupIn(vararg p: Pair<String, Any>) { start(*p); hit("Later"); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(900); r.runOnUiThread { vm.openSettings("ABOUT") }; step(900); snap("page")
+    vm.restoreAsk = android.net.Uri.parse("file:///none") to AppBackup.About(1_790_000_000_000, 312, 8, 3, 1); step(900); snap("ask"); vm.restoreAsk = null; step(700) }
+  fun backupAll() { backupIn("gbMode" to false); val three = photos.filter { !it.empty }.take(3); for (t in listOf(IntroStyle.DMG, IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)) { inLook(t, 0); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(900); r.runOnUiThread { vm.openSettings("ABOUT") }; step(900); snap("$t page")
+      vm.restoreAsk = android.net.Uri.parse("file:///none") to AppBackup.About(1_790_000_000_000, 312, 8, 3, 1); step(900); snap("$t ask"); vm.restoreAsk = null; step(700) }
+    // For real: kept, thrown away, put back.
+    val lib = File(act.filesDir, "library"); r.runOnUiThread { vm.addToLibrary(three) }; repeat(80) { if (lib.list().orEmpty().count { it.endsWith(".gbcl") } < 3) { Thread.sleep(50); step(100) } }; val f = File(act.cacheDir, "all.zip")
+    f.outputStream().use { AppBackup.write(act.filesDir, act.getSharedPreferences("settings", 0).all, it) }; val had = lib.list()!!.count { it.endsWith(".gbcl") }; lib.deleteRecursively()
+    var again = 0; vm.restart = { again++ }; r.runOnUiThread { vm.openSaveFile(android.net.Uri.fromFile(f)) }; repeat(20) { Thread.sleep(50); step(50) }; val asked = vm.restoreAsk?.second
+    hit("Restore"); repeat(40) { Thread.sleep(50); step(50) }
+    println("\nRESTORE had $had asked $asked back ${lib.list()?.count { it.endsWith(".gbcl") }} restarts $again says ${act.getSharedPreferences("settings", 0).getString("restored", null)}")
+    board("backupAll", 3, 5) }
+  fun settings() { start("phoneCamera" to true); hit("Later"); toPage("SETTINGS"); for (n in listOf("Look", "Sound & feel", "Effects", "Palettes", "Cartridge", "Updates & backup")) { hit(n); snap(n); back() }; board("settings", 3, 6) }
   fun popups() { start(*oldBorders); hit("Later"); epson(); step(200); hit(photos[0].title, last = false); snap("viewer"); hit("Frame"); snap("frames"); hit("My border"); hit("Edit border"); snap("border"); hit("Cancel"); hit("Palette"); snap("palettes")
     hit("Print"); Thread.sleep(500); snap("print"); back(); back(); back()
     hit("Save all"); snap("save all"); back(); for (i in 0..2) if (i == 0) hit(photos[i].title, false, true) else hit(photos[i].title, false); snap("selected"); hit("Combine colors"); snap("combine"); back()
@@ -978,7 +992,7 @@ abstract class AnimBase {
   fun sendFew() = send(4, "sendFew")
   fun sendBox() = send(14, "sendBox")
   fun sendSack() = send(30, "sendSack")
-  fun unpack() { start(); vm.addToLibrary(photos.take(5)); step(3000); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); sheet("unpack", 32, 90) }
+  fun unpack() { start(); vm.addToLibrary(photos.take(5)); step(3000); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; sheet("unpack", 32, 90) }
   /** The page and an open pop-up over it, as on screen. */
   fun both(): Bitmap { val b = frame().copy(Bitmap.Config.ARGB_8888, true); org.robolectric.shadows.ShadowDialog.getShownDialogs().lastOrNull { it.isShowing }?.window?.decorView?.let { d -> if (d.width > 0) android.graphics.Canvas(b).let { c -> c.drawColor(0x60000000); d.draw(c) } }; return b }
   /** The Library's own bar and questions. */
@@ -1035,7 +1049,7 @@ abstract class AnimBase {
     act("save all") { vm.saveAll(photos) }
     act("save all again") { vm.saveAll(photos) }
     act("back up") { vm.exportSav() }
-    val f = CamViewModel::class.java.getDeclaredMethod("setLostLeft", List::class.java).also { it.isAccessible = true }
+    val f = setter("setLostLeft")
     fun lose(n: Int) = f.invoke(vm, (0 until n).map { i -> CameraSave.Photo(CameraSave.LOST_BASE + i, -1, 128, 112, shot(20 + i), deleted = false, empty = false, label = "Overwritten $i") to 1 })
     lose(2); step(300)
     act("put back 1 overwritten") { vm.putBack(vm.lost.take(1)) }
@@ -1053,7 +1067,7 @@ abstract class AnimBase {
     act("on Library: delete forever") { vm.forgetPhotos(vm.libraryPhotos.filter { it.deleted }.take(1)) }
   }
   fun printing(n: Int, name: String) { start(); hit("Later"); vm.previewPrint(); step(16)
-    val f = CamViewModel::class.java.getDeclaredMethod("setPrinting", Printing::class.java).also { it.isAccessible = true }; f.invoke(vm, Printing(photos.take(n))); sheet(name, 24, if (n == 1) 66 else 120) }
+    val f = setter("setPrinting"); f.invoke(vm, Printing(photos.take(n))); sheet(name, 24, if (n == 1) 66 else 120) }
   fun print1() = printing(1, "print1")
   fun print3() = printing(3, "print3")
   /** The envelope up close: open, filling, shaken. */
@@ -1066,7 +1080,7 @@ abstract class AnimBase {
       c.drawBitmap(Bitmap.createScaledBitmap(Bitmap.createBitmap(f, x, 0, w, h), w / 2, h / 2, true), ((i % 8) * (w / 2 + 6)).toFloat(), ((i / 8) * (h / 2 + 6)).toFloat(), null); step(24) }
     File(out, name + tag + ".png").outputStream().use { o!!.compress(Bitmap.CompressFormat.PNG, 100, it) } }
   fun flapShut() { start(); hit("Later"); kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { vm.playSend(photos.take(4), move = false) }; flap("flapShut", 820) }
-fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(3000); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); var t = 0; while (vm.arrivalPlaying.isEmpty() && t++ < 200) step(16); flap("flapOpen", 480, 32) }
+fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(3000); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; var t = 0; while (vm.arrivalPlaying.isEmpty() && t++ < 200) step(16); flap("flapOpen", 480, 32) }
   /** Every bundle by how much is in it: shut, and open with the photos in. */
   fun stuffed() { start(); val pal = vm.palette; val shades = List(4) { androidx.compose.ui.graphics.Color(pal.argb(it)) }
     val pics = photos.take(9).map { evenPixels(PhotoRenderer.render(it, pal)).asImageBitmap() }
@@ -1078,8 +1092,8 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
         drawBundle(k, shades, at, w, h, cell, open = o.toFloat(), down = false, full = Bundle.stuffed(n)) { if (o == 1) for (q in m - 1 downTo 0) drawPhoto(pics[q], androidx.compose.ui.geometry.Offset(at.x + w / 2 + fan(q, m, 320f), at.y + 140 - peek(q, m, 280f)), photo, cell, shades[3]) } } } }
     File(out, "stuffed$tag.png").outputStream().use { Bitmap.createScaledBitmap(b, b.width * 5 / 8, b.height * 5 / 8, true).compress(Bitmap.CompressFormat.PNG, 100, it) } }
   fun unpackMany() { start(); hit("Later"); vm.addToLibrary((0 until 26).map { i -> CameraSave.Photo(200 + i, -1, 128, 112, shot(i).also { it[0] = (i % 4).toByte(); it[1] = (i / 4 % 4).toByte(); it[2] = (i / 16).toByte() }, deleted = false, empty = false, label = "Made up $i") })
-    step(4200); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); var t = 0; while (vm.arrivalPlaying.isEmpty() && t++ < 200) step(16); sheet("unpackMany", 32, 90) }
-  fun mailOpen() { start(); hit("Later"); vm.addToLibrary(fresh(24)); step(4200); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); var t = 0; while (vm.arrivalPlaying.isEmpty() && t++ < 200) step(16); flap("mailOpen", 480, 24) }
+    step(4200); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; var t = 0; while (vm.arrivalPlaying.isEmpty() && t++ < 200) step(16); sheet("unpackMany", 32, 90) }
+  fun mailOpen() { start(); hit("Later"); vm.addToLibrary(fresh(24)); step(4200); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; var t = 0; while (vm.arrivalPlaying.isEmpty() && t++ < 200) step(16); flap("mailOpen", 480, 24) }
   fun gulpTurn() { start("bundleLook" to 1); hit("Later"); kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { vm.playSend(photos.take(4), move = false) }; flap("gulpTurn", 1240, 24) }
   /** The tall mailer folding shut, close up. */
   fun mailShut() { start(); hit("Later"); kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { vm.playSend((0 until 25).map { photos[it % photos.size] }, move = false) }; flap("mailShut", 820) }
@@ -1111,7 +1125,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun intSave() = interrupted("save", listOf(200, 900)) { vm.savePhoto(photos[0]) }
   fun intFile() = interrupted("file", listOf(400, 1800), library = true, prepare = { if (vm.libraryPhotos.isEmpty()) { vm.addToLibrary(photos.take(3)); step(5000) } }) { vm.putOnCamera(vm.libraryPhotos.take(1)) }
   fun intDelete() = interrupted("delete", listOf(200, 900)) { vm.deletePhotos(photos.take(1)) }
-  fun turn(look: Int) { start("pageLook" to look); hit("Later"); hit("MENU", last = false); step(900); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); sheet("turn$look", 16, 32, 8) }
+  fun turn(look: Int) { start("pageLook" to look); hit("Later"); hit("MENU", last = false); step(900); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; sheet("turn$look", 16, 32, 8) }
   fun turnSlide() = turn(0)
   fun turnWipe() = turn(1)
   fun turnIris() = turn(2)
@@ -1128,7 +1142,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color.White).padding(20.dp)) {
         UpdateCard(vm, Release("9.9.9", "Notes", "", 1L, ""), 0.1f, {}); UpdateCard(vm, Release("9.9.9", "Notes", "", 1L, ""), 0.6f, {}); PaperFeed(vm, photos[0], 1) } } } } }
     sheet("newBits", 6, 200, 6) }
-  fun turnButton() { start("pageLook" to 0); hit("Later"); r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()).onFirst().performClick(); sheet("turnButton", 8, 40, 8) }
+  fun turnButton() { start("pageLook" to 0); hit("Later"); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; sheet("turnButton", 8, 40, 8) }
   fun turnMix() = interrupted("turn", listOf(60, 200)) { val all = r.onAllNodes(hasText("LIBRARY", ignoreCase = true) and hasClickAction()); if (all.fetchSemanticsNodes().isNotEmpty()) all.onFirst().performClick() }
   fun intPost() = interrupted("post", listOf(200, 700)) { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { vm.playExtra(Extra.Kind.POST, photos.take(2)) } }
   fun intShot() = interrupted("shot", listOf(150, 450), prepare = { home(); toPage("CAMERA"); step(900) }) { vm.finder?.let { vm.previewShot(it) } }
@@ -1191,7 +1205,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun swPals0() = sweep("Settings/Palettes", true, "pals", part = 0, of = 2)
   fun swPals1() = sweep("Settings/Palettes", true, "pals", part = 1, of = 2)
   fun swSetCart0() = sweep("Settings/Cartridge", true, "setCart", part = 0, of = 1)
-  fun swAbout0() = sweep("Settings/Updates & about", true, "about", part = 0, of = 1)
+  fun swAbout0() = sweep("Settings/Updates & backup", true, "about", part = 0, of = 1)
   fun swCartPlain0() = sweep("Cartridge", false, "cartPlain", part = 0, of = 2)
   fun swCartPlain1() = sweep("Cartridge", false, "cartPlain", part = 1, of = 2)
   fun swLibPlain0() = sweep("Library", false, "libPlain", part = 0, of = 2)

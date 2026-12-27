@@ -1,0 +1,304 @@
+package dev.vibribbonee.camdump
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewModelScope
+import dev.vibribbonee.camdump.CamViewModel.Companion.PRINT_GRAYS
+import dev.vibribbonee.camdump.CamViewModel.Kept
+import dev.vibribbonee.camdump.CamViewModel.LiveRead
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// [CamViewModel], part of it by subject: opening, saving and sharing files. What it remembers stays in the class.
+
+/** What a file has to go around photos, when it's a game or a Super Game Boy; null for anything else. */
+internal suspend fun CamViewModel.framesIn(data: ByteArray): Kept? {
+    if (SuperBorders.model(data) != 0) {
+        val had = kept.map { it.id }.toSet()
+        val l = withContext(Dispatchers.Default) { SuperBorders.find(data) }.map { keepFrame(it.name, Bitmap.createBitmap(it.picture, SgbBorder.W, SgbBorder.H, Bitmap.Config.ARGB_8888), around = true) }
+        if (l.isEmpty()) throw java.io.IOException("Couldn't find borders in that Super Game Boy.")
+        return Kept(l, l.filter { it.id !in had })
+    }
+    val h = data.takeIf { it.size >= 0x8000 && it.size % 0x4000 == 0 }?.let { SgbBorder.Header(it) }?.takeIf { it.game } ?: return null
+    return framesOf(h) { n -> data.copyOfRange((n * 0x4000).mod(data.size), (n * 0x4000).mod(data.size) + 0x4000) }
+}
+/** A Game Boy Player disc image's borders; null when [uri] isn't a disc image. Read in place: they can be 1.4 GB. */
+internal suspend fun CamViewModel.playerIn(uri: Uri): Kept? = withContext(Dispatchers.IO) {
+    ctx.contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
+        java.io.FileInputStream(fd.fileDescriptor).channel.use { ch ->
+            val read = PlayerBorders.Reader { at, n -> val b = java.nio.ByteBuffer.allocate(n); var p = at; while (b.hasRemaining()) { val k = ch.read(b, p); if (k <= 0) break; p += k }; b.array() }
+            if (!PlayerBorders.isDisc(read.read(0, 0x40))) return@withContext null
+            val had = kept.map { it.id }.toSet()
+            val l = PlayerBorders.find(read).map { keepFrame("Player ${it.name}", Bitmap.createBitmap(it.picture, PlayerBorders.W, PlayerBorders.H, Bitmap.Config.ARGB_8888), around = true, player = true) }
+            if (l.isEmpty()) throw java.io.IOException("Couldn't find Game Boy Player borders on that disc.")
+            Kept(l, l.filter { it.id !in had })
+        }
+    }
+}
+internal suspend fun CamViewModel.bytes(uri: Uri) = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() } }
+/** Borders and frames out of several files at once. */
+fun CamViewModel.openGames(uris: List<Uri>, fromCard: Boolean = false) {
+    if (uris.size == 1 && !fromCard) { openSaveFile(uris[0]); return }
+    if (uris.isEmpty() || busy != null) return
+    viewModelScope.launch {
+        val all = ArrayList<KeptFrame>(); val new = ArrayList<KeptFrame>(); var bare = 0; val gens = LinkedHashSet<IntroStyle>()
+        try {
+            uris.forEachIndexed { i, u ->
+                busy = "Getting borders… ${i + 1} of ${uris.size}"
+                val k = try { playerIn(u) ?: bytes(u).let { d -> Consoles.of(d)?.let { gens += it }; framesIn(d) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+                if (k == null) bare++ else { all += k.all; new += k.new }
+            }
+        } finally { busy = null }
+        gens.sortedBy { it.ordinal }.forEach { unlock(it) }
+        if (all.isEmpty()) { if (gens.all { it in unlocked }) { sfx(Sfx.ERROR) }; message = "No borders or frames in those files." } else framesKept(Kept(all.distinct(), new.distinct()), null, bare)
+    }
+}
+
+/** Files from another app: 3D ones (several at once) to 3D photos, anything else as Open a backup… takes it. */
+fun CamViewModel.openShared(uris: List<Uri>) = viewModelScope.launch {
+    val names = uris.map { fileName(it).orEmpty() }
+    val three = uris.filterIndexed { i, _ -> stereoName(names[i]) || Regex("^HNI_\\d{4}\\.JPG$", RegexOption.IGNORE_CASE).matches(names[i]) }
+    // A .zip of them (as several are shared), unpacked.
+    val zips = uris.filterIndexed { i, _ -> names[i].endsWith(".zip", true) }
+    val unzipped = withContext(Dispatchers.IO) { zips.flatMap { u -> runCatching { unzipStereo(u) }.getOrDefault(emptyList()) } }
+    if (three.isNotEmpty() || unzipped.isNotEmpty()) openStereoFiles(three + unzipped)
+    // 3D TV and VR pictures and videos: by their names, or a picture by its shape; a video that doesn't say is asked about.
+    val rest = uris.indices.filter { uris[it] !in three && uris[it] !in zips }
+    val asked = ArrayList<Triple<Uri, String, StereoImport.Split?>>(); var other: Uri? = null
+    for (i in rest) { val n = names[i]; val u = uris[i]
+        val split = StereoImport.splitOf(n) ?: withContext(Dispatchers.IO) { runCatching { stereoLayout(u, n) }.getOrNull() }
+        // Asked every time, with what it looks like picked: a guess can be wrong. An ordinary picture opens as before.
+        when {
+            StereoImport.isVideo(n) || split != null && StereoImport.isPicture(n) -> asked += Triple(u, n, split)
+            else -> if (other == null) other = u
+        }
+    }
+    if (asked.isNotEmpty()) importAsk = asked
+    if (three.isEmpty() && unzipped.isEmpty() && asked.isEmpty()) (other ?: zips.firstOrNull())?.let { openSaveFile(it) }
+}
+/** Where a picture's or video's eyes are, by its shape or by two halves alike (a video by its picture a second in). */
+internal fun CamViewModel.stereoLayout(u: Uri, n: String): StereoImport.Split? {
+    val b: android.graphics.Bitmap = when {
+        StereoImport.isPicture(n) -> {
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+            // Striped (interlaced) ones: a piece from the middle at full size.
+            runCatching { ctx.contentResolver.openInputStream(u)!!.use { st ->
+                val rd = if (android.os.Build.VERSION.SDK_INT >= 31) android.graphics.BitmapRegionDecoder.newInstance(st) else @Suppress("DEPRECATION") android.graphics.BitmapRegionDecoder.newInstance(st, false)
+                val cw = minOf(256, o.outWidth); val ch = minOf(256, o.outHeight)
+                rd!!.decodeRegion(android.graphics.Rect((o.outWidth - cw) / 2, (o.outHeight - ch) / 2, (o.outWidth + cw) / 2, (o.outHeight + ch) / 2), null).also { rd.recycle() } }
+            }.getOrNull().let { c ->
+                // Some phones can't cut a piece out: then the whole, at full size, when it isn't huge.
+                val whole = c ?: if (o.outWidth * o.outHeight <= 4_000_000) ctx.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it) } else null
+                whole?.let { StereoImport.interlaced(luma(it), it.width, it.height)?.let { s -> return s } } }
+            o.inJustDecodeBounds = false; o.inSampleSize = (o.outWidth / 256).coerceAtLeast(1)
+            ctx.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, o) } ?: return null
+        }
+        StereoImport.isVideo(n) -> android.media.MediaMetadataRetriever().run { try { setDataSource(ctx, u); getScaledFrameAtTime(1_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 256, 256) } finally { release() } } ?: return null
+        else -> return null
+    }
+    StereoImport.splitByLook(luma(b), b.width, b.height)?.let { return it }
+    val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+    return if (StereoImport.isRedCyan(px)) StereoImport.Split.GLASSES else null
+}
+/** A small picture of [u] (a video's a second in) for the make-3D question's wiggle. */
+internal suspend fun CamViewModel.importPreview(u: Uri, n: String): android.graphics.Bitmap? = withContext(Dispatchers.IO) { runCatching {
+    if (StereoImport.isVideo(n)) android.media.MediaMetadataRetriever().run { try { setDataSource(ctx, u); getScaledFrameAtTime(1_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 960, 960) } finally { release() } }
+    else { val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        ctx.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+        // Striped ones must keep every column and row: only shrunk when far too big to show.
+        o.inJustDecodeBounds = false; o.inSampleSize = if (o.outWidth > 2400) 2 else 1
+        ctx.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, o) } }
+}.getOrNull() }
+/** The 3D photos and videos in a shared `.zip`, kept as files GBCam can open. */
+internal fun CamViewModel.unzipStereo(u: Uri): List<Uri> {
+    val dir = java.io.File(ctx.cacheDir, "unzip").apply { deleteRecursively(); mkdirs() }; val out = ArrayList<Uri>()
+    java.util.zip.ZipInputStream(ctx.contentResolver.openInputStream(u)!!.buffered()).use { z ->
+        while (true) { val e = z.nextEntry ?: break
+            val name = e.name.substringAfterLast('/').replace(Regex("[\\\\:]"), "_").trimStart('.')
+            if (e.isDirectory || !(stereoName(name) || Regex("^HNI_\\d{4}\\.JPG$", RegexOption.IGNORE_CASE).matches(name))) continue
+            val f = java.io.File(dir, name); f.outputStream().use { z.copyTo(it) }; out += Uri.fromFile(f) }
+    }
+    return out
+}
+/** [u] ([name], eyes as [split]) made into a 3DS photo or video and opened with the 3D photos. */
+internal fun CamViewModel.importStereo(u: Uri, name: String, split: StereoImport.Split) = viewModelScope.launch {
+    val stem = name.substringBeforeLast('.').ifEmpty { "3D" }
+    val video = StereoImport.isVideo(name)
+    var made: java.io.File? = null
+    job(if (video) "Making a 3DS video…" else "Making a 3D photo…") {
+        made = withContext(Dispatchers.IO) {
+            val dir = java.io.File(ctx.cacheDir, "import").apply { mkdirs() }
+            if (video) java.io.File(dir, "$stem.AVI").takeIf { StereoImport.video(ctx, u, split, it) { p -> progress = p } }
+            else ctx.contentResolver.openInputStream(u)?.use { it.readBytes() }?.let { StereoImport.photo(it, split) }?.let { java.io.File(dir, "$stem.MPO").apply { writeBytes(it) } }
+        }
+    }
+    val f = made
+    if (f == null) { sfx(Sfx.ERROR); message = "Couldn't make it 3D." } else openStereoFiles(listOf(Uri.fromFile(f)))
+}
+fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
+    withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(uri)?.use(AppBackup::about) }.getOrNull() }?.let { restoreAsk = uri to it; return@launch }
+    if (dsPhoto(uri, flat = true)) return@launch
+    // A backup takes the Cartridge page over from an open SD card.
+    sdOpen = false
+    try {
+        if (busy == null) {
+            busy = "Getting the borders…"
+            val disc = try { playerIn(uri) } finally { busy = null }
+            if (disc != null) { framesKept(disc, "Game Boy Player"); return@launch }
+        }
+        val data = bytes(uri)
+        if (LsdjSave.looksLike(data)) { openSongsFile(uri, data); return@launch }
+        if (LsdjPlayer.isLsdjRom(data)) { keepLsdjRom(data); return@launch }
+        // A song file: kept in GBCam (or into the open save), shown on the Songs page.
+        if (fileName(uri)?.substringAfterLast('.')?.lowercase() in setOf("lsdsng", "lsdprj")) {
+            if (songsOn) wantPage = Page.SONGS
+            addSongs(listOf(uri)); return@launch
+        }
+        // An Advance game: only what it unlocks.
+        if (Consoles.advance(data)) { if (IntroStyle.GBA in unlocked) message = "No borders or frames in that game."; unlock(IntroStyle.GBA); return@launch }
+        // A game's file: its Super Game Boy borders and frames.
+        val game = SuperBorders.model(data) != 0 || data.size >= 0x8000 && data.size % 0x4000 == 0 && SgbBorder.Header(data).game
+        if (game) {
+            if (busy != null) return@launch
+            busy = "Getting the border…"
+            val got = try { framesIn(data) } finally { busy = null }
+            Consoles.of(data)?.let { unlock(it) }
+            if (got != null) framesKept(got, if (SuperBorders.model(data) != 0) "Super Game Boy" else gameName(SgbBorder.Header(data)))
+            else message = "No borders or frames in that game."
+            return@launch
+        }
+        // Anything else (a log, a picture, a cut-off file) gets a plain message, not a parser error.
+        val s = data.takeIf { it.size >= CameraSave.SAVE_SIZE }?.let { runCatching { CameraSave(it) }.getOrNull() }
+            ?: run { sfx(Sfx.ERROR); message = "That's not a Game Boy Camera backup."; return@launch }
+        fileCart = FileCart(data.copyOf().copyOf(CameraSave.SAVE_SIZE)); backupUri = uri; backupChanged = false
+        // Its photos are on the Cartridge page: go there first, so they're seen coming in.
+        wantPage = Page.ALBUM
+        for (n in 0 until 20) { kotlinx.coroutines.delay(50); if (wantPage == null && pageTurn == null && pageSwap == null) break }
+        // Plays in like a read: the album's photos one after another with the backup's load-in effect.
+        val effect = when (val n = backupEffectNow) { -1 -> loadEffect; -2 -> null; else -> LoadEffect.entries.getOrNull(n) ?: loadEffect }
+        val inOrder = s.photos.filter { !it.deleted }.sortedBy { it.index }
+        if (gbMode && effect != null && inOrder.isNotEmpty()) {
+            readSeed = System.nanoTime(); quietLoad = false; loadingBackup = effect
+            val r = LiveRead(inOrder.size); live = r
+            try {
+                for (p in inOrder) { r.add(p); kotlinx.coroutines.delay(90) }
+                settleIn()
+            } finally { if (live === r) live = null; loadingBackup = null; openFrom = null }
+        }
+        letGo(); save = s
+        saveSource = "Opened from file"
+        sfx(Sfx.SHUTTER)
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+}
+
+/** Everything in GBCam as one file in Download, where it stays when the app goes. */
+fun CamViewModel.backUpAll() = viewModelScope.launch {
+    if (busy != null) return@launch
+    busy = "Backing up GBCam…"; progress = 0f
+    try {
+        withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "GBCam-backup-${Storage.stamp()}.zip", "application/zip") { out ->
+            AppBackup.write(ctx.filesDir, prefs.all, out) { progress = it } } }
+        playSave(SaveFx.Kind.BACKUP)
+        sfx(Sfx.SAVED); message = "Backup saved to Download/GBCam."
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = "Couldn't back up: ${e.message}" } finally { busy = null; progress = null }
+}
+/** [uri]'s photos, borders, songs and the rest put back next to what's here, [settings] too if wanted; then the app starts again. */
+internal fun CamViewModel.restoreAll(uri: Uri, settings: Boolean) = viewModelScope.launch {
+    restoreAsk = null
+    if (busy != null) { sfx(Sfx.ERROR); message = "Wait until it's done, then try again."; return@launch }
+    busy = "Putting everything back…"
+    try {
+        withContext(Dispatchers.IO) {
+            val (done, put) = ctx.contentResolver.openInputStream(uri)!!.use { AppBackup.restore(it, java.io.File(ctx.cacheDir, "restore"), ctx.filesDir, prefs.all, settings) }
+            val e = prefs.edit()
+            for ((k, v) in put) when (v) { is Boolean -> e.putBoolean(k, v); is Int -> e.putInt(k, v); is Long -> e.putLong(k, v); is Float -> e.putFloat(k, v)
+                is String -> e.putString(k, v); is Set<*> -> e.putStringSet(k, v.map { "$it" }.toSet()) }
+            val what = holds(done.photos, done.frames, done.songs, done.three)
+            e.putString("restored", if (what.isEmpty()) "All of it was here already." else "Put back $what.")
+            // Written before the app goes: apply() would be too late.
+            e.commit()
+        }
+        restart()
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message ?: "Couldn't put it back." } finally { busy = null }
+}
+/** "12 photos, 1 border and 3 songs": what a backup holds or brought in. */
+internal fun holds(photos: Int, frames: Int, songs: Int, three: Int): String {
+    val l = listOf(photos to "photo", frames to "frame or border", songs to "song", three to "3D photo").filter { it.first > 0 }.map { (n, s) -> if (n == 1) "1 $s" else if (s.startsWith("frame")) "$n frames and borders" else "$n ${s}s" }
+    return if (l.size < 2) l.joinToString() else l.dropLast(1).joinToString() + " and " + l.last()
+}
+
+fun CamViewModel.exportSav() = viewModelScope.launch {
+    val s = save ?: return@launch
+    try {
+        withContext(Dispatchers.IO) { Storage.saveSav(ctx, s.data, "GBCamera-${Storage.stamp()}") }
+        playSave(SaveFx.Kind.BACKUP)
+        sfx(Sfx.SAVED); message = "Backup saved to Download/GBCam."
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+}
+
+fun CamViewModel.exportBitmap(photo: CameraSave.Photo): Bitmap = framed(photo, scale = scale, lcd = lcd)
+
+/**
+ * Where the photo itself sits in [exportBitmap] (fractions of its width and height): drawn once all dark and once
+ * all light, without the screen look, and whatever changed is the photo. For the viewer to grow out of the tile from
+ * the photo, its frame or border unfolding round it.
+ */
+fun CamViewModel.photoWindow(p: CameraSave.Photo): android.graphics.RectF = runCatching {
+    fun plain(v: Byte) = CameraSave.Photo(p.index, p.slot, p.width, p.height, ByteArray(p.width * p.height) { v }, false, false)
+    val a = framed(plain(0)); val b = framed(plain(3))
+    var l = a.width; var t = a.height; var r = -1; var bt = -1
+    for (y in 0 until a.height) for (x in 0 until a.width) if (a.getPixel(x, y) != b.getPixel(x, y)) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bt) bt = y }
+    if (r < 0) android.graphics.RectF(0f, 0f, 1f, 1f)
+    else android.graphics.RectF(l.toFloat() / a.width, t.toFloat() / a.height, (r + 1f) / a.width, (bt + 1f) / a.height)
+}.getOrElse { android.graphics.RectF(0f, 0f, 1f, 1f) }
+
+fun CamViewModel.savePhoto(photo: CameraSave.Photo) = if (photo.frames != null) saveGif(photo.stills, photo.frameMs)
+    else saveFile("Saved ${photo.title} to Pictures/GBCam.", SaveFx.Kind.PHOTO, listOf(photo)) { Storage.savePng(ctx, exportBitmap(photo), "${photo.fileStem}-${Storage.stamp()}", "") }
+
+/**
+ * The photo exactly as the camera stores it: 128 × 112 (Last Seen 128 × 123) at ×1, in the camera's own four
+ * greys, with no palette, frame, scaling or screen look. For archiving or other tools.
+ */
+fun CamViewModel.saveOriginal(photo: CameraSave.Photo) = saveFile("Saved to Pictures/GBCam/Originals.", SaveFx.Kind.PHOTO, listOf(photo), plain = true) {
+    Storage.savePng(ctx, PhotoRenderer.render(photo, PRINT_GRAYS), "${photo.fileStem}-original-${Storage.stamp()}", "Originals") }
+
+fun CamViewModel.askSaveAll(only: List<CameraSave.Photo>? = null) {
+    val list = only ?: if (save != null) bulkPhotos() else return
+    if (list.isEmpty()) { sfx(Sfx.ERROR); message = "There are no photos to save."; return }
+    sfx(Sfx.OPEN); saveAsk = list
+}
+
+fun CamViewModel.saveAll(only: List<CameraSave.Photo>? = null) = viewModelScope.launch {
+    val list = only ?: if (save != null) bulkPhotos() else return@launch
+    if (list.isEmpty()) { sfx(Sfx.ERROR); message = "There are no photos to save."; return@launch }
+    busy = "Saving photos…"
+    try {
+        val folder = Storage.stamp().take(8)
+        // Pictures already saved the same way (same photo, same look) are skipped, so Save all twice doesn't copy them.
+        var skipped = 0
+        val saved = withContext(Dispatchers.IO) {
+            val have = Storage.savedNames(ctx)
+            list.filterIndexed { i, p ->
+                val bmp = exportBitmap(p); val name = Storage.contentName(p.fileStem, bmp)
+                val new = name !in have
+                if (new) Storage.savePng(ctx, bmp, name, folder) else skipped++
+                progress = (i + 1f) / list.size
+                new
+            }
+        }
+        busy = null; progress = null
+        if (saved.isNotEmpty()) playSave(SaveFx.Kind.PHOTO, saved)
+        sfx(if (saved.isEmpty()) Sfx.CLICK else Sfx.SAVED)
+        message = when {
+            saved.isEmpty() -> "All of them were saved already."
+            skipped > 0 -> "Saved ${saved.size} new photos to Pictures/GBCam/$folder ($skipped already saved)."
+            else -> "Saved ${saved.size} photos to Pictures/GBCam/$folder."
+        }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message } finally { busy = null; progress = null }
+}

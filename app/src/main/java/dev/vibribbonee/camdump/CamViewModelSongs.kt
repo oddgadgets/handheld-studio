@@ -1,0 +1,559 @@
+package dev.vibribbonee.camdump
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewModelScope
+import dev.vibribbonee.camdump.CamViewModel.Kept
+import dev.vibribbonee.camdump.CamViewModel.KeptSong
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// [CamViewModel], part of it by subject: LSDj: its songs, saves, the editor and playing them. What it remembers stays in the class.
+
+fun CamViewModel.turnSongs(on: Boolean) { if (!on) stopSong(); songsOn = on; prefs.edit().putBoolean("songsOn", on).apply(); MenuPages.songs = songsUnlocked && on; sfx(Sfx.CLICK) }
+/** The game file was opened: the page is there, also when it had been turned off. */
+internal fun CamViewModel.unlockSongs() {
+    if (MenuPages.songs) return
+    val new = !songsUnlocked
+    songsUnlocked = true; songsOn = true; MenuPages.songs = true; prefs.edit().putBoolean("songsUnlocked", true).putBoolean("songsOn", true).apply()
+    wantPage = Page.SONGS; sfx(if (new) Sfx.HEAVENLY else Sfx.SAVED); message = if (new) "LSDj unlocked Songs." else "Songs is back on."
+}
+/** Everything Songs keeps on the phone goes: kept songs, the game file. The page hides until the game file is opened again. The SD card stays picked: it's shared. */
+fun CamViewModel.wipeSongs() = viewModelScope.launch {
+    stopSong(); lsdj = null; songsUri = null
+    cardSaves = emptyList(); cardRoms = emptyList(); romHeld = null; lsdjRomName = null; keptSongs = emptyList()
+    withContext(Dispatchers.IO) { keptDir.deleteRecursively(); lsdjRomFile.delete(); ctx.filesDir.listFiles { f -> f.name.startsWith("lsdj-new-") }?.forEach { it.delete() } }
+    songsUnlocked = false; MenuPages.songs = false; prefs.edit().remove("songsUnlocked").remove("lsdjTree").apply()
+    sfx(Sfx.DELETED); message = "Songs' data is deleted."
+}
+internal fun CamViewModel.showSongs(s: LsdjSave, uri: Uri?, go: Boolean) {
+    lsdj = s; songsUri = uri
+    if (!MenuPages.songs) message = if (songsUnlocked) "That's LSDj. Songs is off in Settings → Extras." else "That's LSDj. Open its game file (.gb) here to see its songs."
+    else if (go) wantPage = Page.SONGS
+}
+
+fun CamViewModel.readSongs(auto: Boolean = false) = runOp("Reading songs…", quiet = auto, onFile = false) { cam ->
+    val title = cam.checkLsdj()
+    val data = cam.readSave(CameraCart.Progress { d, t -> progress = d.toFloat() / t })
+    val s = LsdjSave(data)
+    if (!s.valid) throw java.io.IOException("No songs on \"$title\" yet. Save one on the Game Boy first.")
+    withContext(Dispatchers.Main) { showSongs(s, null, go = !auto || CartService.onScreen); sfx(Sfx.SAVED) }
+}
+
+/** An LSDj backup (.sav): shown on the Songs page; changes are written back to it. */
+fun CamViewModel.openSongsFile(uri: Uri, data: ByteArray) {
+    val s = LsdjSave(data)
+    if (!s.valid) { sfx(Sfx.ERROR); message = "That isn't an LSDj save."; return }
+    showSongs(s, uri, go = true); sfx(Sfx.OPEN)
+}
+
+/** Makes the change on the cartridge (only the blocks and header it touches, checked first) or the open backup. */
+internal fun CamViewModel.changeSongs(label: String, done: String, make: (LsdjSave) -> Pair<LsdjSave, List<IntRange>>) {
+    val old = lsdj ?: return
+    val (new, ranges) = try { make(old) } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message; return }
+    val uri = songsUri
+    if (uri != null) { viewModelScope.launch {
+        try {
+            withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(new.bytes) } }
+            lsdj = new; sfx(Sfx.SAVED); message = done
+        } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message ?: "Couldn't write the backup." }
+    }; return }
+    runOp(label, onFile = false) { cam ->
+        cam.checkLsdj()
+        // A song saved on the Game Boy since the read changes the header: then nothing is written.
+        if (!cam.readRange(LsdjSave.HEADER, LsdjSave.BLOCK).contentEquals(old.bytes.copyOfRange(LsdjSave.HEADER, LsdjSave.FIRST)))
+            throw java.io.IOException("The songs on the cartridge changed. Read them again.")
+        ranges.forEach { r -> cam.writeRange(r.first, new.bytes.copyOfRange(r.first, r.last + 1)) }
+        withContext(Dispatchers.Main) { lsdj = new; sfx(Sfx.SAVED); message = done }
+    }
+}
+
+/** Song files (.lsdsng) into free slots of the open save; with none open, kept in GBCam. */
+fun CamViewModel.addSongs(uris: List<Uri>) = viewModelScope.launch {
+    val files = try { withContext(Dispatchers.IO) { uris.map { LsdjSave.readFile(bytes(it)) } } } catch (e: Exception) { sfx(Sfx.ERROR); message = "That isn't an LSDj song."; return@launch }
+    if (lsdj == null) keepSongs(files) else addSongFiles(files)
+}
+internal fun CamViewModel.addSongFiles(files: List<LsdjSave.SongFile>) {
+    changeSongs("Adding songs…", if (files.size == 1) "Added ${files[0].name}." else "Added ${files.size} songs.") { s ->
+        var cur = s; val ranges = LinkedHashSet<IntRange>()
+        files.forEach { f -> val (n, r) = cur.with(f) ?: throw java.io.IOException("No room for ${f.name}."); cur = n; ranges += r }
+        cur to (ranges.filter { it.first != LsdjSave.HEADER } + listOf(LsdjSave.HEADER until LsdjSave.FIRST))
+    }
+}
+
+fun CamViewModel.deleteSong(slot: Int) { val n = lsdj?.name(slot) ?: return
+    changeSongs("Deleting $n…", "Deleted $n.") { it.without(slot) to listOf(LsdjSave.HEADER until LsdjSave.FIRST) } }
+
+fun CamViewModel.saveSong(f: LsdjSave.SongFile) = saveFile("Saved ${f.name} to Download/GBCam/LSDj.") { Storage.saveDownload(ctx, f.bytes(), f.fileName, "LSDj") }
+
+fun CamViewModel.saveAllSongs() { val s = lsdj ?: return
+    saveFile("Saved ${s.songs.size} songs to Download/GBCam/LSDj.") { s.songs.forEach { Storage.saveDownload(ctx, s.file(it.slot).bytes(), s.file(it.slot).fileName, "LSDj") } } }
+
+suspend fun CamViewModel.songUri(f: LsdjSave.SongFile): Uri? = forShare { Storage.uriOf(ctx, Storage.shareBytes(ctx, f.fileName, f.bytes())) }
+
+fun CamViewModel.backUpSongs() { val s = lsdj ?: return
+    saveFile("Backup saved to Download/GBCam/LSDj.") { Storage.saveDownload(ctx, s.bytes, "LSDj-${Storage.stamp()}.sav", "LSDj") } }
+
+suspend fun CamViewModel.keptCount() = withContext(Dispatchers.IO) { keptDir.listFiles { f -> f.extension == "lsdsng" }.orEmpty().size }
+fun CamViewModel.loadKept() = viewModelScope.launch {
+    keptSongs = withContext(Dispatchers.IO) {
+        keptDir.listFiles { f -> f.extension == "lsdsng" }.orEmpty().sortedBy { it.name.lowercase() }
+            .mapNotNull { f -> runCatching { KeptSong(f, LsdjSave.readFile(f.readBytes())) }.getOrNull() }
+    }
+}
+
+/** Into the kept songs; the same song twice is kept once. */
+fun CamViewModel.keepSongs(files: List<LsdjSave.SongFile>) = viewModelScope.launch {
+    if (files.isEmpty()) return@launch
+    val added = try { withContext(Dispatchers.IO) {
+        val have = keptDir.listFiles().orEmpty().map { it.readBytes() }.toMutableList()
+        files.count { f ->
+            val b = f.bytes()
+            if (have.any { it.contentEquals(b) }) false
+            else {
+                val stem = f.fileName.removeSuffix(".lsdsng").replace(Regex("[^A-Za-z0-9 _-]"), "_")
+                var out = java.io.File(keptDir, "$stem.lsdsng"); var n = 2
+                while (out.exists()) out = java.io.File(keptDir, "$stem ${n++}.lsdsng")
+                out.writeBytes(b); have += b; true
+            }
+        }
+    } } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message; return@launch }
+    loadKept()
+    sfx(if (added > 0) Sfx.SAVED else Sfx.CLICK)
+    message = when { added == 0 -> "Already kept."; files.size == 1 -> "Kept ${files[0].name}."; else -> "Kept $added songs." }
+}
+
+fun CamViewModel.forgetKept(k: KeptSong) = viewModelScope.launch {
+    withContext(Dispatchers.IO) { k.file.delete() }; loadKept(); sfx(Sfx.DELETED)
+}
+
+/** A kept song into a free slot of the open save (cartridge, backup or the card's). */
+fun CamViewModel.putBack(k: KeptSong) = addSongFiles(listOf(k.song))
+
+/** Opens LSDj on [song] alone, else on the open save (or a fresh one). */
+fun CamViewModel.openLsdj(song: LsdjSave.SongFile? = null) = viewModelScope.launch {
+    if (lsdjMachine != null) return@launch
+    val rom = lsdjRom() ?: run { message = "Pick your LSDj game file first."; lsdjRomWanted = true; return@launch }
+    stopSong(); lsdjTouched()
+    val start = song?.let { LsdjSave.empty(it.song).bytes } ?: lsdj?.bytes?.let { b ->
+        // No song being worked on: an empty one, or LSDj would first test the whole cartridge.
+        if (LsdjSave.songLooksRight(b.copyOf(LsdjSave.SONG))) b.copyOf() else freshLsdj(rom).copyOf(LsdjSave.SONG) + b.copyOfRange(LsdjSave.SONG, b.size)
+    } ?: withKept(freshLsdj(rom))
+    if (lsdjMachine != null) return@launch
+    machineStart = start; machineSong = song ?: if (lsdj == null) LsdjSave.SongFile("NEW", 0, ByteArray(0)) else null
+    machineRom = rom; lsdjMachine = machine(rom, start, lsdjColor)
+    sfx(Sfx.OPEN)
+}
+/** No save open: LSDj's own file list gets the kept songs, as many as fit, so they can be loaded there. */
+internal suspend fun CamViewModel.withKept(fresh: ByteArray): ByteArray {
+    loadKept().join()
+    var cur = LsdjSave(fresh); if (!cur.valid) return fresh
+    for (k in keptSongs) cur = cur.with(k.song)?.first ?: break
+    return cur.bytes
+}
+internal fun CamViewModel.machine(rom: ByteArray, save: ByteArray, color: Boolean) = LsdjMachine(rom, save, color, { songHum }) { pcm -> recordChunk(pcm); lsdjTouched() }
+
+fun CamViewModel.pickLsdjLcd(l: LcdSpec) { sfx(Sfx.CLICK); lsdjLcdPick = l; prefs.edit().putString("lsdjLcd", l.encode()).apply() }
+fun CamViewModel.pickLsdjBorder(id: Long) { sfx(Sfx.CLICK); lsdjBorderPick = id; prefs.edit().putLong("lsdjBorder", id).apply() }
+/** Starts LSDj again as the other console, on the same song (it works in the save itself). */
+fun CamViewModel.toggleLsdjColor() {
+    val on = !lsdjColor; lsdjColorPick = on; prefs.edit().putBoolean("lsdjColor", on).apply(); sfx(Sfx.CLICK)
+    val m = lsdjMachine ?: return; val rom = machineRom ?: return
+    m.stop(); lsdjMachine = machine(rom, m.save(), on)
+}
+
+/** A new save as this LSDj makes it (it tests the cartridge first, so it's made once and kept). */
+internal suspend fun CamViewModel.freshLsdj(rom: ByteArray): ByteArray {
+    val f = java.io.File(ctx.filesDir, "lsdj-new-${romTitle(rom).filter { it.isLetterOrDigit() }}.sav")
+    withContext(Dispatchers.IO) { f.takeIf { it.length() == LsdjSave.SIZE.toLong() }?.readBytes() }?.let { return it }
+    message = "Setting up LSDj…"
+    val b = withContext(Dispatchers.Default) { lsdjPlayer(rom).fresh { !isActive } } ?: return LsdjSave.empty().bytes
+    withContext(Dispatchers.IO) { f.writeBytes(b) }
+    message = null
+    return b
+}
+internal fun CamViewModel.lsdjPlayer(rom: ByteArray) = LsdjPlayer(rom.size / 0x4000, SgbBorder.Header(rom).type) { n -> rom.copyOfRange(n * 0x4000, n * 0x4000 + 0x4000) }
+
+fun CamViewModel.parkLsdj() { if (lsdjChanged()) lsdjMachine?.save()?.let { b -> runCatching { parked.writeBytes(b) } } }
+/** Whether LSDj changed anything since it opened (it's stopped first). */
+fun CamViewModel.lsdjChanged(): Boolean { val m = lsdjMachine ?: return false; m.stop(); return !m.save().contentEquals(machineStart) }
+
+/** Closes LSDj; with [keep], a song opened alone goes to the kept songs, the open save is written back. */
+fun CamViewModel.closeLsdj(keep: Boolean) {
+    val m = lsdjMachine ?: return
+    m.stop(); val now = m.save(); val start = machineStart; val song = machineSong
+    lsdjMachine = null; machineSong = null; machineStart = null; machineRom = null
+    viewModelScope.launch(Dispatchers.IO) { parked.delete() }
+    if (recording) toggleRecord()
+    sfx(Sfx.CLOSE)
+    if (!keep || start == null || now.contentEquals(start)) return
+    val edited = LsdjSave(now)
+    if (song != null) {
+        val w = edited.working()
+        // Opened with no save: the songs saved in LSDj's file list come back out too (the same ones again are kept once).
+        val saved = if (song.song.isEmpty()) edited.songs.map { edited.file(it.slot) } else emptyList()
+        keepSongs(saved + LsdjSave.SongFile(edited.workingName ?: song.name, w.version, w.song))
+    } else if (songsUri == null && !readerPresent) viewModelScope.launch {
+        // No cartridge to write to: the work isn't lost.
+        try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, now, "LSDj-${Storage.stamp()}.sav", "LSDj") }; sfx(Sfx.WARNING); message = "No cartridge in. Saved a backup to Download/GBCam/LSDj." }
+        catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    } else changeSongs("Writing songs…", if (songsUri != null) "Put on the backup." else "Put on the cartridge.") { old ->
+        // Only the parts that changed (512 bytes at a time).
+        val ranges = (0 until LsdjSave.SIZE step 0x200).filter { o -> (o until o + 0x200).any { now[it] != old.bytes[it] } }.map { it until it + 0x200 }
+        edited to ranges
+    }
+}
+
+/** A card photo that's in 3D photos already: a copy has the same size to the byte. */
+fun CamViewModel.stereoKept(f: StereoFile): Boolean = f.size > 0 && ownStereoFiles.any { it.size == f.size } ||
+    stereoPrints[f.uri.toString()]?.let { p -> ownStereoFiles.any { o -> stereoPrints[o.uri.toString()]?.let { Stereo.samePicture(it, p) } == true } } == true
+internal suspend fun CamViewModel.fingerprints(files: List<StereoFile>) {
+    val todo = files.filter { !printOf.containsKey("${it.uri}|${it.size}") }
+    if (todo.isNotEmpty()) withContext(Dispatchers.IO) { for (f in todo) runCatching {
+        // The left eye (an MPO decodes as its first picture), small.
+        val d = stereoData(f, hold = false, swap = false)!!
+        val e = if (f.video) Stereo.eyes(d)?.first ?: d else d
+        val b = android.graphics.BitmapFactory.decodeByteArray(e, 0, e.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = if (f.video) 2 else 8 })!!
+        val g = android.graphics.Bitmap.createScaledBitmap(b, 9, 8, true)
+        printOf["${f.uri}|${f.size}"] = Stereo.fingerprint(luma(g))
+    } }
+    stereoPrints = files.mapNotNull { f -> printOf["${f.uri}|${f.size}"]?.let { f.uri.toString() to it } }.toMap()
+}
+fun CamViewModel.turnStereo(on: Boolean) { stereoOn = on; prefs.edit().putBoolean("stereoOn", on).apply(); MenuPages.stereo = stereoFound && on; if (!on) { camera3d = false; stereoOpen = null }; sfx(Sfx.CLICK) }
+/** A DS photo was opened or taken: its page is there, also when it had been turned off. */
+internal fun CamViewModel.findStereo() { if (MenuPages.stereo) return; stereoFound = true; stereoOn = true; MenuPages.stereo = true; prefs.edit().putBoolean("stereoOpen", true).putBoolean("stereoOn", true).apply() }
+/** How many 3D photos were taken with GBCam (Download/GBCam/3D) and how many were opened and copied in. */
+suspend fun CamViewModel.stereoCounts(): Pair<Int, Int> = withContext(Dispatchers.IO) { Storage.taken3d(ctx).size to stereoDir.listFiles().orEmpty().count { it.isFile && !it.name.startsWith(".") } }
+/** GBCam's copies of opened 3D photos go, and the SD card's permission; with [taken] also the 3D photos it took. The card itself is left alone. */
+fun CamViewModel.wipeStereo(taken: Boolean) = viewModelScope.launch {
+    stereoTree?.let { t -> runCatching { ctx.contentResolver.releasePersistableUriPermission(t, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
+    stereoTree = null; stereoOpen = null
+    val left = withContext(Dispatchers.IO) { stereoDir.deleteRecursively(); cardDir.deleteRecursively()
+        if (taken) Storage.taken3d(ctx).count { runCatching { ctx.contentResolver.delete(it.uri, null, null) }.getOrDefault(0) == 0 } else Storage.taken3d(ctx).size }
+    ownStereoFiles = emptyList(); cardStereo = emptyList(); sdOpen = false; prefs.edit().remove("stereoTree").apply()
+    // Photos left to show keep the page.
+    if (left == 0) { stereoFound = false; MenuPages.stereo = false; prefs.edit().remove("stereoOpen").apply() } else scanStereo()
+    if (taken && left > 0) { sfx(Sfx.ERROR); message = "Couldn't delete $left. They're in Download/GBCam/3D." } else { sfx(Sfx.DELETED); message = "3D photos' data is deleted." }
+}
+/**
+ * A DS photo opened somewhere else (Add a picture…, Open a backup…): the 3D photos page opens up, it's how it's
+ * found. A 3D one (.MPO) goes there (and with it the 3DS theme unlocks); a DSi or 3DS camera's flat one
+ * (HNI_0001.JPG) too when [flat], else it just opens the page up and goes on as a picture. True when it was taken.
+ */
+/** A picked or shared file's own name (the one place it's asked for). */
+internal suspend fun CamViewModel.fileName(uri: Uri): String? = withContext(Dispatchers.IO) {
+    runCatching { ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull()
+} ?: uri.lastPathSegment?.substringAfterLast('/')
+internal suspend fun CamViewModel.dsPhoto(uri: Uri, flat: Boolean = false): Boolean {
+    val name = fileName(uri) ?: return false
+    if (stereoName(name)) { openStereoFiles(listOf(uri)); return true }
+    if (!Regex("^HNI_\\d{4}\\.JPG$", RegexOption.IGNORE_CASE).matches(name)) return false
+    if (flat) { openStereoFiles(listOf(uri)); return true }
+    findStereo()
+    return false
+}
+internal fun CamViewModel.showStereo(go: Boolean = true) { findStereo(); if (go) wantPage = Page.STEREO }
+/** The picked SD card, opened on the Cartridge page: what's on it for GBCam (3D photos, games, LSDj). */
+fun CamViewModel.openCard() { sdOpen = true; wantPage = Page.ALBUM; scanStereo(); scanCard() }
+fun CamViewModel.cardChanged(mounted: Boolean) { cardWatch?.cancel(); cardWatch = cardEvent(mounted) }
+/** The phone can say a card is in more than once: only the last word counts ([cardWatch]). */
+internal fun CamViewModel.cardEvent(mounted: Boolean) = viewModelScope.launch {
+    val tree = stereoTree ?: return@launch
+    if (!mounted) { if (sdOpen) scanStereo(); return@launch }
+    if (!autoRead) return@launch
+    // The phone lists a card a while after it says it's in (a big card is checked first), and a reader on a hub
+    // wakes the USB side at the same moment: try for a while, once it lists and nothing else is busy (owner's phone).
+    var there = false; var waited = 0
+    while (waited < 20_000) {
+        kotlinx.coroutines.delay(1000); waited += 1000
+        there = withContext(Dispatchers.IO) { runCatching {
+            ctx.contentResolver.query(android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree)),
+                arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { true } }.getOrNull() == true }
+        if (there && busy == null) break
+    }
+    android.util.Log.i("GBCam", "SD card in: listed=$there busy=${busy != null} after ${waited} ms")
+    if (!there || busy != null) return@launch
+    cardStereo = emptyList(); openCard()
+}
+/** The card's LSDj: the Songs page, unlocked by the LSDj game file on the card if it isn't yet. */
+fun CamViewModel.cardLsdj() = viewModelScope.launch {
+    if (MenuPages.songs) { wantPage = Page.SONGS; return@launch }
+    val rom = withContext(Dispatchers.IO) { cardRoms.mapNotNull { u -> runCatching { bytes(u) }.getOrNull()?.takeIf(LsdjPlayer::isLsdjRom) }.firstOrNull() }
+    if (rom != null) keepLsdjRom(rom) else { sfx(Sfx.WARNING); message = "Open your LSDj game file to see its songs." }
+}
+fun CamViewModel.useStereoTree(tree: Uri, open: Boolean = true) {
+    // Write too, so photos can be deleted from the card.
+    runCatching { ctx.contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        .onFailure { runCatching { ctx.contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+    if (tree != stereoTree) runCatching { cardDir.deleteRecursively() }
+    stereoTree = tree; prefs.edit().putString("stereoTree", tree.toString()).apply()
+    // Opened like a cartridge: on the Cartridge page.
+    if (open) { sdOpen = true; wantPage = Page.ALBUM; scanStereo(said = true); scanCard() } else scanStereo()
+}
+/**
+ * The 3DS camera's shot: a burst taken while the phone slid sideways ([StereoShot]s, tracked as they came in;
+ * [focal] the camera's focal length in long sides, [turn] how the frames were turned up). Made like this:
+ * 1. the two frames closest to a 25th of the width apart by sliding alone, with the least up-down drift, turning
+ *    and shake, become the eyes (`Stereo.choosePair`);
+ * 2. any turn or roll between them (gyro) is undone on the right eye, if that lines them up better;
+ * 3. what's still up or down is moved to meet the left eye point by point (`Stereo.verticalFit`), so only depth is left;
+ * 4. the right eye is brightened or darkened to match, and the middle of the picture put on the screen (no
+ *    sideways shift there: nearer things come out, further ones go in);
+ * 5. both are cut to what they share and made an `.MPO` a 3DS can show;
+ * 6. up to three frames between them go through the same, for a smoother wiggle ([stereoBetween]).
+ * Then it opens as a preview ([stereoFresh]): **Keep** or **Retake**.
+ */
+fun CamViewModel.make3d(shots: List<StereoShot>, focal: Float = StereoTurn.FOCAL_LONG, turn: Int = 0) = viewModelScope.launch {
+    if (shots.size < 2) { sfx(Sfx.ERROR); message = "Slide the phone while it shoots."; return@launch }
+    busy = "Making a 3D photo…"
+    var turnedBy = 0f; var flat = false; var between = emptyList<Pair<Float, ByteArray>>()
+    try {
+        val mpo = withContext(Dispatchers.Default) {
+            fun turned(i: Int, j: Int): Float { val a = shots[i].q ?: return 0f; val b = shots[j].q ?: return 0f
+                return StereoTurn.degrees(StereoTurn.between(a, b, turn)).toFloat() }
+            val p = Stereo.choosePair(shots.map { it.par }, shots.map { it.parY }, shots.map { it.sharp }, Stereo.SLIDE, ::turned)
+            if (p == null) {
+                // It moved the picture but didn't slide: turned only. Say so rather than save a flat "3D" photo.
+                flat = shots.maxOf { kotlin.math.abs(it.par) } < Stereo.SLIDE * 0.3f && (1 until shots.size).any { turned(0, it) > 3f }
+                return@withContext null
+            }
+            val a = shots[p[0]]
+            val l = PhoneFrames.bitmap(a.frame)
+            val fw = l.width; val fh = l.height
+            fun lumaOf(bm: android.graphics.Bitmap) = IntArray(fw * fh).also { bm.getPixels(it, 0, fw, 0, 0, fw, fh) }
+                .let { px -> IntArray(px.size) { i -> val c = px[i]; ((c shr 16 and 255) * 299 + (c shr 8 and 255) * 587 + (c and 255) * 114) / 1000 } }
+            val ll = lumaOf(l)
+            fun misfit(bm: android.graphics.Bitmap) = Stereo.verticalFit(ll, lumaOf(bm), fw, fh)?.let { Stereo.slipMax(it, fw, fh) } ?: Double.MAX_VALUE
+            /** [pic] lined up with the left eye: what to cut off each side ([mx], [my]: turned-in corners, rows moved in from outside) and how far its middle is off ([dx], [dy]). */
+            class Eye(val pic: android.graphics.Bitmap, val mx: Int, val my: Int, val dx: Int, val dy: Int, val turned: Float)
+            // Steps 2 to 4 for frame [b]: the right eye, and the ones in between.
+            fun eye(b: StereoShot): Eye {
+            var r = PhoneFrames.bitmap(b.frame); var mx = 0; var my = 0
+            // 2. The turn between the two (gyro), undone on the right eye, kept only if they then line up better.
+            val m = if (a.q != null && b.q != null) StereoTurn.between(a.q, b.q, turn) else null
+            val deg = m?.let { StereoTurn.degrees(it).toFloat() } ?: 0f
+            if (m != null && deg > 0.2f) {
+                val h = StereoTurn.undo(m, focal * maxOf(fw, fh).toDouble(), fw / 2.0, fh / 2.0)
+                val warped = android.graphics.Bitmap.createBitmap(fw, fh, android.graphics.Bitmap.Config.ARGB_8888)
+                android.graphics.Canvas(warped).drawBitmap(r, android.graphics.Matrix().apply { setValues(FloatArray(9) { h[it].toFloat() }) },
+                    android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+                if (misfit(warped) <= misfit(r) + 0.5) {
+                    r = warped
+                    val c = listOf(0.0 to 0.0, fw.toDouble() to 0.0, 0.0 to fh.toDouble(), fw.toDouble() to fh.toDouble()).map { (x, y) -> StereoTurn.map(h, x, y) }
+                    mx = kotlin.math.ceil(maxOf(c[0][0], c[2][0], fw - c[1][0], fw - c[3][0], 0.0)).toInt().coerceAtMost(fw / 4)
+                    my = kotlin.math.ceil(maxOf(c[0][1], c[1][1], fh - c[2][1], fh - c[3][1], 0.0)).toInt().coerceAtMost(fh / 4)
+                }
+            } else if (m == null) {
+                // No gyro: a tilt between them (one side higher in one eye) is turned out of the right eye.
+                val tilt = Stereo.tilt(ll, lumaOf(r), fw, fh).takeIf { kotlin.math.abs(it) in 0.3f..8f } ?: 0f
+                if (tilt != 0f) {
+                    val t = android.graphics.Bitmap.createBitmap(fw, fh, android.graphics.Bitmap.Config.ARGB_8888)
+                    android.graphics.Canvas(t).apply { rotate(-tilt, fw / 2f, fh / 2f); drawBitmap(r, 0f, 0f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)) }
+                    r = t; mx = kotlin.math.ceil(kotlin.math.sin(Math.toRadians(kotlin.math.abs(tilt).toDouble())) * fw / 2).toInt() + 2; my = mx
+                }
+            }
+            // 3. Every point moved up or down to meet its match in the left eye.
+            val fit = Stereo.verticalFit(ll, lumaOf(r), fw, fh)?.takeIf { Stereo.slipMax(it, fw, fh) < fh / 6.0 }
+            if (fit != null) {
+                val px = IntArray(fw * fh).also { r.getPixels(it, 0, fw, 0, 0, fw, fh) }
+                r = android.graphics.Bitmap.createBitmap(Stereo.rectify(px, fw, fh, fit), fw, fh, android.graphics.Bitmap.Config.ARGB_8888)
+                my += kotlin.math.ceil(Stereo.slipMax(fit, fw, fh)).toInt() + 1
+            }
+            // 4. The same brightness and colour in both eyes (the camera's exposure can change as it slides).
+            r = matchLight(l, r, mx, my)
+            val lr = lumaOf(r)
+            // Without a fit, cut both to the rows they share.
+            val dy = if (fit != null) 0 else Stereo.align(ll, lr, fw, fh).second.coerceIn(-fh / 4, fh / 4)
+            // The middle on the screen: the right eye's cut starts where the left eye's middle is in it.
+            val dx = Stereo.align(ll, lr, fw, fh).first.coerceIn(-fw / 8, fw / 8)
+            return Eye(r, mx, my, dx, dy, deg)
+            }
+            val right = eye(shots[p[1]]); turnedBy = right.turned
+            val mx = right.mx; val my = right.my; val dx = right.dx; val dy = right.dy
+            // 5. Both cut to what they share.
+            val cols = fw - 2 * mx - kotlin.math.abs(dx); val rows = fh - 2 * my - kotlin.math.abs(dy)
+            if (cols < fw / 2 || rows < fh / 2) return@withContext null
+            val lx = mx + maxOf(0, -dx); val ly = my + maxOf(0, -dy)
+            val lc = android.graphics.Bitmap.createBitmap(l, lx, ly, cols, rows)
+            val rc = android.graphics.Bitmap.createBitmap(right.pic, lx + dx, ly + dy, cols, rows)
+            // 6. The frames in between, the same cut, for a smoother wiggle; one that doesn't cover it is left out.
+            val pars = shots.map { it.par }
+            val mids = Stereo.between(pars, shots.map { it.parY }, shots.map { it.sharp }, p[0], p[1]).mapNotNull { i ->
+                val e = eye(shots[i]); val x = lx + e.dx; val y = ly + e.dy
+                if (x < e.mx || y < e.my || x + cols > fw - e.mx || y + rows > fh - e.my) null
+                else (pars[i] - pars[p[0]]) / (pars[p[1]] - pars[p[0]]) to jpeg(android.graphics.Bitmap.createBitmap(e.pic, x, y, cols, rows), 90) }
+            between = mids
+            Stereo.mpo(jpeg(lc, 92), jpeg(rc, 92))
+        }
+        if (mpo == null) { sfx(Sfx.ERROR); message = if (flat) "No depth: slide the phone, don't turn it." else "Slide the phone a bit further."; return@launch }
+        // A 3DS only shows files named like its own.
+        val name = "HNI_%04d.MPO".format(1 + (System.currentTimeMillis() / 1000 % 9999))
+        // Seen first, where it was taken: kept only with Keep ([keepFresh]).
+        val f = withContext(Dispatchers.IO) { freshDir.deleteRecursively(); freshDir.mkdirs()
+            java.io.File(freshDir, name).apply { writeBytes(mpo) } }
+        val shot = StereoFile(name, Uri.fromFile(f), System.currentTimeMillis(), size = mpo.size.toLong())
+        withContext(Dispatchers.IO) { if (between.isNotEmpty()) writeBetween(java.io.File(freshDir, betweenName(shot)), between) }
+        sfx(Sfx.DETECTED)
+        stereoFresh = shot; stereoOpen = shot
+        if (turnedBy > 10f) message = "Keep the phone straight as it slides."
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+    finally { busy = null }
+}
+/** The newest LSDj there is: on the card (kept from then on) or kept from before. */
+internal suspend fun CamViewModel.lsdjRom(): ByteArray? = romHeld?.takeIf { it.first == cardRoms }?.second ?: withContext(Dispatchers.IO) {
+    val on = cardRoms
+    fun version(b: ByteArray) = String(b, 0x134, 11, Charsets.US_ASCII)
+    val kept = lsdjRomFile.takeIf { it.exists() }?.readBytes()?.takeIf(LsdjPlayer::isLsdjRom)
+    val card = cardRoms.mapNotNull { u -> runCatching { bytes(u) }.getOrNull()?.takeIf(LsdjPlayer::isLsdjRom) }.maxByOrNull(::version)
+    if (card != null && (kept == null || version(card) > version(kept))) { lsdjRomFile.writeBytes(card); card } else kept
+}?.also { romHeld = cardRoms to it }
+/** The user picked their LSDj game file: kept, then the song they wanted plays. */
+fun CamViewModel.useLsdjRom(uri: Uri) = viewModelScope.launch {
+    val b = runCatching { withContext(Dispatchers.IO) { bytes(uri) } }.getOrNull()
+    if (b == null || !LsdjPlayer.isLsdjRom(b)) { sfx(Sfx.ERROR); message = "That isn't LSDj."; pendingPlay = null; return@launch }
+    keepLsdjRom(b)
+}
+internal suspend fun CamViewModel.keepLsdjRom(b: ByteArray) {
+    withContext(Dispatchers.IO) { lsdjRomFile.writeBytes(b) }; romHeld = null
+    lsdjRomName = romTitle(b)
+    if (!MenuPages.songs) { unlockSongs(); return }
+    pendingPlay?.let { (k, f) -> pendingPlay = null; playSong(k, f) } ?: run { sfx(Sfx.SAVED); message = "LSDj added." }
+}
+
+internal fun CamViewModel.romTitle(b: ByteArray) = String(b, 0x134, 15, Charsets.US_ASCII).trimEnd('\u0000', ' ').filter { it in ' '..'~' }
+fun CamViewModel.forgetLsdjRom() { stopSong(); lsdjRomFile.delete(); romHeld = null; ctx.filesDir.listFiles { f -> f.name.startsWith("lsdj-new-") }?.forEach { it.delete() }; lsdjRomName = null; sfx(Sfx.CLOSE) }
+
+/** Next (+1) or previous (-1) song of the list; at the start of a song, previous plays it again. */
+fun CamViewModel.skipSong(by: Int) {
+    val i = playQueue.indexOfFirst { it.first == playingSong }; if (i < 0 || playQueue.isEmpty()) return
+    sfx(Sfx.CLICK)
+    val j = if (by < 0 && playedSecs > 3) i else Math.floorMod(i + by, playQueue.size)
+    val (k, f) = playQueue[j]; stopSong(); playSong(k, f)
+}
+
+/**
+ * Plays [f] the way LSDj does (the user's LSDj on the built-in Game Boy), as it's made; again = stop. One job does
+ * all of it, the game file's reading too, so [stopSong] always stops it, and it waits for the one before to be gone.
+ */
+fun CamViewModel.playSong(key: String, f: LsdjSave.SongFile, queue: List<Pair<String, LsdjSave.SongFile>>? = null) {
+    if (queue != null) playQueue = queue
+    if (playingSong == key) { stopSong(); return }
+    val before = playJob; stopSong()
+    playingSong = key; playingName = f.name.ifBlank { "(no name)" }; playedSecs = 0.0
+    lateinit var me: kotlinx.coroutines.Job
+    me = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+        var ended = false
+        try {
+            before?.join()
+            val rom = lsdjRom() ?: run { pendingPlay = key to f; message = "Pick your LSDj game file to play songs."; lsdjRomWanted = true; return@launch }
+            withContext(Dispatchers.Default) {
+                val rate = 44100
+                val track = android.media.AudioTrack.Builder()
+                    .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate)
+                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build())
+                    .setTransferMode(android.media.AudioTrack.MODE_STREAM)
+                    .setBufferSizeInBytes(rate * 4 / 2).build()
+                songTrack = track
+                try {
+                    track.play()
+                    // Writing waits while the buffer is full, so it plays in time however fast it's made.
+                    lsdjPlayer(rom).stream(LsdjSave.empty(f.song).bytes, cancel = { !isActive }, hum = { songHum }) { pcm, t ->
+                        track.write(pcm, 0, pcm.size); if (isActive) { recordChunk(pcm); playedSecs = (t - 0.5).coerceAtLeast(0.0) } }
+                    kotlinx.coroutines.delay(500)
+                } finally { songTrack = null; runCatching { track.stop() }; track.release() }
+            }
+            ended = true
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) { sfx(Sfx.ERROR); message = "Couldn't play ${f.name}."
+        } finally { if (playJob === me) { playJob = null; playingSong = null } }
+        // A song that played to its end goes on to the next one.
+        if (ended && playJob == null) {
+            val i = playQueue.indexOfFirst { it.first == key }
+            if (i >= 0 && i + 1 < playQueue.size) { val (k, nf) = playQueue[i + 1]; playSong(k, nf) }
+        }
+    }
+    playJob = me; me.start()
+}
+
+/** Stops what's playing at once, or what was about to. */
+fun CamViewModel.stopSong() { playJob?.cancel(); playJob = null; playingSong = null; songTrack?.let { runCatching { it.pause(); it.flush() } } }
+
+/**
+ * [f] as an audio file (M4A, or WAV with [wav]): played on the built-in Game Boy until it ends (3 s of silence) or for
+ * [seconds] at most, the cut faded out. Saved to Download/GBCam/LSDj, or handed to [onShare].
+ */
+/** [f] as audio: once round ([seconds] 0: a looping song stops where it starts over; 10 minutes at most), or for [seconds]. */
+fun CamViewModel.songAudio(f: LsdjSave.SongFile, wav: Boolean, seconds: Int, onShare: ((Uri) -> Unit)? = null) {
+    if (audioJob?.isActive == true) return
+    audioJob = viewModelScope.launch {
+        val rom = lsdjRom() ?: run { message = "Pick your LSDj game file first."; lsdjRomWanted = true; return@launch }
+        audioProgress = 0f
+        try {
+            val pcm = withContext(Dispatchers.Default) {
+                val p = lsdjPlayer(rom)
+                val once = seconds <= 0; val max = if (once) 600 else seconds
+                p.render(LsdjSave.empty(f.song).bytes, maxSeconds = max, hum = songHum, onePass = once,
+                    progress = { audioProgress = it * if (wav) 1f else 0.8f }, cancel = { !isActive })
+                    .also { if (it.size / 2 >= (max - 0.5) * p.rate) SongAudio.fadeOut(it, p.rate) }  // cut at the limit
+            }
+            deliverAudio(pcm, f.name.ifBlank { "song" }, wav, 0.8f, onShare)
+        } catch (e: Exception) {
+            if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make ${f.name}." }
+        } finally { audioProgress = null }
+    }
+}
+
+fun CamViewModel.cancelSongAudio() { audioJob?.cancel(); audioJob = null; audioProgress = null }
+
+/** [pcm] (stereo, 44.1 kHz) as `<stem>.m4a` / `.wav`: shared through [onShare], else saved to Download/GBCam/LSDj. */
+internal suspend fun CamViewModel.deliverAudio(pcm: ShortArray, stem: String, wav: Boolean, from: Float, onShare: ((Uri) -> Unit)?) {
+    val rate = 44100; val name = "$stem.${if (wav) "wav" else "m4a"}"
+    val data: ByteArray = withContext(Dispatchers.Default) {
+        if (wav) GbApu.wav(pcm, rate)
+        else java.io.File(ctx.cacheDir, "song.m4a").let { out -> SongAudio.m4a(pcm, rate, out) { audioProgress = from + it * (1 - from) }; out.readBytes().also { out.delete() } }
+    }
+    if (onShare != null) {
+        val u = withContext(Dispatchers.IO) { Storage.uriOf(ctx, Storage.shareBytes(ctx, name, data)) }
+        onShare(u)
+    } else {
+        withContext(Dispatchers.IO) { Storage.saveDownload(ctx, data, name, "LSDj", if (wav) "audio/x-wav" else "audio/mp4") }
+        sfx(Sfx.SAVED); message = "Saved $name to Download/GBCam/LSDj."
+    }
+}
+
+fun CamViewModel.toggleRecord() {
+    if (!recording) { synchronized(takeParts) { takeParts.clear() }; recordedSecs = 0.0; recording = true; sfx(Sfx.CLICK); return }
+    recording = false; sfx(Sfx.CLOSE)
+    val parts = synchronized(takeParts) { takeParts.toList().also { takeParts.clear() } }
+    val all = ShortArray(parts.sumOf { it.size }); var o = 0; parts.forEach { it.copyInto(all, o); o += it.size }
+    if (all.isNotEmpty()) take = all
+}
+internal fun CamViewModel.recordChunk(pcm: ShortArray) {
+    if (!recording) return
+    synchronized(takeParts) { takeParts += pcm.copyOf() }; recordedSecs += pcm.size / 2 / 44100.0
+}
+fun CamViewModel.dropTake() { take = null }
+
+fun CamViewModel.keepTake(wav: Boolean, onShare: ((Uri) -> Unit)? = null) {
+    val pcm = take ?: return
+    if (audioJob?.isActive == true) return
+    audioJob = viewModelScope.launch {
+        audioProgress = 0f
+        try { deliverAudio(pcm, "LSDj ${Storage.stamp()}", wav, 0f, onShare); take = null }
+        catch (e: Exception) { if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make the recording." } }
+        finally { audioProgress = null }
+    }
+}
+
+fun CamViewModel.toggleSongHum() {
+    songHum = !songHum; prefs.edit().putBoolean("songHum", songHum).apply()
+}
+
+internal fun CamViewModel.noCamera(e: Exception) = e.message?.let { "No cartridge found" in it || "Can't read this cartridge" in it || "Flash cart with an SD card" in it || "isn't a Game Boy Camera" in it } == true

@@ -1,0 +1,165 @@
+package dev.vibribbonee.camdump
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+// [CamViewModel], part of it by subject: Live View, and the phone's camera with the same limits. What it remembers stays in the class.
+
+fun CamViewModel.updateLiveBrightness(v: Int) { liveBrightness = v.coerceIn(1, 16); prefs.edit().putInt("liveBrightness", liveBrightness).apply() }
+fun CamViewModel.updateLiveContrast(v: Int) { liveContrast = v.coerceIn(1, 16); prefs.edit().putInt("liveContrast", liveContrast).apply() }
+fun CamViewModel.toggleLiveSharpen() { liveSharpen = !liveSharpen; prefs.edit().putBoolean("liveSharpen", liveSharpen).apply(); sfx(Sfx.CLICK) }
+fun CamViewModel.startLive() {
+    if (liveJob != null || busy != null || cartBusy) return
+    cartBusy = true; liveStarting = true; sfx(Sfx.CLICK)
+    liveJob = viewModelScope.launch {
+        try {
+            val cart = usb.open()
+            readerLabel = cart.firmware?.label
+            try {
+                withContext(Dispatchers.IO) {
+                    CameraCart(cart).checkCamera()
+                    LiveCapture(cart).use { cam ->
+                        cam.start()
+                        var last = System.nanoTime()
+                        while (isActive) {
+                            val px = cam.capture(liveBrightness, liveContrast, liveSharpen)
+                            val t = System.nanoTime(); val fps = 1e9f / (t - last).coerceAtLeast(1); last = t
+                            withContext(Dispatchers.Main) {
+                                if (!liveRunning) sfx(Sfx.DETECTED)
+                                liveFrame = px; liveRunning = true; liveStarting = false
+                                liveFps = if (liveFps == 0f) fps else liveFps * 0.8f + fps * 0.2f
+                            }
+                        }
+                    }
+                }
+            } finally {
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { cart.close() }
+            }
+        } catch (_: kotlinx.coroutines.CancellationException) {
+        } catch (e: Exception) {
+            sfx(Sfx.ERROR); message = e.message ?: e.toString()
+        } finally {
+            liveRunning = false; liveStarting = false; liveFps = 0f; liveJob = null; cartBusy = false
+            refreshReader()
+        }
+    }
+}
+
+fun CamViewModel.stopLive() {
+    if (liveJob != null) { liveJob?.cancel(); sfx(Sfx.CLOSE) }
+    if (phoneOn) { phoneOn = false; sfx(Sfx.CLOSE) }
+}
+
+fun CamViewModel.togglePhoneCamera() {
+    if (phoneCamera) pickSource(false)
+    phoneCamera = !phoneCamera; prefs.edit().putBoolean("phoneCamera", phoneCamera).apply(); sfx(Sfx.CLICK)
+}
+fun CamViewModel.pick3d() { if (camera3d) return; stopLive(); lightOff(); liveFrame = null; camera3d = true; sfx(Sfx.CLICK) }
+fun CamViewModel.toggleStereoCountdown() { stereoCountdown = !stereoCountdown; prefs.edit().putBoolean("stereoCountdown", stereoCountdown).apply(); sfx(Sfx.CLICK) }
+fun CamViewModel.pickSource(phone: Boolean) {
+    if (camera3d) { camera3d = false; if (phone == phoneSource) { sfx(Sfx.CLICK); return } }
+    if (phone == phoneSource) return
+    stopLive(); lightOff(); liveFrame = null; liveColor = null; rgbShots = emptyList()
+    phoneSource = phone; prefs.edit().putBoolean("phoneSource", phone).apply(); sfx(Sfx.CLICK)
+}
+fun CamViewModel.togglePhoneRaw() { phoneRaw = !phoneRaw; prefs.edit().putBoolean("phoneRaw", phoneRaw).apply(); sfx(Sfx.CLICK) }
+fun CamViewModel.flipPhone() { if (light) { if (screenLight) light = false else lightOff() }; phoneFront = !phoneFront; prefs.edit().putBoolean("phoneFront", phoneFront).apply(); sfx(Sfx.CLICK) }
+fun CamViewModel.startPhone() { if (!phoneOn) { phoneOn = true; liveStarting = true; sfx(Sfx.CLICK) } }
+fun CamViewModel.toggleLiveColor() = pickColorStyle(if (liveColorMode) ColorStyle.OFF else if (phoneSource) ColorStyle.ONCE else ColorStyle.FILTERS)
+fun CamViewModel.toggleBrightShot() { brightShot = !brightShot; prefs.edit().putBoolean("brightShot", brightShot).apply(); rgbShots = emptyList() }
+/** Throws away the filter shots taken so far (they stay in the library) and starts again at red. */
+fun CamViewModel.restartShots() { if (rgbShots.isNotEmpty()) { rgbShots = emptyList(); sfx(Sfx.CLOSE) } }
+fun CamViewModel.toggleStream() {
+    if (streamUrl != null) { stream.stop(); streamUrl = null; sfx(Sfx.CLOSE); return }
+    try {
+        stream.start()
+        streamUrl = "http://${StreamServer.address(ctx) ?: "this-phone"}:${StreamServer.PORT}"
+        sfx(Sfx.CLICK)
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = "Couldn't start the stream." }
+}
+
+/** The shots of a colour photo as photos of their own, instead of the colour photo. */
+fun CamViewModel.keepShots(shots: List<CameraSave.Photo>) = addToLibrary(shots)
+
+fun CamViewModel.pickPhoneSpeed(s: GbSpeed) { phoneSpeed = s; prefs.edit().putInt("phoneSpeed", s.ordinal).apply(); sfx(Sfx.CLICK) }
+fun CamViewModel.pickColorStyle(s: ColorStyle) {
+    colorStyle = s; liveColorMode = s != ColorStyle.OFF; rgbShots = emptyList()
+    prefs.edit().putInt("colorStyle", s.ordinal).putBoolean("liveColor", liveColorMode).apply(); sfx(Sfx.CLICK)
+}
+/** Turns a phone frame into a picture with the current levels, in grey or colour. Called off the main thread. */
+fun CamViewModel.onPhoneFrame(f: PhoneFrames.Frame) {
+    if (!phoneOn) return
+    val now = android.os.SystemClock.uptimeMillis()
+    if (phoneSpeed != GbSpeed.PHONE) {
+        if (now < nextPhoneFrame) return
+        val ms = GbSpeed.frameMs(phoneExposure) / (if (phoneSpeed == GbSpeed.DOUBLE) 2 else 1)
+        nextPhoneFrame = now + ms
+    }
+    val style = colorStyle
+    val px = when {
+        // Shot by shot with simulated filters: the viewfinder shows the channel the next shot is taken through.
+        liveColorMode && style == ColorStyle.STEPS && rgbShots.size < 3 -> PhoneFrames.picture(PhoneFrames.rgb(f)[rgbShots.size], liveBrightness, liveContrast, liveSharpen)
+        else -> PhoneFrames.picture(PhoneFrames.luma(f), liveBrightness, liveContrast, liveSharpen)
+    }
+    val layers = if (!liveColorMode || style != ColorStyle.ONCE) null else PhoneFrames.rgb(f).map { PhoneFrames.picture(it, liveBrightness, liveContrast, liveSharpen) }
+        .let { (r, g, b) -> ColorCombine.Layers(GbPicture.W, GbPicture.H, listOf(r, g, b, null)) }
+    showPhoneFrame(px, layers)
+}
+internal fun CamViewModel.showPhoneFrame(px: ByteArray, layers: ColorCombine.Layers?) = viewModelScope.launch(Dispatchers.Main) {
+    if (!phoneOn) return@launch
+    liveColor = layers
+    if (!liveRunning) sfx(Sfx.DETECTED)
+    val t = System.nanoTime(); val fps = if (phoneLast == 0L) 0f else 1e9f / (t - phoneLast).coerceAtLeast(1); phoneLast = t
+    liveFrame = px; liveRunning = true; liveStarting = false
+    liveFps = if (liveFps == 0f) fps else liveFps * 0.8f + fps * 0.2f
+}
+fun CamViewModel.onPhoneCamera(cam: androidx.camera.core.Camera?) {
+    phoneCam = cam
+    if (cam == null) { liveRunning = false; liveStarting = false; liveFps = 0f; phoneLast = 0L; light = false }
+}
+fun CamViewModel.onPhoneError(text: String) { phoneOn = false; liveStarting = false; sfx(Sfx.ERROR); message = text }
+
+/** Keeps the picture in the viewfinder in the library. */
+fun CamViewModel.snapLive() = viewModelScope.launch {
+    if (snapping) return@launch
+    if (liveFrame == null) return@launch
+    snapping = true
+    try {
+        // Front camera with its light on: the screen goes white at full brightness, the camera settles, then the shot.
+        if (screenLight && light) { screenFlash = true; kotlinx.coroutines.delay(600) }
+        val px = liveFrame ?: return@launch
+        snapOne(px)
+    } finally { snapping = false; screenFlash = false }
+}
+internal suspend fun CamViewModel.snapOne(px: ByteArray) {
+    sfx(Sfx.SHUTTER); liveShots++
+    val layers = liveColor
+    if (liveColorMode && phoneSource && colorStyle == ColorStyle.ONCE && layers != null) { keepColor(layers); return }
+    if (guided) {
+        // One of the filter shots (red, green, blue, and maybe one without): into its slot on the viewfinder. The last
+        // opens Combine colors with all of them; only what comes out of that goes into the library.
+        val shots = rgbShots + px.copyOf()
+        val names = SHOT_NAMES
+        val photo = CameraSave.Photo(99, -1, GbPicture.W, GbPicture.H, px.copyOf(), deleted = false, empty = false, label = names[shots.size - 1])
+        flyShot(photo, slot = shots.size - 1)
+        rgbShots = shots
+        if (shots.size < shotsNeeded) return
+        // The last one is seen going in.
+        for (n in 0 until 30) if (this.shots.isEmpty()) break else kotlinx.coroutines.delay(50)
+        kotlinx.coroutines.delay(150)
+        rgbShots = emptyList()
+        combineRequest = shots.mapIndexed { i, s -> CameraSave.Photo(99, -1, GbPicture.W, GbPicture.H, s, deleted = false, empty = false, label = names[i]) }
+        return
+    }
+    val p = CameraSave.Photo(99, -1, GbPicture.W, GbPicture.H, px.copyOf(), deleted = false, empty = false, label = if (phoneSource) "Phone camera" else "Live View")
+    flyShot(p)
+    try {
+        library = withContext(Dispatchers.IO) { Library.add(ctx, p); Library.load(ctx) }
+        message = "Taken. It's in the library."
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
+}
