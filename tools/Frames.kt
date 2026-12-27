@@ -770,6 +770,26 @@ abstract class AnimBase {
       // Each look closes its viewer: else the next look snaps this one's window again.
       r.runOnUiThread { vm.stereoOpen = null }; back(); step(800) }
     board("stereoVideo", 3, 8) }
+  /** A made-up 3DS video of someone walking by and coming closer: tapped halfway, followed; its GIF and what the depth does (FOLLOW lines). */
+  fun stereoFollow() { val app = RuntimeEnvironment.getApplication(); val rnd = java.util.Random(3); val dots = List(260) { intArrayOf(rnd.nextInt(480), rnd.nextInt(240), 0xFF000000.toInt() or rnd.nextInt(0xFFFFFF)) }
+    fun apart(t: Int) = 3 + t / 5
+    fun eye(t: Int, right: Boolean) = Bitmap.createBitmap(480, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); c.drawColor(0xFF9FB7C8.toInt()); val p = android.graphics.Paint()
+      for ((x, y, col) in dots) { p.color = col; c.drawRect(x - if (right) 2f else 0f, y.toFloat(), x + 14f, y + 14f, p) }
+      val x = 60f + t * 4 + if (right) apart(t) else 0; p.color = 0xFFE8C39E.toInt(); c.drawCircle(x + 40, 80f, 30f, p); p.color = 0xFFB03A48.toInt(); c.drawRect(x, 110f, x + 80, 240f, p)
+      p.color = 0xFF20242C.toInt(); c.drawCircle(x + 30, 74f, 5f, p); c.drawCircle(x + 52, 74f, 5f, p); c.drawRect(x + 28, 92f, x + 54, 96f, p); p.color = 0xFFF2E9D8.toInt(); for (k in 0 until 5) c.drawRect(x, 120f + k * 24, x + 80, 128f + k * 24, p) }
+    val f = File(app.cacheDir, "HNI_0043.AVI"); StereoVideo.AviWriter(f, 480, 240, 50_000).use { w -> for (t in 0 until 60) w.frame(jpeg(eye(t, false)), jpeg(eye(t, true))) }
+    app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    for ((n, look) in listOf("plain" to null, "gb" to "DMG", "3ds" to "CTR")) {
+      start("gbMode" to (look != null), "intro" to (look ?: "OFF"), "theme" to (look ?: "DMG"), "stereoOpen" to true); hit("Later")
+      r.runOnUiThread { vm.openStereoFiles(listOf(android.net.Uri.fromFile(f))) }; repeat(20) { Thread.sleep(80); step(80) }
+      val file = vm.stereoOpen ?: vm.stereoFiles.first(); r.runOnUiThread { vm.setStereoDepth(file, androidx.compose.ui.geometry.Offset((60 + 30 * 4 + 40) / 480f, 84f / 240f), 30); vm.stereoOpen = file }
+      hit("3D glasses"); for (k in 1..3) { repeat(12) { Thread.sleep(80); step(80) }; hit("Pause"); step(300); snap("$n $k"); hit("Play") }
+      hit("Follow"); repeat(12) { Thread.sleep(80); step(80) }; hit("Pause"); snap("$n not following"); hit("Play"); hit("Follow"); hit("Wiggle GIF"); step(300)
+      if (look == null) kotlinx.coroutines.runBlocking { val b = f.readBytes(); val a = StereoVideo.parse(b)!!; val t = vm.stereoTrack(file, b, a, vm.stereoDepth(file), 30)
+        println("\nFOLLOW " + (0 until 60 step 6).joinToString { "$it: ${t.dx(it)}/${apart(it)}" } + " at " + (0 until 60 step 6).joinToString { "${Math.round(t.point(it)!!.first * 480)}/${100 + it * 4}" } + " box " + t.box(480, 240).toList())
+        File(out, "follow.gif").writeBytes(StereoVideo.gif(b, a, t, 100)) }
+      r.runOnUiThread { vm.stereoOpen = null }; back(); step(800) }
+    board("stereoFollow", 3, 4) }
   /** The "Make it 3D?" question for made-up pictures: side by side, red / cyan and every other column, found by how they look (plain names), its wiggle caught on both eyes. */
   fun importAsk() { val app = RuntimeEnvironment.getApplication(); val rnd = java.util.Random(4)
     val tex = IntArray(400 * 300) { i -> 60 + (i / 400 / 6 * 37 + i % 400 / 6 * 53) % 120 }; for (k in 0 until 900) { val x = rnd.nextInt(396); val y = rnd.nextInt(296); val v = 40 + rnd.nextInt(200); for (dy in 0 until 4) for (dx in 0 until 4) tex[(y + dy) * 400 + x + dx] = v }

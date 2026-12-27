@@ -2,6 +2,7 @@ package dev.vibribbonee.camdump
 
 import androidx.compose.material3.Icon
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -260,13 +261,15 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
     }
     // With no point of its own, a 3DS photo has the depth it was given on the 3DS.
     var own by remember(f.uri, swap) { mutableStateOf<Float?>(null) }
-    val shift by produceState<Pair<Int, Int>?>(null, lumas, point) {
-        val pr = base; val lm = lumas
-        value = if (pr == null || lm == null) null else { val d = vm.stereoData(f)?.let { b -> withContext(Dispatchers.Default) { ownDepth(b, f, swap) } }; own = d
+    // The depth, picture by picture: a video's is first the one where the point is, then followed all through.
+    val depth by produceState<StereoVideo.Track?>(null, lumas, point, vm.stereoFollow) {
+        val pr = base; val lm = lumas; val v = video
+        val shift = if (pr == null || lm == null) null else { val d = vm.stereoData(f)?.let { b -> withContext(Dispatchers.Default) { ownDepth(b, f, swap) } }; own = d
             withContext(Dispatchers.Default) { Stereo.lineUp(lm.first, lm.second, pr.first.width, pr.first.height, point?.x, point?.y, d) } }
+        value = shift?.let { StereoVideo.still(it, point?.x, point?.y) }
+        if (value != null && v != null && vm.stereoFollow) value = vm.stereoTrack(f, v.first, v.second, point, pointFrame)
     }
-    // A video plays: its pictures one after another with its sound, the eyes still taking turns (one shift for all,
-    // measured where the depth was set).
+    // A video plays: its pictures one after another with its sound, the eyes still taking turns.
     var playing by remember(f.uri) { mutableStateOf(true) }
     var at by remember(f.uri) { mutableIntStateOf(0) }
     val sound = remember(video) { video?.let { (b, a) -> StereoVideo.pcm(b, a).takeIf { it.isNotEmpty() && a.rate > 0 }?.let { it to a.rate } } }
@@ -300,17 +303,17 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
         } while (true)
     }
     // The two crops, lined up: what the wiggle shows.
-    val crops = remember(pair, now, shift) {
-        val (l, r) = now ?: pair ?: return@remember null; val (dx, dy) = shift ?: return@remember null
-        val (x0, y0, cw, ch) = Stereo.overlap(l.width, l.height, dx, dy).toList()
+    val crops = remember(pair, now, nowAt, depth) {
+        val (l, r) = now ?: pair ?: return@remember null; val t = depth ?: return@remember null; val dx = t.dx(nowAt); val dy = t.dy
+        val (x0, y0, cw, ch) = t.box(l.width, l.height).toList()
         if (l.width != (pair?.first?.width ?: l.width) || r.width != l.width) return@remember null
         Bitmap.createBitmap(l, x0, y0, cw, ch) to Bitmap.createBitmap(r, x0 + dx, y0 + dy, cw, ch)
     }
     // The frames in between, cut on the way from one eye's place to the other's: the still point stays still in them too.
     val between by produceState(emptyList<Pair<Float, Bitmap>>(), f.uri, swap) { value = if (f.flat || f.video) emptyList() else vm.stereoBetween(f) }
     val sway: List<Bitmap>? = remember(crops, between, vm.smoothWiggle) {
-        val (l, r) = crops ?: return@remember null; val (dx, dy) = shift ?: return@remember null; val whole = pair?.first ?: return@remember null
-        val (x0, y0, cw, ch) = Stereo.overlap(whole.width, whole.height, dx, dy).toList()
+        val (l, r) = crops ?: return@remember null; val t0 = depth ?: return@remember null; val whole = pair?.first ?: return@remember null
+        val dx = t0.dx(0); val dy = t0.dy; val (x0, y0, cw, ch) = t0.box(whole.width, whole.height).toList()
         val mids = if (!vm.smoothWiggle) emptyList() else between.filter { it.second.width == whole.width && it.second.height == whole.height }
             .map { (t, b) -> Bitmap.createBitmap(b, x0 + Math.round(dx * t), y0 + Math.round(dy * t), cw, ch) }
         val all = listOf(l) + mids + r
@@ -371,8 +374,8 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
                 .pointerInput(c.first.width, pair, lay) {
                     // Tap what should stay still: back to the whole picture's place.
                     detectTapGestures { o ->
-                        val (l, _) = pair ?: return@detectTapGestures; val (dx, dy) = shift ?: return@detectTapGestures
-                        val (x0, y0, cw, ch) = Stereo.overlap(l.width, l.height, dx, dy).toList()
+                        val (l, _) = pair ?: return@detectTapGestures
+                        val (x0, y0, cw, ch) = (depth ?: return@detectTapGestures).box(l.width, l.height).toList()
                         val q = inCut(o, size.width.toFloat(), size.height.toFloat()) ?: return@detectTapGestures
                         vm.sfx(Sfx.CLICK)
                         moved = Moved(Offset((x0 + q.x * cw) / l.width, (y0 + q.y * ch) / l.height), if (f.video) nowAt else 0)
@@ -382,9 +385,9 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
                     drawContent()
                     // A small cross on the still point (the middle until one is tapped), while **Point** is on: it draws the eye, so it can go.
                     if (!vm.stereoPoint && moved == null || point == null && own != null) return@drawWithContent
-                    val (l, _) = pair ?: return@drawWithContent; val (dx, dy) = shift ?: return@drawWithContent
-                    val (x0, y0, cw, ch) = Stereo.overlap(l.width, l.height, dx, dy).toList()
-                    val q = point?.let { pt -> Offset((pt.x * l.width - x0) / cw, (pt.y * l.height - y0) / ch) } ?: Offset(0.5f, 0.5f)
+                    val (l, _) = pair ?: return@drawWithContent; val tr = depth ?: return@drawWithContent
+                    val (x0, y0, cw, ch) = tr.box(l.width, l.height).toList()
+                    val q = tr.point(nowAt)?.let { (px, py) -> Offset((px * l.width - x0) / cw, (py * l.height - y0) / ch) } ?: Offset(0.5f, 0.5f)
                     val k = 6.dp.toPx(); val t = 2.dp.toPx()
                     for (at in onPreview(q, size.width, size.height)) for ((col, d) in listOf(Color.Black to t, Color.White to t / 2)) {
                         drawRect(col, Offset(at.x - k - d / 2, at.y - d / 2), Size(2 * k + d, d)); drawRect(col, Offset(at.x - d / 2, at.y - k - d / 2), Size(d, 2 * k + d))
@@ -402,6 +405,8 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
             if (f.video) PxChip(playing, { vm.sfx(Sfx.CLICK); playing = !playing }, { Text(if (playing) "Pause" else "Play") },
                 icon = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow)
             if (wiggling) PxChip(vm.stereoPoint, { vm.turnStereoPoint(!vm.stereoPoint) }, { Text("Point") }, icon = Icons.Default.Add)
+            // A video's point goes along with what was tapped, and the depth with it.
+            if (f.video && wiggling) PxChip(vm.stereoFollow, { vm.turnStereoFollow(!vm.stereoFollow) }, { Text("Follow") }, icon = Icons.Default.CenterFocusStrong)
             // Left and right the other way round, for a pair made elsewhere that comes in reversed (owner).
             PxChip(swap, { vm.turnStereoSwap(f) }, { Text("Swap") }, icon = Icons.Default.SwapHoriz)
             // A tapped point waiting to be set stays offered whatever is picked, so it isn't lost by looking.

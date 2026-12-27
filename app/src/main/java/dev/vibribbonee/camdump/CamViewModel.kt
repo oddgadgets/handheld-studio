@@ -304,6 +304,10 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal val betweenDir get() = java.io.File(ctx.filesDir, "stereo-between").apply { mkdirs() }
     /** The wiggle goes through the frames in between, when there are any. */
     var smoothWiggle by mutableStateOf(prefs.getBoolean("smoothWiggle", true)); internal set
+    /** A 3D video's still point is followed as it moves ([stereoTrack]); off = one depth all through. */
+    var stereoFollow by mutableStateOf(prefs.getBoolean("stereoFollow", true)); internal set
+    /** The last video's depth, with what it was measured for. */
+    internal var trackKept: Pair<Any, StereoVideo.Track>? = null
     // ----- 3D photos as photos: the Library's grid, tiles, bin, Undo and viewer take them as they are -----
     /** Own 3D photos in the bin: where each is (uri) → when it went in; gone for good after [binHours], as in the Library. */
     var stereoBin by mutableStateOf<Map<String, Long>>(emptyMap()); internal set

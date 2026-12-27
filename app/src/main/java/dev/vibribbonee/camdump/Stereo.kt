@@ -234,16 +234,15 @@ object Stereo {
     /**
      * Where the right eye's picture has what the left one has at ([px], [py]) (0..1 across, the middle if null):
      * (dx, dy) so right(x + dx, y + dy) ≈ left(x, y). [l] and [r] are brightness (0..255), [w] × [h]. Looked for coarse
-     * at a quarter of the size, then to the pixel. [near]: about how far apart they are, when that's known.
+     * at a quarter of the size, then to the pixel. [near]: about how far apart they are, when that's known. [half]: how far
+     * round the point is looked at (more when it's the whole middle).
      */
-    fun align(l: IntArray, r: IntArray, w: Int, h: Int, px: Float? = null, py: Float? = null, near: Int = 0): Pair<Int, Int> {
+    fun align(l: IntArray, r: IntArray, w: Int, h: Int, px: Float? = null, py: Float? = null, near: Int = 0, half: Int = if (px == null) w / 6 else w / 10): Pair<Int, Int> {
         val q = 4; val sw = w / q; val sh = h / q
         fun small(a: IntArray) = IntArray(sw * sh) { i -> val x = i % sw * q; val y = i / sw * q
             var s = 0; for (yy in 0 until q) for (xx in 0 until q) s += a[(y + yy) * w + x + xx]; s / (q * q) }
         val ls = small(l); val rs = small(r)
         val cx = ((px ?: 0.5f) * w).toInt(); val cy = ((py ?: 0.5f) * h).toInt()
-        // A window round the point: a quarter of the picture's width (a sixth when it's the whole middle).
-        val half = if (px == null) w / 6 else w / 10
         fun cost(a: IntArray, b: IntArray, aw: Int, ah: Int, x0: Int, y0: Int, x1: Int, y1: Int, dx: Int, dy: Int, step: Int): Double {
             var s = 0L; var n = 0
             var y = y0
@@ -273,10 +272,22 @@ object Stereo {
         return fine
     }
 
-    /** The part both eyes see once lined up by ([dx], [dy]): left eye's box (left, top, width, height); the right eye's is moved by (dx, dy). */
-    fun overlap(w: Int, h: Int, dx: Int, dy: Int): IntArray {
+    /**
+     * The part both eyes see once lined up by ([dx], [dy]): left eye's box (left, top, width, height); the right eye's
+     * is moved by (dx, dy). With [most], what they see at every shift from dx to that (a video's, so its size stays).
+     */
+    fun overlap(w: Int, h: Int, dx: Int, dy: Int, most: Int = dx): IntArray {
         val x0 = maxOf(0, -dx); val y0 = maxOf(0, -dy)
-        return intArrayOf(x0, y0, w - kotlin.math.abs(dx), h - kotlin.math.abs(dy))
+        return intArrayOf(x0, y0, w - x0 - maxOf(0, most), h - kotlin.math.abs(dy))
+    }
+
+    /** How badly [r] moved by ([dx], [dy]) fits [l] round ([px], [py]) (the middle if null): the mean difference in brightness, 0..255. */
+    fun miss(l: IntArray, r: IntArray, w: Int, h: Int, px: Float?, py: Float?, dx: Int, dy: Int, half: Int = if (px == null) w / 6 else w / 10): Double {
+        val cx = ((px ?: 0.5f) * w).toInt(); val cy = ((py ?: 0.5f) * h).toInt()
+        var s = 0L; var n = 0
+        for (y in maxOf(0, cy - half) until minOf(h, cy + half) step 2) for (x in maxOf(0, cx - half) until minOf(w, cx + half) step 2)
+            if (x + dx in 0 until w && y + dy in 0 until h) { s += kotlin.math.abs(l[y * w + x] - r[(y + dy) * w + x + dx]); n++ }
+        return if (n < 16) 255.0 else s.toDouble() / n
     }
 
     /** Red from the left eye, green and blue from the right ([l], [r] ARGB, same size): for red / cyan glasses. Half-colour, so faces stay natural. */

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import dev.vibribbonee.camdump.CamViewModel.Kept
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -38,6 +39,23 @@ suspend fun CamViewModel.stereoBetween(f: StereoFile): List<Pair<Float, android.
         .mapNotNull { (t, b) -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.let { t to it } }
     if (stereoSwapped(f)) l.reversed().map { (t, b) -> 1f - t to b } else l
 }.getOrDefault(emptyList()) }
+fun CamViewModel.turnStereoFollow(on: Boolean) { stereoFollow = on; prefs.edit().putBoolean("stereoFollow", on).apply(); sfx(Sfx.CLICK) }
+/**
+ * How far apart a 3D video's eyes are as it goes, lined up at [at] (else the middle) on picture [frame]: followed all
+ * through with **Follow** on, else measured there once. The last is kept, so an export has what the viewer showed.
+ */
+internal suspend fun CamViewModel.stereoTrack(f: StereoFile, b: ByteArray, a: StereoVideo.Avi, at: androidx.compose.ui.geometry.Offset?, frame: Int): StereoVideo.Track = withContext(Dispatchers.Default) {
+    val key = listOf(f.uri, stereoSwapped(f), at, frame, stereoFollow)
+    trackKept?.takeIf { it.first == key }?.let { return@withContext it.second }
+    val k = frame.coerceIn(0, maxOf(0, a.frames - 1)); var w = 0; var h = 0
+    fun eyes(i: Int): Pair<IntArray, IntArray>? { coroutineContext.ensureActive()
+        val l = StereoVideo.frame(b, a, i, 0) ?: return null; val r = StereoVideo.frame(b, a, i, 1) ?: return null
+        if (w == 0) { w = l.width; h = l.height }
+        return if (l.width != w || l.height != h || r.width != w || r.height != h) null else luma(l) to luma(r) }
+    val first = eyes(k) ?: return@withContext StereoVideo.still(0 to 0, at?.x, at?.y)
+    val shift = Stereo.align(first.first, first.second, w, h, at?.x, at?.y)
+    (if (stereoFollow) StereoVideo.follow(a.frames, a.frameUs, k, at?.x, at?.y, shift, w, h, ::eyes) else StereoVideo.still(shift, at?.x, at?.y)).also { trackKept = key to it }
+}
 fun CamViewModel.turnSmoothWiggle(on: Boolean) { smoothWiggle = on; prefs.edit().putBoolean("smoothWiggle", on).apply(); sfx(Sfx.CLICK) }
 /**
  * Deletes 3D photos from where they are (the card, the phone); a 3D one on the card takes the flat copy a 3DS keeps
@@ -343,13 +361,10 @@ fun CamViewModel.exportVideo(f: StereoFile, layout: Stereo.Layout?, share: Boole
     val stem = f.name.substringBeforeLast('.')
     var made: Pair<java.io.File, String>? = null
     job(if (kind == null) "Making the GIF…" else "Making the video…") { runCatching { withContext(Dispatchers.Default) {
-        // Lined up where the depth was set (else the middle), on the picture it was set on.
-        val k = atFrame.coerceIn(0, maxOf(0, a.frames - 1))
-        val dx = StereoVideo.frame(b, a, k, 0)?.let { lb -> StereoVideo.frame(b, a, k, 1)?.let { rb ->
-            Stereo.align(luma(lb), luma(rb), lb.width, lb.height, at?.x, at?.y).first } } ?: 0
+        val depth = stereoTrack(f, b, a, at, atFrame)
         val dir = Storage.shareDir(ctx)
-        made = if (kind == null) java.io.File(dir, "$stem-wiggle.gif").also { it.writeBytes(StereoVideo.gif(b, a, dx, wiggleMs)) } to "image/gif"
-            else java.io.File(dir, Stereo.fileName(kind, stem, glasses, "mp4")).also { StereoVideo.mp4(b, a, kind, glasses, dx, it, crossDots) { p -> progress = p } } to "video/mp4"
+        made = if (kind == null) java.io.File(dir, "$stem-wiggle.gif").also { it.writeBytes(StereoVideo.gif(b, a, depth, wiggleMs)) } to "image/gif"
+            else java.io.File(dir, Stereo.fileName(kind, stem, glasses, "mp4")).also { StereoVideo.mp4(b, a, kind, glasses, depth, it, crossDots) { p -> progress = p } } to "video/mp4"
     } }.onFailure { sfx(Sfx.ERROR); message = "Couldn't make it." } }
     val (file, mime) = made ?: return@launch
     if (share) { shareFile = Storage.uriOf(ctx, file) to mime; return@launch }

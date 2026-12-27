@@ -137,11 +137,71 @@ internal object StereoVideo {
         fun done() = a.copyOf(n) }
 
     /**
+     * A 3D picture's depth as it goes: how far apart the eyes are at the still point on every picture ([dx]; [dy] is the
+     * lenses', the same all through) and where that point has got to ([x], [y], 0..1; empty for the middle). A photo
+     * has one picture.
+     */
+    class Track(private val dx: IntArray, val dy: Int, private val x: FloatArray = FloatArray(0), private val y: FloatArray = FloatArray(0)) {
+        fun dx(i: Int) = dx[i.coerceIn(0, dx.size - 1)]
+        fun point(i: Int): Pair<Float, Float>? = if (x.isEmpty()) null else i.coerceIn(0, x.size - 1).let { x[it] to y[it] }
+        /** The left eye's box that both eyes see on every picture, so the size never changes ([Stereo.overlap]). */
+        fun box(w: Int, h: Int) = Stereo.overlap(w, h, dx.min(), dy, dx.max())
+    }
+
+    /** One shift for the whole video. */
+    fun still(shift: Pair<Int, Int>, px: Float? = null, py: Float? = null) =
+        Track(intArrayOf(shift.first), shift.second, listOfNotNull(px).toFloatArray(), listOfNotNull(py).toFloatArray())
+
+    private const val KEY_US = 250_000L; private const val MAX_KEYS = 240
+
+    /**
+     * The depth followed through the video from picture [from], where it's [shift]: a few times a second the point tapped
+     * is looked for again (what's in the middle, when none was) and the eyes measured there, near what they were just
+     * before. One off measure is dropped, the rest smoothed, and the pictures between eased. [eyes]: a picture's
+     * brightness, left and right.
+     */
+    fun follow(frames: Int, frameUs: Long, from: Int, px: Float?, py: Float?, shift: Pair<Int, Int>, w: Int, h: Int, eyes: (Int) -> Pair<IntArray, IntArray>?): Track {
+        val start = eyes(from) ?: return still(shift, px, py)
+        val step = maxOf(1, (KEY_US / frameUs).toInt(), (frames + MAX_KEYS - 1) / MAX_KEYS)
+        // Close round the point: more of it would be what's behind, which goes its own way.
+        val half = if (px == null) w / 6 else w / 20
+        class Key(val i: Int, val dx: Int, val x: Float, val y: Float)
+        fun walk(way: Int): List<Key> {
+            val out = ArrayList<Key>(); var before = start; var dx = shift.first; var x = px ?: 0.5f; var y = py ?: 0.5f; var i = from
+            while (i != if (way > 0) frames - 1 else 0) {
+                i = (i + way * step).coerceIn(0, frames - 1); val e = eyes(i) ?: continue
+                if (px != null) { // Where it went; out of sight or not to be found, it waits where it was.
+                    val (mx, my) = Stereo.align(before.first, e.first, w, h, x, y, half = half); val nx = x + mx.toFloat() / w; val ny = y + my.toFloat() / h
+                    if (nx in 0.02f..0.98f && ny in 0.02f..0.98f && Stereo.miss(before.first, e.first, w, h, x, y, mx, my, half) < 20) { x = nx; y = ny }
+                }
+                val at = if (px == null) null else x; val aty = if (px == null) null else y
+                // Another measure only when it fits clearly better: a plain wall fits anywhere.
+                val (d, _) = Stereo.align(e.first, e.second, w, h, at, aty, dx, half)
+                if (Stereo.miss(e.first, e.second, w, h, at, aty, d, shift.second, half) < Stereo.miss(e.first, e.second, w, h, at, aty, dx, shift.second, half) * 0.9 - 0.3) dx = d
+                out += Key(i, dx, x, y); before = e
+            }
+            return out
+        }
+        val keys = walk(-1).reversed() + Key(from, shift.first, px ?: 0.5f, py ?: 0.5f) + walk(1)
+        fun near(v: List<Float>, k: Int) = (k - 1..k + 1).map { v[it.coerceIn(0, v.size - 1)] }
+        val mid = keys.map { it.dx.toFloat() }.let { v -> v.indices.map { near(v, it).sorted()[1] } }
+        val soft = mid.indices.map { near(mid, it).let { (a, b, c) -> (a + 2 * b + c) / 4 } }
+        var k = 0
+        fun eased(i: Int, v: (Int) -> Float): Float { while (k < keys.size - 2 && keys[k + 1].i <= i) k++
+            if (keys.size == 1) return v(0)
+            val t = ((i - keys[k].i).toFloat() / (keys[k + 1].i - keys[k].i)).coerceIn(0f, 1f); return v(k) + (v(k + 1) - v(k)) * t }
+        val dx = IntArray(frames) { Math.round(eased(it) { j -> soft[j] }) }; k = 0
+        if (px == null) return Track(dx, shift.second)
+        val xs = FloatArray(frames) { eased(it) { j -> keys[j].x } }; k = 0
+        return Track(dx, shift.second, xs, FloatArray(frames) { eased(it) { j -> keys[j].y } })
+    }
+
+    /**
      * The video as an MP4 (H.264, AAC sound): both eyes next to each other at full size (left on the left, as VR
-     * players and YouTube's side-by-side 3D want it), or red / cyan from the two lined up by [dx] (right eye moved
+     * players and YouTube's side-by-side 3D want it), or red / cyan from the two lined up by [depth] (right eye moved
      * left by it, so the still point sits on the screen). [progress] 0..1.
      */
-    fun mp4(b: ByteArray, a: Avi, layout: Stereo.Layout, glasses: Stereo.Glasses, dx: Int, out: File, dots: Boolean = false, progress: (Float) -> Unit = {}) {
+    fun mp4(b: ByteArray, a: Avi, layout: Stereo.Layout, glasses: Stereo.Glasses, depth: Track, out: File, dots: Boolean = false, progress: (Float) -> Unit = {}) {
         val (lw, lh) = Stereo.size(layout, a.w, a.h, dots); val w = lw and 15.inv(); val h = lh and 15.inv()
         val sound = pcm(b, a)
         // The sound first, kept until the picture's track is known: a muxer takes no track after it starts.
@@ -166,7 +226,7 @@ internal object StereoVideo {
                         if (i >= a.frames) { codec.queueInputBuffer(k, 0, 0, i * a.frameUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
                         else {
                             val l = frame(b, a, i, 0); val r = frame(b, a, i, 1)
-                            if (l != null && r != null) cv.drawBitmap(layOut(l, r, layout, glasses, dx, dots = dots), 0f, 0f, null)
+                            if (l != null && r != null) cv.drawBitmap(layOut(l, r, layout, glasses, depth.dx(i), dots = dots), 0f, 0f, null)
                             canvasBmp.getPixels(px, 0, w, 0, 0, w, h)
                             val img = codec.getInputImage(k)!!
                             yuv(px, w, h, img)
@@ -250,18 +310,18 @@ internal object StereoVideo {
 
     /**
      * A wiggle GIF: the eyes in turn every [eyeMs], the video moving on underneath (one picture in two, at most
-     * [maxMs]), half size, lined up by [dx] so the still point stays put.
+     * [maxMs]), half size, lined up by [depth] so the still point stays put.
      */
-    fun gif(b: ByteArray, a: Avi, dx: Int, eyeMs: Int = 100, maxMs: Long = 8000): ByteArray {
+    fun gif(b: ByteArray, a: Avi, depth: Track, eyeMs: Int = 100, maxMs: Long = 8000): ByteArray {
         val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-        val w = a.w / 2 - kotlin.math.abs(dx) / 2; val h = a.h / 2
+        val (x0, y0, cw, ch) = depth.box(a.w, a.h).toList(); val w = cw / 2; val h = ch / 2
         val step = ((eyeMs * 1000L / a.frameUs).toInt()).coerceAtLeast(1)
         val picks = (0 until a.frames step step).takeWhile { it * a.frameUs / 1000 < maxMs }
         return Merge.gif(picks.size * 2, w, h, eyeMs) { k ->
             val i = picks[k / 2]; val eye = k % 2
             val bm = frame(b, a, i, eye, opts)!!
-            val x0 = if (eye == 0) maxOf(0, dx / 2) else maxOf(0, -dx / 2)
-            IntArray(w * h).also { bm.getPixels(it, 0, w, x0.coerceAtMost(bm.width - w), 0, w, h) }
+            val x = (x0 + if (eye == 0) 0 else depth.dx(i)) / 2; val y = (y0 + if (eye == 0) 0 else depth.dy) / 2
+            IntArray(w * h).also { bm.getPixels(it, 0, w, x.coerceIn(0, bm.width - w), y.coerceIn(0, bm.height - h), w, h) }
         }
     }
 
