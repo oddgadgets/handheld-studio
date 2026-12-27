@@ -9,6 +9,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** The whole file or the one that was there: a phone that goes off or is full halfway never leaves half a file. */
+internal fun File.writeSafely(b: ByteArray) {
+    val t = File("$path.tmp")
+    try { java.io.FileOutputStream(t).use { it.write(b); it.fd.sync() }; if (!t.renameTo(this)) throw java.io.IOException("Couldn't keep it.") }
+    catch (e: Exception) { t.delete(); throw e }
+}
+
 /**
  * Photos kept on the phone: the camera's own pixel data (not a PNG), so they can still be shown in any palette, frame
  * and size, printed and shared, after the camera has been erased or the photo deleted. One small file per photo in
@@ -99,13 +106,22 @@ object Library {
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "library").apply { mkdirs() }
 
+    private fun put(ctx: Context, item: Item) = File(dir(ctx), "${item.id}.gbcl").writeSafely(encode(item))
+    /** What was read before, by file: only new and changed ones are read again (a library can be thousands of photos). */
+    private val known = java.util.concurrent.ConcurrentHashMap<String, Triple<Long, Long, Item>>()
+    private fun item(f: File): Item? { val at = f.lastModified(); val n = f.length()
+        known[f.path]?.let { (a, l, i) -> if (a == at && l == n) return i }
+        return decode(f.readBytes())?.also { known[f.path] = Triple(at, n, it) } }
+
     /** Everything kept, newest first, the ones in the bin marked. Photos 24 h in the bin are deleted for good first. */
     fun load(ctx: Context, now: Long = System.currentTimeMillis()): List<Item> {
         val bin = readBin(ctx)
         val (old, keep) = bin.entries.partition { expired(it.value, now) }
         if (old.isNotEmpty()) { old.forEach { File(dir(ctx), "${it.key}.gbcl").delete() }; writeBin(ctx, keep.associate { it.key to it.value }) }
         val left = keep.associate { it.key to it.value }
-        return dir(ctx).listFiles { f -> f.name.endsWith(".gbcl") }.orEmpty().mapNotNull { decode(it.readBytes()) }
+        val files = dir(ctx).listFiles { f -> f.name.endsWith(".gbcl") }.orEmpty()
+        if (known.size > files.size) known.keys.retainAll(files.map { it.path }.toSet())
+        return files.mapNotNull(::item)
             .map { if (it.id in left) Item(it.id, it.savedAt, it.from, it.width, it.height, it.pixels, it.color, left[it.id], it.parts, it.frameMs, it.info) else it }
             .sortedByDescending { it.savedAt }
     }
@@ -127,7 +143,7 @@ object Library {
         File(dir, "bin.txt").readLines().mapNotNull { l -> l.split(' ').takeIf { it.size == 2 }?.let { (a, b) -> a.toLongOrNull()?.let { id -> b.toLongOrNull()?.let { id to it } } } }.toMap()
     }.getOrDefault(emptyMap())
     fun binOf(dir: File, bin: Map<Long, Long>) = File(dir, "bin.txt").let { f ->
-        if (bin.isEmpty()) { f.delete(); Unit } else f.writeText(bin.entries.joinToString("\n") { "${it.key} ${it.value}" })
+        if (bin.isEmpty()) { f.delete(); Unit } else f.writeSafely(bin.entries.joinToString("\n") { "${it.key} ${it.value}" }.toByteArray())
     }
     private fun readBin(ctx: Context) = binOf(dir(ctx))
     private fun writeBin(ctx: Context, bin: Map<Long, Long>) = binOf(dir(ctx), bin)
@@ -142,7 +158,7 @@ object Library {
     /** A colour picture: kept with its layers, [Item.pixels] its grey version. Same [id] replaces it. */
     fun addColor(ctx: Context, layers: ColorCombine.Layers, id: Long? = null, now: Long = System.currentTimeMillis(), savedAt: Long = now): Item {
         val item = Item(id ?: (now * 100 + 97), savedAt, "Color", layers.width, layers.height, layers.grey(), layers)
-        File(dir(ctx), "${item.id}.gbcl").writeBytes(encode(item))
+        put(ctx, item)
         return item
     }
 
@@ -153,7 +169,7 @@ object Library {
                      name: String = "Animation"): Item {
         val first = frames[0]
         val item = Item(id ?: (now * 100 + 95), savedAt, name, first.width, first.height, first.pixels.copyOf(), parts = parts(frames), frameMs = ms.coerceAtLeast(1))
-        File(dir(ctx), "${item.id}.gbcl").writeBytes(encode(item))
+        put(ctx, item)
         return item
     }
 
@@ -162,20 +178,20 @@ object Library {
                   /** A merge of colour pictures, done channel by channel. */
                   color: ColorCombine.Layers? = null, id: Long? = null, savedAt: Long = now): Item {
         val item = Item(id ?: (now * 100 + 96), savedAt, label, w, h, px.copyOf(), color, parts = parts(from))
-        File(dir(ctx), "${item.id}.gbcl").writeBytes(encode(item))
+        put(ctx, item)
         return item
     }
 
     fun add(ctx: Context, p: CameraSave.Photo, now: Long = System.currentTimeMillis()): Item {
         val item = Item(now * 100 + (p.index % 100), now, p.title, p.width, p.height, p.pixels.copyOf(), info = p.info)
-        File(dir(ctx), "${item.id}.gbcl").writeBytes(encode(item))
+        put(ctx, item)
         return item
     }
 
     /** A new name for a kept photo (what it's listed and saved under); the rest stays as it was. */
     fun rename(ctx: Context, item: Item, name: String) {
         val renamed = Item(item.id, item.savedAt, name, item.width, item.height, item.pixels, item.color, null, item.parts, item.frameMs, item.info)
-        File(dir(ctx), "${item.id}.gbcl").writeBytes(encode(renamed))
+        put(ctx, renamed)
     }
 
     fun remove(ctx: Context, id: Long) { File(dir(ctx), "$id.gbcl").delete(); unbin(ctx, listOf(id)) }

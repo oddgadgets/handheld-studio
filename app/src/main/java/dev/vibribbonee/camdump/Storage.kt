@@ -83,10 +83,23 @@ object Storage {
     /** The one folder share sheets read from, emptied first: what was shared before goes. */
     fun shareDir(context: Context): File = File(context.cacheDir, "share").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
 
-    /** Several PNGs for one share sheet; replaces whatever was shared before. */
-    fun shareFiles(context: Context, items: List<Pair<String, Bitmap>>): List<File> {
-        val dir = shareDir(context)
-        return items.map { (name, bmp) -> File(dir, "$name.png").also { f -> f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
+    /** [name], or "name (2)" and so on when it's among [taken]; it's added to them. */
+    fun free(name: String, taken: MutableSet<String>): String {
+        var n = name; var k = 2; val ext = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+        while (!taken.add(n.lowercase())) n = "${name.removeSuffix(ext)} (${k++})$ext"
+        return n
+    }
+    /** Android's share sheet can't carry a whole library: more than this goes as one `.zip`. */
+    const val SHARE_MOST = 100
+    /** [n] PNGs for one share sheet, made one at a time ([picture]); replaces whatever was shared before. */
+    fun sharePngs(dir: File, n: Int, name: (Int) -> String, picture: (Int) -> Bitmap, progress: (Float) -> Unit = {}): List<File> {
+        val taken = HashSet<String>()
+        fun each(put: (String, Bitmap) -> Unit) = repeat(n) { put(free("${name(it)}.png", taken), picture(it)); progress((it + 1f) / n) }
+        if (n <= SHARE_MOST) return ArrayList<File>().also { l -> each { f, b -> l += File(dir, f).also { to -> to.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } } }
+        val zip = File(dir, "Photos.zip")
+        java.util.zip.ZipOutputStream(zip.outputStream().buffered()).use { z -> z.setLevel(0)
+            each { f, b -> z.putNextEntry(java.util.zip.ZipEntry(f)); b.compress(Bitmap.CompressFormat.PNG, 100, z); z.closeEntry() } }
+        return listOf(zip)
     }
 
     /** An animated GIF to Pictures/GBCam. */

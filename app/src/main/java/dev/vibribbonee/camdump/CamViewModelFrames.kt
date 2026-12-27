@@ -102,7 +102,7 @@ internal fun CamViewModel.saveFile(said: String, kind: SaveFx.Kind = SaveFx.Kind
         sfx(Sfx.SAVED); message = said
     } catch (e: kotlinx.coroutines.CancellationException) { throw e
     } catch (e: OutOfMemoryError) { sfx(Sfx.ERROR); message = tooBig
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message ?: "Couldn't save it." }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
 /**
@@ -112,7 +112,7 @@ internal fun CamViewModel.saveFile(said: String, kind: SaveFx.Kind = SaveFx.Kind
 internal suspend fun <T> CamViewModel.forShare(tooBig: String = "Not enough memory to share that.", make: suspend () -> T): T? = try { withContext(Dispatchers.IO) { make() } }
     catch (e: kotlinx.coroutines.CancellationException) { throw e }
     catch (e: OutOfMemoryError) { sfx(Sfx.ERROR); message = tooBig; null }
-    catch (e: Exception) { sfx(Sfx.ERROR); message = e.message ?: "Couldn't share it."; null }
+    catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); null }
 
 fun CamViewModel.saveKept(l: List<KeptFrame>) = saveFile("Saved to Pictures/GBCam.") { l.forEach { f -> Storage.savePng(ctx, KeptFrames.picture(ctx, f.id) ?: error("That frame is gone."), "${f.name.replace(Regex("[^A-Za-z0-9 _-]"), "")}-${Storage.stamp()}", "") } }
 
@@ -348,7 +348,7 @@ internal suspend fun CamViewModel.fetchCartFrames(cam: CartIo): Int {
     return new
 }
 
-fun CamViewModel.readRolls() = runOp("Reading Photo! rolls…", onFile = false) { cam ->
+fun CamViewModel.readRolls() = if (!readerPresent) { sfx(Sfx.WARNING); message = "Plug in the reader first."; false } else runOp("Reading Photo! rolls…", onFile = false) { cam ->
     cam.checkCamera()
     val rolls = cam.readRolls(onProgress(quiet = true))
     val new = ArrayList<CameraSave.Photo>()
@@ -412,5 +412,5 @@ suspend fun CamViewModel.shareAllUris(only: List<CameraSave.Photo>? = null): Arr
     val list = only ?: bulkPhotos()
     if (list.isEmpty()) { sfx(Sfx.ERROR); message = "There are no photos to share."; return null }
     busy = "Preparing photos…"
-    try { return forShare { ArrayList(Storage.shareFiles(ctx, list.map { it.fileStem to exportBitmap(it) }).map { Storage.uriOf(ctx, it) }) } } finally { busy = null }
+    try { return forShare { ArrayList(Storage.sharePngs(Storage.shareDir(ctx), list.size, { list[it].fileStem }, { exportBitmap(list[it]) }) { progress = it }.map { Storage.uriOf(ctx, it) }) } } finally { busy = null; progress = null }
 }

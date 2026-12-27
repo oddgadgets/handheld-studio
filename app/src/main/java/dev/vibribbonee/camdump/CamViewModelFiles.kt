@@ -236,7 +236,7 @@ fun CamViewModel.backUpAll() = viewModelScope.launch {
             AppBackup.write(ctx.filesDir, prefs.all, out) { progress = it } } }
         playSave(SaveFx.Kind.BACKUP)
         sfx(Sfx.SAVED); message = "Backup saved to Download/GBCam."
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = "Couldn't back up: ${e.message}" } finally { busy = null; progress = null }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } finally { busy = null; progress = null }
 }
 /** [uri]'s photos, borders, songs and the rest put back next to what's here, [settings] too if wanted; then the app starts again. */
 internal fun CamViewModel.restoreAll(uri: Uri, settings: Boolean) = viewModelScope.launch {
@@ -255,7 +255,7 @@ internal fun CamViewModel.restoreAll(uri: Uri, settings: Boolean) = viewModelSco
             e.commit()
         }
         restart()
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message ?: "Couldn't put it back." } finally { busy = null }
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } finally { busy = null }
 }
 /** "12 photos, 1 border and 3 songs": what a backup holds or brought in. */
 internal fun holds(photos: Int, frames: Int, songs: Int, three: Int): String {

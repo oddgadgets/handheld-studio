@@ -57,7 +57,7 @@ fun CamViewModel.openSongsFile(uri: Uri, data: ByteArray) {
 /** A damaged save put right ([LsdjRescue.repair]): shown from a copy of its own, so the damaged one stays as it is. */
 internal fun CamViewModel.showRepaired(s: LsdjSave) = viewModelScope.launch {
     val f = java.io.File(ctx.cacheDir, "lsdj-repaired.sav")
-    try { withContext(Dispatchers.IO) { f.writeBytes(s.bytes) } } catch (e: Exception) { sfx(Sfx.ERROR); message = "Couldn't open it."; return@launch }
+    try { withContext(Dispatchers.IO) { f.writeSafely(s.bytes) } } catch (e: Exception) { sfx(Sfx.ERROR); message = "Couldn't open it."; return@launch }
     showSongs(s, Uri.fromFile(f), go = true); sfx(Sfx.WARNING)
     if (MenuPages.songs) message = "That save is damaged. This is a repaired copy: back it up to keep it."
 }
@@ -72,7 +72,7 @@ internal fun CamViewModel.changeSongs(label: String, done: () -> String?, make: 
         try {
             withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(new.bytes) } }
             lsdj = new; sfx(Sfx.SAVED); message = done()
-        } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message ?: "Couldn't write the backup." }
+        } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
     }; return }
     runOp(label, onFile = false) { cam ->
         cam.checkLsdj()
@@ -113,7 +113,7 @@ private val HEAD = LsdjSave.HEADER until LsdjSave.FIRST
 fun CamViewModel.renameSong(slot: Int, name: String) = changeSongs("Renaming…", { "Renamed to $name." }) { it.named(slot, name) to listOf(HEAD) }
 fun CamViewModel.moveSong(slot: Int, by: Int) = changeSongs("Moving…", { null }) { (it.moved(slot, by) ?: it) to listOf(HEAD) }
 fun CamViewModel.renameKept(k: KeptSong, name: String) = viewModelScope.launch {
-    try { withContext(Dispatchers.IO) { val f = LsdjSave.SongFile(name, k.song.version, k.song.song); keptFile(f).writeBytes(f.bytes()); k.file.delete() } }
+    try { withContext(Dispatchers.IO) { val f = LsdjSave.SongFile(name, k.song.version, k.song.song); keptFile(f).writeSafely(f.bytes()); k.file.delete() } }
     catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch }
     loadKept(); sfx(Sfx.SAVED)
 }
@@ -159,7 +159,7 @@ fun CamViewModel.keepSongs(files: List<LsdjSave.SongFile>) = viewModelScope.laun
             val b = f.bytes()
             if (have.any { it.contentEquals(b) }) false
             else {
-                keptFile(f).writeBytes(b); have += b; true
+                keptFile(f).writeSafely(b); have += b; true
             }
         }
     } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch }
@@ -213,13 +213,13 @@ internal suspend fun CamViewModel.freshLsdj(rom: ByteArray): ByteArray {
     withContext(Dispatchers.IO) { f.takeIf { it.length() == LsdjSave.SIZE.toLong() }?.readBytes() }?.let { return it }
     message = "Setting up LSDj…"
     val b = withContext(Dispatchers.Default) { lsdjPlayer(rom).fresh { !isActive } } ?: return LsdjSave.empty().bytes
-    withContext(Dispatchers.IO) { f.writeBytes(b) }
+    withContext(Dispatchers.IO) { f.writeSafely(b) }
     message = null
     return b
 }
 internal fun CamViewModel.lsdjPlayer(rom: ByteArray) = LsdjPlayer(rom.size / 0x4000, SgbBorder.Header(rom).type) { n -> rom.copyOfRange(n * 0x4000, n * 0x4000 + 0x4000) }
 
-fun CamViewModel.parkLsdj() { if (lsdjChanged()) lsdjMachine?.save()?.let { b -> runCatching { parked.writeBytes(b) } } }
+fun CamViewModel.parkLsdj() { if (lsdjChanged()) lsdjMachine?.save()?.let { b -> runCatching { parked.writeSafely(b) } } }
 /** Whether LSDj changed anything since it opened (it's stopped first). */
 fun CamViewModel.lsdjChanged(): Boolean { val m = lsdjMachine ?: return false; m.stop(); return !m.save().contentEquals(machineStart) }
 
@@ -451,7 +451,7 @@ internal suspend fun CamViewModel.lsdjRom(): ByteArray? = romHeld?.takeIf { it.f
     val kept = lsdjRomFile.takeIf { it.exists() }?.readBytes()?.takeIf(LsdjPlayer::isLsdjRom)
     val card = cardRoms.mapNotNull { u -> runCatching { bytes(u) }.getOrNull()?.takeIf(LsdjPlayer::isLsdjRom) }.maxByOrNull(::version)
     // One with kits made here stays, whatever is on the card.
-    if (card != null && (kept == null || kitsState.isEmpty() && version(card) > version(kept))) { lsdjRomFile.writeBytes(card); card } else kept
+    if (card != null && (kept == null || kitsState.isEmpty() && version(card) > version(kept))) { lsdjRomFile.writeSafely(card); card } else kept
 }?.also { romHeld = cardRoms to it }
 /** The user picked their LSDj game file: kept, then the song they wanted plays. */
 fun CamViewModel.useLsdjRom(uri: Uri) = viewModelScope.launch {
@@ -462,7 +462,7 @@ fun CamViewModel.useLsdjRom(uri: Uri) = viewModelScope.launch {
 internal suspend fun CamViewModel.keepLsdjRom(b: ByteArray) {
     // Kits made here that are nowhere else: that file goes to Download first.
     val mine = kitsState == "new" && withContext(Dispatchers.IO) { lsdjRomFile.takeIf { it.exists() }?.readBytes()?.let { old -> if (!old.contentEquals(b)) { Storage.saveDownload(ctx, old, "${romTitle(old)} kits.gb", "LSDj"); true } else false } ?: false }
-    withContext(Dispatchers.IO) { lsdjRomFile.writeBytes(b) }; romHeld = null; kitsState = ""
+    withContext(Dispatchers.IO) { lsdjRomFile.writeSafely(b) }; romHeld = null; kitsState = ""
     lsdjRomName = romTitle(b)
     if (!MenuPages.songs) { unlockSongs(); return }
     pendingPlay?.let { (k, f) -> pendingPlay = null; playSong(k, f) } ?: run { if (kitsAfter) { kitsAfter = false; openKits() } else sfx(Sfx.SAVED); message = if (mine) "LSDj added. The one with your kits is in Download/GBCam/LSDj." else "LSDj added." }

@@ -544,6 +544,27 @@ abstract class AnimBase {
     up.writeBytes(jpeg(side)); android.media.ExifInterface(up.path).apply { setAttribute("Orientation", "6"); saveAttributes() }
     wait("share upright.jpg") { vm.openShared(listOf(android.net.Uri.fromFile(up))) }; println("\nWRONG upright is ${vm.converting?.let { "${it.width} x ${it.height}" }}"); step(1500); snap("add picture")
     board("wrongFiles", 1, 1) }
+  /** A library of [n] photos, some with very long names: how long everyday things take (MANY lines), and whether it looks right. */
+  fun manyLib() { val app = RuntimeEnvironment.getApplication(); val n = 1000; File(app.filesDir, "library").deleteRecursively()
+    val base = CameraSave(save(30)).photos.filter { !it.empty }; val day = 86_400_000L; val now = System.currentTimeMillis()
+    for (i in 0 until n) { val p = base[i % base.size]; val px = p.pixels.copyOf().also { it[i % 4000] = 3; it[4000 + i / 4000] = 1; it[5000 + i] = 2 }
+      Library.add(app, CameraSave.Photo(i % 100, -1, 128, 112, px, deleted = false, empty = false, label = if (i % 7 == 0) "The very long name of a photo from the summer holiday by the sea $i" else "Photo $i"), now - i * day / 12) }
+    fun <T> time(what: String, f: () -> T): T { val t = System.nanoTime(); return f().also { println("\nMANY $what: ${(System.nanoTime() - t) / 1_000_000} ms") } }
+    time("first load") { Library.load(app) }; time("load again") { Library.load(app) }
+    for (look in listOf("DMG", "CTR")) { start("gbMode" to true, "intro" to look, "theme" to look); hit("Later"); step(600)
+      time("$look open the page") { r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1500) }; snap("$look library")
+      time("$look one still second") { step(1000) }
+      val grid = r.onAllNodes(hasScrollAction()).fetchSemanticsNodes().maxByOrNull { it.size.height }!!
+      time("$look scroll 20 screens") { repeat(20) { r.runOnUiThread { grid.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.ScrollBy)?.action?.invoke(0f, 1800f) }; step(100) } }; snap("$look far down")
+      time("$look rename") { r.runOnUiThread { vm.renameLibrary(vm.libraryPhotos[3], "New name") }; step(100) }
+      time("$look favorite list") { println("\nMANY shown ${vm.libraryPhotos.size}") }
+      time("$look delete 200") { r.runOnUiThread { vm.removeFromLibrary(vm.libraryPhotos.take(200)) }; repeat(30) { Thread.sleep(20); step(100) } }
+      println("\nMANY left ${vm.library.count { it.binnedAt == null }} says ${vm.message ?: vm.undoOffer}"); snap("$look after delete")
+      r.runOnUiThread { vm.wantPage = Page.ALBUM }; step(800); Library.unbin(app, vm.library.map { it.id }) }
+    for (n in listOf(3, 100, 1000)) { var got2: List<android.net.Uri>? = null; val t = System.nanoTime(); r.runOnUiThread { kotlinx.coroutines.MainScope().launch { got2 = vm.shareAllUris(vm.libraryPhotos.take(n)) } }
+      var w = 0; while (got2 == null && w++ < 4000) { Thread.sleep(10); step(20) }
+      println("\nMANY share $n: ${got2?.size} file(s), ${got2?.firstOrNull()?.lastPathSegment}, on disk ${File(app.cacheDir, "share").listFiles()!!.sumOf { it.length() } / 1024} KB in ${(System.nanoTime() - t) / 1_000_000} ms, says ${vm.message}") }
+    board("manyLib", 2, 3) }
   /** Edge cases, checked in code (EDGE lines): effects cut short by a rotation or a page switch must still finish. */
   fun edgeCases() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for (look in listOf("DMG", "GBP", "CTR")) {

@@ -2,6 +2,7 @@ package dev.vibribbonee.camdump
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -165,6 +166,22 @@ class GbxCartTest {
             assertArrayEquals(reader.ram, camera.readSave({ _, _ -> }))
         }
         assertEquals(0, reader.lossyReads)
+    }
+
+    @Test fun aReaderThatStopsAnsweringSaysSoInPlainWords() {
+        GbxCart(FakeReader(lossyReads = 10_000)).use { cart ->
+            cart.open(); val camera = CameraCart(cart)
+            val said = runCatching<Any> { camera.checkCamera(); camera.readSave({ _, _ -> }) }.exceptionOrNull()?.let { why(it) }.orEmpty()
+            assertTrue(said, said.startsWith("Couldn't read the cartridge") || said.startsWith("The reader stopped"))
+            assertFalse(said, "0x" in said || "bytes" in said)
+        }
+    }
+
+    @Test fun errorsNeverShowAPathOrACode() {
+        assertEquals("Couldn't open that file.", why(java.io.FileNotFoundException("/data/user/0/x.sav (No such file)")))
+        assertEquals("No space left on the phone.", why(java.io.IOException("write failed: ENOSPC (No space left on device)")))
+        assertEquals("That didn't work.", why(NullPointerException()))
+        assertEquals("Reseat it.", why(java.io.IOException("Reseat it.")))
     }
 
     @Test fun albumPhotosAreReadFirstAndTheSaveIsStillWhole() {

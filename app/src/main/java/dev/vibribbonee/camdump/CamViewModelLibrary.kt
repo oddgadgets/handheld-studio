@@ -17,7 +17,6 @@ import kotlinx.coroutines.withContext
 fun CamViewModel.toggleStayWrapped() { stayWrapped = !stayWrapped; prefs.edit().putBoolean("stayWrapped", stayWrapped).apply(); if (!stayWrapped && !onLibraryPage) arrivals.clear() }
 fun CamViewModel.inLibrary(p: CameraSave.Photo) = (p.inLibrary && !p.deleted) || library.any { it.binnedAt == null && it.samePicture(p) }
 
-/** Keeps copies of [photos] on the phone (ones already there are skipped). */
 /** Renames a library photo; blank keeps the old name. */
 fun CamViewModel.renameLibrary(p: CameraSave.Photo, name: String) = viewModelScope.launch {
     val item = libraryItem(p) ?: return@launch
@@ -28,6 +27,7 @@ fun CamViewModel.renameLibrary(p: CameraSave.Photo, name: String) = viewModelSco
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
+/** Keeps copies of [photos] on the phone (ones already there are skipped). */
 fun CamViewModel.addToLibrary(photos: List<CameraSave.Photo>) = viewModelScope.launch {
     // Kept again while still in the bin: just take it back out.
     val fromBin = library.filter { it.binnedAt != null && photos.any { p -> !p.inLibrary && it.samePicture(p) } }

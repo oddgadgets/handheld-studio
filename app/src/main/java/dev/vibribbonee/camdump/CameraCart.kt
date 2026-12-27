@@ -45,6 +45,9 @@ class FileCart(val data: ByteArray) : CartIo {
     override fun readRolls(progress: CameraCart.Progress?): List<Pair<Int, ByteArray>> = emptyList()
 }
 
+/** Written, read back, and not the same. */
+internal const val UNWRITTEN = "The cartridge didn't take it. Clean the contacts and try again."
+
 /** Game Boy Camera operations on top of a connected [GbxCart]. */
 class CameraCart(private val cart: GbxCart) : CartIo {
 
@@ -149,7 +152,7 @@ class CameraCart(private val cart: GbxCart) : CartIo {
                     val off = bank * BANK_SIZE + pos
                     val got = cart.readRam(pos, CHUNK)
                     for (i in 0 until CHUNK) if (got[i] != image[off + i]) {
-                        throw IOException("Verify failed at 0x%05X. Clean the contacts.".format(off + i))
+                        throw IOException(UNWRITTEN)
                     }
                     pos += CHUNK
                     progress.update(CameraSave.SAVE_SIZE + off + CHUNK, CameraSave.SAVE_SIZE * 2)
@@ -192,7 +195,7 @@ class CameraCart(private val cart: GbxCart) : CartIo {
                 cart.writeRam(pos + done, bytes.copyOfRange(done, done + n))
                 done += n
             }
-            if (!cart.readRam(pos, bytes.size).contentEquals(bytes)) throw IOException("Verify failed. Clean the contacts.")
+            if (!cart.readRam(pos, bytes.size).contentEquals(bytes)) throw IOException(UNWRITTEN)
         } finally {
             cart.endRamAccess()
         }
@@ -207,7 +210,7 @@ class CameraCart(private val cart: GbxCart) : CartIo {
             cart.selectRamBank(0)
             cart.writeRam(0x11B2, block)
             val back = cart.readRam(0x11B2, block.size)
-            if (!back.contentEquals(block)) throw IOException("Verify failed. Clean the contacts.")
+            if (!back.contentEquals(block)) throw IOException(UNWRITTEN)
         } finally {
             cart.endRamAccess()
         }
@@ -280,7 +283,7 @@ class CameraCart(private val cart: GbxCart) : CartIo {
                 while (pos < n) { val k = minOf(CHUNK, n - pos); val got = cart.readRam(pos, k)
                     // MBC2 keeps only the low four bits.
                     for (i in 0 until k) { val a = got[i].toInt(); val b = save[from + pos + i].toInt(); if ((if (mbc == GameSaves.Mbc.MBC2) (a xor b) and 0x0F else a xor b) != 0)
-                        throw IOException("Verify failed at 0x%05X. Clean the contacts.".format(from + pos + i)) }
+                        throw IOException(UNWRITTEN) }
                     pos += k; progress.update(size + from + pos, size * 2) } }
         } finally { endGameBanks(mbc); cart.endRamAccess() }
     }

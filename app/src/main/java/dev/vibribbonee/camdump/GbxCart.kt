@@ -76,7 +76,7 @@ class GbxCart(private val port: Link) : AutoCloseable {
         val deadline = System.currentTimeMillis() + timeoutMs
         while (have < count) {
             val left = (deadline - System.currentTimeMillis()).toInt()
-            if (left <= 0) throw IOException("Timed out: got $have of $count bytes from the GBxCart RW")
+            if (left <= 0) throw IOException(SILENT, IOException("Timed out: got $have of $count bytes"))
             // Exactly what is still missing (at least one packet), so the USB read ends when it has arrived.
             val n = port.read(rx, (count - have).coerceIn(PACKET, rx.size), left.coerceAtLeast(1))
             if (n <= 0) continue
@@ -101,7 +101,7 @@ class GbxCart(private val port: Link) : AutoCloseable {
 
     private fun waitAck(timeoutMs: Int = READ_TIMEOUT_MS) {
         val v = read1(timeoutMs)
-        if (v != 0x01 && v != 0x03) throw IOException("Unexpected reply 0x%02X from the GBxCart RW".format(v))
+        if (v != 0x01 && v != 0x03) throw IOException(SILENT, IOException("Unexpected reply 0x%02X".format(v)))
     }
 
     private fun cmdAck(cmd: Int) { write(cmd); waitAck() }
@@ -302,14 +302,14 @@ class GbxCart(private val port: Link) : AutoCloseable {
                     }
                     if (n > MAX_READ) {
                         // Big transfers lost bytes: go back to the safe size until the next full read.
-                        runCatching { Log.w("GBCamUsb", "Reads of $n bytes lost data (${e.message}); using $MAX_READ for the rest of this read") }
+                        runCatching { Log.w("GBCamUsb", "Reads of $n bytes lost data (${e.cause?.message ?: e.message}); using $MAX_READ for the rest of this read") }
                         fastReadsFailed = true
                         n = MAX_READ
                         drain(); setUp(address + pos, n)
                         continue
                     }
                     if (++tries >= CHUNK_TRIES) {
-                        throw IOException("Reading at 0x%04X failed ${tries}x: ${e.message}".format(address + pos), e)
+                        throw IOException("Couldn't read the cartridge. Clean the contacts.", IOException("At 0x%04X, ${tries}x".format(address + pos), e))
                     }
                     drain()
                     setUp(address + pos, n)
@@ -440,6 +440,8 @@ class GbxCart(private val port: Link) : AutoCloseable {
         private const val WRITE_TIMEOUT_MS = 2000
         // 64 bytes take under 1 ms at 1 Mbaud; anything still missing after this is lost, not late.
         private const val CHUNK_TIMEOUT_MS = 300
+        /** What went wrong is in the cause; this is for the person holding the phone. */
+        private const val SILENT = "The reader stopped answering. Plug it in again."
         private const val CHUNK_TRIES = 4
         private const val OPTIONAL_BYTE_MS = 100
         /** CH340 bulk packet size. */

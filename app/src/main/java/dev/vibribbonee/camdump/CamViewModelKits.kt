@@ -29,7 +29,7 @@ private suspend fun CamViewModel.showKits(rom: ByteArray) {
 }
 /** Puts [rom] in place of GBCam's copy, whole or not at all. */
 private suspend fun CamViewModel.putRom(rom: ByteArray) {
-    withContext(Dispatchers.IO) { val t = java.io.File(lsdjRomFile.path + ".tmp"); t.writeBytes(rom); if (!t.renameTo(lsdjRomFile)) throw IOException("Couldn't keep it.") }
+    withContext(Dispatchers.IO) { lsdjRomFile.writeSafely(rom) }
     romHeld = null; lsdjRomName = romTitle(rom); showKits(rom)
 }
 /** One change at a time, each with its Undo; [say] tells what came of it. */
@@ -42,7 +42,7 @@ private fun CamViewModel.changeRom(sound: Sfx? = Sfx.CLICK, change: suspend (Byt
             stopSong(); putRom(new); kitsBefore = (kitsBefore + (old to was)).takeLast(8); kitsState = "new"; kitsSay = says; sound?.let(::sfx)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: OutOfMemoryError) { sfx(Sfx.ERROR); kitsSay = "That's too big."
-        } catch (e: Exception) { sfx(Sfx.ERROR); kitsSay = e.message ?: "That didn't work." }
+        } catch (e: Exception) { sfx(Sfx.ERROR); kitsSay = why(e) }
         finally { kitsBusy = null }
     }
 }
@@ -94,7 +94,7 @@ private fun java.io.InputStream.readNBytesOrLess(most: Int): ByteArray { val o =
 private fun CamViewModel.kitsFileName(rom: ByteArray) = "${romTitle(rom)} kits.gb"
 fun CamViewModel.saveLsdj() = viewModelScope.launch { val rom = lsdjRom() ?: return@launch
     try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, rom, kitsFileName(rom), "LSDj") }; if (kitsState.isNotEmpty()) kitsState = "saved"; sfx(Sfx.SAVED); kitsSay = "In Download/GBCam/LSDj." }
-    catch (e: Exception) { sfx(Sfx.ERROR); kitsSay = e.message ?: "Couldn't save it." } }
+    catch (e: Exception) { sfx(Sfx.ERROR); kitsSay = why(e) } }
 suspend fun CamViewModel.shareLsdj(): Uri? { val rom = lsdjRom() ?: return null; return forShare { Storage.uriOf(ctx, Storage.shareBytes(ctx, kitsFileName(rom), rom)) } }
 /** Beside the LSDj on the SD card, as a file of its own: the one there isn't touched. */
 fun CamViewModel.lsdjToCard() { val tree = cardTree ?: return; val beside = cardRoms.firstOrNull() ?: return

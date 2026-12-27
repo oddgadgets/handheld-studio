@@ -20,8 +20,9 @@ fun CamViewModel.startLive() {
     if (liveJob != null || busy != null || cartBusy) return
     cartBusy = true; liveStarting = true; sfx(Sfx.CLICK)
     liveJob = viewModelScope.launch {
+        var opened = false
         try {
-            val cart = usb.open()
+            val cart = usb.open(); opened = true
             readerLabel = cart.firmware?.label
             try {
                 withContext(Dispatchers.IO) {
@@ -46,7 +47,7 @@ fun CamViewModel.startLive() {
             }
         } catch (_: kotlinx.coroutines.CancellationException) {
         } catch (e: Exception) {
-            sfx(Sfx.ERROR); message = e.message ?: e.toString()
+            sfx(Sfx.ERROR); message = readerWhy(e, opened)
         } finally {
             liveRunning = false; liveStarting = false; liveFps = 0f; liveJob = null; cartBusy = false
             refreshReader()

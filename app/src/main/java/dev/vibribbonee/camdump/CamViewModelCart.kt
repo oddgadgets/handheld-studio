@@ -27,6 +27,12 @@ fun CamViewModel.saveBackup() = viewModelScope.launch {
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
+/** Why the reader stopped: gone from the phone halfway ([opened]), or what it said itself. */
+internal fun CamViewModel.readerWhy(e: Throwable, opened: Boolean, label: String = ""): String = when {
+    !opened || usb.findDevice() != null -> why(e)
+    label.startsWith("Writing") || label.startsWith("Putting") -> "The reader came loose. Plug it in and write it again."
+    else -> "The reader came loose. Plug it in and try again."
+}
 internal fun CamViewModel.runOp(label: String, quiet: Boolean = false, onDone: ((Boolean) -> Unit)? = null,
                   /** On the opened backup, if there is one (a read of the cartridge passes false). */
                   onFile: Boolean = fileCart != null, block: suspend (CartIo) -> Unit): Boolean {
@@ -46,7 +52,7 @@ internal fun CamViewModel.runOp(label: String, quiet: Boolean = false, onDone: (
                 }
                 worked = true; backupChanged = !written
             } catch (e: Exception) {
-                if (!quiet) { sfx(Sfx.ERROR); message = e.message ?: e.toString() }
+                if (!quiet) { sfx(Sfx.ERROR); message = why(e) }
             } finally {
                 opOnFile = false; busy = null; progress = null; cartBusy = false; partial = false
                 onDone?.invoke(worked)
@@ -54,9 +60,9 @@ internal fun CamViewModel.runOp(label: String, quiet: Boolean = false, onDone: (
         }
         return true
     }
-    viewModelScope.launch { try { job(label) {
+    viewModelScope.launch { var opened = false; try { job(label) {
         try {
-            val cart = usb.open()
+            val cart = usb.open(); opened = true
             readerLabel = cart.firmware?.label
             try {
                 withContext(Dispatchers.IO) { block(CameraCart(cart).also { it.onCamera = { cartIn = true } }) }
@@ -67,10 +73,11 @@ internal fun CamViewModel.runOp(label: String, quiet: Boolean = false, onDone: (
                 withContext(Dispatchers.IO) { cart.close() }
             }
         } catch (e: Exception) {
+            runCatching { android.util.Log.w("GBCamUsb", label, e) }
             if (noCamera(e)) cartIn = false
             // LSDj in the reader: its songs instead.
             if (e is NotACamera && LsdjSave.isLsdj(e.title) && label.startsWith("Reading photos")) { lsdjNext = quiet; return@job }
-            if (!quiet) { if (e is NotACamera && (e.sgb || e.saveSize > 0)) { sfx(Sfx.WARNING); gameOffer = GameOffer(e.title, e.sgb, e.saveSize) } else { sfx(Sfx.ERROR); message = e.message ?: e.toString() } }
+            if (!quiet) { if (e is NotACamera && (e.sgb || e.saveSize > 0)) { sfx(Sfx.WARNING); gameOffer = GameOffer(e.title, e.sgb, e.saveSize) } else { sfx(Sfx.ERROR); message = readerWhy(e, opened, label) } }
         } } } finally {
             cartBusy = false; partial = false; quietLoad = false
             refreshReader()

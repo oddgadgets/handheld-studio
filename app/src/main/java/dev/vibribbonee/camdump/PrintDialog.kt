@@ -105,7 +105,7 @@ internal fun PrintDialog(vm: CamViewModel, photos: List<CameraSave.Photo>, onMan
                     ChipRow {
                         PxChip(vm.printSmooth, { vm.updatePrintSmooth(!vm.printSmooth) }, { Text("Smooth") })
                         PxChip(vm.printFill, { vm.updatePrintFill(!vm.printFill) }, { Text("Fill width") })
-                        if (!vm.printSmooth && vm.framedSize.let { (w, h) -> PrintJobs.gridFits(printer.media, w, h) }) PxChip(vm.printGrid, { vm.updatePrintGrid(!vm.printGrid) }, { Text("Grid") })
+                        if (!vm.printSmooth && (first?.takeIf { it.width > 128 }?.let { it.width to it.height } ?: vm.framedSize).let { (w, h) -> PrintJobs.gridFits(printer.media, w, h) }) PxChip(vm.printGrid, { vm.updatePrintGrid(!vm.printGrid) }, { Text("Grid") })
                     }
                     // The same effect switches as the photo viewer; the print preview above follows them.
                     if (vm.printSmooth && (!vm.lcd.enabled || !vm.lcd.crt && vm.lcd.screen in listOf(ScreenKind.DMG, ScreenKind.POCKET))) {

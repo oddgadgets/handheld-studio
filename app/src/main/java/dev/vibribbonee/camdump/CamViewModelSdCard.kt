@@ -108,8 +108,7 @@ suspend fun CamViewModel.stereoShareUris(photos: List<CameraSave.Photo>): ArrayL
         val part = java.io.File(dir, ".part")
         java.util.zip.ZipOutputStream(zip.outputStream().buffered()).use { z ->
             for (f in files) { if (runCatching { part.outputStream().use { stereoWrite(f, it) } }.isFailure) continue
-                var n = f.name; var k = 2; while (!names.add(n.lowercase())) n = "${f.name.substringBeforeLast('.')} (${k++}).${f.name.substringAfterLast('.')}"
-                z.putNextEntry(java.util.zip.ZipEntry(n)); part.inputStream().use { it.copyTo(z) }; z.closeEntry(); put++ }
+                z.putNextEntry(java.util.zip.ZipEntry(Storage.free(f.name, names))); part.inputStream().use { it.copyTo(z) }; z.closeEntry(); put++ }
         }
         part.delete()
         if (put == 0) error("Couldn't read those files.")
@@ -228,7 +227,7 @@ suspend fun CamViewModel.cardSong(f: CardFile): LsdjSave.SongFile? = try {
         val stem = f.path.substringAfterLast('/').substringBeforeLast('.')
         LsdjSave.SongFile(String(LsdjSave.nameBytes(Regex("\\(([^)]+)\\)").findAll(stem).lastOrNull()?.groupValues?.get(1) ?: stem)).trimEnd('\u0000'), 0, b)
     } else LsdjSave.readFile(b)
-} catch (e: Exception) { sfx(Sfx.ERROR); message = e.message ?: "Couldn't open it. Is the card still in?"; null }
+} catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); null }
 fun CamViewModel.saveCardSong(f: CardFile) = viewModelScope.launch { cardSong(f)?.let { saveSong(it) } }
 /** Into the save that's open (cartridge, backup or the card's own save). */
 fun CamViewModel.addCardSong(f: CardFile) = viewModelScope.launch { cardSong(f)?.let { addSongFiles(listOf(it)) } }

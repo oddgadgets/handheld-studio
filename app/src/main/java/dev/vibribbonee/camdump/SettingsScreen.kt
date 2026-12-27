@@ -487,7 +487,7 @@ internal fun SettingsScreen(
                             if (vm.binHours == 0) Text("Removed photos are gone at once, no Undo.", color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.bodySmall)
                         }
-                        AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.readerPresent && vm.busy == null, onClick = { vm.readRolls() }) {
+                        AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.readRolls() }) {
                             GbIcon(Icons.Default.PhotoLibrary); Text("Photo! rolls to the library")
                         }
                         // Kept apart from the switches above, in a box marked as risky, so nobody taps one by accident.

@@ -189,7 +189,7 @@ fun PhoneCameraFeed(on: Boolean, front: Boolean, onFrame: (PhoneFrames.Frame) ->
                 val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 onCamera(p.bindToLifecycle(owner, selector, analysis))
             } catch (e: Exception) {
-                onError(if (front) "This phone's front camera couldn't start." else "The phone's camera couldn't start: ${e.message}")
+                onError(if (front) "This phone's front camera couldn't start." else "The phone's camera couldn't start.")
             }
         }, ContextCompat.getMainExecutor(ctx))
         onDispose {

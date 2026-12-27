@@ -180,19 +180,19 @@ fun CamViewModel.print(photos: List<CameraSave.Photo>, printer: SavedPrinter, co
         show.join()
         val times = if (copies > 1) " ×$copies" else ""
         message = if (photos.size == 1) "Sent ${photos[0].title}$times to the ${printer.model.label}." else "Sent ${photos.size} photos$times to the ${printer.model.label}."
-    } catch (e: java.net.SocketTimeoutException) {
-        show?.cancel()
-        sfx(Sfx.ERROR); message = "The ${printer.model.label} didn't answer."
-    } catch (e: java.io.IOException) {
-        show?.cancel()
-        sfx(Sfx.ERROR); message = "Couldn't reach the ${printer.model.label}: ${e.message}"
     } catch (e: kotlinx.coroutines.CancellationException) { show?.cancel(); throw e
     } catch (e: Exception) {
         show?.cancel()
-        sfx(Sfx.ERROR); message = "Printing failed: ${e.message ?: e.toString()}"
+        sfx(Sfx.ERROR); message = printerWhy(e, printer)
     } finally { busy = null; progress = null }
 }
 
+/** Why printing stopped: no answer, not there, or what the printer's own code says (paper, permission). */
+internal fun printerWhy(e: Throwable, p: SavedPrinter): String = when (e) {
+    is java.net.SocketTimeoutException -> "The ${p.model.label} didn't answer."
+    is java.net.SocketException, is java.net.UnknownHostException -> "Couldn't reach the ${p.model.label}. Is it on, and on this Wi-Fi?"
+    else -> why(e)
+}
 /** Prints a strip with a row per scale in [scales], to pick the one that shows all four shades best. */
 fun CamViewModel.printCalibration(printer: SavedPrinter, scales: List<Double> = PrintJobs.CALIBRATE_FIRST) = viewModelScope.launch {
     busy = "Printing…"; progress = null
@@ -203,7 +203,7 @@ fun CamViewModel.printCalibration(printer: SavedPrinter, scales: List<Double> = 
         sfx(Sfx.PRINT); stripSeen = null
         prefs.edit().putString(stripKey(printer), scales.joinToString(" ")).apply(); printScaleTick++
     } catch (e: Exception) {
-        sfx(Sfx.ERROR); message = "Couldn't reach the ${printer.model.label}: ${e.message ?: e.toString()}"
+        sfx(Sfx.ERROR); message = printerWhy(e, printer)
     } finally { busy = null }
 }
 internal fun CamViewModel.stripKey(p: SavedPrinter) = scaleKey(p).replaceFirst("printScale", "printStrip")
@@ -225,7 +225,7 @@ fun CamViewModel.readStrip(p: SavedPrinter, uri: Uri) = viewModelScope.launch {
         }
     } catch (e: kotlinx.coroutines.CancellationException) { throw e
     } catch (e: OutOfMemoryError) { sfx(Sfx.ERROR); message = "That photo is too big."
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message ?: "Couldn't open that photo."
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e)
     } finally { readingStrip = false; java.io.File(ctx.cacheDir, "share/strip.jpg").delete() }
 }
 
