@@ -158,6 +158,26 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
 
     private var out = ShortArray(rate * 2 * 4); var samplesMade = 0; private set
 
+    /** Each channel by itself too ([drainApart]): its share of the mix, through a capacitor of its own, so the four add up to it. */
+    var apart = false
+    private val apartOut = Array(4) { ShortArray(0) }
+    private val apDiffL = DoubleArray(4); private val apDiffR = DoubleArray(4)
+    private val chL = IntArray(4); private val chR = IntArray(4)
+    private fun keepApart(on: Boolean) {
+        for (i in 0 until 4) {
+            var l = 0; var r = 0
+            if (on) {
+                l = chL[i] - apDiffL[i].toInt(); r = chR[i] - apDiffR[i].toInt()
+                apDiffL[i] = chL[i] - (chL[i] - apDiffL[i]) * highpassRate; apDiffR[i] = chR[i] - (chR[i] - apDiffR[i]) * highpassRate
+            }
+            if (apartOut[i].size < out.size) apartOut[i] = apartOut[i].copyOf(out.size)
+            apartOut[i][samplesMade * 2] = (l * GAIN).toInt().coerceIn(-32767, 32767).toShort()
+            apartOut[i][samplesMade * 2 + 1] = (r * GAIN).toInt().coerceIn(-32767, 32767).toShort()
+        }
+    }
+    /** The channels' samples since the last [drain] (pulse 1, pulse 2, wave, noise): take these first. */
+    fun drainApart(): List<ShortArray> = apartOut.map { it.copyOf(samplesMade * 2) }
+
     init {
         quickCache[0] = round(rate * 2.0 / CLOCK * (1 shl 28)).toLong()
         for (i in 1 until QUICK_COUNT) quickCache[i] = quickCache[0] * (i + 1)
@@ -278,7 +298,7 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
                 val slot = dacDelayMult[dacDelayPos]
                 val delayed = slot[i]; slot[i] = mult and 0xFF; mult = delayed
             }
-            blRead(i, mult)
+            blRead(i, mult); chL[i] = rl; chR[i] = rr
             outL = (outL + rl).toShort().toInt(); outR = (outR + rr).toShort().toInt()
         }
         if (delayDac) {
@@ -296,6 +316,7 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
             hpDiffR = outR - (outR - hpDiffR) * highpassRate
         }
         if (samplesMade * 2 + 2 > out.size) out = out.copyOf(out.size * 2)
+        if (apart) keepApart(cgb || enabledDacs != 0)
         out[samplesMade * 2] = (fl * GAIN).toInt().coerceIn(-32767, 32767).toShort()
         out[samplesMade * 2 + 1] = (fr * GAIN).toInt().coerceIn(-32767, 32767).toShort()
         samplesMade++
@@ -1180,12 +1201,6 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
         }
 
         /** 16-bit stereo PCM as a WAV file. */
-        fun wav(pcm: ShortArray, rate: Int): ByteArray {
-            val b = java.nio.ByteBuffer.allocate(44 + pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-            b.put("RIFF".toByteArray()).putInt(36 + pcm.size * 2).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(2)
-                .putInt(rate).putInt(rate * 4).putShort(4).putShort(16).put("data".toByteArray()).putInt(pcm.size * 2)
-            pcm.forEach { b.putShort(it) }
-            return b.array()
-        }
+        fun wav(pcm: ShortArray, rate: Int): ByteArray = java.io.ByteArrayOutputStream().also { SongAudio.wav(SongAudio.Pcm.of(pcm, rate), it) }.toByteArray()
     }
 }

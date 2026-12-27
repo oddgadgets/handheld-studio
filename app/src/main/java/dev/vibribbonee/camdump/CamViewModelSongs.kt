@@ -10,6 +10,7 @@ import dev.vibribbonee.camdump.CamViewModel.Kept
 import dev.vibribbonee.camdump.CamViewModel.KeptSong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,14 +64,14 @@ internal fun CamViewModel.showRepaired(s: LsdjSave) = viewModelScope.launch {
 internal val CamViewModel.songsRepaired get() = songsUri?.path?.endsWith("/lsdj-repaired.sav") == true
 
 /** Makes the change on the cartridge (only the blocks and header it touches, checked first) or the open backup. */
-internal fun CamViewModel.changeSongs(label: String, done: String, make: (LsdjSave) -> Pair<LsdjSave, List<IntRange>>) {
+internal fun CamViewModel.changeSongs(label: String, done: () -> String?, make: (LsdjSave) -> Pair<LsdjSave, List<IntRange>>) {
     val old = lsdj ?: return
     val (new, ranges) = try { make(old) } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message; return }
     val uri = songsUri
     if (uri != null) { viewModelScope.launch {
         try {
             withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(new.bytes) } }
-            lsdj = new; sfx(Sfx.SAVED); message = done
+            lsdj = new; sfx(Sfx.SAVED); message = done()
         } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message ?: "Couldn't write the backup." }
     }; return }
     runOp(label, onFile = false) { cam ->
@@ -79,29 +80,57 @@ internal fun CamViewModel.changeSongs(label: String, done: String, make: (LsdjSa
         if (!cam.readRange(LsdjSave.HEADER, LsdjSave.BLOCK).contentEquals(old.bytes.copyOfRange(LsdjSave.HEADER, LsdjSave.FIRST)))
             throw java.io.IOException("The songs on the cartridge changed. Read them again.")
         ranges.forEach { r -> cam.writeRange(r.first, new.bytes.copyOfRange(r.first, r.last + 1)) }
-        withContext(Dispatchers.Main) { lsdj = new; sfx(Sfx.SAVED); message = done }
+        withContext(Dispatchers.Main) { lsdj = new; sfx(Sfx.SAVED); message = done() }
     }
 }
 
-/** Song files (.lsdsng) into free slots of the open save; with none open, kept in GBCam. */
+/** Song files (.lsdsng), or every song of another save that isn't here yet, into free slots of the open save; with none open, kept in GBCam. */
 fun CamViewModel.addSongs(uris: List<Uri>) = viewModelScope.launch {
-    val files = try { withContext(Dispatchers.IO) { uris.map { LsdjSave.readFile(bytes(it)) } } } catch (e: Exception) { sfx(Sfx.ERROR); message = "That isn't an LSDj song."; return@launch }
-    if (lsdj == null) keepSongs(files) else addSongFiles(files)
+    val files = try { withContext(Dispatchers.IO) { uris.flatMap { u -> val b = bytes(u); if (LsdjSave.looksLike(b)) missing(LsdjSave(b)) else listOf(LsdjSave.readFile(b)) } } }
+        catch (e: Exception) { sfx(Sfx.ERROR); message = "That isn't an LSDj song."; return@launch }
+    if (files.isEmpty()) { sfx(Sfx.CLICK); message = "No new songs in there." }
+    else if (lsdj == null) keepSongs(files) else addSongFiles(files)
 }
+/** [other]'s songs that aren't in the open save. */
+private fun CamViewModel.missing(other: LsdjSave): List<LsdjSave.SongFile> {
+    val here = lsdj?.let { s -> s.songs.map { s.file(it.slot).song } }.orEmpty()
+    return other.songs.map { other.file(it.slot) }.filter { f -> here.none { it.contentEquals(f.song) } }
+}
+/** [files] into free slots, as many as fit. */
 internal fun CamViewModel.addSongFiles(files: List<LsdjSave.SongFile>) {
-    changeSongs("Adding songs…", if (files.size == 1) "Added ${files[0].name}." else "Added ${files.size} songs.") { s ->
-        var cur = s; val ranges = LinkedHashSet<IntRange>()
-        files.forEach { f -> val (n, r) = cur.with(f) ?: throw java.io.IOException("No room for ${f.name}."); cur = n; ranges += r }
-        cur to (ranges.filter { it.first != LsdjSave.HEADER } + listOf(LsdjSave.HEADER until LsdjSave.FIRST))
+    var no = 0
+    changeSongs("Adding songs…", { val n = files.size - no
+        (if (n == 1 && no == 0) "Added ${files[0].name}." else "Added $n ${if (n == 1) "song" else "songs"}.") + if (no > 0) " No room for $no more." else "" }) { s ->
+        var cur = s; val ranges = LinkedHashSet<IntRange>(); no = 0
+        files.forEach { f -> val r = cur.with(f); if (r == null) no++ else { cur = r.first; ranges += r.second } }
+        if (no == files.size) throw java.io.IOException("No room for ${if (files.size == 1) files[0].name else "these songs"}.")
+        cur to (ranges.filter { it.first != LsdjSave.HEADER } + listOf(HEAD))
     }
+}
+/** The save's list of songs: what a change to only their names, order or places writes. */
+private val HEAD = LsdjSave.HEADER until LsdjSave.FIRST
+
+fun CamViewModel.renameSong(slot: Int, name: String) = changeSongs("Renaming…", { "Renamed to $name." }) { it.named(slot, name) to listOf(HEAD) }
+fun CamViewModel.moveSong(slot: Int, by: Int) = changeSongs("Moving…", { null }) { (it.moved(slot, by) ?: it) to listOf(HEAD) }
+fun CamViewModel.renameKept(k: KeptSong, name: String) = viewModelScope.launch {
+    try { withContext(Dispatchers.IO) { val f = LsdjSave.SongFile(name, k.song.version, k.song.song); keptFile(f).writeBytes(f.bytes()); k.file.delete() } }
+    catch (e: Exception) { sfx(Sfx.ERROR); message = e.message; return@launch }
+    loadKept(); sfx(Sfx.SAVED)
+}
+/** A free file name for [f] among the kept songs. */
+private fun CamViewModel.keptFile(f: LsdjSave.SongFile): java.io.File {
+    val stem = f.fileName.removeSuffix(".lsdsng").replace(Regex("[^A-Za-z0-9 _-]"), "_")
+    var out = java.io.File(keptDir, "$stem.lsdsng"); var n = 2
+    while (out.exists()) out = java.io.File(keptDir, "$stem ${n++}.lsdsng")
+    return out
 }
 
 /** A deleted song listed again, or what's left of a damaged one added. */
 internal fun CamViewModel.putBackSong(f: LsdjRescue.Found) = if (!f.whole) addSongFiles(listOf(f.song)) else
-    changeSongs("Putting it back…", "Put back ${f.song.name}.") { s -> (s.again(f.blocks, f.song.name) ?: throw java.io.IOException("No room for ${f.song.name}.")) to listOf(LsdjSave.HEADER until LsdjSave.FIRST) }
+    changeSongs("Putting it back…", { "Put back ${f.song.name}." }) { s -> (s.again(f.blocks, f.song.name) ?: throw java.io.IOException("No room for ${f.song.name}.")) to listOf(HEAD) }
 
 fun CamViewModel.deleteSong(slot: Int) { val n = lsdj?.name(slot) ?: return
-    changeSongs("Deleting $n…", "Deleted $n.") { it.without(slot) to listOf(LsdjSave.HEADER until LsdjSave.FIRST) } }
+    changeSongs("Deleting $n…", { "Deleted $n." }) { it.without(slot) to listOf(HEAD) } }
 
 fun CamViewModel.saveSong(f: LsdjSave.SongFile) = saveFile("Saved ${f.name} to Download/GBCam/LSDj.") { Storage.saveDownload(ctx, f.bytes(), f.fileName, "LSDj") }
 
@@ -130,10 +159,7 @@ fun CamViewModel.keepSongs(files: List<LsdjSave.SongFile>) = viewModelScope.laun
             val b = f.bytes()
             if (have.any { it.contentEquals(b) }) false
             else {
-                val stem = f.fileName.removeSuffix(".lsdsng").replace(Regex("[^A-Za-z0-9 _-]"), "_")
-                var out = java.io.File(keptDir, "$stem.lsdsng"); var n = 2
-                while (out.exists()) out = java.io.File(keptDir, "$stem ${n++}.lsdsng")
-                out.writeBytes(b); have += b; true
+                keptFile(f).writeBytes(b); have += b; true
             }
         }
     } } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message; return@launch }
@@ -216,7 +242,7 @@ fun CamViewModel.closeLsdj(keep: Boolean) {
         // No cartridge to write to: the work isn't lost.
         try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, now, "LSDj-${Storage.stamp()}.sav", "LSDj") }; sfx(Sfx.WARNING); message = "No cartridge in. Saved a backup to Download/GBCam/LSDj." }
         catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
-    } else changeSongs("Writing songs…", if (songsUri != null) "Put on the backup." else "Put on the cartridge.") { old ->
+    } else changeSongs("Writing songs…", { if (songsUri != null) "Put on the backup." else "Put on the cartridge." }) { old ->
         // Only the parts that changed (512 bytes at a time).
         val ranges = (0 until LsdjSave.SIZE step 0x200).filter { o -> (o until o + 0x200).any { now[it] != old.bytes[it] } }.map { it until it + 0x200 }
         edited to ranges
@@ -499,46 +525,59 @@ fun CamViewModel.playSong(key: String, f: LsdjSave.SongFile, queue: List<Pair<St
 fun CamViewModel.stopSong() { playJob?.cancel(); playJob = null; playingSong = null; songTrack?.let { runCatching { it.pause(); it.flush() } } }
 
 /**
- * [f] as an audio file (M4A, or WAV with [wav]): played on the built-in Game Boy until it ends (3 s of silence) or for
- * [seconds] at most, the cut faded out. Saved to Download/GBCam/LSDj, or handed to [onShare].
+ * [f] as an audio file (M4A, or WAV with [wav]), played on the built-in Game Boy: once round ([seconds] 0: a looping
+ * song stops where it starts over; 10 minutes at most), or for [seconds]. [apart]: each channel as a file of its own, all
+ * as long as the song (without the hum; one that never plays is left out). Saved to Download/GBCam/LSDj, or handed to
+ * [onShare]. The sound goes through files: ten minutes of it is more than a phone has memory for.
  */
-/** [f] as audio: once round ([seconds] 0: a looping song stops where it starts over; 10 minutes at most), or for [seconds]. */
-fun CamViewModel.songAudio(f: LsdjSave.SongFile, wav: Boolean, seconds: Int, onShare: ((Uri) -> Unit)? = null) {
+fun CamViewModel.songAudio(f: LsdjSave.SongFile, wav: Boolean, seconds: Int, apart: Boolean = false, onShare: ((List<Uri>) -> Unit)? = null) {
     if (audioJob?.isActive == true) return
     audioJob = viewModelScope.launch {
         val rom = lsdjRom() ?: run { message = "Pick your LSDj game file first."; lsdjRomWanted = true; return@launch }
         audioProgress = 0f
+        val dir = java.io.File(ctx.cacheDir, "song"); val name = f.name.ifBlank { "song" }
         try {
-            val pcm = withContext(Dispatchers.Default) {
+            val sounds = withContext(Dispatchers.Default) {
+                dir.deleteRecursively(); dir.mkdirs()
                 val p = lsdjPlayer(rom)
-                val once = seconds <= 0; val max = if (once) 600 else seconds
-                p.render(LsdjSave.empty(f.song).bytes, maxSeconds = max, hum = songHum, onePass = once,
-                    progress = { audioProgress = it * if (wav) 1f else 0.8f }, cancel = { !isActive })
-                    .also { if (it.size / 2 >= (max - 0.5) * p.rate) SongAudio.fadeOut(it, p.rate) }  // cut at the limit
+                val names = if (apart) CHANNELS.map { "$name $it" } else listOf(name)
+                val raw = names.indices.map { java.io.File(dir, "$it.pcm") }; val outs = raw.map { it.outputStream() }
+                val heard = BooleanArray(names.size) { !apart }
+                val len = try {
+                    p.record(LsdjSave.empty(f.song).bytes, maxSeconds = if (seconds <= 0) 600 else seconds, hum = songHum && !apart, onePass = seconds <= 0,
+                        progress = { audioProgress = it * 0.8f }, cancel = { !isActive },
+                        apart = if (apart) ({ l -> l.forEachIndexed { i, pcm -> outs[i].write(SongAudio.bytes(pcm)); if (pcm.any { kotlin.math.abs(it.toInt()) > 60 }) heard[i] = true } }) else null,
+                    ) { if (!apart) outs[0].write(SongAudio.bytes(it)) }
+                } finally { outs.forEach { it.close() } }
+                names.indices.filter { heard[it] }.map { names[it] to SongAudio.Pcm.of(raw[it], p.rate, len.frames, len.fade) }
             }
-            deliverAudio(pcm, f.name.ifBlank { "song" }, wav, 0.8f, onShare)
+            if (sounds.isEmpty()) throw java.io.IOException("$name makes no sound.")
+            deliverAudio(sounds, name, wav, 0.8f, onShare)
         } catch (e: Exception) {
-            if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make ${f.name}." }
-        } finally { audioProgress = null }
+            if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make $name." }
+        } finally { audioProgress = null; dir.deleteRecursively() }
     }
 }
+/** LSDj's own names for the four. */
+private val CHANNELS = listOf("PU1", "PU2", "WAV", "NOI")
 
 fun CamViewModel.cancelSongAudio() { audioJob?.cancel(); audioJob = null; audioProgress = null }
 
-/** [pcm] (stereo, 44.1 kHz) as `<stem>.m4a` / `.wav`: shared through [onShare], else saved to Download/GBCam/LSDj. */
-internal suspend fun CamViewModel.deliverAudio(pcm: ShortArray, stem: String, wav: Boolean, from: Float, onShare: ((Uri) -> Unit)?) {
-    val rate = 44100; val name = "$stem.${if (wav) "wav" else "m4a"}"
-    val data: ByteArray = withContext(Dispatchers.Default) {
-        if (wav) GbApu.wav(pcm, rate)
-        else java.io.File(ctx.cacheDir, "song.m4a").let { out -> SongAudio.m4a(pcm, rate, out) { audioProgress = from + it * (1 - from) }; out.readBytes().also { out.delete() } }
-    }
-    if (onShare != null) {
-        val u = withContext(Dispatchers.IO) { Storage.uriOf(ctx, Storage.shareBytes(ctx, name, data)) }
-        onShare(u)
-    } else {
-        withContext(Dispatchers.IO) { Storage.saveDownload(ctx, data, name, "LSDj", if (wav) "audio/x-wav" else "audio/mp4") }
-        sfx(Sfx.SAVED); message = "Saved $name to Download/GBCam/LSDj."
-    }
+/** [sounds] (each its file name without the ending) as M4A or WAV: shared through [onShare], else saved to Download/GBCam/LSDj. [what] names them together. */
+internal suspend fun CamViewModel.deliverAudio(sounds: List<Pair<String, SongAudio.Pcm>>, what: String, wav: Boolean, from: Float, onShare: ((List<Uri>) -> Unit)?) {
+    val ending = if (wav) "wav" else "m4a"
+    val dir = withContext(Dispatchers.IO) { if (onShare != null) Storage.shareDir(ctx) else java.io.File(ctx.cacheDir, "audio").apply { deleteRecursively(); mkdirs() } }
+    try {
+        val files = withContext(Dispatchers.Default) {
+            sounds.mapIndexed { i, (name, pcm) ->
+                val step = { at: Float -> ensureActive(); audioProgress = from + (i + at) / sounds.size * (1 - from) }
+                java.io.File(dir, "$name.$ending").also { f -> if (wav) f.outputStream().use { SongAudio.wav(pcm, it, step) } else SongAudio.m4a(pcm, f, step) }
+            }
+        }
+        if (onShare != null) { onShare(files.map { Storage.uriOf(ctx, it) }); return }
+        withContext(Dispatchers.IO) { files.forEach { f -> Storage.saveDownload(ctx, f.name, if (wav) "audio/x-wav" else "audio/mp4", "LSDj") { out -> f.inputStream().use { it.copyTo(out) } } } }
+        sfx(Sfx.SAVED); message = if (files.size == 1) "Saved ${files[0].name} to Download/GBCam/LSDj." else "Saved ${files.size} channels of $what to Download/GBCam/LSDj."
+    } finally { if (onShare == null) dir.deleteRecursively() }
 }
 
 fun CamViewModel.toggleRecord() {
@@ -554,12 +593,13 @@ internal fun CamViewModel.recordChunk(pcm: ShortArray) {
 }
 fun CamViewModel.dropTake() { take = null }
 
-fun CamViewModel.keepTake(wav: Boolean, onShare: ((Uri) -> Unit)? = null) {
+fun CamViewModel.keepTake(wav: Boolean, onShare: ((List<Uri>) -> Unit)? = null) {
     val pcm = take ?: return
     if (audioJob?.isActive == true) return
     audioJob = viewModelScope.launch {
         audioProgress = 0f
-        try { deliverAudio(pcm, "LSDj ${Storage.stamp()}", wav, 0f, onShare); take = null }
+        val name = "LSDj ${Storage.stamp()}"
+        try { deliverAudio(listOf(name to SongAudio.Pcm.of(pcm, 44100)), name, wav, 0f, onShare); take = null }
         catch (e: Exception) { if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make the recording." } }
         finally { audioProgress = null }
     }

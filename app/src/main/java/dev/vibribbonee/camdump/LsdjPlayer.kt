@@ -10,9 +10,9 @@ class LsdjPlayer(private val banks: Int, private val type: Int, /** Runs as a Ga
     private val second = 4194304L
 
     /** Starts LSDj with [save] in its save RAM and lets it come up ([cancel]: gives up early). */
-    fun boot(save: ByteArray, seconds: Double = BOOT_S, cancel: () -> Boolean = { false }): MiniGb {
+    fun boot(save: ByteArray, seconds: Double = BOOT_S, cancel: () -> Boolean = { false }, apart: Boolean = false): MiniGb {
         val gb = MiniGb(banks, type, superGb = false, color = color, bank = rom)
-        gb.apu = GbApu(rate, color)
+        gb.apu = GbApu(rate, color).also { it.apart = apart }
         save.copyInto(gb.saveRam, 0, 0, minOf(save.size, gb.saveRam.size))
         var t = 0.0; while (t < seconds && !cancel()) { run(gb, 0.25); t += 0.25 }
         return gb
@@ -43,26 +43,36 @@ class LsdjPlayer(private val banks: Int, private val type: Int, /** Runs as a Ga
     /** Holds [buttons] ([MiniGb.held] bits) for a moment, then lets go. */
     fun press(gb: MiniGb, buttons: Int) { gb.held = buttons; run(gb, 0.12); gb.held = 0; run(gb, 0.12) }
 
+    /** How much of what was handed over is the song, and how many seconds of its end fade out. */
+    class Length(val frames: Int, val fade: Double)
+
     /**
-     * Plays [save]'s working song from the top for up to [maxSeconds]: stereo 16-bit at [rate]. Stops early after
-     * [quiet] seconds of silence once it has played. With [onePass], a song that loops stops once it has gone round
-     * once (the start of the repeat fading out over 3 s). [progress] gets 0..1; [cancel] stops it.
+     * Plays [save]'s working song from the top for up to [maxSeconds], handing over the mix ([mix]) and, asked for, each
+     * channel ([apart]) as they're made: stereo 16-bit at [rate]. Stops early after [quiet] seconds of silence once it has
+     * played. With [onePass], a song that loops stops once it has gone round once (the start of the repeat fading out
+     * over 3 s); cut at the limit it fades too. [progress] gets 0..1; [cancel] stops it.
      */
-    fun render(save: ByteArray, maxSeconds: Int = 180, quiet: Double = 3.0, progress: (Float) -> Unit = {}, cancel: () -> Boolean = { false }, hum: Boolean = false,
-               onePass: Boolean = false): ShortArray {
-        val out = java.io.ByteArrayOutputStream()
+    fun record(save: ByteArray, maxSeconds: Int = 180, quiet: Double = 3.0, progress: (Float) -> Unit = {}, cancel: () -> Boolean = { false }, hum: Boolean = false,
+               onePass: Boolean = false, apart: ((List<ShortArray>) -> Unit)? = null, mix: (ShortArray) -> Unit): Length {
         val loops = if (onePass) LoopFinder(rate) else null; var looped: Int? = null
-        stream(save, maxSeconds, quiet, { cancel() || looped != null }, { hum }) { pcm, t ->
-            val b = java.nio.ByteBuffer.allocate(pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN); pcm.forEach { b.putShort(it) }
-            out.write(b.array()); progress((t / maxSeconds).toFloat())
+        var made = 0; var loud = 0
+        stream(save, maxSeconds, quiet, { cancel() || looped != null }, { hum }, apart) { pcm, t ->
+            mix(pcm); progress((t / maxSeconds).toFloat())
+            pcm.indexOfLast { kotlin.math.abs(it.toInt()) >= 300 }.let { if (it >= 0) loud = made + it / 2 + 1 }
+            made += pcm.size / 2
             loops?.let { it.add(pcm); looped = it.passEnd() }
         }
-        val bytes = out.toByteArray()
-        var all = ShortArray(bytes.size / 2); java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(all)
-        looped?.let { end -> val n = minOf(all.size / 2, end + rate * 3); all = all.copyOf(n * 2); SongAudio.fadeOut(all, rate, 3.0); return all }
+        looped?.let { return Length(minOf(made, it + rate * 3), 3.0) }
         // Leave off the silence at the end, but keep a short tail.
-        var end = all.size; while (end > 2 && kotlin.math.abs(all[end - 1].toInt()) < 300 && kotlin.math.abs(all[end - 2].toInt()) < 300) end -= 2
-        return all.copyOf(minOf(all.size, end + rate * 2 / 2))
+        val frames = minOf(made, loud + rate / 2)
+        return Length(frames, if (frames >= (maxSeconds - 0.5) * rate) 2.0 else 0.0)
+    }
+
+    /** [record] all at once, for short songs. */
+    fun render(save: ByteArray, maxSeconds: Int = 180, onePass: Boolean = false): ShortArray {
+        val parts = ArrayList<ShortArray>(); val l = record(save, maxSeconds, onePass = onePass) { parts += it }
+        val all = ShortArray(parts.sumOf { it.size }); var o = 0; parts.forEach { it.copyInto(all, o); o += it.size }
+        return SongAudio.Pcm.of(all, rate, l.frames, l.fade).read(0, l.frames)
     }
 
     /**
@@ -70,9 +80,10 @@ class LsdjPlayer(private val banks: Int, private val type: Int, /** Runs as a Ga
      * played so far): for playing while it runs. [hum] can change while it plays. A song that makes no sound at all ends
      * after [NOTHING_S].
      */
-    fun stream(save: ByteArray, maxSeconds: Int = 600, quiet: Double = 3.0, cancel: () -> Boolean = { false }, hum: () -> Boolean = { false }, onChunk: (ShortArray, Double) -> Unit) {
+    fun stream(save: ByteArray, maxSeconds: Int = 600, quiet: Double = 3.0, cancel: () -> Boolean = { false }, hum: () -> Boolean = { false },
+               /** Each channel by itself too, just before the mix of that stretch. */ apart: ((List<ShortArray>) -> Unit)? = null, onChunk: (ShortArray, Double) -> Unit) {
         val buzz = Hum(rate)
-        val gb = boot(save, cancel = cancel)
+        val gb = boot(save, cancel = cancel, apart = apart != null)
         if (cancel()) return
         gb.apu!!.drain()
         press(gb, START)
@@ -80,6 +91,7 @@ class LsdjPlayer(private val banks: Int, private val type: Int, /** Runs as a Ga
         val chunk = 0.25; var played = false; var silent = 0.0; var t = 0.0
         while (t < maxSeconds && !cancel()) {
             if (!run(gb, chunk)) break
+            apart?.invoke(gb.apu!!.drainApart())
             val pcm = gb.apu!!.drain()
             val peak = pcm.maxOfOrNull { kotlin.math.abs(it.toInt()) } ?: 0
             if (peak > 300) { played = true; silent = 0.0 } else if (played) silent += chunk

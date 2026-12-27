@@ -90,6 +90,19 @@ class LsdjSave(bytes: ByteArray) {
         return LsdjSave(out)
     }
 
+    /** A copy with slot [slot] called [name]. Only the header changes, as with [moved]. */
+    fun named(slot: Int, name: String) = LsdjSave(bytes.copyOf().also { nameBytes(name).copyInto(it, NAMES + slot * NAME) })
+
+    /** A copy with [slot]'s song and the one [by] places further in the list changing places; null at the end of it. */
+    fun moved(slot: Int, by: Int): LsdjSave? {
+        val other = songs.getOrNull(songs.indexOfFirst { it.slot == slot }.also { if (it < 0) return null } + by)?.slot ?: return null
+        fun swap(s: Int) = when (s) { slot -> other; other -> slot; else -> s }
+        val out = bytes.copyOf()
+        for (at in (BAT until BAT + BLOCKS) + ACTIVE) out[at] = swap(bytes[at].toInt() and 0xFF).toByte()
+        for ((from, to) in listOf(slot to other, other to slot)) { bytes.copyInto(out, NAMES + to * NAME, NAMES + from * NAME, NAMES + from * NAME + NAME); out[VERSIONS + to] = bytes[VERSIONS + from] }
+        return LsdjSave(out)
+    }
+
     /** A copy without slot [slot]: its blocks freed, its name cleared. Only the header changes. */
     fun without(slot: Int): LsdjSave {
         val out = bytes.copyOf()

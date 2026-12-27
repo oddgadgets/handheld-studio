@@ -973,6 +973,30 @@ abstract class AnimBase {
       vm.keptSongs.forEach { it.file.delete() }; back() }
     board("songs", 3, 6) }
   /** A made-up LSDj save gone wrong: one song deleted, one damaged; then its header wiped, opened from a file, a song put back into the repaired copy. */
+  /** Rename, move, a second save's songs, and each channel as a file (that needs lsdj.gb and prj/a.lsdprj next to the output folder). */
+  fun songTools() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    fun save(vararg names: String): LsdjSave { var s = LsdjSave.empty(LsdjRescue.blank(9)); names.forEach { n -> s = s.with(LsdjSave.SongFile(n, 1, LsdjRescue.blank(9).also { b -> n.forEachIndexed { i, c -> b[i] = c.code.toByte() } }))!!.first }; return s }
+    fun wait(n: Int = 10) = repeat(n) { Thread.sleep(60); step(100) }
+    val f = File(app.cacheDir, "one.sav").apply { writeBytes(save("FIRST", "SUNRISE", "BOSSFITE").bytes) }; val g = File(app.cacheDir, "two.sav").apply { writeBytes(save("SUNRISE", "RAIN", "NIGHT").bytes) }
+    fun say(what: String) { println("\nTOOLS $what: ${vm.message} | ${vm.lsdj?.songs?.map { it.name }} | kept ${vm.keptSongs.map { it.song.name + "=" + it.file.name }}"); vm.message = null }
+    for (t in listOf(null, IntroStyle.DMG, IntroStyle.GBP, IntroStyle.CTR)) { val n = t?.name ?: "plain"
+      start("gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG"), "songsUnlocked" to true); hit("Later")
+      r.runOnUiThread { vm.openSaveFile(android.net.Uri.fromFile(f)) }; wait(); runCatching { r.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onLast().performScrollToKey("savedLabel") }; step(600)
+      hit("02  SUNRISE"); step(800); snap("menu $n"); hit("Rename"); step(800); snap("rename $n"); back(); step(700)
+      hit("02  SUNRISE"); step(700); hit("Audio"); step(800); hit("Each channel"); step(400); snap("audio $n"); back(); step(700)
+      if (t == null) {
+        r.runOnUiThread { vm.moveSong(1, -1) }; wait(); say("up"); r.runOnUiThread { vm.renameSong(2, "BOSS 2") }; wait(); say("renamed"); snap("after")
+        r.runOnUiThread { vm.addSongs(listOf(android.net.Uri.fromFile(g))) }; wait(); say("merged"); r.runOnUiThread { vm.addSongs(listOf(android.net.Uri.fromFile(g))) }; wait(); say("again")
+        r.runOnUiThread { vm.keepSongs(listOf(vm.lsdj!!.file(0))) }; wait(); vm.message = null; r.runOnUiThread { vm.renameKept(vm.keptSongs.first(), "DAWN") }; wait(); say("kept renamed")
+        r.runOnUiThread { vm.addSongFiles(List(40) { LsdjSave.SongFile("MANY$it", 0, LsdjRescue.blank(9)) }) }; wait(); say("too many"); r.runOnUiThread { vm.addSongFiles(listOf(LsdjSave.SongFile("ONEMORE", 0, LsdjRescue.blank(9)))) }; wait(); say("full")
+        f.writeBytes(save("FIRST", "SUNRISE", "BOSSFITE").bytes)
+        val rom = File(out, "../lsdj.gb"); val sf = File(out, "../prj/a.lsdprj")
+        if (rom.exists()) { r.runOnUiThread { vm.useLsdjRom(android.net.Uri.fromFile(rom)) }; wait(20); say("rom"); val song = LsdjSave.readFile(sf.readBytes()); val got = ArrayList<List<android.net.Uri>>()
+          for (apart in listOf(false, true)) { val t0 = System.nanoTime(); r.runOnUiThread { vm.songAudio(song, true, 20, apart) { got += it } }; var k = 0; while (got.size < (if (apart) 2 else 1) && k++ < 600) { Thread.sleep(50); step(50) }
+            File(app.cacheDir, "share").listFiles()!!.sortedBy { it.name }.forEach { w -> val b = w.readBytes(); val pcm = ShortArray((b.size - 44) / 2); java.nio.ByteBuffer.wrap(b, 44, b.size - 44).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm)
+              println("\nSOUND ${w.name} ${pcm.size / 2 / 44100.0} s peak ${pcm.maxOf { kotlin.math.abs(it.toInt()) }} in ${(System.nanoTime() - t0) / 1_000_000} ms"); w.copyTo(File(out, "../${w.name}"), true) } }
+          println("\nLEFT ${File(app.cacheDir, "song").exists()} ${vm.audioProgress}") } } }
+    board("songTools", 2, 5) }
   fun songRescue() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     var sav = LsdjSave.empty(LsdjRescue.blank(9)); listOf("FIRST", "SUNRISE", "BOSSFITE", "RAIN").forEachIndexed { i, n -> val song = LsdjRescue.blank(9); val rnd = java.util.Random(i.toLong()); repeat(7000) { song[rnd.nextInt(0x1E00)] = rnd.nextInt(256).toByte() }
       sav = sav.with(LsdjSave.SongFile(n, i * 7, song))!!.first }

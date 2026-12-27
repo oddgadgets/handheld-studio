@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.Add
@@ -98,6 +101,8 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     val romPick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.useLsdjRom(u) }
     androidx.compose.runtime.LaunchedEffect(vm.lsdjRomWanted) { if (vm.lsdjRomWanted) { vm.lsdjRomWanted = false; romPick.launch(arrayOf("*/*")) } }
     var deleting by remember { mutableStateOf<LsdjSave.Song?>(null) }
+    // A song being renamed, and what to do with its new name.
+    var naming by remember { mutableStateOf<Pair<String, (String) -> Unit>?>(null) }
     var audioOf by remember { mutableStateOf<LsdjSave.SongFile?>(null) }
     var forgetting by remember { mutableStateOf<CamViewModel.KeptSong?>(null) }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadKept() }
@@ -174,7 +179,11 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 items(s.songs, key = { "song${it.slot}" }) { song ->
                     SongRow(vm, "%02d  %s".format(song.slot + 1, song.name.ifEmpty { "(no name)" }), "v.%02X · %d bl.".format(song.version, song.blocks.size),
                         vm.playingSong == "slot:${song.slot}", { vm.playSong("slot:${song.slot}", s.file(song.slot), queue()) },
-                        common({ it(s.file(song.slot)) }, edit = true) + listOfNotNull(if (idle) RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = song } else null))
+                        common({ it(s.file(song.slot)) }, edit = true) + listOfNotNull(
+                            if (idle) RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = song.name to { n -> vm.renameSong(song.slot, n) } } else null,
+                            if (idle && song !== s.songs.first()) RowAct("Move up", Icons.Default.KeyboardArrowUp) { vm.moveSong(song.slot, -1) } else null,
+                            if (idle && song !== s.songs.last()) RowAct("Move down", Icons.Default.KeyboardArrowDown) { vm.moveSong(song.slot, 1) } else null,
+                            if (idle) RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = song } else null))
                 }
             }
             if (s != null && found.isNotEmpty()) {
@@ -191,7 +200,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 items(vm.keptSongs, key = { "kept${it.file.name}" }) { k ->
                     SongRow(vm, k.song.name.ifBlank { "(no name)" }, k.file.nameWithoutExtension.takeIf { it != k.song.name.trim() }, vm.playingSong == "kept:${k.file.name}",
                         { vm.playSong("kept:${k.file.name}", k.song, vm.keptSongs.map { "kept:${it.file.name}" to it.song }) },
-                        common({ it(k.song) }, keep = false, edit = true) + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
+                        common({ it(k.song) }, keep = false, edit = true) + RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = k.song.name to { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
                         add = if (s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null)
                 }
             }
@@ -201,15 +210,24 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(vm.playingSong, vm.recording) {
         if (vm.playingSong == null && vm.recording) { kotlinx.coroutines.delay(1500); if (vm.playingSong == null && vm.recording) vm.toggleRecord() }
     }
-    fun shareAudio(u: android.net.Uri) = shareUris(context, arrayListOf(u), context.contentResolver.getType(u) ?: "audio/*")
+    fun shareAudio(u: List<android.net.Uri>) = shareUris(context, ArrayList(u), context.contentResolver.getType(u[0]) ?: "audio/*")
     // A finished recording: share, save or throw away.
     vm.take?.let { t -> val secs = t.size / 2 / 44100
         AudioDialog(vm, "Recording %d:%02d".format(secs / 60, secs % 60), lengths = false, drop = "Delete",
-            make = { wav, _, share -> vm.keepTake(wav, if (share) ::shareAudio else null) }, onDrop = { vm.dropTake() }) }
+            make = { wav, _, _, share -> vm.keepTake(wav, if (share) ::shareAudio else null) }, onDrop = { vm.dropTake() }) }
     // A song as an audio file.
     audioOf?.let { f -> AudioDialog(vm, "${f.name.ifBlank { "Song" }} as audio", lengths = true, drop = "Cancel",
-        make = { wav, minutes, share -> if (share) vm.songAudio(f, wav, minutes * 60) { u -> shareAudio(u); audioOf = null } else { vm.songAudio(f, wav, minutes * 60); audioOf = null } },
+        make = { wav, minutes, apart, share -> if (share) vm.songAudio(f, wav, minutes * 60, apart) { u -> shareAudio(u); audioOf = null } else { vm.songAudio(f, wav, minutes * 60, apart); audioOf = null } },
         onDrop = { audioOf = null }) }
+    naming?.let { (old, rename) ->
+        var name by remember(old) { mutableStateOf(old) }
+        fun close() { vm.sfx(Sfx.CLOSE); naming = null }
+        AppDialog(onDismissRequest = ::close, title = { Text("Rename") },
+            // What LSDj can write: 8 letters and numbers.
+            text = { AppTextField(name, { t -> name = t.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == ' ' }.take(LsdjSave.NAME) }, Modifier.fillMaxWidth()) },
+            confirmButton = { AppButton(shape = btnShape(), enabled = name.isNotBlank() && name.trim() != old, onClick = { naming = null; rename(name.trim()) }) { Text("Rename") } },
+            dismissButton = { AppTextButton(shape = btnShape(), onClick = ::close) { Text("Cancel") } })
+    }
     forgetting?.let { k ->
         AppDialog(onDismissRequest = { forgetting = null },
             title = { Text("Remove ${k.song.name.ifBlank { "this song" }}?") },
@@ -234,9 +252,10 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
  * WAV, then Share or Save ([make] with the length in minutes, 0 = once); [drop] ends it ([onDrop]), or cancels while making.
  */
 @Composable
-private fun AudioDialog(vm: CamViewModel, title: String, lengths: Boolean, drop: String, make: (wav: Boolean, minutes: Int, share: Boolean) -> Unit, onDrop: () -> Unit) {
+private fun AudioDialog(vm: CamViewModel, title: String, lengths: Boolean, drop: String, make: (wav: Boolean, minutes: Int, apart: Boolean, share: Boolean) -> Unit, onDrop: () -> Unit) {
     var minutes by remember { mutableStateOf(0) }
     var wav by remember { mutableStateOf(false) }
+    var apart by remember { mutableStateOf(false) }
     val making = vm.audioProgress
     AppDialog(onDismissRequest = { if (making == null && lengths) { vm.sfx(Sfx.CLOSE); onDrop() } },
         title = { Text(title) },
@@ -246,14 +265,16 @@ private fun AudioDialog(vm: CamViewModel, title: String, lengths: Boolean, drop:
                 if (lengths) {
                     Text("Length", style = MaterialTheme.typography.titleSmall)
                     ChipRow { listOf(0, 1, 3, 5, 10).forEach { m -> PxChip(minutes == m, { vm.sfx(Sfx.CLICK); minutes = m }, { Text(if (m == 0) "Once" else "$m min") }) } }
+                    Text("Sound", style = MaterialTheme.typography.titleSmall)
+                    ChipRow { PxChip(!apart, { vm.sfx(Sfx.CLICK); apart = false }, { Text("Whole song") }); PxChip(apart, { vm.sfx(Sfx.CLICK); apart = true }, { Text("Each channel") }) }
                     Text("Format", style = MaterialTheme.typography.titleSmall)
                 }
                 ChipRow { PxChip(!wav, { vm.sfx(Sfx.CLICK); wav = false }, { Text("M4A") }); PxChip(wav, { vm.sfx(Sfx.CLICK); wav = true }, { Text("WAV") }) }
             }
         } },
         confirmButton = { if (making == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { make(wav, minutes, true) }) { Text("Share") }
-            AppButton(shape = btnShape(), onClick = { make(wav, minutes, false) }) { Text("Save") }
+            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { make(wav, minutes, apart, true) }) { Text("Share") }
+            AppButton(shape = btnShape(), onClick = { make(wav, minutes, apart, false) }) { Text("Save") }
         } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); if (making != null) vm.cancelSongAudio() else onDrop() }) { Text(if (making != null) "Cancel" else drop) } })
 }

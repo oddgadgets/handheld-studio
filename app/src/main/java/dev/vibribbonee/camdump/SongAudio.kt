@@ -9,14 +9,43 @@ import java.nio.ByteOrder
 
 /** Songs as audio files: M4A (AAC, small, plays everywhere) or WAV (full quality). */
 object SongAudio {
-    /** Fades the last [seconds] out (a song cut short, not one that ended by itself). */
-    fun fadeOut(pcm: ShortArray, rate: Int, seconds: Double = 2.0) {
-        val n = minOf(pcm.size / 2, (rate * seconds).toInt()); val from = pcm.size / 2 - n
-        for (i in 0 until n) { val g = 1.0 - i.toDouble() / n; for (k in 0..1) { val j = 2 * (from + i) + k; pcm[j] = (pcm[j] * g * g).toInt().toShort() } }
+    /**
+     * Stereo 16-bit sound of [frames], read a piece at a time (minutes of it don't fit in memory). Its last [fade]
+     * seconds go down to nothing: a song cut short, not one that ended by itself.
+     */
+    class Pcm(val frames: Int, val rate: Int, fade: Double = 0.0, private val from: (at: Int, n: Int) -> ShortArray) {
+        private val fading = minOf(frames, (rate * fade).toInt())
+        fun read(at: Int, n: Int): ShortArray {
+            val p = from(at, n)
+            for (i in maxOf(0, frames - fading - at) until p.size / 2) { val g = 1.0 - (at + i - (frames - fading)).toDouble() / fading; for (k in 0..1) p[2 * i + k] = (p[2 * i + k] * g * g).toInt().toShort() }
+            return p
+        }
+        companion object {
+            fun of(all: ShortArray, rate: Int, frames: Int = all.size / 2, fade: Double = 0.0) = Pcm(frames, rate, fade) { at, n -> all.copyOfRange(at * 2, (at + n) * 2) }
+            /** Raw samples in [f] ([bytes]). */
+            fun of(f: File, rate: Int, frames: Int, fade: Double) = Pcm(frames, rate, fade) { at, n ->
+                val b = ByteArray(n * 4); java.io.RandomAccessFile(f, "r").use { it.seek(at * 4L); it.readFully(b) }
+                ShortArray(n * 2).also { java.nio.ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
+            }
+        }
     }
 
-    /** Stereo 16-bit [pcm] at [rate] as an AAC .m4a in [out] (the phone's own encoder). */
-    fun m4a(pcm: ShortArray, rate: Int, out: File, progress: (Float) -> Unit = {}) {
+    fun bytes(pcm: ShortArray): ByteArray = ByteArray(pcm.size * 2).also { java.nio.ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(pcm) }
+
+    /** [pcm] as a WAV. */
+    fun wav(pcm: Pcm, out: java.io.OutputStream, progress: (Float) -> Unit = {}) {
+        val size = pcm.frames * 4
+        val b = java.nio.ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+        b.put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(2)
+            .putInt(pcm.rate).putInt(pcm.rate * 4).putShort(4).putShort(16).put("data".toByteArray()).putInt(size)
+        out.write(b.array())
+        for (at in 0 until pcm.frames step PIECE) { out.write(bytes(pcm.read(at, minOf(PIECE, pcm.frames - at)))); progress(at.toFloat() / pcm.frames) }
+    }
+    private const val PIECE = 16384
+
+    /** [pcm] as an AAC .m4a in [out] (the phone's own encoder). */
+    fun m4a(pcm: Pcm, out: File, progress: (Float) -> Unit = {}) {
+        val rate = pcm.rate
         val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, 2).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, 192_000)
@@ -26,18 +55,18 @@ object SongAudio {
         codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); codec.start()
         val mux = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         var track = -1; var pos = 0; var inDone = false; val info = MediaCodec.BufferInfo()
-        fun pts(p: Int) = p / 2 * 1_000_000L / rate
+        fun pts(p: Int) = p * 1_000_000L / rate
         try {
             while (true) {
                 if (!inDone) {
                     val i = codec.dequeueInputBuffer(10_000)
                     if (i >= 0) {
                         val buf = codec.getInputBuffer(i)!!; buf.clear()
-                        val n = minOf(buf.capacity() / 2, pcm.size - pos) and 1.inv()
+                        val n = minOf(buf.capacity() / 4, pcm.frames - pos)
                         if (n <= 0) { codec.queueInputBuffer(i, 0, 0, pts(pos), MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
                         else {
-                            buf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(pcm, pos, n)
-                            codec.queueInputBuffer(i, 0, n * 2, pts(pos), 0); pos += n; progress(pos.toFloat() / pcm.size)
+                            buf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(pcm.read(pos, n))
+                            codec.queueInputBuffer(i, 0, n * 4, pts(pos), 0); pos += n; progress(pos.toFloat() / pcm.frames)
                         }
                     }
                 }
