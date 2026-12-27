@@ -1236,6 +1236,18 @@ abstract class AnimBase {
       val lo = m.left.min(); val hi = m.left.max(); got += "${f.name} depth" to Bitmap.createScaledBitmap(Bitmap.createBitmap(IntArray(m.w * m.h) { i -> val g = ((m.left[i] - lo) / (hi - lo).coerceAtLeast(.01f) * 255).toInt(); -0x1000000 or (g * 0x10101) }, m.w, m.h, Bitmap.Config.ARGB_8888), w, h, false)
       got += "1/4" to v[0]; got += "half" to v[1]; got += "3/4" to v[2] }
     board("stereoViews", 1, 4) }
+  /** Rotate (four frames) and the star given in the viewer (four), one theme a row. */
+  private fun turnStar(vararg looks: IntroStyle?) { for (t in looks) { val n = t?.name ?: "plain"
+      if (t == null) start("gbMode" to false, "intro" to "OFF") else inLook(t, 4)
+      r.runOnUiThread { vm.favorites = emptySet(); vm.addToLibrary(photos.take(3)); vm.wantPage = Page.LIBRARY }; repeat(16) { Thread.sleep(40); step(150) }; r.runOnUiThread { vm.message = null }
+      r.runOnUiThread { vm.toggleFavorite(vm.libraryPhotos.take(1)) }; repeat(2) { step(110); got += "$n tile star $it" to front() }; step(900); r.runOnUiThread { vm.toggleFavorite(vm.libraryPhotos.take(1)) }; step(500)
+      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(vm.libraryPhotos.first().title)).onFirst().performClick(); repeat(12) { Thread.sleep(50); step(100) }
+      var k = 0; r.runOnUiThread { vm.turnPhoto(vm.libraryPhotos.first()) }; repeat(9) { Thread.sleep(40); step(48); if (it >= 2 && k < 5) got += "$n turn ${k++}" to front() }; step(900)
+      r.runOnUiThread { vm.toggleFavorite(vm.libraryPhotos.take(1)) }; repeat(4) { step(100); got += "$n star $it" to front() }; step(600); back(); step(600) }
+    board("turnStar" + (looks[0]?.name ?: "plain"), 3, 11) }
+  fun turnStarA() = turnStar(null, IntroStyle.DMG)
+  fun turnStarB() = turnStar(IntroStyle.GBA, IntroStyle.SGB)
+  fun turnStarC() = turnStar(IntroStyle.GBP, IntroStyle.CTR)
   /** The slide show: plain and 3D photos, on by itself, a swipe, a tap that ends it on the photo showing. */
   fun slideShow() { for (t in listOf(null, IntroStyle.DMG, IntroStyle.CTR)) { val n = t?.name ?: "plain"
       start("gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG")); hit("Later"); many(4); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1200)

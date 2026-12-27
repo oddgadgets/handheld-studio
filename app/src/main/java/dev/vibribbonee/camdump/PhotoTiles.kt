@@ -289,7 +289,8 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                     if (p.inLibrary) "On the cartridge" else "In the library", Modifier.size(14.dp), tint = Color.White)
             }
         }
-        if (starred && !p.deleted) Box(Modifier.align(Alignment.TopStart).padding(4.dp).background(Color(0x99000000)).padding(3.dp)) {
+        val star = Modifier.starPop(starred, p.index)
+        if (starred && !p.deleted) Box(Modifier.align(Alignment.TopStart).padding(4.dp).then(star).background(Color(0x99000000)).padding(3.dp)) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
                 if (gb) GbIcon(Icons.Default.Star, gap = false) else Icon(Icons.Default.Star, "Favorite", Modifier.size(14.dp), tint = Color.White) }
         }

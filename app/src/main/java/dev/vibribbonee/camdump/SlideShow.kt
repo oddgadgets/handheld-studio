@@ -61,7 +61,7 @@ internal fun SlideShow(vm: CamViewModel, photos: List<CameraSave.Photo>, first: 
     var turn by remember { mutableIntStateOf(0) }
     fun step(d: Int) { at = (at + d + photos.size) % photos.size }
     fun end() { vm.sfx(Sfx.CLOSE); onEnd(photos[at]) }
-    val steps = when { !vm.gbMode -> 0; vm.introStyle in listOf(IntroStyle.DMG, IntroStyle.GBC) -> 4; vm.introStyle in listOf(IntroStyle.SGB, IntroStyle.GBA) -> 15; else -> 0 }
+    val steps = when { !vm.gbMode -> 0; vm.theme == IntroStyle.DMG || vm.theme == IntroStyle.GBC -> 4; vm.theme.turns -> 15; else -> 0 }
     LaunchedEffect(at) {
         fade.snapTo(0f); val next = (at + 1) % photos.size
         made.keys.filter { it != at && it != next }.forEach { made.remove(it) }

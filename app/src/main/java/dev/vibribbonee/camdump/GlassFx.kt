@@ -37,6 +37,8 @@ internal object FxLook {
     var tiles = false
     /** Advance: sprites that turn and scale as they move. */
     var turns = false
+    /** Settings → Effects → More effects. */
+    var extras = true
     /** How far something is to its new size at [f] (0..1): in between, two drawn sizes when there's no scaling ([tiles]). */
     fun sized(f: Float): Float = if (!tiles || f <= 0f || f >= 1f) f else if (f < 0.3f) 0f else if (f < 0.6f) 0.4f else if (f < 0.95f) 0.75f else 1f
     /** The colour of the page that's open, on the 3DS look's envelopes, folder and van. */

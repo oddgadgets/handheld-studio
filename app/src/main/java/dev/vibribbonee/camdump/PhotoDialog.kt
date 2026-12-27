@@ -177,7 +177,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     val slim = if (LocalCtrLook.current) Modifier else Modifier.width(40.dp); val snug = PaddingValues(0.dp)
                     if (p.inLibrary && !p.deleted) { val star = vm.isFavorite(p)
                         AppTextButton(shape = btnShape(), onClick = { vm.toggleFavorite(listOf(p)) }, contentPadding = snug, modifier = slim.semantics { contentDescription = if (star) "Unfavorite" else "Favorite" }) {
-                            GbIcon(if (star) Icons.Default.Star else Icons.Default.StarBorder, gap = false) } }
+                            Box(Modifier.starPop(star, p.index)) { GbIcon(if (star) Icons.Default.Star else Icons.Default.StarBorder, gap = false) } } }
                     if (at >= 0 && around.size > 1) {
                         AppTextButton(shape = btnShape(), enabled = at > 0, modifier = slim.semantics { contentDescription = "Previous" }, contentPadding = snug, onClick = { go(-1) }) { Text("<") }
                         Text("${at + 1} / ${around.size}", style = MaterialTheme.typography.bodySmall)
@@ -221,8 +221,8 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     else if (playIn) LiveThumb(p.index, p, vm.palette, vm.effectFor(p.index), vm::loadSound)
                     // The bare photo until it's drawn with its border and screen look.
                     else Image(remember(p, vm.palette) { evenPixels(PhotoRenderer.render(p, vm.palette)).asImageBitmap() }, null, Modifier.fillMaxSize(), filterQuality = FilterQuality.Low)
-                } else ZoomImage(b, "${p.title}. Pinch or double-tap to zoom, swipe for the next photo.", atPic.pictureSize(b.width.toFloat() / b.height), key = p,
-                    onSwipe = { d -> go(d) }, over = { if (p.frames == null) WipedOff(vm, b, p.index, CardDefaults.cardColors().containerColor) })
+                } else ZoomImage(b, "${p.title}. Pinch or double-tap to zoom, swipe for the next photo.", Modifier.turnsOver(b, vm.turnOf(p), p.index).then(atPic.pictureSize(b.width.toFloat() / b.height)), key = p,
+                    onSwipe = { d -> go(d) }, over = { if (p.frames == null) WipedOff(vm, b, p.index, CardDefaults.cardColors().containerColor, vm.turnOf(p)) })
                 // Quick controls in two groups: changes show in the picture right away.
                 val l = vm.lcd
                 // GB mode: what folds out under the three buttons (0 = nothing), so they stay where they were tapped.

@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -163,15 +165,20 @@ internal fun Modifier.turnsUp(vm: CamViewModel, p: CameraSave.Photo): Modifier {
     }
 }
 
-/** The picture before a change of palette or frame, wiped off [now]: a line goes down it. Nothing for the first one, or a change of photo ([key]). */
+/**
+ * The picture before a change of palette or frame, wiped off [now]: a line goes down it. Nothing for the first one, or a
+ * change of photo ([key]), or a quarter [turn] more ([turnsOver]); Original and Color can only draw it anew, so they wipe.
+ */
 @Composable
-internal fun WipedOff(vm: CamViewModel, now: ImageBitmap, key: Any?, paper: Color) {
+internal fun WipedOff(vm: CamViewModel, now: ImageBitmap, key: Any?, paper: Color, turn: Int = 0) {
+    var lastTurn by remember(key) { mutableStateOf(turn) }
     var last by remember(key) { mutableStateOf(now) }
     var old by remember(key) { mutableStateOf<ImageBitmap?>(null) }
     val f = remember(key) { Animatable(1f) }
     LaunchedEffect(now, key) {
         if (now === last) return@LaunchedEffect
-        val was = last; last = now
+        val was = last; last = now; val turned = turn != lastTurn; lastTurn = turn
+        if (turned && !FxLook.tiles) return@LaunchedEffect
         if (!vm.extrasOn) return@LaunchedEffect
         old = was; f.snapTo(0f)
         try { f.animateTo(1f, tween(260, easing = LinearEasing)) } finally { old = null }
@@ -186,6 +193,40 @@ internal fun WipedOff(vm: CamViewModel, now: ImageBitmap, key: Any?, paper: Colo
             drawImage(o, IntOffset.Zero, IntSize(o.width, o.height), IntOffset(((size.width - w) / 2f).toInt(), ((size.height - h) / 2f).toInt()), IntSize(w.toInt(), h.toInt()), filterQuality = FilterQuality.Low)
         }
         drawRect(ink, Offset(0f, y), Size(size.width, cell))
+    }
+}
+
+/** Rotate: the picture [now] comes round from how it lay before (a quarter [turn] to the right, slowing down), over what's round it. [key] = the photo. */
+@Composable
+internal fun Modifier.turnsOver(now: Any, turn: Int, key: Any?): Modifier {
+    val was = remember(key) { arrayOf(now, turn) }
+    val f = remember(now, key) { val go = now !== was[0] && turn != was[1] && FxLook.extras && !FxLook.tiles; was[0] = now; was[1] = turn; Animatable(if (go) 0f else 1f) }
+    LaunchedEffect(f) { if (f.value < 1f) f.animateTo(1f, tween(320, easing = LinearEasing)) }
+    return zIndex(if (f.value < 1f) 1f else 0f).graphicsLayer {
+        val left = (1f - f.value) * (1f - f.value); if (left <= 0f) return@graphicsLayer
+        rotationZ = -90f * left
+        // As wide as the window lying, so as tall as that standing: from the size it had.
+        val k = 1f + (size.width / size.height - 1f) * left; scaleX = k; scaleY = k
+    }
+}
+
+/** A star just given ([on]) shows it: it blinks and hops (Original, Color), turns over (Advance), spins round (Player) or springs up. [key] = the photo. */
+@Composable
+internal fun Modifier.starPop(on: Boolean, key: Any?): Modifier {
+    val f = remember(key) { Animatable(1f) }; var was by remember(key) { mutableStateOf(on) }
+    LaunchedEffect(on, key) { if (on == was) return@LaunchedEffect; was = on; if (!on || !FxLook.extras) return@LaunchedEffect
+        f.snapTo(0f); f.animateTo(1f, tween(480, easing = LinearEasing)) }
+    val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
+    return graphicsLayer {
+        val v = f.value; if (v >= 1f) return@graphicsLayer
+        val up = kotlin.math.sin(Math.PI.toFloat() * v)
+        when {
+            FxLook.tiles -> { alpha = if ((v * 8).toInt() % 2 == 1) 0f else 1f; translationY = -round(up * 2f) * cell }
+            FxLook.turns -> { rotationZ = -360f * (1f - v) * (1f - v); scaleX = 1f + 0.6f * up; scaleY = scaleX }
+            FxLook.glass -> { rotationY = 360f * (1f - (1f - v) * (1f - v)); scaleX = 1f + 0.3f * up; scaleY = scaleX }
+            // Up, and a small bounce as it's back.
+            else -> { val s = 1f + 0.55f * kotlin.math.sin(Math.PI.toFloat() * minOf(1f, v / 0.6f)) - 0.14f * kotlin.math.sin(Math.PI.toFloat() * ((v - 0.6f) / 0.4f).coerceIn(0f, 1f)); scaleX = s; scaleY = s }
+        }
     }
 }
 
