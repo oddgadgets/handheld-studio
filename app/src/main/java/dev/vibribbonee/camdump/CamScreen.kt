@@ -50,14 +50,12 @@ fun CamScreen(vm: CamViewModel) {
     var viewing by remember { mutableStateOf<CameraSave.Photo?>(null) }
     // The previews in Settings play on the photo opened last.
     LaunchedEffect(viewing) { viewing?.takeIf { it.stereo == null }?.let { vm.lastViewed = it } }
-    // A 3D photo opened by itself (just taken, or opened as a file) opens in the same viewer.
     // A file made for sharing (a 3D video's export): the share sheet, once.
     val shareCtx = LocalContext.current
     LaunchedEffect(vm.shareFile) { vm.shareFile?.let { (u, mime) -> vm.shareFile = null; shareUris(shareCtx, arrayListOf(u), mime) } }
     // Pictures and videos to make 3D: what each looks like is picked, a wiggle shows it, picking another applies to all.
     vm.importAsk?.let { ask -> ImportAsk(vm, ask) }
     vm.restoreAsk?.let { (u, a) -> RestoreAsk(vm, u, a) }
-    LaunchedEffect(vm.stereoOpen) { vm.stereoOpen?.let { f -> viewing = vm.stereoPhotoOf(f); vm.stereoOpen = null } }
     /** A photo opened before it was read (by index): the viewer waits, then plays it in. */
     var waiting by remember { mutableStateOf<Int?>(null) }
     var entering by remember { mutableStateOf(false) }
@@ -86,7 +84,12 @@ fun CamScreen(vm: CamViewModel) {
         vm.turnPage(forward = !back, menu = navOpen) { navOpen = false; vm.settingsPage = null; page = to }
     }
     fun back() = go(trail.lastOrNull() ?: Page.ALBUM)
-    LaunchedEffect(vm.wantPage) { vm.wantPage?.let { viewing = null; go(it); vm.wantPage = null } }
+    // A 3D photo opened by itself (just taken, or opened as a file) opens in the same viewer. After the page change, in
+    // one effect: a file opened from another app asks for both at once, and turning the page closes the viewer.
+    LaunchedEffect(vm.wantPage, vm.stereoOpen) {
+        vm.wantPage?.let { viewing = null; go(it); vm.wantPage = null }
+        vm.stereoOpen?.let { viewing = vm.stereoPhotoOf(it); vm.stereoOpen = null }
+    }
     // Library photos waiting for "Remove from the library?" (from the viewer or a Library selection).
     // Photos picked for a bulk delete (by album index). Long-press starts picking; taps add or remove.
     var picked by remember { mutableStateOf(setOf<Int>()) }

@@ -25,6 +25,15 @@ class StereoImportTest {
         assertFalse(StereoImport.isRedCyan(IntArray(1000) { if (it % 10 == 0) red else grey }))
     }
 
+    @Test fun twoFilesMakeAPair() {
+        val shot = listOf("2026-01-02_10-20-30.400_bot.bmp", "2026-01-02_10-20-30.400_top_right.bmp", "2026-01-02_10-20-30.400_top.bmp")
+        assertEquals(listOf(2 to 1), StereoImport.pairs(shot)); assertEquals("2026-01-02_10-20-30.400", StereoImport.pairName(shot[2]))
+        assertTrue(StereoImport.lumaExtra(shot[0]) && StereoImport.lumaExtra(shot[1])); assertFalse(StereoImport.lumaExtra(shot[2]))
+        assertEquals(listOf(0 to 1, 3 to 2), StereoImport.pairs(listOf("park_L.jpg", "park_R.JPG", "tree right.png", "tree left.png")))
+        // One eye alone, other kinds of file and words that only end that way aren't pairs.
+        assertTrue(StereoImport.pairs(listOf("a_top.bmp", "b_top_right.bmp", "owl.jpg", "owr.jpg", "x_L.txt", "x_R.txt", "park_L.jpg", "park_R.png")).isEmpty())
+    }
+
     @Test fun writtenVideoReadsBack() {
         val tone = ShortArray(16_000) { (8000 * kotlin.math.sin(it * 2 * Math.PI * 440 / 16_000)).toInt().toShort() }
         val blocks = StereoVideo.ima(tone)

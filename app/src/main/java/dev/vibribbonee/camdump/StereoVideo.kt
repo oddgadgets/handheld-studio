@@ -138,10 +138,11 @@ internal object StereoVideo {
 
     /**
      * A 3D picture's depth as it goes: how far apart the eyes are at the still point on every picture ([dx]; [dy] is the
-     * lenses', the same all through) and where that point has got to ([x], [y], 0..1; empty for the middle). A photo
+     * lenses', the same all through), how much brighter the left eye is than the right ([light], null = alike) and where that point has got to ([x], [y], 0..1; empty for the middle). A photo
      * has one picture.
      */
-    class Track(private val dx: IntArray, val dy: Int, private val x: FloatArray = FloatArray(0), private val y: FloatArray = FloatArray(0)) {
+    class Track(private val dx: IntArray, val dy: Int, private val x: FloatArray = FloatArray(0), private val y: FloatArray = FloatArray(0), val light: FloatArray? = null) {
+        fun inLight(k: FloatArray?) = Track(dx, dy, x, y, k)
         fun dx(i: Int) = dx[i.coerceIn(0, dx.size - 1)]
         fun point(i: Int): Pair<Float, Float>? = if (x.isEmpty()) null else i.coerceIn(0, x.size - 1).let { x[it] to y[it] }
         /** The left eye's box that both eyes see on every picture, so the size never changes ([Stereo.overlap]). */
@@ -149,8 +150,8 @@ internal object StereoVideo {
     }
 
     /** One shift for the whole video. */
-    fun still(shift: Pair<Int, Int>, px: Float? = null, py: Float? = null) =
-        Track(intArrayOf(shift.first), shift.second, listOfNotNull(px).toFloatArray(), listOfNotNull(py).toFloatArray())
+    fun still(shift: Pair<Int, Int>, px: Float? = null, py: Float? = null, light: FloatArray? = null) =
+        Track(intArrayOf(shift.first), shift.second, listOfNotNull(px).toFloatArray(), listOfNotNull(py).toFloatArray(), light)
 
     private const val KEY_US = 250_000L; private const val MAX_KEYS = 240
 
@@ -225,7 +226,7 @@ internal object StereoVideo {
                     if (k >= 0) {
                         if (i >= a.frames) { codec.queueInputBuffer(k, 0, 0, i * a.frameUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
                         else {
-                            val l = frame(b, a, i, 0); val r = frame(b, a, i, 1)
+                            val l = frame(b, a, i, 0); val r = frame(b, a, i, 1)?.let { lit(it, depth.light) }
                             if (l != null && r != null) cv.drawBitmap(layOut(l, r, layout, glasses, depth.dx(i), dots = dots), 0f, 0f, null)
                             canvasBmp.getPixels(px, 0, w, 0, 0, w, h)
                             val img = codec.getInputImage(k)!!
@@ -319,7 +320,7 @@ internal object StereoVideo {
         val picks = (0 until a.frames step step).takeWhile { it * a.frameUs / 1000 < maxMs }
         return Merge.gif(picks.size * 2, w, h, eyeMs) { k ->
             val i = picks[k / 2]; val eye = k % 2
-            val bm = frame(b, a, i, eye, opts)!!
+            val bm = frame(b, a, i, eye, opts)!!.let { if (eye == 1) lit(it, depth.light) else it }
             val x = (x0 + if (eye == 0) 0 else depth.dx(i)) / 2; val y = (y0 + if (eye == 0) 0 else depth.dy) / 2
             IntArray(w * h).also { bm.getPixels(it, 0, w, x.coerceIn(0, bm.width - w), y.coerceIn(0, bm.height - h), w, h) }
         }

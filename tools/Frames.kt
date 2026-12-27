@@ -770,6 +770,22 @@ abstract class AnimBase {
       // Each look closes its viewer: else the next look snaps this one's window again.
       r.runOnUiThread { vm.stereoOpen = null }; back(); step(800) }
     board("stereoVideo", 3, 8) }
+  /** A 3D screenshot as Luma3DS saves it (left, right and bottom as files, or zipped), the right eye darker and bluer: opened, lined up, both eyes alike (LIGHT lines). */
+  fun stereoPairs() { val app = RuntimeEnvironment.getApplication(); val rnd = java.util.Random(3); val dots = List(150) { intArrayOf(rnd.nextInt(400), rnd.nextInt(240), rnd.nextInt(0xFFFFFF)) }
+    fun eye(dx: Int, k: Float) = Bitmap.createBitmap(400, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); val p = android.graphics.Paint()
+      fun ink(v: Int) = 0xFF000000.toInt() or ((v shr 16 and 255) * k * 0.95f).toInt().coerceAtMost(255).shl(16) or ((v shr 8 and 255) * k).toInt().coerceAtMost(255).shl(8) or ((v and 255) * k).toInt().coerceAtMost(255)
+      c.drawColor(ink(0x88AACC)); for ((x, y, col) in dots) { p.color = ink(col); c.drawRect(x + dx.toFloat(), y.toFloat(), x + dx + 20f, y + 20f, p) } }
+    fun png(b: Bitmap) = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    val shot = "2026-01-02_10-20-30.400"; val files = listOf("top" to eye(0, 1f), "top_right" to eye(6, 0.8f), "bot" to eye(50, 0.5f)).map { (n, b) -> File(app.cacheDir, "${shot}_$n.bmp").apply { writeBytes(png(b)) } }
+    val zip = File(app.cacheDir, "shots.zip").apply { java.util.zip.ZipOutputStream(outputStream()).use { z -> for (f in files) { z.putNextEntry(java.util.zip.ZipEntry("luma/screenshots/${f.name}")); z.write(f.readBytes()) } } }
+    app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    for ((n, look) in listOf("plain" to null, "3ds" to "CTR")) {
+      start("gbMode" to (look != null), "intro" to (look ?: "OFF"), "theme" to (look ?: "DMG"), "stereoOpen" to true); hit("Later")
+      r.runOnUiThread { vm.openShared((if (look == null) files else listOf(zip)).map { android.net.Uri.fromFile(it) }) }; repeat(24) { Thread.sleep(80); step(80) }
+      println("\nPAIR ${vm.stereoFiles.map { it.name }} asks ${vm.importAsk != null} says ${vm.message}"); snap("opened $n"); step(140); snap("other eye $n")
+      hit("Parallel"); step(400); snap("parallel $n"); r.runOnUiThread { vm.stereoOpen = null }; back(); step(800) }
+    val (l, r2) = eye(0, 1f) to eye(6, 0.8f); println("\nLIGHT before ${lightOf(l, r2, 6 to 0)?.toList()} after ${lightOf(l, lit(r2, lightOf(l, r2, 6 to 0)), 6 to 0)?.toList()}")
+    board("stereoPairs", 2, 3) }
   /** A made-up 3DS video of someone walking by and coming closer: tapped halfway, followed; its GIF and what the depth does (FOLLOW lines). */
   fun stereoFollow() { val app = RuntimeEnvironment.getApplication(); val rnd = java.util.Random(3); val dots = List(260) { intArrayOf(rnd.nextInt(480), rnd.nextInt(240), 0xFF000000.toInt() or rnd.nextInt(0xFFFFFF)) }
     fun apart(t: Int) = 3 + t / 5

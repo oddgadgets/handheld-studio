@@ -143,7 +143,7 @@ internal object StereoThumbs {
                 else Stereo.lineUp(luma(l), luma(it), l.width, l.height, at?.x, at?.y, ownDepth(data, f, swap))
             Stereo.overlap(l.width, l.height, dx, dy).toList().takeIf { b -> b[2] >= 8 && b[3] >= 8 }?.let { b -> intArrayOf(b[0], b[1], b[2], b[3], dx, dy) } }
         fun cut(a: Bitmap, b: Bitmap?): List<Bitmap> = if (b == null || box == null) listOf(a) else
-            listOf(Bitmap.createBitmap(a, box[0], box[1], box[2], box[3]), Bitmap.createBitmap(b, box[0] + box[4], box[1] + box[5], box[2], box[3]))
+            listOf(Bitmap.createBitmap(a, box[0], box[1], box[2], box[3]), Bitmap.createBitmap(b, box[0] + box[4], box[1] + box[5], box[2], box[3])).let { (x, y) -> listOf(x, matchLight(x, y, 0, 0)) }
         val out = if (play && f.video) StereoVideo.parse(data)?.takeIf { it.frames > 1 }?.let { a ->
             // A few moments spread over the video, all with the same shift.
             val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = scale(a.w) }
@@ -266,7 +266,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
         val pr = base; val lm = lumas; val v = video
         val shift = if (pr == null || lm == null) null else { val d = vm.stereoData(f)?.let { b -> withContext(Dispatchers.Default) { ownDepth(b, f, swap) } }; own = d
             withContext(Dispatchers.Default) { Stereo.lineUp(lm.first, lm.second, pr.first.width, pr.first.height, point?.x, point?.y, d) } }
-        value = shift?.let { StereoVideo.still(it, point?.x, point?.y) }
+        value = shift?.let { sh -> StereoVideo.still(sh, point?.x, point?.y, withContext(Dispatchers.Default) { lightOf(pr!!.first, pr.second, sh) }) }
         if (value != null && v != null && vm.stereoFollow) value = vm.stereoTrack(f, v.first, v.second, point, pointFrame)
     }
     // A video plays: its pictures one after another with its sound, the eyes still taking turns.
@@ -307,7 +307,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
         val (l, r) = now ?: pair ?: return@remember null; val t = depth ?: return@remember null; val dx = t.dx(nowAt); val dy = t.dy
         val (x0, y0, cw, ch) = t.box(l.width, l.height).toList()
         if (l.width != (pair?.first?.width ?: l.width) || r.width != l.width) return@remember null
-        Bitmap.createBitmap(l, x0, y0, cw, ch) to Bitmap.createBitmap(r, x0 + dx, y0 + dy, cw, ch)
+        Bitmap.createBitmap(l, x0, y0, cw, ch) to lit(Bitmap.createBitmap(r, x0 + dx, y0 + dy, cw, ch), t.light)
     }
     // The frames in between, cut on the way from one eye's place to the other's: the still point stays still in them too.
     val between by produceState(emptyList<Pair<Float, Bitmap>>(), f.uri, swap) { value = if (f.flat || f.video) emptyList() else vm.stereoBetween(f) }
@@ -335,9 +335,10 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
     // What it's saved as (owner: like picking a palette, see it first): null = the wiggle, else a layout shown in place.
     // The last pick stays, photo to photo and next time (owner kept switching to glasses); null = Wiggle GIF.
     val saveAs = vm.stereoExportAs
-    val laid: ImageBitmap? = remember(saveAs, vm.glasses, vm.crossDots, crops, pair, now) { saveAs?.let { lay ->
+    val whole = remember(pair, now, depth) { (now ?: pair)?.let { it.first to lit(it.second, depth?.light) } }
+    val laid: ImageBitmap? = remember(saveAs, vm.glasses, vm.crossDots, crops, pair, now, depth) { saveAs?.let { lay ->
         // Glasses use the lined-up crops (the still point on the screen); the rest the whole eyes.
-        val (l, r) = (if (Stereo.lined(lay)) crops else (now ?: pair)) ?: return@remember null
+        val (l, r) = (if (Stereo.lined(lay)) crops else whole) ?: return@remember null
         layOut(l, r, lay, vm.glasses, dots = vm.crossDots).asImageBitmap() } }
     val shown = if (f.flat) flat else laid ?: frames?.let { it[eye % it.size] }
 
@@ -477,7 +478,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
         busy {
             val (data, name, mime) = withContext(Dispatchers.Default) {
                 if (lay == null) Triple(photoGif(), "$stem-wiggle.gif", "image/gif")
-                else { val (l, r) = (if (Stereo.lined(lay)) crops else pair) ?: return@withContext null
+                else { val (l, r) = (if (Stereo.lined(lay)) crops else whole) ?: return@withContext null
                     Triple(jpeg(layOut(l, r, lay, vm.glasses, dots = vm.crossDots)), Stereo.fileName(lay, stem, vm.glasses, "jpg"), "image/jpeg") }
             } ?: return@busy
             if (share) vm.stereoShareUri(data, name)?.let { shareUris(context, arrayListOf(it), mime) }
@@ -800,17 +801,28 @@ const val STEREO_MAX_FRAMES = 130
  * [r] made as bright, and the same colour, as [l] (the camera's exposure and white balance can change while it slides):
  * each of red, green and blue scaled so its average over the middle (inside [mx], [my]) matches.
  */
-internal fun matchLight(l: Bitmap, r: Bitmap, mx: Int, my: Int): Bitmap {
+internal fun matchLight(l: Bitmap, r: Bitmap, mx: Int, my: Int): Bitmap = lit(r, lightOf(l, r, mx, my))
+/** How much brighter [l] is than [r] in red, green and blue, or null when they're alike ([matchLight]). */
+internal fun lightOf(l: Bitmap, r: Bitmap, mx: Int = 0, my: Int = 0): FloatArray? {
     val w = l.width; val h = l.height
     fun means(b: Bitmap): DoubleArray { val s = DoubleArray(3); var n = 0
         for (y in maxOf(my, h / 6) until h - maxOf(my, h / 6) step 4) for (x in maxOf(mx, w / 6) until w - maxOf(mx, w / 6) step 4) {
             val c = b.getPixel(x, y); s[0] += c shr 16 and 255; s[1] += c shr 8 and 255; s[2] += c and 255; n++ }
         return DoubleArray(3) { s[it] / maxOf(1, n) } }
     val a = means(l); val b = means(r)
-    val k = FloatArray(3) { (a[it] / maxOf(b[it], 1.0)).toFloat().coerceIn(0.7f, 1.4f) }
-    if (k.all { kotlin.math.abs(it - 1f) < 0.01f }) return r
-    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    return FloatArray(3) { (a[it] / maxOf(b[it], 1.0)).toFloat().coerceIn(0.7f, 1.4f) }.takeIf { k -> k.any { kotlin.math.abs(it - 1f) >= 0.01f } }
+}
+/** [r] in the light [k] ([lightOf]); as it is without. */
+internal fun lit(r: Bitmap, k: FloatArray?): Bitmap {
+    if (k == null) return r
+    val out = Bitmap.createBitmap(r.width, r.height, Bitmap.Config.ARGB_8888)
     android.graphics.Canvas(out).drawBitmap(r, 0f, 0f, android.graphics.Paint().apply {
         colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setScale(k[0], k[1], k[2], 1f) }) })
     return out
+}
+/** The two eyes' light compared where they show the same, lined up by [shift]: one brighter than the other flashes in a wiggle. */
+internal fun lightOf(l: Bitmap, r: Bitmap, shift: Pair<Int, Int>): FloatArray? {
+    val (x, y, w, h) = Stereo.overlap(l.width, l.height, shift.first, shift.second).toList()
+    if (w < 24 || h < 24) return null
+    return lightOf(Bitmap.createBitmap(l, x, y, w, h), Bitmap.createBitmap(r, x + shift.first, y + shift.second, w, h))
 }

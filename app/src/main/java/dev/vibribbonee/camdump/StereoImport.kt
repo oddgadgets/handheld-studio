@@ -21,6 +21,26 @@ internal object StereoImport {
     /** Where the two eyes are in each picture. */
     enum class Split(val label: String) { SIDE("Side by side"), TOP("Top and bottom"), ROWS("Every other row"), COLUMNS("Every other column"), GLASSES("Red / cyan (grey)") }
 
+    /**
+     * Two files of one 3D picture among [names], as places in it (left, right): a 3DS screenshot from Luma3DS
+     * ("…_top.bmp" and "…_top_right.bmp"), or two called the same but for left / right or L / R at the end.
+     */
+    fun pairs(names: List<String>): List<Pair<Int, Int>> {
+        val at = names.withIndex().associate { (i, n) -> n.uppercase() to i }
+        return names.indices.mapNotNull { i -> val n = names[i].uppercase(); if (!isPicture(n)) return@mapNotNull null
+            val stem = n.substringBeforeLast('.'); val ext = n.substringAfterLast('.')
+            val right = when {
+                stem.endsWith("_TOP") -> "${stem}_RIGHT"
+                Regex(".*[ _.-]LEFT$").matches(stem) -> stem.dropLast(4) + "RIGHT"
+                Regex(".*[ _.-]L$").matches(stem) -> stem.dropLast(1) + "R"
+                else -> null }
+            right?.let { at["$it.$ext"] }?.let { i to it } }
+    }
+    /** What a pair's 3D photo is called: what its two names share. */
+    fun pairName(left: String) = left.substringBeforeLast('.').replace(Regex("[ _.-](top|left|l)$", RegexOption.IGNORE_CASE), "").ifEmpty { "3D" }
+    /** A 3DS screenshot's files from Luma3DS that aren't the left eye: the right eye's and the bottom screen. */
+    fun lumaExtra(name: String) = Regex(".*_(top_right|bot)\\.bmp$", RegexOption.IGNORE_CASE).matches(name)
+
     /** What the file's name says, as 3D players read it ("…3D.HSBS…", "_SBS_LR", "TAB", "OU", "interlaced"…), or null. */
     fun splitOf(name: String): Split? {
         val n = name.uppercase().substringBeforeLast('.')
@@ -84,7 +104,7 @@ internal object StereoImport {
     }
     private fun abs(v: Int) = if (v < 0) -v else v
     fun isVideo(name: String) = Regex("\\.(mp4|m4v|mkv|webm|mov|3gp)$", RegexOption.IGNORE_CASE).containsMatchIn(name)
-    fun isPicture(name: String) = Regex("\\.(jpe?g|png|webp|heic|heif)$", RegexOption.IGNORE_CASE).containsMatchIn(name)
+    fun isPicture(name: String) = Regex("\\.(jpe?g|png|webp|bmp|heic|heif)$", RegexOption.IGNORE_CASE).containsMatchIn(name)
 
     /**
      * The eyes of [b] ([s]) at their real shape: a squeezed half (a 3D TV's "half" files, rows, columns) is stretched

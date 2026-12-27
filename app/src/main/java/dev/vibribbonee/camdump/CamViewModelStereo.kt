@@ -54,7 +54,8 @@ internal suspend fun CamViewModel.stereoTrack(f: StereoFile, b: ByteArray, a: St
         return if (l.width != w || l.height != h || r.width != w || r.height != h) null else luma(l) to luma(r) }
     val first = eyes(k) ?: return@withContext StereoVideo.still(0 to 0, at?.x, at?.y)
     val shift = Stereo.align(first.first, first.second, w, h, at?.x, at?.y)
-    (if (stereoFollow) StereoVideo.follow(a.frames, a.frameUs, k, at?.x, at?.y, shift, w, h, ::eyes) else StereoVideo.still(shift, at?.x, at?.y)).also { trackKept = key to it }
+    (if (stereoFollow) StereoVideo.follow(a.frames, a.frameUs, k, at?.x, at?.y, shift, w, h, ::eyes) else StereoVideo.still(shift, at?.x, at?.y))
+        .inLight(StereoVideo.frame(b, a, k, 0)?.let { l -> StereoVideo.frame(b, a, k, 1)?.let { r -> lightOf(l, r, shift) } }).also { trackKept = key to it }
 }
 fun CamViewModel.turnSmoothWiggle(on: Boolean) { smoothWiggle = on; prefs.edit().putBoolean("smoothWiggle", on).apply(); sfx(Sfx.CLICK) }
 /**

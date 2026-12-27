@@ -66,9 +66,17 @@ fun CamViewModel.openShared(uris: List<Uri>) = viewModelScope.launch {
     // A .zip of them (as several are shared), unpacked.
     val zips = uris.filterIndexed { i, _ -> names[i].endsWith(".zip", true) }
     val unzipped = withContext(Dispatchers.IO) { zips.flatMap { u -> runCatching { unzipStereo(u) }.getOrDefault(emptyList()) } }
-    if (three.isNotEmpty() || unzipped.isNotEmpty()) openStereoFiles(three + unzipped)
+    // Both eyes as two files (a homebrew 3DS's screenshots, or left and right), or in one HEIC (a phone's spatial photo).
+    val pairs = StereoImport.pairs(names); val ofPairs = pairs.flatMap { listOf(uris[it.first], uris[it.second]) }.toSet()
+    val spatial = uris.filterIndexed { i, _ -> Regex("\\.hei[cf]$", RegexOption.IGNORE_CASE).containsMatchIn(names[i]) }
+    val made = LinkedHashMap<Uri, Uri>()
+    if (pairs.isNotEmpty() || spatial.isNotEmpty()) withContext(Dispatchers.IO) {
+        for ((l, r) in pairs) madeStereo(StereoImport.pairName(names[l])) { picture(uris[l]) to picture(uris[r]) }?.let { made[uris[l]] = it }
+        for (u in spatial) madeStereo(names[uris.indexOf(u)].substringBeforeLast('.')) { heicEyes(u) }?.let { made[u] = it }
+    }
+    if (three.isNotEmpty() || unzipped.isNotEmpty() || made.isNotEmpty()) openStereoFiles(three + unzipped + made.values)
     // 3D TV and VR pictures and videos: by their names, or a picture by its shape; a video that doesn't say is asked about.
-    val rest = uris.indices.filter { uris[it] !in three && uris[it] !in zips }
+    val rest = uris.indices.filter { uris[it] !in three && uris[it] !in zips && uris[it] !in made && uris[it] !in ofPairs && !(pairs.isNotEmpty() && StereoImport.lumaExtra(names[it])) }
     val asked = ArrayList<Triple<Uri, String, StereoImport.Split?>>(); var other: Uri? = null
     for (i in rest) { val n = names[i]; val u = uris[i]
         val split = StereoImport.splitOf(n) ?: withContext(Dispatchers.IO) { runCatching { stereoLayout(u, n) }.getOrNull() }
@@ -79,8 +87,22 @@ fun CamViewModel.openShared(uris: List<Uri>) = viewModelScope.launch {
         }
     }
     if (asked.isNotEmpty()) importAsk = asked
-    if (three.isEmpty() && unzipped.isEmpty() && asked.isEmpty()) (other ?: zips.firstOrNull())?.let { openSaveFile(it) }
+    if (three.isEmpty() && unzipped.isEmpty() && made.isEmpty() && asked.isEmpty()) (other ?: zips.firstOrNull())?.let { openSaveFile(it) }
 }
+private fun CamViewModel.picture(u: Uri): android.graphics.Bitmap = ctx.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it) }!!
+/** The two pictures of a phone's spatial photo ([HeicPair]), or null for an ordinary HEIC. */
+private fun CamViewModel.heicEyes(u: Uri): Pair<android.graphics.Bitmap, android.graphics.Bitmap>? {
+    // The list of pictures is at the start; a whole one can be many MB.
+    val head = ctx.contentResolver.openInputStream(u)!!.use { st -> val b = ByteArray(1 shl 20); var n = 0; while (n < b.size) { val k = st.read(b, n, b.size - n); if (k < 0) break; n += k }; b.copyOf(n) }
+    val (l, r) = HeicPair.indexes(head) ?: return null
+    return android.media.MediaMetadataRetriever().run { try { setDataSource(ctx, u); getImageAtIndex(l)!! to getImageAtIndex(r)!! } finally { release() } }
+}
+/** Two pictures of the same size as a 3D photo file called [stem], or null when they aren't there or don't fit. */
+private fun CamViewModel.madeStereo(stem: String, eyes: () -> Pair<android.graphics.Bitmap, android.graphics.Bitmap>?): Uri? = runCatching {
+    val (l, r) = eyes() ?: return null
+    if (l.width != r.width || l.height != r.height) return null
+    Uri.fromFile(java.io.File(java.io.File(ctx.cacheDir, "import").apply { mkdirs() }, "${stem.replace(Regex("[/\\\\:]"), "_").trimStart('.').ifEmpty { "3D" }}.MPO").apply { writeBytes(Stereo.mpo(jpeg(l), jpeg(r))) })
+}.getOrNull()
 /** Where a picture's or video's eyes are, by its shape or by two halves alike (a video by its picture a second in). */
 internal fun CamViewModel.stereoLayout(u: Uri, n: String): StereoImport.Split? {
     val b: android.graphics.Bitmap = when {
@@ -121,10 +143,12 @@ internal fun CamViewModel.unzipStereo(u: Uri): List<Uri> {
     java.util.zip.ZipInputStream(ctx.contentResolver.openInputStream(u)!!.buffered()).use { z ->
         while (true) { val e = z.nextEntry ?: break
             val name = e.name.substringAfterLast('/').replace(Regex("[\\\\:]"), "_").trimStart('.')
-            if (e.isDirectory || !(stereoName(name) || Regex("^HNI_\\d{4}\\.JPG$", RegexOption.IGNORE_CASE).matches(name))) continue
+            if (e.isDirectory || !(stereoName(name) || Regex(".*_top(_right)?\\.bmp$", RegexOption.IGNORE_CASE).matches(name) || Regex("^HNI_\\d{4}\\.JPG$", RegexOption.IGNORE_CASE).matches(name))) continue
             val f = java.io.File(dir, name); f.outputStream().use { z.copyTo(it) }; out += Uri.fromFile(f) }
     }
-    return out
+    val names = out.map { it.lastPathSegment.orEmpty() }; val pairs = StereoImport.pairs(names)
+    return out.filterIndexed { i, _ -> !names[i].endsWith(".bmp", true) } +
+        pairs.mapNotNull { (l, r) -> madeStereo(StereoImport.pairName(names[l])) { picture(out[l]) to picture(out[r]) } }
 }
 /** [u] ([name], eyes as [split]) made into a 3DS photo or video and opened with the 3D photos. */
 internal fun CamViewModel.importStereo(u: Uri, name: String, split: StereoImport.Split) = viewModelScope.launch {
