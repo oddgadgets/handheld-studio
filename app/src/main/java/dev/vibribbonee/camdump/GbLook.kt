@@ -1,5 +1,6 @@
 package dev.vibribbonee.camdump
 
+import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.semantics
@@ -341,15 +342,15 @@ private object GridHoles {
         val cell = (if (kind == IntroStyle.GBA) spec.unit else spec.cellPx).toFloat()
         val gap = if (spec.dark) Color.Black.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.32f)
         val g = kotlin.math.max(1f, kotlin.math.round(cell * 0.16f))
-        val holes = androidx.compose.ui.graphics.Path()
         val mine = root.value
-        GridHoles.rects.values.forEach { (w, r) -> if (w === mine) holes.addRect(r.translate(-o.x, -o.y)) }
-        val covers = androidx.compose.ui.graphics.Path()
-        GridHoles.covers.values.forEach { (w, r) -> if (w === mine) covers.addRect(r.translate(-o.x, -o.y)) }
-        val cut = if (covers.isEmpty) holes else androidx.compose.ui.graphics.Path().apply {
-            op(holes, covers, androidx.compose.ui.graphics.PathOperation.Difference)
-        }
-        clipPath(cut, androidx.compose.ui.graphics.ClipOp.Difference) { consoleGrid(kind, o, cell, spec.dark, gap, g) }
+        // Everything but the photos, as plain boxes in whole pixels: cutting the photos out as one shape is slow while scrolling.
+        val all = android.graphics.Rect(0, 0, kotlin.math.ceil(size.width).toInt(), kotlin.math.ceil(size.height).toInt()); val left = android.graphics.Region(all)
+        fun box(r: androidx.compose.ui.geometry.Rect) = r.translate(-o.x, -o.y).let { android.graphics.Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt()) }
+        GridHoles.rects.values.forEach { (w, r) -> if (w === mine) left.op(box(r), android.graphics.Region.Op.DIFFERENCE) }
+        // A bar over the photos has the pattern all over.
+        GridHoles.covers.values.forEach { (w, r) -> if (w === mine) box(r).let { b -> if (b.intersect(all)) left.op(b, android.graphics.Region.Op.UNION) } }
+        val parts = buildList { val each = android.graphics.RegionIterator(left); val r = android.graphics.Rect(); while (each.next(r)) add(androidx.compose.ui.geometry.Rect(r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat())) }
+        consoleGrid(kind, o, cell, spec.dark, gap, g, parts)
     }
 }
 

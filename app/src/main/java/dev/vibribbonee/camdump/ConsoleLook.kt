@@ -22,8 +22,25 @@ import kotlin.math.round
  * Game Boy = gaps all round; Color = finer, fainter gaps (a sharper screen); Advance = columns with faint red, green and
  * blue stripes in each cell (its LCD's subpixels); Super = dark scan lines (a TV); Player = a TV's slot mask (red,
  * green and blue phosphor stripes in each cell, the slots staggered from one cell to the next), faint.
+ * Laid as one repeating picture of a cell ([tiles]), only in [parts] of the surface (null: all of it): line by line, a
+ * screen took a thousand strokes a frame (Advance was the slowest: owner, 0.4.51).
  */
-internal fun DrawScope.consoleGrid(kind: IntroStyle, o: Offset, cell: Float, dark: Boolean, gap: Color, g: Float) {
+internal fun DrawScope.consoleGrid(kind: IntroStyle, o: Offset, cell: Float, dark: Boolean, gap: Color, g: Float, parts: List<androidx.compose.ui.geometry.Rect>? = null) {
+    val c = cell.toInt().coerceAtLeast(if (kind == IntroStyle.GBP) 3 else 1)
+    val tile = if (kind == IntroStyle.GBP) Phosphor.tile(c, dark) else tiles.getOrPut(listOf(kind, c, dark, gap, g)) {
+        androidx.compose.ui.graphics.ImageBitmap(c, c).also { b ->
+            androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(b), Size(c.toFloat(), c.toFloat())) { gridLines(kind, Offset.Zero, c.toFloat(), dark, gap, g) } } }
+    // Where the pattern starts: whole pixels, or the cells would blur.
+    val x0 = -(((o.x % tile.width) + tile.width) % tile.width); val y0 = -(((o.y % tile.height) + tile.height) % tile.height)
+    val brush = androidx.compose.ui.graphics.ShaderBrush(androidx.compose.ui.graphics.ImageShader(tile, androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated))
+    drawContext.canvas.save(); drawContext.canvas.translate(x0, y0)
+    for (r in parts ?: listOf(androidx.compose.ui.geometry.Rect(Offset.Zero, size))) drawRect(brush, Offset(r.left - x0, r.top - y0), r.size)
+    drawContext.canvas.restore()
+}
+private val tiles = HashMap<List<Any>, androidx.compose.ui.graphics.ImageBitmap>()
+
+/** One [consoleGrid] cell's worth of lines (or a whole surface's: they repeat). */
+private fun DrawScope.gridLines(kind: IntroStyle, o: Offset, cell: Float, dark: Boolean, gap: Color, g: Float) {
     val x0 = -(((o.x % cell) + cell) % cell)
     val y0 = -(((o.y % cell) + cell) % cell)
     fun columns(c: Color, t: Float) { var x = x0; while (x < size.width) { if (x + t > 0) drawRect(c, Offset(x, 0f), Size(t, size.height)); x += cell } }
@@ -41,13 +58,6 @@ internal fun DrawScope.consoleGrid(kind: IntroStyle, o: Offset, cell: Float, dar
                 x += cell
             }
             columns(gap, g); rows(gap.copy(alpha = gap.alpha * 0.8f), g)
-        }
-        IntroStyle.GBP -> {
-            val tile = Phosphor.tile(cell.toInt().coerceAtLeast(3), dark)
-            drawContext.canvas.save(); drawContext.canvas.translate(x0, y0)
-            drawRect(androidx.compose.ui.graphics.ShaderBrush(androidx.compose.ui.graphics.ImageShader(tile, androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated)),
-                Offset.Zero, Size(size.width - x0 + cell, size.height - y0 + cell))
-            drawContext.canvas.restore()
         }
         IntroStyle.SGB -> {
             val t = max(1f, round(cell * 0.3f))

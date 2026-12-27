@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -100,8 +102,12 @@ fun PageTurnOverlay(vm: CamViewModel, layer: GraphicsLayer) {
     Box(Modifier.fillMaxSize().drawBehind {
         val cell = vm.gridCell.coerceAtLeast(1).toFloat()
         // Previewing: first the blank page appears from under this one, then this one from under the blank page.
-        if (turn.preview && !blank) drawRect(light)
-        drawTurn(turn, if (blank) null else pic, light, ink, cell, t, if (turn.preview) null else fresh)
+        // Only the page: the bar at the bottom stays as it is (owner, 0.4.51: a navbar breaking up was jarring).
+        val end = vm.dockTop?.coerceIn(0f, size.height) ?: size.height
+        clipRect(bottom = end) { inset(0f, 0f, 0f, size.height - end) {
+            if (turn.preview && !blank) drawRect(light)
+            drawTurn(turn, if (blank) null else pic, light, ink, cell, t, if (turn.preview) null else fresh)
+        } }
     })
 }
 

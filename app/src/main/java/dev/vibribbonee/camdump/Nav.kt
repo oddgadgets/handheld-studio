@@ -1,5 +1,6 @@
 package dev.vibribbonee.camdump
 
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
@@ -121,7 +122,9 @@ fun NavShell(vm: CamViewModel, open: Boolean, onOpenChange: (Boolean) -> Unit, p
             content()
             DockMenu(kind, open, actions) { onOpenChange(false) }
         }
-        ConsoleDock(kind, page, onGo, placed = { p, c -> vm.dockIcons[p] = c }, bump = vm.dockHitPage to vm.dockHit) { onOpenChange(!open) }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.dockTop = null } }
+        Box(Modifier.onGloballyPositioned { vm.dockTop = it.positionInRoot().y }) {
+            ConsoleDock(kind, page, onGo, placed = { p, c -> vm.dockIcons[p] = c }, bump = vm.dockHitPage to vm.dockHit) { onOpenChange(!open) } }
     } else shell()
 }
 

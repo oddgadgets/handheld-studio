@@ -35,7 +35,7 @@ import kotlin.math.sin
  * It stays for as long as the read takes. A tile hands its photo over in [drops]; [ParcelOverlay] draws the rest.
  */
 internal object Parcel {
-    class Drop(val img: ImageBitmap, val bounds: () -> Rect) {
+    class Drop(val img: ImageBitmap, var bounds: () -> Rect) {
         /** When it started to fall (ms into the overlay's run). */
         var go: Float? = null
         /** It's on its spot: the tile shows it from now on. */
@@ -46,8 +46,11 @@ internal object Parcel {
     val landed = HashSet<Int>()
     /** This read's package has gone: whatever tile comes on screen now has its photo, no second package. */
     var over = false
-    fun drop(index: Int, img: ImageBitmap, bounds: () -> Rect) = Drop(img, bounds).also { if (over || index in landed) it.down = true }
-    /** Photos still on their way to tiles that are on screen. */
+    /** Its photo for tile [index]; the same one when it was already on its way there from off the screen. */
+    fun drop(index: Int, img: ImageBitmap, bounds: () -> Rect) = drops[index]?.takeIf { !it.down }?.also { it.bounds = bounds } ?: Drop(img, bounds).also { if (over || index in landed) it.down = true }
+    /** The tile (or the place off the screen) with [bounds] is gone: its photo too, unless another one took it over. */
+    fun leave(index: Int, drop: Drop, bounds: () -> Rect) { if (drops[index] === drop && drop.bounds === bounds) drops.remove(index) }
+    /** Photos still on their way. */
     val busy get() = drops.values.any { !it.down }
 }
 

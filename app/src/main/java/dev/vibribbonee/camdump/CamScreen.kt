@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,6 +68,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -358,9 +360,11 @@ fun CamScreen(vm: CamViewModel) {
         val shown = vm.cartPhotos; val places = vm.cartPlaces
         val grid = rememberLazyGridState(); val held = remember { mutableStateOf<Int?>(null) }
         if (vm.live == null) KeepReady(grid, shown, vm.palette)
+        var gridAt by remember { mutableStateOf(Offset.Zero) }
+        vm.live?.let { OffScreenLoad(vm, it, grid) { gridAt } }
         TileGrid(vm, grid, held,
                 vm.live?.let { l -> List(l.count) { "live$it" to it } } ?: (places.mapNotNull { (slot, p) -> p?.takeIf { it.slot >= 0 && !it.empty }?.let { "slot$slot" to it.index } } + vm.lost.map { "lost${it.index}" to it.index }),
-                picked, { picked = it }, pad.calculateTopPadding(), pad.calculateBottomPadding(), Modifier.fillMaxSize()) {
+                picked, { picked = it }, pad.calculateTopPadding(), pad.calculateBottomPadding(), Modifier.fillMaxSize().onGloballyPositioned { gridAt = it.positionInRoot() }) {
             update.newer?.takeIf { !updateLater }?.let { r ->
                 item(span = { GridItemSpan(maxLineSpan) }) { UpdateCard(vm, r, update.progress, onUpdate = updater::install, onLater = { updateLater = true }) }
             }
@@ -375,7 +379,7 @@ fun CamScreen(vm: CamViewModel) {
                 }
                 // Every square works from the start: open one before it's read and the viewer waits for it; hold to select.
                 items(live.count, key = { "live$it" }) { i ->
-                    LiveThumb(i, live.photos[i], vm.palette, vm.effectFor(i), vm::loadSound, picked = i in picked,
+                    LiveThumb(i, live.photos[i], vm.palette, vm.effectFor(i), vm::loadSound, picked = i in picked, came = live.at[i],
                         onLongClick = { vm.sfx(Sfx.CLICK); held.value = i; picked = picked + i }) {
                         when {
                             picked.isNotEmpty() -> { vm.sfx(Sfx.CLICK); picked = picked.toggled(i) }
@@ -450,7 +454,7 @@ fun CamScreen(vm: CamViewModel) {
     // Gone to the Library while something was on its way there: the rest plays from that side.
     LaunchedEffect(page) { vm.shownPage = page; vm.libraryPage(page == Page.LIBRARY); vm.onFramesPage = page == Page.FRAMES; if (page != Page.ALBUM) vm.letGo() }
     // Super draws its effects as a paint program does: outlined, with a hard shadow.
-    Box(Modifier.fillMaxSize().paintInk(LocalSuper.current?.kind == IntroStyle.SGB, (LocalScreenGrid.current?.cellPx ?: vm.gridCell).toFloat())) {
+    Box(Modifier.fillMaxSize().paintInk(LocalSuper.current?.kind == IntroStyle.SGB, (LocalScreenGrid.current?.cellPx ?: vm.gridCell).toFloat()) { vm.fxPlaying || FlyIn.flights.isNotEmpty() || Parcel.drops.isNotEmpty() }) {
         SendOverlay(vm, centers)
         CombineOverlay(vm, centers)
         ArrivalOverlay(vm, centers, onLibrary = page == Page.LIBRARY && !navOpen)
@@ -1493,9 +1497,10 @@ private fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<C
                 }
                 items(list, key = { pickKey(it) }) { p ->
                     // Coming in off the SD card: the same load-in as a cartridge read, on the 3D photo's own picture.
-                    if (p.stereo?.let { vm.cardLanding[it.uri.toString()] } == true) {
+                    val came = p.stereo?.let { vm.cardLanding[it.uri.toString()] }
+                    if (came != null) {
                         val pic = rememberStereoThumb(vm, p.stereo!!)?.firstOrNull()
-                        LiveThumb(p.index, if (pic != null) p else null, vm.palette, vm.cardEffectFor(p.index), vm::loadSound, picture = pic, number = false)
+                        LiveThumb(p.index, if (pic != null) p else null, vm.palette, vm.cardEffectFor(p.index), vm::loadSound, picture = pic, number = false, came = came)
                     } else GridThumb(vm, p, picked = pickKey(p) in picked, shove = { shove(p.index) }, onPlaced = { onPlaced(p.index, it) },
                         onLongClick = { vm.sfx(Sfx.CLICK); held.value = pickKey(p); picked = picked + pickKey(p) }) {
                         if (picked.isEmpty()) { vm.sfx(Sfx.OPEN); onOpen(p) }
@@ -2075,11 +2080,35 @@ private fun tinted(b: android.graphics.Bitmap, white: Float = 0f, invert: Boolea
     return out.asImageBitmap()
 }
 
+/**
+ * Pieces of one picture, all drawn in one go: a load-in has hundreds of tiles per photo, and one by one those were
+ * thousands of draws a frame (Shuffle and Dissolve stuttered). [add] a piece of the picture and where it goes (pixels,
+ * later ones on top), then [flush].
+ */
+internal class TileSheet(img: ImageBitmap) {
+    private val paint = android.graphics.Paint().apply { isFilterBitmap = true; shader = android.graphics.BitmapShader(img.asAndroidBitmap(), android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP) }
+    private var to = FloatArray(8 * 224); private var from = FloatArray(8 * 224); private var corners = ShortArray(6 * 224); private var n = 0
+    fun add(sx: Int, sy: Int, sw: Int, sh: Int, l: Int, t: Int, r: Int, b: Int) {
+        if (n * 8 == to.size) { to = to.copyOf(to.size * 2); from = from.copyOf(from.size * 2); corners = corners.copyOf(corners.size * 2) }
+        fun put(a: FloatArray, x0: Int, y0: Int, x1: Int, y1: Int) { val i = n * 8
+            a[i] = x0.toFloat(); a[i + 1] = y0.toFloat(); a[i + 2] = x1.toFloat(); a[i + 3] = y0.toFloat(); a[i + 4] = x1.toFloat(); a[i + 5] = y1.toFloat(); a[i + 6] = x0.toFloat(); a[i + 7] = y1.toFloat() }
+        put(to, l, t, r, b); put(from, sx, sy, sx + sw, sy + sh)
+        val c = n * 4; val i = n * 6; intArrayOf(c, c + 1, c + 2, c, c + 2, c + 3).forEachIndexed { k, v -> corners[i + k] = v.toShort() }
+        n++
+    }
+    fun androidx.compose.ui.graphics.drawscope.DrawScope.flush() {
+        if (n > 0) drawContext.canvas.nativeCanvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, n * 8, to, 0, from, 0, null, 0, corners, 0, n * 6, paint)
+        n = 0
+    }
+}
+
 @Composable
 internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effect: LoadEffect, sound: (Sfx?, Float) -> Unit,
                       picked: Boolean = false, bare: Boolean = false, onLongClick: (() -> Unit)? = null,
                       /** Any other picture (a 3D photo's tile) coming in the same way, instead of [p]'s Game Boy pixels. */
-                      picture: ImageBitmap? = null, number: Boolean = true, onClick: (() -> Unit)? = null) {
+                      picture: ImageBitmap? = null, number: Boolean = true,
+                      /** When it came in (uptime), if that can be before this tile was on screen: it goes on from there, or is just in. */
+                      came: Long? = null, onClick: (() -> Unit)? = null) {
     // Opened big it's in a window over everything: nothing can fall into that.
     @Suppress("NAME_SHADOWING") val effect = if (bare && effect == LoadEffect.PARCEL) LoadEffect.PIXELS else effect
     val gb = LocalGbLook.current
@@ -2087,7 +2116,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
     val cubed = LocalPlayerLook.current && !bare
     val ctr = LocalCtrLook.current && !bare
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    val a = remember(index, p != null) { androidx.compose.animation.core.Animatable(0f) }
+    val a = remember(index, p != null) { androidx.compose.animation.core.Animatable(if (p == null || effect == LoadEffect.PARCEL) 0f else FlyIn.along(came, effect)) }
     val whole by remember(a) { androidx.compose.runtime.derivedStateOf { a.value >= 1f } }
     // A present: nothing on its place before it, and its frame and number come out with the photo ([drawPresent]).
     val wrapped = ctr && effect == LoadEffect.PRESENT && !(whole && p != null)
@@ -2117,6 +2146,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
             // A picture of its own is laid on the same ×3 grid (384 × 336), so every effect cuts it the same way.
             val pic = remember(picture) { picture?.asAndroidBitmap()?.let { android.graphics.Bitmap.createScaledBitmap(it.copy(android.graphics.Bitmap.Config.ARGB_8888, false), 128 * 3, 112 * 3, true) } }
             val even = remember(p, palette, pic) { pic?.asImageBitmap() ?: evenPixels(PhotoRenderer.render(p, palette)).asImageBitmap() }
+            val sheet = remember(even) { TileSheet(even) }
             // Mosaic: the photo in ever smaller blocks. Fade: the camera's own fade-in, one shade step at a time.
             val mosaic = remember(p, palette, effect) {
                 if (effect != LoadEffect.MOSAIC) emptyList() else {
@@ -2142,19 +2172,22 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                 FloatArray(224 * 3) { if (it % 3 == 2) r.nextFloat() * 0.4f else r.nextFloat() }
             }
             if (effect.flies) androidx.compose.runtime.DisposableEffect(index) {
-                FlyIn.flights[index] = FlyIn.Flight(even, { bounds }, { a.value }, FlyIn.order(index, effect == LoadEffect.BITS), bits = effect == LoadEffect.BITS)
-                onDispose { FlyIn.flights.remove(index) }
+                val mine = FlyIn.Flight(even, { bounds }, { a.value }, FlyIn.order(index, effect == LoadEffect.BITS), bits = effect == LoadEffect.BITS)
+                FlyIn.flights[index] = mine
+                onDispose { if (FlyIn.flights[index] === mine) FlyIn.flights.remove(index) }
             }
             // In the package until it has fallen onto this spot ([ParcelOverlay]).
-            val drop = remember(index, even) { if (effect == LoadEffect.PARCEL) Parcel.drop(index, even) { bounds } else null }
-            if (drop != null) androidx.compose.runtime.DisposableEffect(drop) { Parcel.drops[index] = drop; onDispose { if (Parcel.drops[index] === drop) Parcel.drops.remove(index) } }
+            val spot = remember { { bounds } }
+            val drop = remember(index, even) { if (effect == LoadEffect.PARCEL) Parcel.drop(index, even, spot) else null }
+            if (drop != null) androidx.compose.runtime.DisposableEffect(drop) { Parcel.drops[index] = drop; onDispose { Parcel.leave(index, drop, spot) } }
             LaunchedEffect(index) {
                 if (drop != null) {
                     kotlinx.coroutines.withTimeoutOrNull(9000) { androidx.compose.runtime.snapshotFlow { drop.down }.first { it } }
                     drop.down = true; a.snapTo(1f); return@LaunchedEffect
                 }
+                if (a.value >= 1f) return@LaunchedEffect
                 var step = -1
-                a.animateTo(1f, androidx.compose.animation.core.tween(loadFxMs(effect).toInt(), easing = androidx.compose.animation.core.LinearEasing)) {
+                a.animateTo(1f, androidx.compose.animation.core.tween((loadFxMs(effect) * (1f - a.value)).toInt(), easing = androidx.compose.animation.core.LinearEasing)) {
                     when (effect) {
                         // A tick per tile row, climbing as the photo fills in.
                         LoadEffect.PIXELS -> { val row = (value * 14).toInt(); if (row != step && row < 14) { step = row; sound(null, row / 13f) } }
@@ -2206,32 +2239,37 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                 fun tile(tx: Int, ty: Int, xf: Float, yf: Float) {
                     // Moving tiles step a whole photo pixel at a time, like Game Boy sprites (Shuffle, Tetris).
                     val x = kotlin.math.round(xf / px) * px; val y = kotlin.math.round(yf / py) * py
-                    val x0 = x.roundToInt(); val y0 = y.roundToInt()
-                    drawImage(even, IntOffset(tx * 8, ty * 8).x3(), IntSize(8, 8).x3(), IntOffset(x0, y0),
-                        IntSize((x + cw).roundToInt() - x0, (y + ch).roundToInt() - y0), filterQuality = FilterQuality.Low)
+                    sheet.add(tx * 24, ty * 24, 24, 24, x.roundToInt(), y.roundToInt(), (x + cw).roundToInt(), (y + ch).roundToInt())
                 }
                 when (effect) {
                     LoadEffect.PIXELS -> {
                         val shown = (v * 224).toInt().coerceAtMost(224)
                         for (i in 0 until shown) tile(i % 16, i / 16, i % 16 * cw, i / 16 * ch)
+                        with(sheet) { flush() }
                         // The newest tiles glow for a moment, and a bright cursor sits where the next one goes.
                         for (i in maxOf(0, shown - 16) until shown) {
                             drawRect(Color.White.copy(alpha = 0.5f * (1f - (shown - i) / 16f)), Offset(i % 16 * cw, i / 16 * ch), Size(cw, ch))
                         }
                         if (shown < 224) drawRect(Color.White, Offset(shown % 16 * cw, shown / 16 * ch), Size(cw, ch))
                     }
-                    LoadEffect.TETRIS -> for (k in 0 until 14) {
-                        val f = tetrisFall(v, k)
-                        if (f <= 0f) continue
-                        val row = 13 - k
-                        val y = row * ch - (1f - f * f) * (row * ch + ch)
-                        for (tx in 0 until 16) tile(tx, row, tx * cw, y)
+                    LoadEffect.TETRIS -> {
+                        for (k in 0 until 14) {
+                            val f = tetrisFall(v, k)
+                            if (f <= 0f) continue
+                            val row = 13 - k
+                            val y = row * ch - (1f - f * f) * (row * ch + ch)
+                            for (tx in 0 until 16) tile(tx, row, tx * cw, y)
+                        }
+                        with(sheet) { flush() }
                     }
-                    LoadEffect.SHUFFLE -> for (i in 0 until 224) {
-                        val q = ((v - scatter[i * 3 + 2]) / 0.6f).coerceIn(0f, 1f)
-                        val e = 1f - (1f - q) * (1f - q) * (1f - q)
-                        val tx = i % 16; val ty = i / 16
-                        tile(tx, ty, (scatter[i * 3] * 15f + (tx - scatter[i * 3] * 15f) * e) * cw, (scatter[i * 3 + 1] * 13f + (ty - scatter[i * 3 + 1] * 13f) * e) * ch)
+                    LoadEffect.SHUFFLE -> {
+                        for (i in 0 until 224) {
+                            val q = ((v - scatter[i * 3 + 2]) / 0.6f).coerceIn(0f, 1f)
+                            val e = 1f - (1f - q) * (1f - q) * (1f - q)
+                            val tx = i % 16; val ty = i / 16
+                            tile(tx, ty, (scatter[i * 3] * 15f + (tx - scatter[i * 3] * 15f) * e) * cw, (scatter[i * 3 + 1] * 13f + (ty - scatter[i * 3 + 1] * 13f) * e) * ch)
+                        }
+                        with(sheet) { flush() }
                     }
                     LoadEffect.PRINTER -> {
                         // Like the printer: the paper rises out of a slot at the bottom, top of the picture first,
@@ -2256,15 +2294,17 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                     LoadEffect.DISSOLVE -> {
                         // 4×4-pixel cells land in a random order, each with a quick flash.
                         val px = size.width / 128f; val py = size.height / 112f
-                        for (c in 0 until 896) {
-                            val at = scatter[(c % 224) * 3 + 2] * 2.2f + (c / 224) * 0.03f
-                            val q = ((v * 1.05f - at) / 0.12f)
-                            if (q <= 0f) continue
-                            val cx = c % 32 * 4; val cy = c / 32 * 4
-                            val x0 = (cx * px).roundToInt(); val y0 = (cy * py).roundToInt()
-                            drawImage(even, IntOffset(cx, cy).x3(), IntSize(4, 4).x3(), IntOffset(x0, y0),
-                                IntSize(((cx + 4) * px).roundToInt() - x0, ((cy + 4) * py).roundToInt() - y0), filterQuality = FilterQuality.Low)
-                            if (q < 1f) drawRect(Color.White.copy(alpha = 0.7f * (1f - q)), Offset(x0.toFloat(), y0.toFloat()), Size(4 * px, 4 * py))
+                        for (flash in listOf(false, true)) {
+                            for (c in 0 until 896) {
+                                val at = scatter[(c % 224) * 3 + 2] * 2.2f + (c / 224) * 0.03f
+                                val q = ((v * 1.05f - at) / 0.12f)
+                                if (q <= 0f || flash && q >= 1f) continue
+                                val cx = c % 32 * 4; val cy = c / 32 * 4
+                                val x0 = (cx * px).roundToInt(); val y0 = (cy * py).roundToInt()
+                                if (flash) drawRect(Color.White.copy(alpha = 0.7f * (1f - q)), Offset(x0.toFloat(), y0.toFloat()), Size(4 * px, 4 * py))
+                                else sheet.add(cx * 3, cy * 3, 12, 12, x0, y0, ((cx + 4) * px).roundToInt(), ((cy + 4) * py).roundToInt())
+                            }
+                            if (!flash) with(sheet) { flush() }
                         }
                     }
                     LoadEffect.FADE -> {
@@ -2300,6 +2340,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                         // Tiles laid down from the outside in, round and round.
                         val shown = (v * 1.15f * 224).toInt().coerceAtMost(224)
                         for (k in 0 until shown) { val i = SPIRAL_ORDER[k]; tile(i % 16, i / 16, i % 16 * cw, i / 16 * ch) }
+                        with(sheet) { flush() }
                         if (shown in 1 until 224) { val i = SPIRAL_ORDER[shown - 1]; drawRect(Color.White.copy(alpha = 0.6f), Offset(i % 16 * cw, i / 16 * ch), Size(cw, ch)) }
                     }
                     // Still in the package, or falling: the tile stays empty.
@@ -2311,10 +2352,9 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                         val bw = size.width / FlyIn.COLS; val bh = size.height / FlyIn.ROWS
                         for (k in 0 until FlyIn.N) if (v >= FlyIn.land(k)) {
                             val b = ord[k]; val tx = b % FlyIn.COLS; val ty = b / FlyIn.COLS
-                            val x0 = (tx * bw).roundToInt(); val y0 = (ty * bh).roundToInt()
-                            drawImage(even, IntOffset(tx * 16, ty * 16).x3(), IntSize(16, 16).x3(), IntOffset(x0, y0),
-                                IntSize(((tx + 1) * bw).roundToInt() - x0, ((ty + 1) * bh).roundToInt() - y0), filterQuality = FilterQuality.Low)
+                            sheet.add(tx * 48, ty * 48, 48, 48, (tx * bw).roundToInt(), (ty * bh).roundToInt(), ((tx + 1) * bw).roundToInt(), ((ty + 1) * bh).roundToInt())
                         }
+                        with(sheet) { flush() }
                     }
                     LoadEffect.BLINDS -> {
                         // Every 8-pixel band opens from its top edge at once, like slats turning.

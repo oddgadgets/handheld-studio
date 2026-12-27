@@ -29,7 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.drawWithCache
@@ -94,16 +96,14 @@ private fun SuperDock(page: Page, onGo: (Page) -> Unit, placed: (Page, androidx.
         Modifier.fillMaxWidth()
             .drawWithCache {
                 // Wavy light grain over tan wood, in whole cells; a groove (dark, then light) one cell inside the edge.
-                val grain = Path()
+                // One small picture, a pixel a cell: as a shape it was thousands of boxes every frame.
                 val cols = (size.width / cellPx).toInt() + 1; val rows = (size.height / cellPx).toInt() + 1
-                for (y in 0 until rows) for (x in 0 until cols) {
-                    val v = kotlin.math.sin(x * 0.32f + kotlin.math.sin(y * 0.8f + x * 0.05f) * 2.2f + y * 0.45f)
-                    if (v > 0.55f) grain.addRect(androidx.compose.ui.geometry.Rect(x * cellPx, y * cellPx, (x + 1) * cellPx, (y + 1) * cellPx))
-                }
+                val grain = android.graphics.Bitmap.createBitmap(IntArray(cols * rows) { i -> val x = i % cols; val y = i / cols
+                    if (kotlin.math.sin(x * 0.32f + kotlin.math.sin(y * 0.8f + x * 0.05f) * 2.2f + y * 0.45f) > 0.55f) 0xFFE2B878.toInt() else 0 }, cols, rows, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
                 onDrawBehind {
                     drawRect(Color(0xFF5A3C18))
                     drawRect(Color(0xFFC89858), Offset(0f, cellPx), Size(size.width, size.height - cellPx))
-                    drawPath(grain, Color(0xFFE2B878))
+                    clipRect { drawImage(grain, dstSize = androidx.compose.ui.unit.IntSize((cols * cellPx).toInt(), (rows * cellPx).toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.None) }
                     val g = Size(size.width - 2 * cellPx, size.height - 3 * cellPx)
                     drawRect(Color(0xFF8A6430), Offset(cellPx, 2 * cellPx), g, style = Stroke(cellPx))
                     drawRect(Color(0xFFF4DCA8), Offset(2 * cellPx, 3 * cellPx), Size(g.width - 2 * cellPx, g.height - 2 * cellPx), style = Stroke(cellPx))

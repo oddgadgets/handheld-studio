@@ -1546,6 +1546,64 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       down(1100f); got += "rows" to allWindows()
       now("4"); wait(4); println("CAL row 4 ${vm.printScale(p())} jobs ${jobs.get()}")
     srv.close(); board("cal${t.name}", 1, 5) }
+  /** How long the screen pattern of each theme takes to draw, and how many pieces it is: printed, no picture. The size of a phone, drawn by the processor. */
+  fun gridCost() { val w = 1080; val h = 2400; val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val scope = androidx.compose.ui.graphics.drawscope.CanvasDrawScope(); val canvas = androidx.compose.ui.graphics.Canvas(android.graphics.Canvas(b))
+    for (t in listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA, IntroStyle.SGB, IntroStyle.GBP)) { fun once(): Unit = scope.draw(androidx.compose.ui.unit.Density(2.6f), androidx.compose.ui.unit.LayoutDirection.Ltr, canvas, androidx.compose.ui.geometry.Size(w.toFloat(), h.toFloat())) {
+        consoleGrid(t, androidx.compose.ui.geometry.Offset.Zero, 6f, false, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.32f), 1f) }
+      repeat(10) { once() }; val at = System.nanoTime(); repeat(20) { once() }; println("\nGRID ${t.name} ${(System.nanoTime() - at) / 20_000} us") }
+    // The whole screen, drawn again and again: the Library with photos in it.
+    }
+  /** Counts what's drawn through it, by kind and by who asked (the first of our own files on the stack). */
+  private class CountCanvas(b: Bitmap) : android.graphics.Canvas(b) { val n = java.util.TreeMap<String, Int>()
+    private fun add(k: String) { val by = Throwable().stackTrace.firstOrNull { it.className.startsWith("dev.vibribbonee") && "CountCanvas" !in it.className }?.let { (it.fileName ?: "?") + ":" + it.lineNumber } ?: "compose"; n.merge("$k $by", 1, Int::plus) }
+    override fun drawRect(l: Float, t: Float, r: Float, b: Float, p: Paint) { add("rect"); super.drawRect(l, t, r, b, p) }
+    override fun drawPath(q: android.graphics.Path, p: Paint) { add("path"); super.drawPath(q, p) }
+    override fun drawBitmap(b: Bitmap, s: android.graphics.Rect?, d: android.graphics.Rect, p: Paint?) { add("bitmap"); super.drawBitmap(b, s, d, p) }
+    override fun clipPath(q: android.graphics.Path, o: android.graphics.Region.Op): Boolean { add("clipPath"); return super.clipPath(q, o) }
+    override fun clipPath(q: android.graphics.Path): Boolean { add("clipPath"); return super.clipPath(q) }
+    override fun saveLayer(l: Float, t: Float, r: Float, b: Float, p: Paint?, f: Int): Int { add("layer"); return super.saveLayer(l, t, r, b, p, f) } }
+  private fun pageCost(t: IntroStyle) { inLook(t, 30); r.runOnUiThread { if (!vm.gbGrid) vm.toggleGbGrid(); vm.wantPage = Page.ALBUM }; repeat(20) { Thread.sleep(40); step(100) }
+    val v = android.view.inspector.WindowInspector.getGlobalWindowViews().first(); val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
+    fun once() { r.runOnUiThread { v.draw(c) } }
+    repeat(6) { once() }; val at = System.nanoTime(); repeat(12) { once() }; println("\nPAGE ${t.name} ${(System.nanoTime() - at) / 12_000} us")
+    got += t.name to frame(); board("cost${t.name}", 1, 1)
+    CountCanvas(b).let { k -> r.runOnUiThread { v.draw(k) }; println("COUNT ${t.name} ${k.n.values.sum()}"); k.n.entries.sortedByDescending { it.value }.take(12).forEach { println("COUNT   ${it.value} ${it.key}") } }
+    // Scrolled a little each time: what a finger on the page costs.
+    val list = r.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onLast()
+    val s0 = System.nanoTime(); repeat(24) { list.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 23f) }; step(16); once() }; println("SCROLL ${t.name} ${(System.nanoTime() - s0) / 24_000} us") }
+  /** Every load-in halfway, on one photo: to compare before and after a change to how they're drawn. */
+  fun loadMid() { inLook(IntroStyle.GBA, 9); r.mainClock.autoAdvance = false; val p = vm.save!!.photos.first { !it.empty }
+    val e0 = androidx.compose.runtime.mutableStateOf(LoadEffect.PIXELS);  r.runOnUiThread { act.setContentView(androidx.compose.ui.platform.ComposeView(act).apply { setContent { androidx.compose.runtime.key(e0.value) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier) { LiveThumb(0, p, vm.palette, e0.value, { _, _ -> }) } } } }) }
+    for (x in listOf(LoadEffect.PIXELS, LoadEffect.SHUFFLE, LoadEffect.TETRIS, LoadEffect.DISSOLVE, LoadEffect.SPIRAL, LoadEffect.FLY)) { r.runOnUiThread { e0.value = x }; step(64); step(320); got += x.name to frame().let { Bitmap.createBitmap(it, 0, 0, it.width, it.width) } }
+    board("loadMid", 2, 3) }
+  /** Super: every page turn, caught four times; the bar at the bottom must stay whole. */
+  fun superTurn() { inLook(IntroStyle.SGB, 9); r.runOnUiThread { if (!vm.gbGrid) vm.toggleGbGrid(); vm.wantPage = Page.ALBUM }; repeat(16) { Thread.sleep(40); step(100) }
+    for ((k, l) in listOf(PageLook.IRIS, PageLook.MOSAIC, PageLook.CURTAIN, PageLook.SLIDE).withIndex()) { r.runOnUiThread { vm.pageFx.set(l); vm.wantPage = if (k % 2 == 0) Page.LIBRARY else Page.ALBUM }
+      repeat(30) { if (vm.pageTurn == null) { Thread.sleep(10); step(16) } }; repeat(6) { Thread.sleep(30); step((l.ms / 6).toLong()); if (it in 1..4) got += "$l $it" to frame() }; repeat(10) { Thread.sleep(20); step(200) } }
+    board("superTurn", 2, 8) }
+  /** A backup of 30 coming in: pieces also go to the places under the screen, and scrolled to they're just there. */
+  private fun below(t: IntroStyle, e: LoadEffect) { inLook(t, 6); r.runOnUiThread { vm.loadFx.set(e); vm.pickBackupEffect(-1); vm.wantPage = Page.ALBUM }; repeat(12) { Thread.sleep(40); step(100) }
+    val f = File(RuntimeEnvironment.getApplication().cacheDir, "below.sav"); f.writeBytes(save(30)); r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }
+    repeat(40) { if (vm.live == null) { Thread.sleep(25); step(50) } }; var most = 0
+    repeat(26) { k -> Thread.sleep(20); step(120); val far = FlyIn.flights.filter { it.value.bounds().top > frame().height }.size + Parcel.drops.count { !it.value.down && it.value.bounds().top > frame().height }; most = maxOf(most, far)
+      println("\nBELOW ${t.name} $k in ${vm.live?.photos?.size} flying ${FlyIn.flights.size} under the screen $far")
+      if (k in listOf(8, 12, 14, 20)) got += "${e.label} $k" to frame()
+      if (k == 25) println("\nBELOW ${t.name} not down ${Parcel.drops.filter { !it.value.down }.keys} landed ${Parcel.landed.sorted()}")
+      if (k == 11) { r.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 700f) }; step(16); got += "scrolled" to frame() } }
+    repeat(12) { Thread.sleep(30); step(150) }; got += "end" to frame()
+    println("\nBELOW ${t.name} most $most"); board("below${t.name}", 2, 6) }
+  fun belowDMG() = below(IntroStyle.DMG, LoadEffect.FLY); fun belowGBP() = below(IntroStyle.GBP, LoadEffect.FLY); fun belowGBC() = below(IntroStyle.GBC, LoadEffect.PARCEL)
+  /** The most pieces one frame of each theme's own animations takes: sending, combining, photos coming in, another page. */
+  private fun fxCost(t: IntroStyle) { inLook(t, 30); r.runOnUiThread { if (!vm.gbGrid) vm.toggleGbGrid(); vm.wantPage = Page.ALBUM }; repeat(16) { Thread.sleep(40); step(100) }
+    val v = act.window.decorView; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+    fun most(name: String, n: Int, every: Long) { var top = 0; var who = ""; repeat(n) { Thread.sleep(15); step(every); val k = CountCanvas(b); r.runOnUiThread { v.draw(k) }; val c = k.n.values.sum(); if (c > top) { top = c; who = k.n.entries.sortedByDescending { it.value }.take(3).joinToString { "${it.value} ${it.key}" } } }; println("\nFXCOST ${t.name} $name $top: $who") }
+    most("still", 2, 50)
+    r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playSend(vm.save!!.photos.filter { !it.empty }.take(9), move = false) } }; most("send ${vm.sendLookNow}", 14, 200); repeat(20) { step(400) }
+    r.runOnUiThread { vm.turnPage(true, false) { vm.wantPage = Page.SETTINGS } }; most("page ${vm.pageLook}", 8, 70); repeat(5) { step(400) }
+    val f = File(RuntimeEnvironment.getApplication().cacheDir, "again.sav"); f.writeBytes(save(28)); r.runOnUiThread { vm.pickBackupEffect(-1); vm.openSaveFile(Uri.fromFile(f)) }; most("load ${vm.loadEffect}", 24, 120) }
+  fun fxDMG() = fxCost(IntroStyle.DMG); fun fxGBC() = fxCost(IntroStyle.GBC); fun fxGBA() = fxCost(IntroStyle.GBA); fun fxSGB() = fxCost(IntroStyle.SGB)
+  fun costDMG() = pageCost(IntroStyle.DMG); fun costGBC() = pageCost(IntroStyle.GBC); fun costGBA() = pageCost(IntroStyle.GBA); fun costSGB() = pageCost(IntroStyle.SGB)
   /** Super: its own send is the vacuum. */
   fun superVacuum() { inLook(IntroStyle.SGB, 9); r.runOnUiThread { vm.pickSendLook(null); kotlinx.coroutines.MainScope().launch { vm.playSend(vm.save!!.photos.filter { !it.empty }.take(3), move = false) } }; peeks("${vm.sendLookNow}", 12, 260); board("superVacuum", 2, 6) }
   /** Skipping an intro stops its sound, in every look; watched to the end it rings out. Printed: which sounds play before and after the tap. */

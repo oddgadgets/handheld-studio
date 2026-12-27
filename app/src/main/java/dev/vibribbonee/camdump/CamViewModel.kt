@@ -1461,10 +1461,10 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var cardOut by mutableStateOf(false); private set
     /** Reads the photos not read yet; they come onto the grid one by one as they're in, each with the cartridge's landing pop. */
     /**
-     * The card's photos coming in (keys: their uri), drawn by the shelf through [LiveThumb] with the load-in effect, as a
+     * The card's photos coming in (keys: their uri), with when; drawn by the shelf through [LiveThumb] with the load-in effect, as a
      * cartridge read's and an opened backup's are (owner: one system). Cleared once they've all landed.
      */
-    val cardLanding = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
+    val cardLanding = androidx.compose.runtime.mutableStateMapOf<String, Long>()
     /** A card photo's load-in: the read's effect (a plain fade outside Retro mode); Package needs a read's package, so Fly in. */
     fun cardEffectFor(index: Int): LoadEffect = if (!gbMode) LoadEffect.SMOOTH else effectFor(index).let { if (it == LoadEffect.PARCEL) LoadEffect.FLY else it }
     /** One card read at a time: the auto-open, a tap on SD card and a second "card in" from the phone can all start one
@@ -1477,7 +1477,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         val fresh = cardStereo.isEmpty()
         if ((todo.isEmpty() && !fresh) || busy != null) { cardStereo = found; return }
         readSeed = System.nanoTime()
-        fun land(f: StereoFile) { cardLanding[f.uri.toString()] = true }
+        fun land(f: StereoFile) { cardLanding[f.uri.toString()] = android.os.SystemClock.uptimeMillis() }
         val ready = found.filter { it !in todo }
         if (fresh) { cardStereo = emptyList()
             // Ones copied before: in one after another, quicker the more there are.
@@ -2085,7 +2085,12 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     fun clearFxPicks() { fxPicks.forEach { it.set(null) }; fxCleared++; sfx(Sfx.POP) }
 
     /** While reading: the album filling up as photos come off the cart (by album index). */
-    class LiveRead(val count: Int) { val photos = androidx.compose.runtime.mutableStateMapOf<Int, CameraSave.Photo>() }
+    class LiveRead(val count: Int) {
+        val photos = androidx.compose.runtime.mutableStateMapOf<Int, CameraSave.Photo>()
+        /** When each came in: a tile that only comes on screen later is as far along as if it had been there all the time. */
+        val at = HashMap<Int, Long>()
+        fun add(p: CameraSave.Photo) { at[p.index] = android.os.SystemClock.uptimeMillis(); photos[p.index] = p }
+    }
     var live by mutableStateOf<LiveRead?>(null)
 
     private var lastLoadSound = 0L
@@ -2240,6 +2245,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+    /** Where the bar at the bottom starts (Super, 3DS), root pixels: a page turn stays above it. */
+    var dockTop: Float? = null
     /** The menu closes at once, under the picture of the old page. */
     var menuShut = false
     /** Goes to another page by way of the effect; [change] always happens, right away when there's none. */
@@ -3785,7 +3792,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
                     val got = ready.map { w -> snap.photos.first { it.index == w.index } }
                     val snapshot = if (r.photos.size + got.size == r.count) CameraSave(buf.copyOf()) else null
                     ui.launch {
-                        got.forEach { r.photos[it.index] = it }
+                        got.forEach { r.add(it) }
                         if (snapshot != null) {
                             busy = "Photos are in. Reading the rest…"
                             // Once their entrance is done, the real album takes over: photos can be opened, saved
@@ -4278,7 +4285,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
                 readSeed = System.nanoTime(); quietLoad = false; loadingBackup = effect
                 val r = LiveRead(inOrder.size); live = r
                 try {
-                    for (p in inOrder) { r.photos[p.index] = p; kotlinx.coroutines.delay(90) }
+                    for (p in inOrder) { r.add(p); kotlinx.coroutines.delay(90) }
                     settleIn()
                 } finally { if (live === r) live = null; loadingBackup = null; openFrom = null }
             }

@@ -1,5 +1,17 @@
 package dev.vibribbonee.camdump
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -46,6 +58,39 @@ internal object FlyIn {
     }
     class Flight(val img: ImageBitmap, val bounds: () -> Rect, val progress: () -> Float, val order: IntArray, val bits: Boolean = false)
     val flights = mutableStateMapOf<Int, Flight>()
+    /** How far along [effect] is (0..1) for a photo that came in at [came]; null: it starts now. */
+    fun along(came: Long?, effect: LoadEffect): Float = if (came == null) 0f else
+        ((android.os.SystemClock.uptimeMillis() - came) / loadFxMs(effect).toFloat()).let { if (it < 0.08f) 0f else it.coerceAtMost(1f) }
+}
+
+/**
+ * Photos of a read whose places are off the screen: they fly (or fall out of the package) to where their tiles will be,
+ * so what comes in below is seen going down there (owner, 0.4.51). Once a tile is on screen it takes over.
+ */
+@Composable
+internal fun OffScreenLoad(vm: CamViewModel, live: CamViewModel.LiveRead, grid: LazyGridState, gridAt: () -> Offset) {
+    val seen by remember(grid) { derivedStateOf { grid.layoutInfo.visibleItemsInfo.map { it.key }.toSet() } }
+    val glass = LocalPlayerLook.current
+    val d = LocalDensity.current; val side = with(d) { 16.dp.toPx() }; val gap = with(d) { 8.dp.toPx() }
+    val root = LocalView.current.rootView
+    // From a tile that is on screen: the same columns, so many rows on. None on screen: nowhere to go.
+    fun spot(i: Int): Rect { val info = grid.layoutInfo
+        val t = info.visibleItemsInfo.firstOrNull { (it.key as? String)?.startsWith("live") == true } ?: return Rect.Zero
+        val cols = info.maxSpan; val k = (t.key as String).removePrefix("live").toInt()
+        val at = gridAt() + Offset(side + i % cols * (t.size.width + gap), t.offset.y - info.viewportStartOffset + (i / cols - k / cols) * (t.size.height + gap))
+        return Rect(at, Size(t.size.width.toFloat(), t.size.height.toFloat())).let { if (glass) PlayerLook.photoSpot(it, Size(root.width.toFloat(), root.height.toFloat())) else it } }
+    for ((i, p) in live.photos.toMap()) { val effect = vm.effectFor(i)
+        if ("live$i" in seen || seen.none { (it as? String)?.startsWith("live") == true } || !effect.flies && effect != LoadEffect.PARCEL) continue
+        key(i) {
+            val img = remember(p, vm.palette) { evenPixels(PhotoRenderer.render(p, vm.palette)).asImageBitmap() }
+            if (effect == LoadEffect.PARCEL) { val to = remember { { spot(i) } }; val drop = remember { Parcel.drop(i, img, to) }
+                DisposableEffect(drop) { Parcel.drops[i] = drop; onDispose { Parcel.leave(i, drop, to) } }
+            } else { val a = remember { Animatable(FlyIn.along(live.at[i], effect)) }; val bits = effect == LoadEffect.BITS
+                if (a.value < 1f) DisposableEffect(Unit) { val mine = FlyIn.Flight(img, { spot(i) }, { a.value }, FlyIn.order(i, bits), bits)
+                    FlyIn.flights[i] = mine; onDispose { if (FlyIn.flights[i] === mine) FlyIn.flights.remove(i) } }
+                LaunchedEffect(Unit) { if (a.value < 1f) a.animateTo(1f, tween((loadFxMs(effect) * (1f - a.value)).toInt(), easing = LinearEasing)) } }
+        }
+    }
 }
 
 @Composable

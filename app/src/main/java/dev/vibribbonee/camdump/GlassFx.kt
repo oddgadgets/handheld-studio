@@ -236,10 +236,11 @@ internal fun DrawScope.drawGlassCube(pic: androidx.compose.ui.graphics.ImageBitm
 
 /**
  * Super's effects as a paint program draws them: everything in this layer gets a one-cell [ink] outline and a hard
- * shadow two cells down and right. Off (no cost) in the other looks.
+ * shadow two cells down and right. Only while [playing]: it draws the layer five more times. Off in the other looks.
  */
-internal fun androidx.compose.ui.Modifier.paintInk(on: Boolean, cell: Float, ink: Color = Color(0xFF181020)): androidx.compose.ui.Modifier =
+internal fun androidx.compose.ui.Modifier.paintInk(on: Boolean, cell: Float, ink: Color = Color(0xFF181020), playing: () -> Boolean): androidx.compose.ui.Modifier =
     if (!on) this else this.then(androidx.compose.ui.Modifier.drawWithContent {
+        if (!playing()) { drawContent(); return@drawWithContent }
         val bounds = androidx.compose.ui.geometry.Rect(Offset.Zero, size)
         fun tinted(c: Color) = androidx.compose.ui.graphics.Paint().apply { colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(c, androidx.compose.ui.graphics.BlendMode.SrcIn) }
         drawIntoCanvas { canvas ->
