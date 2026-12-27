@@ -59,6 +59,12 @@ class LookFxTest {
         assertEquals(1f, Burst.out(0f, 0.55f), 0.001f); assertEquals(1.2f, Burst.out(Burst.WIND, 0.55f), 0.001f); assertEquals(0.55f, Burst.out(Burst.CRASH, 0.55f), 0.001f)
     }
 
+    @Test fun theGlassMirrorsCloudsWithClearGapsAndNoHardLines() {
+        val n = 96; val l = List(n) { y -> List(n) { x -> Clouds.light((x + 0.5f) / n, (y + 0.5f) / n) } }; val all = l.flatten()
+        assertTrue("clear parts", all.count { it < 0.1f } > all.size / 5); assertTrue("bright parts", all.count { it > 0.6f } > all.size / 20)
+        for (y in 0 until n) for (x in 1 until n) { assertTrue(kotlin.math.abs(l[y][x] - l[y][x - 1]) < 0.12f); assertTrue(kotlin.math.abs(l[x][y] - l[x - 1][y]) < 0.12f) }
+    }
+
     @Test fun everyConsoleAnswersAPressItsOwnWay() {
         val face = androidx.compose.ui.graphics.Color.White; val ink = androidx.compose.ui.graphics.Color.Black
         fun of(t: IntroStyle) = PressLook.of(t, 4, ink)

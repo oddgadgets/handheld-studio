@@ -1882,6 +1882,16 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1300); r.runOnUiThread { vm.openSettings("SOUND") }; peek("window", 4, 50); step(700); got += "window open" to front()
     val d = org.robolectric.shadows.ShadowDialog.getShownDialogs().lastOrNull { it.isShowing }; if (d is androidx.activity.ComponentDialog) r.runOnUiThread { d.onBackPressedDispatcher.onBackPressed() }; peek("shut", 3, 45)
     board("feel$t", 3, 14) }
+  /** A look's intro from the start to the app. */
+  private fun introOf(t: IntroStyle) { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    start("gbMode" to true, "intro" to t.name, "theme" to t.name, "introOn" to true, "gbSounds" to false); r.runOnUiThread { vm.introStartedAt = null }; step(300); r.runOnUiThread { vm.introStartedAt = android.os.SystemClock.uptimeMillis() }; step(16)
+    sheet("intro$t", 24, 130, 12, 3) }
+  fun introDMG() = introOf(IntroStyle.DMG)
+  fun introGBC() = introOf(IntroStyle.GBC)
+  fun introGBA() = introOf(IntroStyle.GBA)
+  fun introSGB() = introOf(IntroStyle.SGB)
+  fun introGBP() = introOf(IntroStyle.GBP)
+  fun introCTR() = introOf(IntroStyle.CTR)
   /** Player's block up close: closed glass front and open; at rest in the grid, picked, and turned. */
   fun glassUp() { inLook(IntroStyle.GBP, 9)
     for (closed in listOf(true, false)) { r.runOnUiThread { PlayerLook.closedFront = closed }; step(400); val f = frame(); val n = r.onAllNodes(hasContentDescription(photos[0].title)).onFirst().fetchSemanticsNode().boundsInRoot
@@ -1891,6 +1901,8 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(2.6f), androidx.compose.ui.unit.LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(big.asImageBitmap()), androidx.compose.ui.geometry.Size(big.width.toFloat(), 380f)) {
         val w = size.width / 4.6f; for ((k, a) in listOf(0f to 0f, 0.15f to 0.45f, -0.3f to -0.7f).withIndex()) drawGlassCube(pic.asImageBitmap(), 0, 0, pic.width, pic.height, androidx.compose.ui.geometry.Offset(size.width * (0.2f + 0.3f * k), 190f), w, w * 0.875f, a.first, a.second, 1f, tint = if (k == 2) androidx.compose.ui.graphics.Color(0xFFFF2030) else null) }
       got += "turned" to big }
+    r.runOnUiThread { PlayerLook.closedFront = true }; hit(photos[1].title, last = false, long = true); step(900); val f = frame(); val n = r.onAllNodes(hasContentDescription(photos[0].title)).onFirst().fetchSemanticsNode().boundsInRoot
+    got += "picked" to Bitmap.createBitmap(f, 0, n.top.toInt() - 60, f.width, (n.height * 2.4f).toInt()); step(500); got += "picked, a beat later" to Bitmap.createBitmap(frame(), 0, n.top.toInt() - 60, f.width, (n.height * 2.4f).toInt())
     board("glassUp", 1, 2) }
   /** One button up close in every look: at rest, held, let go. */
   private fun press(vararg looks: IntroStyle) { for (t in looks) { inLook(t, 6); val v = act.window.decorView; var down = 0L
