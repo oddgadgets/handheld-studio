@@ -103,6 +103,8 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadKept() }
     val s = vm.lsdj
     val idle = vm.busy == null
+    // Deleted songs that are still there, and what's left of damaged ones.
+    val found by androidx.compose.runtime.produceState(emptyList<LsdjRescue.Found>(), s) { value = if (s == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LsdjRescue.found(s) } }
     // The list Play moves through: saved songs in order, then the working one.
     fun queue() = vm.lsdj?.let { l -> l.songs.map { "slot:${it.slot}" to l.file(it.slot) } + ("working" to l.working()) }
     fun share(f: LsdjSave.SongFile) = scope.launch {
@@ -126,7 +128,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "top") {
                 AppCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp, 12.dp)) {
-                    Text(when { s == null -> "Put LSDj in the reader"; vm.songsUri != null && vm.cardSaves.any { it.uri == vm.songsUri } -> "From the SD card"; vm.songsUri != null -> "From a backup"; else -> "From the cartridge" },
+                    Text(when { s == null -> "Put LSDj in the reader"; vm.songsUri != null && vm.cardSaves.any { it.uri == vm.songsUri } -> "From the SD card"; vm.songsRepaired -> "A repaired copy"; vm.songsUri != null -> "From a backup"; else -> "From the cartridge" },
                         style = MaterialTheme.typography.titleSmall)
                     if (s != null) {
                         Text("${s.freeBlocks} of ${LsdjSave.BLOCKS} blocks free", style = MaterialTheme.typography.bodySmall)
@@ -165,7 +167,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             }
             if (s != null) {
                 item(key = "workingLabel") { GroupLabel("Working on") }
-                item(key = "working") { SongRow(vm, s.workingName ?: "Not saved yet", null, vm.playingSong == "working", { vm.playSong("working", s.working(), queue()) },
+                item(key = "working") { SongRow(vm, s.workingName?.ifBlank { null } ?: "Not saved yet", null, vm.playingSong == "working", { vm.playSong("working", s.working(), queue()) },
                     listOf(RowAct("Open in LSDj", Icons.Default.VideogameAsset) { vm.openLsdj() }) + common({ it(s.working()) })) }
                 item(key = "savedLabel") { GroupLabel("Saved songs") }
                 if (s.songs.isEmpty()) item(key = "none") { Text("None yet.", style = MaterialTheme.typography.bodyMedium) }
@@ -173,6 +175,15 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     SongRow(vm, "%02d  %s".format(song.slot + 1, song.name.ifEmpty { "(no name)" }), "v.%02X · %d bl.".format(song.version, song.blocks.size),
                         vm.playingSong == "slot:${song.slot}", { vm.playSong("slot:${song.slot}", s.file(song.slot), queue()) },
                         common({ it(s.file(song.slot)) }, edit = true) + listOfNotNull(if (idle) RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = song } else null))
+                }
+            }
+            if (s != null && found.isNotEmpty()) {
+                item(key = "foundLabel") { GroupLabel(if (found.all { it.whole }) "Deleted, still there" else if (found.none { it.whole }) "Damaged" else "Deleted or damaged") }
+                items(found, key = { "found${it.blocks.first()}" }) { f -> val id = "found:${f.blocks.first()}"
+                    SongRow(vm, f.song.name.ifBlank { "(no name)" }, if (f.whole) "Deleted" else "Damaged, ${(f.read * 100).toInt()}% read", vm.playingSong == id,
+                        { vm.playSong(id, f.song, found.map { "found:${it.blocks.first()}" to it.song }) },
+                        common({ it(f.song) }, edit = true) + listOfNotNull(f.slot?.takeIf { idle }?.let { n -> RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = LsdjSave.Song(n, f.song.name, f.song.version, f.blocks) } }),
+                        add = if (idle) RowAct("Put back", Icons.Default.Add) { vm.putBackSong(f) } else null)
                 }
             }
             if (vm.keptSongs.isNotEmpty()) {

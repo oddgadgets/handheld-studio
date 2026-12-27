@@ -64,6 +64,7 @@ GBFlash and Joey Jr readers should work too, but nobody has tried them yet.
 - **LSDj**: runs your own LSDj right in GBCam, with on-screen Game Boy buttons: edit songs exactly as on the console, hear them live, record while you play. Leaving writes your changes back to the cartridge or backup. A kept or SD card song opens on its own and is kept in GBCam
 - **Kept in GBCam**: keep songs in the app, play or share them from there, put them back on a cartridge with one tap
 - **SD card…**: allow a flash cart's microSD card (EZ-Flash Junior, EverDrive) once, and its LSDj saves are found by themselves: whole saves (`.sav`, `.srm`), one-song saves (32 KB) and song files (`.lsdsng`, `.lsdprj`). One-song files can be saved, shared or added to the open save
+- **Damaged saves and deleted songs**: a save LSDj no longer knows opens as a repaired copy, a damaged song keeps everything but its bad block, and deleted songs are listed while they are still there, to play, keep or put back
 - Also works on an LSDj `.sav` backup. Only the free blocks and the list are written; the songs already there stay as they are
 - Not tried on a real LSDj cartridge yet: back up first
 

@@ -155,6 +155,7 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
         val data = bytes(uri)
         if (LsdjSave.looksLike(data)) { openSongsFile(uri, data); return@launch }
         if (LsdjPlayer.isLsdjRom(data)) { keepLsdjRom(data); return@launch }
+        if (data.size >= LsdjSave.SONG && LsdjRescue.repair(data) != null) { openSongsFile(uri, data); return@launch }
         // A song file: kept in GBCam (or into the open save), shown on the Songs page.
         if (fileName(uri)?.substringAfterLast('.')?.lowercase() in setOf("lsdsng", "lsdprj")) {
             if (songsOn) wantPage = Page.SONGS

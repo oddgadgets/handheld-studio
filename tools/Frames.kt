@@ -894,6 +894,21 @@ abstract class AnimBase {
       r.runOnUiThread { vm.putBack(vm.keptSongs.first { it.song.name == "FIRST" }) }; Thread.sleep(400); step(600); println("KEPT ${vm.keptSongs.map { it.file.name }} slots ${vm.lsdj!!.songs.map { it.name }} msg ${vm.message}")
       vm.keptSongs.forEach { it.file.delete() }; back() }
     board("songs", 3, 6) }
+  /** A made-up LSDj save gone wrong: one song deleted, one damaged; then its header wiped, opened from a file, a song put back into the repaired copy. */
+  fun songRescue() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    var sav = LsdjSave.empty(LsdjRescue.blank(9)); listOf("FIRST", "SUNRISE", "BOSSFITE", "RAIN").forEachIndexed { i, n -> val song = LsdjRescue.blank(9); val rnd = java.util.Random(i.toLong()); repeat(7000) { song[rnd.nextInt(0x1E00)] = rnd.nextInt(256).toByte() }
+      sav = sav.with(LsdjSave.SongFile(n, i * 7, song))!!.first }
+    val bad = sav.without(1).bytes.copyOf(); val at = LsdjSave.at(sav.songs[2].blocks[2]); for (i in 40 until 512) bad[at + i] = 0
+    val wiped = bad.copyOf().also { it.fill(0, LsdjSave.HEADER, LsdjSave.FIRST) }; val f = File(app.cacheDir, "wiped.sav").apply { writeBytes(wiped) }
+    for (t in listOf(null, IntroStyle.DMG, IntroStyle.GBP, IntroStyle.CTR)) { val n = t?.name ?: "plain"
+      start("gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG"), "songsUnlocked" to true); hit("Later")
+      r.runOnUiThread { vm.openSongsFile(android.net.Uri.parse("content://example/lsdj.sav"), bad) }; repeat(12) { Thread.sleep(60); step(100) }
+      runCatching { r.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onLast().performScrollToKey("foundLabel") }; step(800); snap("found $n")
+      if (t == null || t == IntroStyle.DMG) { r.runOnUiThread { vm.openSaveFile(android.net.Uri.fromFile(f)) }; repeat(16) { Thread.sleep(60); step(100) }; snap("wiped $n")
+        println("\nRESCUED ${LsdjRescue.found(vm.lsdj!!).map { it.song.name + " " + it.read }} repaired ${vm.songsRepaired} says ${vm.message}")
+        r.runOnUiThread { vm.deleteSong(vm.lsdj!!.songs[1].slot) }; repeat(10) { Thread.sleep(60); step(100) }; r.runOnUiThread { vm.putBackSong(LsdjRescue.found(vm.lsdj!!).first()) }; repeat(10) { Thread.sleep(60); step(100) }
+        println("\nPUTBACK ${vm.lsdj!!.songs.map { it.name }} left ${LsdjRescue.found(vm.lsdj!!).size} says ${vm.message} original kept ${f.readBytes().contentEquals(wiped)}"); vm.message = null } }
+    board("songRescue", 3, 3) }
   /**
    * LSDj songs to audio, with the owner's own ROM and songs (lsdj.gb and prj/ next to the output folder, never in the
    * repo): each played as the working song, written as lsdj_<file>.wav.

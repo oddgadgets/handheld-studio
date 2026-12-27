@@ -24,6 +24,9 @@ class LsdjSave(bytes: ByteArray) {
         val fileName get() = "${name.trim().ifEmpty { "SONG" }}.lsdsng"
     }
 
+    /** One block unpacked, and the block it says comes [next]: [END] after the last, -1 when it runs off its end (damaged). */
+    class Piece(val bytes: ByteArray, val next: Int)
+
     val valid get() = looksLike(bytes)
     val activeSlot get() = (bytes[ACTIVE].toInt() and 0xFF).takeIf { it < SLOTS }
     val freeBlocks get() = (0 until BLOCKS).count { owner(it + 1) == null }
@@ -31,7 +34,7 @@ class LsdjSave(bytes: ByteArray) {
     fun name(slot: Int) = nameOf(bytes, NAMES + slot * NAME)
     fun version(slot: Int) = bytes[VERSIONS + slot].toInt() and 0xFF
 
-    /** The songs kept in the save, by slot. One that can't be unpacked is left out. */
+    /** The songs kept in the save, by slot. One that can't be unpacked is left out ([LsdjRescue] finds what's left of it). */
     val songs: List<Song> by lazy {
         (0 until SLOTS).mapNotNull { s -> runCatching { chain(s)?.let { Song(s, name(s), version(s), it.second) } }.getOrNull() }
     }
@@ -50,7 +53,7 @@ class LsdjSave(bytes: ByteArray) {
 
     private fun chain(slot: Int): Pair<ByteArray, List<Int>>? {
         val first = (1..BLOCKS).firstOrNull { owner(it) == slot } ?: return null
-        return unpack(bytes, FIRST + (first - 1) * BLOCK, follow = true, firstBlock = first)
+        return unpack(bytes, at(first), follow = true, firstBlock = first)
     }
 
     /**
@@ -64,7 +67,7 @@ class LsdjSave(bytes: ByteArray) {
         val out = bytes.copyOf()
         val ranges = ArrayList<IntRange>()
         packed.forEachIndexed { i, b ->
-            val at = FIRST + (free[i] - 1) * BLOCK
+            val at = at(free[i])
             b.copyInto(out, at); out[BAT + free[i] - 1] = slot.toByte()
             ranges += at until at + BLOCK
         }
@@ -72,6 +75,19 @@ class LsdjSave(bytes: ByteArray) {
         out[VERSIONS + slot] = file.version.toByte()
         ranges += HEADER until FIRST
         return LsdjSave(out) to ranges
+    }
+
+    /**
+     * A copy with the deleted song in [blocks] listed again, as [name]: they're still in their places, so only the header
+     * changes and no other deleted song is saved over. Null when a block has been taken since, or every slot is.
+     */
+    fun again(blocks: List<Int>, name: String): LsdjSave? {
+        if (blocks.any { owner(it) != null }) return null
+        val slot = (0 until SLOTS).firstOrNull { s -> (1..BLOCKS).none { owner(it) == s } } ?: return null
+        val out = bytes.copyOf()
+        for (b in blocks) out[BAT + b - 1] = slot.toByte()
+        nameBytes(name).copyInto(out, NAMES + slot * NAME); out[VERSIONS + slot] = 0
+        return LsdjSave(out)
     }
 
     /** A copy without slot [slot]: its blocks freed, its name cleared. Only the header changes. */
@@ -103,7 +119,7 @@ class LsdjSave(bytes: ByteArray) {
         private const val SPECIAL = 0xE0
         private const val WAVE = 0xF0
         private const val INSTRUMENT = 0xF1
-        private const val END = 0xFF
+        const val END = 0xFF
         val DEFAULT_WAVE = bytesOf(0x8E, 0xCD, 0xCC, 0xBB, 0xAA, 0xA9, 0x99, 0x88, 0x87, 0x76, 0x66, 0x55, 0x54, 0x43, 0x32, 0x31)
         val DEFAULT_INSTRUMENT = bytesOf(0xA8, 0, 0, 0xFF, 0, 0, 3, 0, 0, 0xD0, 0, 0, 0, 0xF3, 0, 0)
         private fun bytesOf(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
@@ -147,30 +163,43 @@ class LsdjSave(bytes: ByteArray) {
          * [FIRST]); otherwise the next block is simply the next 512 bytes (a .lsdsng). Returns the song and the blocks read.
          */
         fun unpack(b: ByteArray, start: Int, follow: Boolean, firstBlock: Int): Pair<ByteArray, List<Int>> {
-            val out = ByteArray(SONG); var o = 0
-            var blockStart = start; var p = start
-            val blocks = arrayListOf(firstBlock); var guard = 0
-            fun next(): Int { if (p >= b.size || p - blockStart >= BLOCK) throw IOException("Song runs off its block."); return b[p++].toInt() and 0xFF }
-            fun put(v: Int) { if (o >= SONG) throw IOException("Song too long."); out[o++] = v.toByte() }
+            val out = ByteArray(SONG); var o = 0; var at = start; val blocks = arrayListOf(firstBlock)
             while (true) {
-                when (val c = next()) {
-                    RLE -> { val v = next(); if (v == RLE) put(RLE) else repeat(next()) { put(v) } }
-                    SPECIAL -> when (val s = next()) {
-                        SPECIAL -> put(SPECIAL)
-                        WAVE -> repeat(next()) { DEFAULT_WAVE.forEach { put(it.toInt()) } }
-                        INSTRUMENT -> repeat(next()) { DEFAULT_INSTRUMENT.forEach { put(it.toInt()) } }
-                        END -> break
-                        else -> {
-                            if (++guard > BLOCKS) throw IOException("Song blocks go round in a circle.")
-                            blockStart = if (follow) { if (s !in 1..BLOCKS) throw IOException("Bad block $s."); FIRST + (s - 1) * BLOCK } else blockStart + BLOCK
-                            p = blockStart; blocks += if (follow) s else blocks.last() + 1
-                        }
-                    }
-                    else -> put(c)
-                }
+                val p = block(b, at)
+                if (o + p.bytes.size > SONG) throw IOException("Song too long.")
+                p.bytes.copyInto(out, o); o += p.bytes.size
+                if (p.next == END) break
+                if (p.next < 0) throw IOException("Song runs off its block.")
+                if (blocks.size > BLOCKS) throw IOException("Song blocks go round in a circle.")
+                if (follow && p.next !in 1..BLOCKS) throw IOException("Bad block ${p.next}.")
+                at = if (follow) at(p.next) else at + BLOCK
+                blocks += if (follow) p.next else blocks.last() + 1
             }
             if (o != SONG) throw IOException("Song is ${o} bytes, not $SONG.")
             return out to blocks
+        }
+
+        /** Where block [n] (1-based) is in a save. */
+        fun at(n: Int) = FIRST + (n - 1) * BLOCK
+
+        /** Unpacks the block at [start] by itself: no run ever goes on into the next one. */
+        fun block(b: ByteArray, start: Int): Piece {
+            val out = java.io.ByteArrayOutputStream(); var p = start; val end = minOf(b.size, start + BLOCK)
+            fun next(): Int = if (p >= end) -1 else b[p++].toInt() and 0xFF
+            while (out.size() <= SONG) {
+                when (val c = next()) {
+                    -1 -> break
+                    RLE -> { val v = next(); if (v < 0) break; if (v == RLE) out.write(RLE) else { val n = next(); if (n < 0) break; repeat(n) { out.write(v) } } }
+                    SPECIAL -> when (val s = next()) {
+                        -1 -> break
+                        SPECIAL -> out.write(SPECIAL)
+                        WAVE, INSTRUMENT -> { val n = next(); if (n < 0) break; repeat(n) { out.write(if (s == WAVE) DEFAULT_WAVE else DEFAULT_INSTRUMENT, 0, 16) } }
+                        else -> return Piece(out.toByteArray(), s)
+                    }
+                    else -> out.write(c)
+                }
+            }
+            return Piece(out.toByteArray(), -1)
         }
 
         /**

@@ -42,16 +42,25 @@ fun CamViewModel.readSongs(auto: Boolean = false) = runOp("Reading songs…", qu
     val title = cam.checkLsdj()
     val data = cam.readSave(CameraCart.Progress { d, t -> progress = d.toFloat() / t })
     val s = LsdjSave(data)
-    if (!s.valid) throw java.io.IOException("No songs on \"$title\" yet. Save one on the Game Boy first.")
-    withContext(Dispatchers.Main) { showSongs(s, null, go = !auto || CartService.onScreen); sfx(Sfx.SAVED) }
+    val copy = if (s.valid) null else LsdjRescue.repair(data) ?: throw java.io.IOException("No songs on \"$title\" yet. Save one on the Game Boy first.")
+    withContext(Dispatchers.Main) { if (copy != null) showRepaired(copy) else { showSongs(s, null, go = !auto || CartService.onScreen); sfx(Sfx.SAVED) } }
 }
 
 /** An LSDj backup (.sav): shown on the Songs page; changes are written back to it. */
 fun CamViewModel.openSongsFile(uri: Uri, data: ByteArray) {
     val s = LsdjSave(data)
-    if (!s.valid) { sfx(Sfx.ERROR); message = "That isn't an LSDj save."; return }
+    if (!s.valid) { LsdjRescue.repair(data)?.let { showRepaired(it) } ?: run { sfx(Sfx.ERROR); message = "That isn't an LSDj save." }; return }
     showSongs(s, uri, go = true); sfx(Sfx.OPEN)
 }
+
+/** A damaged save put right ([LsdjRescue.repair]): shown from a copy of its own, so the damaged one stays as it is. */
+internal fun CamViewModel.showRepaired(s: LsdjSave) = viewModelScope.launch {
+    val f = java.io.File(ctx.cacheDir, "lsdj-repaired.sav")
+    try { withContext(Dispatchers.IO) { f.writeBytes(s.bytes) } } catch (e: Exception) { sfx(Sfx.ERROR); message = "Couldn't open it."; return@launch }
+    showSongs(s, Uri.fromFile(f), go = true); sfx(Sfx.WARNING)
+    if (MenuPages.songs) message = "That save is damaged. This is a repaired copy: back it up to keep it."
+}
+internal val CamViewModel.songsRepaired get() = songsUri?.path?.endsWith("/lsdj-repaired.sav") == true
 
 /** Makes the change on the cartridge (only the blocks and header it touches, checked first) or the open backup. */
 internal fun CamViewModel.changeSongs(label: String, done: String, make: (LsdjSave) -> Pair<LsdjSave, List<IntRange>>) {
@@ -86,6 +95,10 @@ internal fun CamViewModel.addSongFiles(files: List<LsdjSave.SongFile>) {
         cur to (ranges.filter { it.first != LsdjSave.HEADER } + listOf(LsdjSave.HEADER until LsdjSave.FIRST))
     }
 }
+
+/** A deleted song listed again, or what's left of a damaged one added. */
+internal fun CamViewModel.putBackSong(f: LsdjRescue.Found) = if (!f.whole) addSongFiles(listOf(f.song)) else
+    changeSongs("Putting it back…", "Put back ${f.song.name}.") { s -> (s.again(f.blocks, f.song.name) ?: throw java.io.IOException("No room for ${f.song.name}.")) to listOf(LsdjSave.HEADER until LsdjSave.FIRST) }
 
 fun CamViewModel.deleteSong(slot: Int) { val n = lsdj?.name(slot) ?: return
     changeSongs("Deleting $n…", "Deleted $n.") { it.without(slot) to listOf(LsdjSave.HEADER until LsdjSave.FIRST) } }
