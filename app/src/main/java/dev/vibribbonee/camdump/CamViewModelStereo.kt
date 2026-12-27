@@ -32,13 +32,32 @@ fun CamViewModel.dropFresh() { stereoFresh = null; viewModelScope.launch(Dispatc
 internal fun CamViewModel.betweenName(f: StereoFile) = depthKey(f).replace(Regex("[^A-Z0-9_]"), "-")
 internal fun CamViewModel.writeBetween(to: java.io.File, l: List<Pair<Float, ByteArray>>) = java.io.DataOutputStream(to.outputStream().buffered()).use { o ->
     o.writeInt(l.size); for ((t, b) in l) { o.writeFloat(t); o.writeInt(b.size); o.write(b) } }
-/** [f]'s in-between frames from left to right, each with how far along it is (0..1); none for photos made elsewhere. */
-suspend fun CamViewModel.stereoBetween(f: StereoFile): List<Pair<Float, android.graphics.Bitmap>> = withContext(Dispatchers.IO) { runCatching {
-    val from = listOf(freshDir, betweenDir).map { java.io.File(it, betweenName(f)) }.firstOrNull { it.isFile } ?: return@withContext emptyList()
-    val l = java.io.DataInputStream(from.inputStream().buffered()).use { i -> List(i.readInt()) { i.readFloat() to ByteArray(i.readInt()).also(i::readFully) } }
-        .mapNotNull { (t, b) -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.let { t to it } }
+/** [f]'s in-between frames from left to right, each with how far along it is (0..1): the ones taken with it, else worked out from its two [eyes]. */
+suspend fun CamViewModel.stereoBetween(f: StereoFile, eyes: Pair<android.graphics.Bitmap, android.graphics.Bitmap>): List<Pair<Float, android.graphics.Bitmap>> = withContext(Dispatchers.IO) { runCatching {
+    val from = listOf(freshDir, betweenDir).map { java.io.File(it, betweenName(f)) }.firstOrNull { it.isFile } ?: return@withContext workedOut(f, eyes)
+    val l = readBetween(from)
     if (stereoSwapped(f)) l.reversed().map { (t, b) -> 1f - t to b } else l
 }.getOrDefault(emptyList()) }
+private fun readBetween(from: java.io.File) = java.io.DataInputStream(from.inputStream().buffered()).use { i -> List(i.readInt()) { i.readFloat() to ByteArray(i.readInt()).also(i::readFully) } }
+    .mapNotNull { (t, b) -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.let { t to it } }
+
+/** The views between a photo's two eyes ([StereoViews]), kept in the cache; none when the eyes don't agree on enough. */
+private suspend fun CamViewModel.workedOut(f: StereoFile, eyes: Pair<android.graphics.Bitmap, android.graphics.Bitmap>): List<Pair<Float, android.graphics.Bitmap>> {
+    val (l, r) = eyes; val w = l.width; val h = l.height
+    val kept = java.io.File(java.io.File(ctx.cacheDir, "stereo-views").apply { mkdirs() }, betweenName(f) + if (stereoSwapped(f)) "-swapped" else "")
+    if (kept.isFile) return readBetween(kept)
+    val made = withContext(Dispatchers.Default) {
+        val ll = luma(l); val rl = luma(r); val (dx, dy) = Stereo.lineUp(ll, rl, w, h, null, null, null)
+        val m = StereoViews.match(ll, rl, w, h, dx, dy); coroutineContext.ensureActive()
+        if (m.sure < StereoViews.ENOUGH) return@withContext emptyList()
+        fun px(b: android.graphics.Bitmap) = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }
+        val lp = px(l); val rp = px(lit(r, lightOf(l, r, dx to dy)))
+        listOf(0.25f, 0.5f, 0.75f).map { t -> coroutineContext.ensureActive(); t to android.graphics.Bitmap.createBitmap(StereoViews.view(lp, rp, w, h, m, dy, t), w, h, android.graphics.Bitmap.Config.ARGB_8888) }
+    }
+    // Whole before it counts, so one cut short isn't read next time.
+    val part = java.io.File(kept.path + ".part"); writeBetween(part, made.map { (t, b) -> t to jpeg(b) }); part.renameTo(kept)
+    return made
+}
 fun CamViewModel.turnStereoFollow(on: Boolean) { stereoFollow = on; prefs.edit().putBoolean("stereoFollow", on).apply(); sfx(Sfx.CLICK) }
 /**
  * How far apart a 3D video's eyes are as it goes, lined up at [at] (else the middle) on picture [frame]: followed all

@@ -732,7 +732,7 @@ abstract class AnimBase {
     hit("Discard"); repeat(6) { Thread.sleep(40); step(100) }; println("\nFRESH discarded own ${vm.stereoFiles.size} left ${fresh.exists()}"); snap("discarded")
     make(); hit("Retake"); repeat(6) { Thread.sleep(40); step(100) }; println("\nFRESH retaken own ${vm.stereoFiles.size} left ${fresh.exists()}")
     make(); hit("Keep"); repeat(20) { Thread.sleep(60); step(80) }; println("\nFRESH kept own ${vm.stereoFiles.size} said ${vm.message}"); snap("kept")
-    val f = vm.stereoFiles.firstOrNull(); if (f != null) { val mids = kotlinx.coroutines.runBlocking { vm.stereoBetween(f) }; println("\nFRESH between ${mids.map { "%.2f %dx%d".format(it.first, it.second.width, it.second.height) }}")
+    val f = vm.stereoFiles.firstOrNull(); if (f != null) { val mids = kotlinx.coroutines.runBlocking { vm.stereoBetween(f, vm.stereoPair(f)!!) }; println("\nFRESH between ${mids.map { "%.2f %dx%d".format(it.first, it.second.width, it.second.height) }}")
       hit("Wiggle GIF"); step(300); hit("Smooth"); step(300); snap("smooth off"); hit("Smooth"); hit("Cross-eyed"); repeat(4) { Thread.sleep(40); step(100) }; snap("cross-eyed"); hit("Parallel"); repeat(4) { Thread.sleep(40); step(100) }; hit("Dots"); step(200); snap("parallel") }
     board("fresh${t.name}", 2, 4) }
   fun freshDMG() = fresh(IntroStyle.DMG); fun freshCTR() = fresh(IntroStyle.CTR)
@@ -930,17 +930,24 @@ abstract class AnimBase {
     fun eye(dx: Int, k: Int) = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); c.drawColor(0xFF88AACC.toInt() + k * 0x203010); val p = android.graphics.Paint()
       for (i in 0 until 40) { p.color = 0xFF000000.toInt() or ((i + k) * 0x5A3C71 and 0xFFFFFF); c.drawRect((i * 53 % 300 + dx).toFloat(), (i * 37 % 220).toFloat(), (i * 53 % 300 + dx + 22).toFloat(), (i * 37 % 220 + 18).toFloat(), p) } }
     val files = (1..4).map { k -> File(app.cacheDir, "HNI_000$k.MPO").apply { writeBytes(Stereo.mpo(jpeg(eye(0, k)), jpeg(eye(5, k)))) } }
-    val setCard = setter("setCardStereo")
+    // A card as the phone hands one over, read and written the real way: photos (each with the left eye's JPG a 3DS adds), a 2D one, an LSDj save, a song, games.
+    val card = File(app.cacheDir, "made-up-card").apply { deleteRecursively() }; val nin = File(card, "DCIM/100NIN03").apply { mkdirs() }
+    files.forEachIndexed { k, f -> f.copyTo(File(nin, f.name)); File(nin, f.nameWithoutExtension + ".JPG").writeBytes(jpeg(eye(0, k + 1))) }; File(nin, "HNI_0009.JPG").writeBytes(jpeg(eye(0, 9)))
+    File(card, "Music").mkdirs(); File(card, "Music/songs.sav").writeBytes(LsdjSave.empty(LsdjRescue.blank(9)).with(LsdjSave.SongFile("FIRST", 1, LsdjRescue.blank(9)))!!.first.bytes); File(card, "Music/one.lsdsng").writeBytes(LsdjSave.SongFile("ONE", 1, LsdjRescue.blank(9)).bytes()); File(card, "Music/not.sav").writeBytes(ByteArray(0x20000))
+    File(card, "Games").mkdirs(); (0 until 12).forEach { File(card, "Games/game$it.gb").writeBytes(ByteArray(0x8000)) }
+    org.robolectric.Robolectric.setupContentProvider(TestCard::class.java, "card"); TestCard.root = card; val tree = android.provider.DocumentsContract.buildTreeDocumentUri("card", "card:")
     app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for ((n, look) in listOf("plain" to null, "gb" to "DMG", "3ds" to "CTR")) {
       start("gbMode" to (look != null), "intro" to (look ?: "OFF"), "theme" to (look ?: "DMG"), "stereoOpen" to true); hit("Later")
       r.runOnUiThread { vm.openStereoFiles(listOf(android.net.Uri.fromFile(files[0]))) }; repeat(12) { Thread.sleep(50); step(48) }; r.runOnUiThread { vm.stereoOpen = null; vm.message = null }
       r.runOnUiThread { vm.wantPage = Page.ALBUM }; step(1500); snap("cartridge $n")
-      r.runOnUiThread { vm.sdOpen = true; vm.wantPage = Page.ALBUM }; step(1500)
-      val setGames = setter("setCardGames")
-      r.runOnUiThread { setCard.invoke(vm, files.map { StereoFile(it.name, android.net.Uri.fromFile(it), it.lastModified(), size = it.length()) }); setGames.invoke(vm, List(12) { android.net.Uri.parse("content://example/game$it.gb") }) }; Thread.sleep(600); step(800); snap("card $n")
+      r.runOnUiThread { vm.useCard(tree); vm.openCard() }; repeat(20) { Thread.sleep(80); step(150) }; snap("card $n")
+      println("\nCARD $n photos ${vm.cardStereo.map { it.name }} games ${vm.cardGames.size} songs ${vm.cardSaves.map { it.path + " " + it.kind }} says ${vm.message}")
       hit("HNI_0002", long = true); hit("HNI_0003"); step(300); snap("card picked $n")
-      hit("Cancel"); r.runOnUiThread { vm.wantPage = Page.STEREO }; Thread.sleep(600); step(1500); snap("library $n")
+      hit("Cancel")
+      if (look == null) { r.runOnUiThread { vm.copyToCard(vm.ownStereoFiles) }; repeat(20) { Thread.sleep(80); step(100) }; println("\nCARD copied ${nin.list()!!.sorted()} says ${vm.message}"); val new = vm.cardStereo.firstOrNull { it.name == "HNI_0010.MPO" }
+        if (new != null) { r.runOnUiThread { vm.binStereo(listOf(vm.stereoPhotoOf(new))) }; repeat(20) { Thread.sleep(60); step(100) }; println("\nCARD deleted ${nin.list()!!.sorted()} says ${vm.message} left ${vm.cardStereo.map { it.name }}") } }
+      r.runOnUiThread { vm.wantPage = Page.STEREO }; Thread.sleep(600); step(1500); snap("library $n")
       hit("HNI_0001"); repeat(30) { Thread.sleep(80); step(80) }; snap("viewer $n"); r.runOnUiThread { vm.wantPage = Page.ALBUM }; step(800) }
     board("sdCard", 3, 5) }
   fun stereo() { val mpos = File(out, "../3ds").listFiles { f -> f.name.endsWith(".MPO", true) }!!.sorted()
@@ -997,6 +1004,27 @@ abstract class AnimBase {
               println("\nSOUND ${w.name} ${pcm.size / 2 / 44100.0} s peak ${pcm.maxOf { kotlin.math.abs(it.toInt()) }} in ${(System.nanoTime() - t0) / 1_000_000} ms"); w.copyTo(File(out, "../${w.name}"), true) } }
           println("\nLEFT ${File(app.cacheDir, "song").exists()} ${vm.audioProgress}") } } }
     board("songTools", 2, 5) }
+  /** The views worked out between the eyes of real photos (3ds/ next to the output folder): left, a quarter, half, three quarters, right. */
+  fun stereoViews() { File(out, "../3ds").listFiles()!!.filter { it.extension.equals("mpo", true) }.sortedBy { it.name }.forEach { f ->
+      val b = f.readBytes(); val (l, r) = Stereo.eyes(b)?.let { (x, y) -> android.graphics.BitmapFactory.decodeByteArray(x, 0, x.size) to android.graphics.BitmapFactory.decodeByteArray(y, 0, y.size) } ?: return@forEach; val w = l.width; val h = l.height
+      fun px(x: Bitmap) = IntArray(w * h).also { x.getPixels(it, 0, w, 0, 0, w, h) }
+      val ll = luma(l); val rl = luma(r); val (dx, dy) = Stereo.lineUp(ll, rl, w, h, null, null, null); val t0 = System.nanoTime(); val m = StereoViews.match(ll, rl, w, h, dx, dy); val t1 = System.nanoTime()
+      val lp = px(l); val rp = px(r); val v = listOf(.25f, .5f, .75f).map { t -> Bitmap.createBitmap(StereoViews.view(lp, rp, w, h, m, dy, t), w, h, Bitmap.Config.ARGB_8888) }
+      println("\nVIEWS ${f.name} $w x $h line $dx,$dy sure ${m.sure} from ${m.left.min()} to ${m.left.max()} match ${(t1 - t0) / 1_000_000} ms views ${(System.nanoTime() - t1) / 1_000_000} ms")
+      val lo = m.left.min(); val hi = m.left.max(); got += "${f.name} depth" to Bitmap.createScaledBitmap(Bitmap.createBitmap(IntArray(m.w * m.h) { i -> val g = ((m.left[i] - lo) / (hi - lo).coerceAtLeast(.01f) * 255).toInt(); -0x1000000 or (g * 0x10101) }, m.w, m.h, Bitmap.Config.ARGB_8888), w, h, false)
+      got += "1/4" to v[0]; got += "half" to v[1]; got += "3/4" to v[2] }
+    board("stereoViews", 1, 4) }
+  /** The slide show: plain and 3D photos, on by itself, a swipe, a tap that ends it on the photo showing. */
+  fun slideShow() { for (t in listOf(null, IntroStyle.DMG, IntroStyle.CTR)) { val n = t?.name ?: "plain"
+      start("gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG")); hit("Later"); many(4); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1200)
+      r.onAllNodes(androidx.compose.ui.test.hasContentDescription("Photo", substring = true)).onFirst().let { runCatching { it.performClick() } }; step(1500); snap("viewer $n"); hit("Slide show"); repeat(6) { Thread.sleep(80); step(100) }; snap("first $n")
+      repeat(12) { Thread.sleep(40); step(500) }; snap("second $n"); step(100); back(); step(900); snap("after $n") }
+    val mpos = File(out, "../3ds").listFiles { f -> f.name.endsWith(".MPO", true) }.orEmpty().sorted()
+    if (mpos.isNotEmpty()) for (lay in listOf(null, Stereo.Layout.CROSS)) { val n = lay?.label ?: "wiggle"
+      start("gbMode" to true, "intro" to "CTR", "theme" to "CTR"); hit("Later"); vm.stereoExportAs = lay; r.runOnUiThread { vm.openStereoFiles(mpos.map { android.net.Uri.fromFile(it) }) }; step(1500); r.runOnUiThread { vm.wantPage = Page.STEREO }; step(900)
+      r.runOnUiThread { vm.stereoOpen = vm.stereoFiles.first() }; repeat(8) { Thread.sleep(200); step(200) }; snap("3D viewer $n"); hit("Slide show"); repeat(10) { Thread.sleep(150); step(60) }; snap("3D $n")
+      repeat(14) { Thread.sleep(100); step(500) }; snap("3D next $n"); back(); step(900); snap("3D after $n") }
+    board("slideShow", 2, 4) }
   fun songRescue() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     var sav = LsdjSave.empty(LsdjRescue.blank(9)); listOf("FIRST", "SUNRISE", "BOSSFITE", "RAIN").forEachIndexed { i, n -> val song = LsdjRescue.blank(9); val rnd = java.util.Random(i.toLong()); repeat(7000) { song[rnd.nextInt(0x1E00)] = rnd.nextInt(256).toByte() }
       sav = sav.with(LsdjSave.SongFile(n, i * 7, song))!!.first }
@@ -2087,4 +2115,26 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun consoleDocks() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     start(); hit("Later"); r.runOnUiThread { vm.pickTheme(IntroStyle.SGB) }; step(500); snap("Super")
     r.runOnUiThread { vm.pickTheme(IntroStyle.GBP) }; step(500); snap("Player"); hit("Settings"); step(900); snap("Player settings"); hit("Look"); step(700); snap("Player look"); board("consoleDocks", 2, 4) }
+}
+
+/** An SD card for the scenes, as Android hands one over (a documents provider), over the folder [root]. */
+class TestCard : android.content.ContentProvider() {
+  companion object { lateinit var root: File; const val DIR = android.provider.DocumentsContract.Document.MIME_TYPE_DIR }
+  private fun file(id: String) = File(root, id.substringAfter(':')); private fun id(f: File) = "card:" + f.relativeTo(root).path
+  override fun onCreate() = true
+  override fun query(uri: android.net.Uri, cols: Array<String>?, a: String?, b: Array<String>?, c: String?): android.database.Cursor {
+    val out = android.database.MatrixCursor(cols!!); val f = file(android.provider.DocumentsContract.getDocumentId(uri))
+    for (k in if (uri.lastPathSegment == "children") f.listFiles().orEmpty().toList() else listOf(f)) out.addRow(cols.map { col -> when (col) { "document_id" -> id(k); "_display_name" -> k.name; "mime_type" -> if (k.isDirectory) DIR else "application/octet-stream"
+      "last_modified" -> k.lastModified(); "_size" -> k.length(); else -> null } })
+    return out }
+  override fun openFile(uri: android.net.Uri, mode: String) = android.os.ParcelFileDescriptor.open(file(android.provider.DocumentsContract.getDocumentId(uri)), android.os.ParcelFileDescriptor.parseMode(mode))
+  override fun call(method: String, arg: String?, x: android.os.Bundle?): android.os.Bundle { val uri = x!!.getParcelable<android.net.Uri>("uri")!!; val f = file(android.provider.DocumentsContract.getDocumentId(uri))
+    if (method == "android:deleteDocument") { check(f.delete()) { "gone" }; return android.os.Bundle() }
+    check(method == "android:createDocument") { method }
+    val new = File(f, x.getString("_display_name")!!); if (x.getString("mime_type") == DIR) new.mkdirs() else new.createNewFile()
+    return android.os.Bundle().apply { putParcelable("uri", android.provider.DocumentsContract.buildDocumentUriUsingTree(uri, id(new))) } }
+  override fun getType(uri: android.net.Uri) = "application/octet-stream"
+  override fun insert(uri: android.net.Uri, v: android.content.ContentValues?) = null
+  override fun delete(uri: android.net.Uri, a: String?, b: Array<String>?) = 0
+  override fun update(uri: android.net.Uri, v: android.content.ContentValues?, a: String?, b: Array<String>?) = 0
 }

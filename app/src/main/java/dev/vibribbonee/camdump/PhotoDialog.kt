@@ -185,9 +185,15 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     }
                     Spacer(Modifier.width(40.dp))
                 }
+                // All of them by themselves, from this one on.
+                val shows = around.filter { !it.deleted && !it.empty }
+                var showing by remember { mutableStateOf(false) }
+                val showButton: @Composable () -> Unit = { if (shows.size > 1 && !p.deleted) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.OPEN); showing = true }) {
+                    GbIcon(Icons.Default.PlayArrow); Text("Slide show") } }
+                if (showing) SlideShow(vm, shows, p) { showing = false; if (it.index != p.index) onGo(it) }
                 // A 3D photo: the same viewer, with what a 3D photo has instead of palette, frame and screen.
                 if (p.stereo != null) StereoView(vm, p, atPic, onSwipe = { go(it) }, onDismiss = { onDismiss() },
-                    onRecover = onRecover, onForget = onForget, onRemove = onUnkeep, onDelete = onDelete) else {
+                    onRecover = onRecover, onForget = onForget, onRemove = onUnkeep, onDelete = onDelete, showButton = showButton) else {
                 // Waited for: it plays in with the load-in effect at full size, then the finished picture takes over.
                 var playIn by remember(p.index) { mutableStateOf(entrance && vm.turnOf(p) == 0) }
                 if (playIn) LaunchedEffect(p.index) { kotlinx.coroutines.delay(loadFxMs(vm.effectFor(p.index)) + 150); playIn = false }
@@ -337,6 +343,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { sharePhotos(context, scope, vm, listOf(p), posted = false) }) {
                         GbIcon(Icons.Default.Share); Text("Share")
                     }
+                    showButton()
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = onPrint) { GbIcon(Icons.Default.Print); Text("Print") }
                     // Drawing and stamps, on a copy: grey photos only.
                     if (p.color == null && p.parts == null && !p.empty) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { onDismiss(); vm.sfx(Sfx.OPEN); vm.drawPhoto(p) }) {

@@ -232,7 +232,7 @@ internal fun StereoShelfButtons(vm: CamViewModel, card: Boolean) {
  */
 @Composable
 internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, onSwipe: (Int) -> Unit, onDismiss: () -> Unit,
-                        onRecover: () -> Unit, onForget: () -> Unit, onRemove: () -> Unit, onDelete: () -> Unit) {
+                        onRecover: () -> Unit, onForget: () -> Unit, onRemove: () -> Unit, onDelete: () -> Unit, showButton: @Composable () -> Unit) {
     val f = p.stereo ?: return
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -306,24 +306,19 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
     }
     // The two crops, lined up: what the wiggle shows.
     val crops = remember(pair, now, nowAt, depth) {
-        val (l, r) = now ?: pair ?: return@remember null; val t = depth ?: return@remember null; val dx = t.dx(nowAt); val dy = t.dy
-        val (x0, y0, cw, ch) = t.box(l.width, l.height).toList()
+        val (l, r) = now ?: pair ?: return@remember null; val t = depth ?: return@remember null
         if (l.width != (pair?.first?.width ?: l.width) || r.width != l.width) return@remember null
-        Bitmap.createBitmap(l, x0, y0, cw, ch) to lit(Bitmap.createBitmap(r, x0 + dx, y0 + dy, cw, ch), t.light)
+        cropsOf(l, r, t, nowAt)
     }
     // The frames in between, cut on the way from one eye's place to the other's: the still point stays still in them too.
-    val between by produceState(emptyList<Pair<Float, Bitmap>>(), f.uri, swap) { value = if (f.flat || f.video) emptyList() else vm.stereoBetween(f) }
+    val between by produceState(emptyList<Pair<Float, Bitmap>>(), pair) { value = if (f.flat || f.video) emptyList() else pair?.let { vm.stereoBetween(f, it) }.orEmpty() }
     val sway: List<Bitmap>? = remember(crops, between, vm.smoothWiggle) {
-        val (l, r) = crops ?: return@remember null; val t0 = depth ?: return@remember null; val whole = pair?.first ?: return@remember null
-        val dx = t0.dx(0); val dy = t0.dy; val (x0, y0, cw, ch) = t0.box(whole.width, whole.height).toList()
-        val mids = if (!vm.smoothWiggle) emptyList() else between.filter { it.second.width == whole.width && it.second.height == whole.height }
-            .map { (t, b) -> Bitmap.createBitmap(b, x0 + Math.round(dx * t), y0 + Math.round(dy * t), cw, ch) }
-        val all = listOf(l) + mids + r
-        Stereo.sway(all.size).map { all[it] } }
+        val whole = pair?.first ?: return@remember null
+        swayOf(crops ?: return@remember null, depth ?: return@remember null, whole.width, whole.height, if (vm.smoothWiggle) between else emptyList()) }
     val frames: List<ImageBitmap>? = remember(sway) { sway?.map { it.asImageBitmap() } }
     var eye by remember { mutableIntStateOf(0) }
     // Speed is each eye's time; there and back takes as long with frames in between.
-    val stepMs = vm.wiggleMs * 2 / (sway?.size ?: 2).coerceAtLeast(2)
+    val stepMs = Wiggle.step(sway?.size ?: 2)
     LaunchedEffect(stepMs) { while (true) { delay(stepMs.toLong()); eye++ } }
     fun photoGif(): ByteArray { val all = sway!!; val w = all[0].width; val h = all[0].height
         return Merge.gif(all.size, w, h, stepMs) { k -> IntArray(w * h).also { all[k].getPixels(it, 0, w, 0, 0, w, h) } } }
@@ -457,6 +452,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.saveStereoFiles(listOf(p)) }) { GbIcon(Icons.Default.Download); Text("Save") }
         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { busy { shareStereo(context, vm, listOf(p)) } }) {
             GbIcon(Icons.Default.Share); Text("Share") }
+        showButton()
         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = if (p.inLibrary) onRemove else onDelete,
             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
             GbIcon(Icons.Default.Delete); Text(if (p.inLibrary) "Remove" else "Delete") }
@@ -497,7 +493,32 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
 /** The Speed presets: each eye's time (ms). */
 internal val WIGGLE_PRESETS = listOf("Slow" to 250, "Normal" to 140, "Fast" to 80)
 /** How long each eye shows when they take turns: one speed for the viewer, the tiles and GIFs (the Speed slider). */
-internal object Wiggle { var ms by mutableIntStateOf(140) }
+internal object Wiggle { var ms by mutableIntStateOf(140)
+    /** How long each of a wiggle's [n] pictures shows. */
+    fun step(n: Int) = ms * 2 / n.coerceAtLeast(2) }
+
+/** Both eyes cut to what they share and lined up ([t]), the right one in the left's light. */
+internal fun cropsOf(l: Bitmap, r: Bitmap, t: StereoVideo.Track, at: Int = 0): Pair<Bitmap, Bitmap> {
+    val (x0, y0, cw, ch) = t.box(l.width, l.height).toList()
+    return Bitmap.createBitmap(l, x0, y0, cw, ch) to lit(Bitmap.createBitmap(r, x0 + t.dx(at), y0 + t.dy, cw, ch), t.light) }
+
+/** A wiggle's pictures in the order they show: there and back, through the frames in [between] (as wide and high as the whole photo, [w] × [h]). */
+internal fun swayOf(crops: Pair<Bitmap, Bitmap>, t: StereoVideo.Track, w: Int, h: Int, between: List<Pair<Float, Bitmap>>): List<Bitmap> {
+    val dx = t.dx(0); val dy = t.dy; val (x0, y0, cw, ch) = t.box(w, h).toList()
+    val mids = between.filter { it.second.width == w && it.second.height == h }.map { (at, b) -> Bitmap.createBitmap(b, x0 + Math.round(dx * at), y0 + Math.round(dy * at), cw, ch) }
+    val all = listOf(crops.first) + mids + crops.second
+    return Stereo.sway(all.size).map { all[it] } }
+
+/** A 3D photo as it shows by itself (the slide show): its wiggle, or laid out as picked under Export as. A video's first picture. */
+internal suspend fun CamViewModel.stereoShown(f: StereoFile): List<Bitmap>? = withContext(Dispatchers.Default) {
+    if (f.flat) return@withContext stereoData(f)?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }?.let { listOf(it) }
+    val (l, r) = stereoPair(f) ?: return@withContext null; val p = stereoDepth(f)
+    val sh = Stereo.lineUp(luma(l), luma(r), l.width, l.height, p?.x, p?.y, stereoData(f)?.let { ownDepth(it, f, stereoSwapped(f)) })
+    val t = StereoVideo.still(sh, light = lightOf(l, r, sh)); val lay = stereoExportAs
+    if (lay != null && !Stereo.lined(lay)) return@withContext listOf(layOut(l, lit(r, t.light), lay, glasses, dots = crossDots))
+    val crops = cropsOf(l, r, t)
+    if (lay != null) listOf(layOut(crops.first, crops.second, lay, glasses, dots = crossDots))
+    else swayOf(crops, t, l.width, l.height, if (smoothWiggle && !f.video) stereoBetween(f, l to r) else emptyList()) }
 
 internal fun luma(b: Bitmap): IntArray { val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
     return IntArray(px.size) { i -> val c = px[i]; ((c shr 16 and 255) * 299 + (c shr 8 and 255) * 587 + (c and 255) * 114) / 1000 } }
