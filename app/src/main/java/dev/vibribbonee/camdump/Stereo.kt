@@ -208,6 +208,19 @@ object Stereo {
         }
         return best
     }
+    /**
+     * The frames of a burst that sit evenly between its eyes [l] and [r] (up to [n], in order from [l]), for a smoother
+     * wiggle: each the sharpest with the least drift up or down near its place; a place with none is skipped.
+     */
+    fun between(par: List<Float>, parY: List<Float>, sharp: List<Float>, l: Int, r: Int, n: Int = 3): List<Int> {
+        val d = par[r] - par[l]; if (d == 0f) return emptyList()
+        val top = sharp.maxOrNull()?.takeIf { it > 0f } ?: 1f
+        return (1..n).mapNotNull { k -> val goal = k / (n + 1f)
+            par.indices.filter { it != l && it != r && kotlin.math.abs((par[it] - par[l]) / d - goal) < 0.5f / (n + 1) }.minByOrNull { i ->
+                kotlin.math.abs((par[i] - par[l]) / d - goal) * (n + 1) + 2f * kotlin.math.abs(parY[i] - parY[l] - (parY[r] - parY[l]) * goal) / kotlin.math.abs(d) + 0.6f * (1 - sharp[i] / top) } }
+    }
+    /** The order [n] pictures from left to right are shown in: there and back, the ends once. */
+    fun sway(n: Int): List<Int> = (0 until n).toList() + (n - 2 downTo 1)
 
     /**
      * How to line the eyes up ([align]): on the point set in GBCam ([px], [py]), else at the depth the 3DS gave the
@@ -288,17 +301,20 @@ object Stereo {
     /**
      * What a picture of both eyes is made into: side by side at full size (VR players), squeezed side by side or
      * top and bottom in one picture's size (3D TVs), the two in coloured glasses' colours, the left eye alone (2D), or
-     * side by side swapped for looking at cross-eyed (the right eye's picture on the left, so crossed eyes each find theirs).
+     * side by side swapped for looking at cross-eyed (the right eye's picture on the left, so crossed eyes each find theirs),
+     * or not swapped for looking straight through it (parallel).
      */
-    enum class Layout(val label: String) { VR("For VR"), TV_SIDE("TV side by side"), TV_TOP("TV top and bottom"), GLASSES("3D glasses"), FLAT("2D"), CROSS("Cross-eyed") }
+    enum class Layout(val label: String) { VR("For VR"), TV_SIDE("TV side by side"), TV_TOP("TV top and bottom"), GLASSES("3D glasses"), FLAT("2D"), CROSS("Cross-eyed"), PARALLEL("Parallel") }
+    /** The two looked at with bare eyes: both have the dots strip and sit on the still point. */
+    fun bare(l: Layout) = l == Layout.CROSS || l == Layout.PARALLEL
     /**
      * Layouts lined up on the still point (the crops), so it sits at the screen's depth: glasses, cross-eyed (level with
      * the dots: easier to see) and 3D TVs. VR keeps the whole eyes (the headset's viewer sets the depth); 2D is one eye.
      */
-    fun lined(l: Layout) = l == Layout.GLASSES || l == Layout.CROSS || l == Layout.TV_SIDE || l == Layout.TV_TOP
+    fun lined(l: Layout) = l == Layout.GLASSES || bare(l) || l == Layout.TV_SIDE || l == Layout.TV_TOP
     fun size(l: Layout, w: Int, h: Int, dots: Boolean = false) = when {
-        l == Layout.CROSS && dots -> (w * 2) to (h + dotStrip(h))
-        l == Layout.VR || l == Layout.CROSS -> (w * 2) to h
+        bare(l) && dots -> (w * 2) to (h + dotStrip(h))
+        l == Layout.VR || bare(l) -> (w * 2) to h
         else -> w to h
     }
     /** The black strip above a cross-eyed picture that holds its dots (owner: not on the photo); whole 16s, as videos are cut to them. */
@@ -306,7 +322,7 @@ object Stereo {
     /** The file name each makes (3D TVs and players go by ".3D.HSBS" / ".3D.HTAB"; VR ones by "_SBS_LR"). */
     fun fileName(l: Layout, stem: String, g: Glasses, ext: String) = when (l) {
         Layout.VR -> "${stem}_SBS_LR.$ext"; Layout.TV_SIDE -> "$stem.3D.HSBS.$ext"; Layout.TV_TOP -> "$stem.3D.HTAB.$ext"
-        Layout.GLASSES -> "$stem-${g.file}.$ext"; Layout.FLAT -> "$stem-2D.$ext"; Layout.CROSS -> "${stem}_cross.$ext"
+        Layout.GLASSES -> "$stem-${g.file}.$ext"; Layout.FLAT -> "$stem-2D.$ext"; Layout.CROSS -> "${stem}_cross.$ext"; Layout.PARALLEL -> "${stem}_parallel.$ext"
     }
 
     /** The darkest and lightest brightness, leaving out the 1 % at each end (a glint, a black corner). */

@@ -116,6 +116,17 @@ class StereoTest {
         assertEquals(null, Stereo.choosePair(List(8) { -0.003f * it }, parY, List(8) { 10f }, 0.04f))
     }
 
+    /** In between the eyes: one near each quarter of the way, never a shaken one when a sharp one is as near, in order either way. */
+    @Test fun betweenPicksEvenly() {
+        val par = List(17) { -0.0025f * it }; val flat = List(17) { 0f }; val sharp = List(17) { if (it == 8) 1f else 10f }
+        val m = Stereo.between(par, flat, sharp, 0, 16)
+        assertEquals(3, m.size); assertEquals(4, m[0]); assertTrue("${m[1]}", m[1] == 7 || m[1] == 9); assertEquals(12, m[2])
+        assertEquals(m.reversed(), Stereo.between(par, flat, sharp, 16, 0).also { assertEquals(3, it.size) }.let { r -> if (r[1] != m[1]) listOf(r[0], m[1], r[2]) else r })
+        // Only two frames: nothing between.
+        assertEquals(emptyList<Int>(), Stereo.between(listOf(0f, -0.04f), listOf(0f, 0f), listOf(1f, 1f), 0, 1))
+        assertEquals(listOf(0, 1), Stereo.sway(2)); assertEquals(listOf(0, 1, 2, 3, 4, 3, 2, 1), Stereo.sway(5))
+    }
+
     /** A smooth scene moved by a fraction of a pixel is found to within a quarter pixel, also with the exposure changed. */
     @Test fun shiftFindsSubPixelMoves() {
         val w = 120; val h = 160

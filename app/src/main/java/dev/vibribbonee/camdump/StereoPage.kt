@@ -2,6 +2,7 @@ package dev.vibribbonee.camdump
 
 import androidx.compose.material3.Icon
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -305,12 +306,22 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
         if (l.width != (pair?.first?.width ?: l.width) || r.width != l.width) return@remember null
         Bitmap.createBitmap(l, x0, y0, cw, ch) to Bitmap.createBitmap(r, x0 + dx, y0 + dy, cw, ch)
     }
-    val frames: List<ImageBitmap>? = remember(crops) { crops?.toList()?.map { it.asImageBitmap() } }
+    // The frames in between, cut on the way from one eye's place to the other's: the still point stays still in them too.
+    val between by produceState(emptyList<Pair<Float, Bitmap>>(), f.uri, swap) { value = if (f.flat || f.video) emptyList() else vm.stereoBetween(f) }
+    val sway: List<Bitmap>? = remember(crops, between, vm.smoothWiggle) {
+        val (l, r) = crops ?: return@remember null; val (dx, dy) = shift ?: return@remember null; val whole = pair?.first ?: return@remember null
+        val (x0, y0, cw, ch) = Stereo.overlap(whole.width, whole.height, dx, dy).toList()
+        val mids = if (!vm.smoothWiggle) emptyList() else between.filter { it.second.width == whole.width && it.second.height == whole.height }
+            .map { (t, b) -> Bitmap.createBitmap(b, x0 + Math.round(dx * t), y0 + Math.round(dy * t), cw, ch) }
+        val all = listOf(l) + mids + r
+        Stereo.sway(all.size).map { all[it] } }
+    val frames: List<ImageBitmap>? = remember(sway) { sway?.map { it.asImageBitmap() } }
     var eye by remember { mutableIntStateOf(0) }
-    val delayMs = vm.wiggleMs
-    LaunchedEffect(delayMs) { while (true) { delay(delayMs.toLong()); eye = 1 - eye } }
-    fun photoGif(): ByteArray { val (a, b) = crops!!; val w = a.width; val h = a.height
-        return Merge.gif(2, w, h, delayMs) { k -> IntArray(w * h).also { (if (k == 0) a else b).getPixels(it, 0, w, 0, 0, w, h) } } }
+    // Speed is each eye's time; there and back takes as long with frames in between.
+    val stepMs = vm.wiggleMs * 2 / (sway?.size ?: 2).coerceAtLeast(2)
+    LaunchedEffect(stepMs) { while (true) { delay(stepMs.toLong()); eye++ } }
+    fun photoGif(): ByteArray { val all = sway!!; val w = all[0].width; val h = all[0].height
+        return Merge.gif(all.size, w, h, stepMs) { k -> IntArray(w * h).also { all[k].getPixels(it, 0, w, 0, 0, w, h) } } }
     fun busy(what: suspend () -> Unit) { scope.launch { what() } }
     // A swipe goes to the next photo, as on every other photo; a tap picks the still point.
     var swept by remember { mutableStateOf(0f) }
@@ -325,7 +336,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
         // Glasses use the lined-up crops (the still point on the screen); the rest the whole eyes.
         val (l, r) = (if (Stereo.lined(lay)) crops else (now ?: pair)) ?: return@remember null
         layOut(l, r, lay, vm.glasses, dots = vm.crossDots).asImageBitmap() } }
-    val shown = if (f.flat) flat else laid ?: frames?.getOrNull(eye)
+    val shown = if (f.flat) flat else laid ?: frames?.let { it[eye % it.size] }
 
     val ratio = shown?.let { it.width.toFloat() / it.height } ?: pair?.first?.let { it.width.toFloat() / it.height } ?: (4f / 3f)
     Box(pic.pictureSize(ratio).then(swipe), contentAlignment = Alignment.Center) {
@@ -338,12 +349,12 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
             val lay = saveAs
             // Where in the lined-up cut (0..1 each way) a spot on the preview is: side by side and top and bottom have it
             // in each half; Cross-eyed's dots strip is above the picture.
-            val strip = if (lay == Stereo.Layout.CROSS) (shown.height - c.first.height).coerceAtLeast(0) / shown.height.toFloat() else 0f
+            val strip = if (lay != null && Stereo.bare(lay)) (shown.height - c.first.height).coerceAtLeast(0) / shown.height.toFloat() else 0f
             fun inCut(o: Offset, w: Float, h: Float): Offset? {
                 val x = o.x / w; val y = (o.y / h - strip) / (1f - strip)
                 if (y < 0f) return null
                 return when (lay) {
-                    Stereo.Layout.CROSS, Stereo.Layout.TV_SIDE -> Offset(x * 2 % 1f, y)
+                    Stereo.Layout.CROSS, Stereo.Layout.PARALLEL, Stereo.Layout.TV_SIDE -> Offset(x * 2 % 1f, y)
                     Stereo.Layout.TV_TOP -> Offset(x, y * 2 % 1f)
                     else -> Offset(x, y)
                 }
@@ -351,7 +362,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
             fun onPreview(p: Offset, w: Float, h: Float): List<Offset> {
                 fun at(x: Float, y: Float) = Offset(x * w, (strip + y * (1f - strip)) * h)
                 return when (lay) {
-                    Stereo.Layout.CROSS, Stereo.Layout.TV_SIDE -> listOf(at(p.x / 2, p.y), at(0.5f + p.x / 2, p.y))
+                    Stereo.Layout.CROSS, Stereo.Layout.PARALLEL, Stereo.Layout.TV_SIDE -> listOf(at(p.x / 2, p.y), at(0.5f + p.x / 2, p.y))
                     Stereo.Layout.TV_TOP -> listOf(at(p.x, p.y / 2), at(p.x, 0.5f + p.y / 2))
                     else -> listOf(at(p.x, p.y))
                 }
@@ -394,6 +405,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
             // Left and right the other way round, for a pair made elsewhere that comes in reversed (owner).
             PxChip(swap, { vm.turnStereoSwap(f) }, { Text("Swap") }, icon = Icons.Default.SwapHoriz)
             // A tapped point waiting to be set stays offered whatever is picked, so it isn't lost by looking.
+            if (saveAs == null && between.isNotEmpty()) PxChip(vm.smoothWiggle, { vm.turnSmoothWiggle(!vm.smoothWiggle) }, { Text("Smooth") }, icon = Icons.Default.Animation)
             moved?.let { m ->
                 PxChip(true, { vm.sfx(Sfx.SAVED); vm.setStereoDepth(f, m.at, m.frame); moved = null }, { Text("Set point") }, icon = Icons.Default.Check)
                 PxChip(false, { vm.sfx(Sfx.CLICK); moved = null }, { Text("Cancel") })
@@ -409,6 +421,14 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
             ChipRow { for ((l, ms) in WIGGLE_PRESETS) PxChip(vm.wiggleMs == ms, { vm.sfx(Sfx.CLICK); vm.setWiggle(ms) }, { Text(l) }) }
             AppSlider(1f - (vm.wiggleMs - 40) / 360f, { vm.setWiggle((40 + (1f - it) * 360).toInt()) }, Modifier.fillMaxWidth())
         }
+    }
+    // Just taken: keep it or take it again (owner); what to do with it comes after.
+    if (vm.stereoFresh?.uri == f.uri) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppButton(shape = btnShape(), onClick = { moved?.let { m -> vm.setStereoDepth(f, m.at, m.frame) }; vm.keepFresh() }) { GbIcon(Icons.Default.LibraryAdd); Text("Keep") }
+            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.dropFresh(); onDismiss() }) { GbIcon(Icons.Default.PhotoCamera); Text("Retake") }
+        }
+        return
     }
     if (p.deleted) {
         Text(p.binnedAt?.let { Library.hoursLeft(it) }?.let { "In the bin: gone in $it h." } ?: "In the bin.", style = MaterialTheme.typography.bodySmall)
@@ -439,11 +459,11 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
     GroupLabel("Export as")
     ChipRow {
         PxChip(saveAs == null, { vm.sfx(Sfx.CLICK); vm.pickStereoExport(null) }, { Text("Wiggle GIF") }, icon = Icons.Default.GifBox)
-        for (l in listOf(Stereo.Layout.VR, Stereo.Layout.CROSS, Stereo.Layout.TV_SIDE, Stereo.Layout.TV_TOP, Stereo.Layout.GLASSES, Stereo.Layout.FLAT))
+        for (l in listOf(Stereo.Layout.CROSS, Stereo.Layout.PARALLEL, Stereo.Layout.VR, Stereo.Layout.TV_SIDE, Stereo.Layout.TV_TOP, Stereo.Layout.GLASSES, Stereo.Layout.FLAT))
             PxChip(saveAs == l, { vm.sfx(Sfx.CLICK); vm.pickStereoExport(l) }, { Text(l.label) }, icon = layoutIcon(l))
     }
     if (saveAs == Stereo.Layout.GLASSES) ChipRow { for (g in Stereo.Glasses.entries) PxChip(vm.glasses == g, { vm.sfx(Sfx.CLICK); vm.pickGlasses(g) }, { Text(g.label) }) }
-    if (saveAs == Stereo.Layout.CROSS) ChipRow { PxChip(vm.crossDots, { vm.turnCrossDots(!vm.crossDots) }, { Text("Dots") }) }
+    if (saveAs != null && Stereo.bare(saveAs)) ChipRow { PxChip(vm.crossDots, { vm.turnCrossDots(!vm.crossDots) }, { Text("Dots") }) }
     val ready = if (f.video) vm.busy == null else crops != null
     fun save(share: Boolean) {
         val lay = saveAs
@@ -498,10 +518,11 @@ internal fun layOut(l: Bitmap, r: Bitmap, layout: Stereo.Layout, g: Stereo.Glass
         Stereo.Layout.TV_SIDE -> { put(l, 0, 0, w / 2, h); put(r, w / 2, 0, w - w / 2, h) }
         Stereo.Layout.TV_TOP -> { put(l, 0, 0, w, h / 2); put(r, 0, h / 2, w, h - h / 2) }
         Stereo.Layout.FLAT -> put(l, 0, 0, w, h)
-        Stereo.Layout.CROSS -> {
+        Stereo.Layout.CROSS, Stereo.Layout.PARALLEL -> {
+            val cross = layout == Stereo.Layout.CROSS
             // With dots, a black strip above holds one over the middle of each half: cross until there are three, look at the middle one.
             val top = if (dots) Stereo.dotStrip(l.height) else 0
-            put(r, 0, top, l.width, l.height); put(l, l.width, top, l.width, l.height)
+            put(if (cross) r else l, 0, top, l.width, l.height); put(if (cross) l else r, l.width, top, l.width, l.height)
             if (dots) { val p2 = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
                 for (cx in listOf(l.width / 2f, l.width * 1.5f)) c.drawCircle(cx, top / 2f, top / 4f, p2) } }
         Stereo.Layout.GLASSES -> {
@@ -515,6 +536,7 @@ internal fun layOut(l: Bitmap, r: Bitmap, layout: Stereo.Layout, g: Stereo.Glass
 private fun layoutIcon(l: Stereo.Layout) = when (l) {
     Stereo.Layout.VR -> Icons.Default.Vrpano
     Stereo.Layout.CROSS -> Icons.Default.RemoveRedEye
+    Stereo.Layout.PARALLEL -> Icons.Default.Visibility
     Stereo.Layout.TV_SIDE, Stereo.Layout.TV_TOP -> Icons.Default.Tv
     Stereo.Layout.GLASSES -> Icons.Default.Contrast
     Stereo.Layout.FLAT -> Icons.Default.Image

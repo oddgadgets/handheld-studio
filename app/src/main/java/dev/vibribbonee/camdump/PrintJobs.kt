@@ -113,22 +113,35 @@ class Dots(val w: Int, val h: Int, val ink: BooleanArray)
 object PrintJobs {
 
     /**
+     * A printer's calibration: how much lighter (above 1) or darker its light and its dark grey are made than as built.
+     * Shades between the two get something in between; black and white stay.
+     */
+    data class Tone(val light: Double, val dark: Double) {
+        constructor(both: Double) : this(both, both)
+        /** How much ink (0..1) for a shade that's [d] dark (0 = paper, 1/3 light grey, 2/3 dark grey, 1 = black). The dark grey always stays the darker one. */
+        fun ink(d: Double, gamma: Double): Double {
+            val far = Math.log(minOf(dark, light * 2)); val near = Math.log(light)
+            return Math.pow(d, gamma * Math.exp(near + (far - near) * ((d - 1.0 / 3) * 3).coerceIn(0.0, 1.0)))
+        }
+    }
+
+    /**
      * Turns a Game Boy picture (any palette, with or without frame) into printer dots, the way the
      * Game Boy Printer did: every Game Boy pixel becomes a whole-dot block, and the four shades become
      * ordered-dither patterns. [maxW]/[maxH] is the space on the media (0 = unlimited).
-     * [gamma] above 1 lightens the middle shades (thermal dots bleed, so patterns print darker than they are).
+     * [gamma] above 1 lightens the middle shades (thermal dots bleed, so patterns print darker than they are), [tone] each grey by itself.
      */
-    fun dither(argb: IntArray, w: Int, h: Int, maxW: Int, maxH: Int, gamma: Double = 1.0, grid: Boolean = false): Dots {
-        var k = min(if (maxW > 0) maxW.toDouble() / w else Double.MAX_VALUE, if (maxH > 0) maxH.toDouble() / h else Double.MAX_VALUE)
-        if (k >= 2) k = floor(k)                    // whole dots per pixel when there is room: every pixel the same size
+    fun dither(argb: IntArray, w: Int, h: Int, maxW: Int, maxH: Int, gamma: Double = 1.0, grid: Boolean = false, tone: Tone = Tone(1.0)): Dots {
+        val k = zoom(w, h, maxW, maxH)
         val ow = max(1, (w * k).toInt()); val oh = max(1, (h * k).toInt())
         val lum = DoubleArray(w * h) {
             val c = argb[it]; 0.2126 * ((c shr 16) and 255) + 0.7152 * ((c shr 8) and 255) + 0.0722 * (c and 255)
         }
         val lo = lum.min(); val hi = lum.max(); val range = max(1.0, hi - lo)
+        val inked = DoubleArray(w * h) { tone.ink((hi - lum[it]) / range, gamma) }
         val cell = k.toInt().coerceIn(1, 4)
         val matrix = when (cell) { 2 -> BAYER2; 3 -> DISPERSED3; else -> BAYER4 }
-        val side = when (cell) { 2 -> 2; 3 -> 3; else -> 4 }
+        val side = side(k)
         val ink = BooleanArray(ow * oh)
         // LCD-style grid: a white line of one dot between Game Boy pixels, only when a pixel has dots to spare.
         val gridOn = grid && k >= GRID_MIN_DOTS
@@ -140,7 +153,7 @@ object PrintJobs {
             val sy = min(h - 1, (y / k).toInt())
             for (x in 0 until ow) {
                 val sx = min(w - 1, (x / k).toInt())
-                val dark = Math.pow((hi - lum[sy * w + sx]) / range, gamma) * gridBoost
+                val dark = inked[sy * w + sx] * gridBoost
                 val t = (matrix[(y % side) * side + x % side] + 0.5) / (side * side)
                 // The grid line is the last dot of each pixel, which also works when pixels are uneven (fill).
                 val edge = gridOn && (x + y) % 2 == 0 && (((x + 1) / k).toInt() != sx || ((y + 1) / k).toInt() != sy)
@@ -149,6 +162,22 @@ object PrintJobs {
         }
         return Dots(ow, oh, ink)
     }
+
+    /** Printer dots per pixel: whole ones when there is room, so every pixel is the same size. */
+    private fun zoom(w: Int, h: Int, maxW: Int, maxH: Int): Double =
+        min(if (maxW > 0) maxW.toDouble() / w else Double.MAX_VALUE, if (maxH > 0) maxH.toDouble() / h else Double.MAX_VALUE).let { if (it >= 2) floor(it) else it }
+    /** How many dots each way a grey's pattern repeats in. */
+    private fun side(k: Double) = when (k.toInt().coerceIn(1, 4)) { 2 -> 2; 3 -> 3; else -> 4 }
+
+    /** In how many steps the greys of the strip on [media] go from paper to black: a pattern has only so many dots. */
+    fun stripLevels(media: PrintMedia): Int = when (media) {
+        is QlMedia -> zoom(STRIP_W, if (media.endless) GUIDE_H + STRIP_H else STRIP_H, media.printableW, if (media.endless) 0 else media.printableH)
+        is ReceiptPaper -> zoom(STRIP_W, GUIDE_H + STRIP_H, media.dots, 0)
+        is PtTape -> 4.0
+    }.let { side(it) * side(it) }
+    /** The part of the paper that really gets ink for the light or the [dark] grey with [tone], in [levels] steps, as the strip and the usual darkness print it. */
+    fun inked(tone: Tone, dark: Boolean, levels: Int): Double =
+        kotlin.math.ceil(tone.ink(if (dark) 2.0 / 3 else 1.0 / 3, DARKNESS_GAMMA[DARKNESS_DEFAULT - 1]) * levels - 0.5).coerceIn(0.0, levels.toDouble()) / levels
 
     private val BAYER2 = intArrayOf(0, 2, 3, 1)
     private val DISPERSED3 = intArrayOf(0, 7, 3, 6, 5, 2, 4, 1, 8)
@@ -245,7 +274,7 @@ object PrintJobs {
     fun calibration(media: PrintMedia, scales: List<Double> = CALIBRATE_FIRST): Dots {
         if (media is PtTape) {
             val rows = listOf(layout(calibrationGuide(), 160, GUIDE_H, media, DARKNESS_DEFAULT)) +
-                scales.mapIndexed { i, sc -> layout(calibrationRow(i + 1), 160, 24, media, DARKNESS_DEFAULT, scale = sc) }
+                scales.mapIndexed { i, sc -> layout(calibrationRow(i + 1), 160, 24, media, DARKNESS_DEFAULT, tone = Tone(sc)) }
             val h = rows.maxOf { it.h }; val w = rows.sumOf { it.w }
             val ink = BooleanArray(w * h); var x0 = 0
             for (r in rows) { for (y in 0 until r.h) for (x in 0 until r.w) ink[y * w + x0 + x] = r.ink[y * r.w + x]; x0 += r.w }
@@ -257,7 +286,7 @@ object PrintJobs {
         val page = (if (label == null) calibrationGuide() else IntArray(0)) + stripPage()
         val across = when (media) { is QlMedia -> media.printableW; is ReceiptPaper -> media.dots; is PtTape -> 0 }
         // The same page once per scale, and from each its own row: every row on the same dots as a photo would be.
-        val all = scales.map { dither(page, STRIP_W, h, across, label?.printableH ?: 0, DARKNESS_GAMMA[DARKNESS_DEFAULT - 1] * it) }
+        val all = scales.map { dither(page, STRIP_W, h, across, label?.printableH ?: 0, DARKNESS_GAMMA[DARKNESS_DEFAULT - 1], tone = Tone(it)) }
         val w = all[0].w; val oh = all[0].h
         val d = Dots(w, oh, BooleanArray(w * oh) { i -> all[(((i / w) * h / oh - top - STRIP_BAND) / 24).coerceIn(0, all.lastIndex)].ink[i] })
         return when { label != null -> center(d, label.printableW, label.printableH); media is QlMedia -> center(d, across, oh + 48); else -> center(d, across, oh) }
@@ -329,21 +358,21 @@ object PrintJobs {
 
     /** The photo as it will come out of the printer, for a preview. */
     fun layout(argb: IntArray, w: Int, h: Int, media: PrintMedia, darkness: Int = DARKNESS_DEFAULT, grid: Boolean = false, fill: Boolean = false,
-               /** A printer's calibration ([calibration]): scales every darkness step's curve, 1 = as built. */
-               scale: Double = 1.0): Dots {
-        val g = DARKNESS_GAMMA[(darkness - 1).coerceIn(0, DARKNESS_GAMMA.lastIndex)] * scale
+               /** The printer's calibration ([calibration]). */
+               tone: Tone = Tone(1.0)): Dots {
+        val g = DARKNESS_GAMMA[(darkness - 1).coerceIn(0, DARKNESS_GAMMA.lastIndex)]
         return when (media) {
             is QlMedia -> {
                 val (argb, w, h) = if (fill) trimToFill(argb, w, h, media.printableW, if (media.endless) 0 else media.printableH) else Triple(argb, w, h)
                 val margin = 24 // 2 mm white above and below on rolls
                 if (media.endless) {
-                    val d = dither(argb, w, h, media.printableW, 0, g, grid)
+                    val d = dither(argb, w, h, media.printableW, 0, g, grid, tone)
                     center(d, media.printableW, d.h + margin * 2)
-                } else center(dither(argb, w, h, media.printableW, media.printableH, g, grid), media.printableW, media.printableH)
+                } else center(dither(argb, w, h, media.printableW, media.printableH, g, grid, tone), media.printableW, media.printableH)
             }
             // On tape the picture runs along the tape: rows = tape width.
-            is PtTape -> dither(argb, w, h, 0, media.printPins, g, grid).let { center(it, it.w + 8, media.printPins) }
-            is ReceiptPaper -> (if (fill) trimToFill(argb, w, h, media.dots, 0) else Triple(argb, w, h)).let { (a, tw, th) -> dither(a, tw, th, media.dots, 0, g, grid) }.let { center(it, media.dots, it.h) }
+            is PtTape -> dither(argb, w, h, 0, media.printPins, g, grid, tone).let { center(it, it.w + 8, media.printPins) }
+            is ReceiptPaper -> (if (fill) trimToFill(argb, w, h, media.dots, 0) else Triple(argb, w, h)).let { (a, tw, th) -> dither(a, tw, th, media.dots, 0, g, grid, tone) }.let { center(it, media.dots, it.h) }
         }
     }
 

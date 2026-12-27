@@ -43,6 +43,13 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 
+/** The drawing at one moment: how it looks, and the stamps on top that can still be moved, over [base]. */
+private class Drawn(val px: ByteArray, val base: ByteArray = px, val laid: List<Laid> = emptyList())
+/** A stamp or a text put down with its middle at [x], [y]. */
+private class Laid(val s: Draw.Stamp, val x: Int, val y: Int, val scale: Int) {
+    fun hit(a: Int, b: Int, slack: Int) = kotlin.math.abs(a - x) <= s.w * scale / 2 + slack && kotlin.math.abs(b - y) <= s.h * scale / 2 + slack
+}
+
 /**
  * Draw on a grey photo or a border ([Draw.Job]): pen, fill, stamps, mirror; undo and redo. A border shows a photo
  * where the screen goes, and nothing is drawn there.
@@ -50,8 +57,9 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
     val w = job.w; val h = job.h; val hole = job.hole
-    var px by remember(job) { mutableStateOf(job.px.copyOf()) }
-    val undo = remember(job) { ArrayList<ByteArray>() }; val redo = remember(job) { ArrayList<ByteArray>() }
+    var now by remember(job) { mutableStateOf(Drawn(job.px.copyOf())) }
+    val px = now.px
+    val undo = remember(job) { ArrayList<Drawn>() }; val redo = remember(job) { ArrayList<Drawn>() }
     var steps by remember { mutableIntStateOf(0) }
     var tool by remember { mutableStateOf(Draw.Tool.PEN) }
     var shade by remember { mutableIntStateOf(3) }
@@ -71,7 +79,7 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
     val pal = vm.palette
     // Read through [steps], so the buttons follow the lists.
     val canUndo = steps >= 0 && undo.isNotEmpty(); val canRedo = steps >= 0 && redo.isNotEmpty()
-    fun push() { undo += px.copyOf(); if (undo.size > 50) undo.removeAt(0); redo.clear(); steps++ }
+    fun push() { undo += now; if (undo.size > 50) undo.removeAt(0); redo.clear(); steps++ }
     val sample = remember(hole, pal) { hole?.let { PhotoRenderer.render(vm.effectPhoto, pal) } }
     val bmp = remember(px, pal) {
         val b = PhotoRenderer.render(CameraSave.Photo(97, -1, w, h, px, deleted = false, empty = false), pal).copy(android.graphics.Bitmap.Config.ARGB_8888, true)
@@ -90,15 +98,18 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); down.consume()
                             fun at(o: Offset) = (o.x / size.width * w).toInt().coerceIn(0, w - 1) to (o.y / size.height * h).toInt().coerceIn(0, h - 1)
-                            push(); val base = px.copyOf()
-                            var (lx, ly) = at(down.position)
+                            var (lx, ly) = at(down.position); val was = now
+                            // One that's there already is picked up (the top one); it stays under the finger where it was caught.
+                            val stamping = tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT
+                            val caught = if (stamping) was.laid.lastOrNull { it.hit(lx, ly, 3) } else null
+                            val new = if (tool == Draw.Tool.STAMP) stamps.getOrNull(picked) else wordStamp
+                            if (stamping && caught == null && new == null) return@awaitEachGesture
+                            push()
+                            val rest = was.laid - setOfNotNull(caught); val offX = (caught?.x ?: lx) - lx; val offY = (caught?.y ?: ly) - ly
                             fun put(x: Int, y: Int) {
-                                px = when (tool) {
-                                    Draw.Tool.PEN -> Draw.line(px.copyOf(), w, h, lx, ly, x, y, pen, shade)
-                                    Draw.Tool.FILL -> Draw.fill(base.copyOf(), w, h, x, y, shade)
-                                    Draw.Tool.STAMP -> stamps.getOrNull(picked)?.let { Draw.stamp(base.copyOf(), w, h, it, x, y, pen) } ?: px
-                                    Draw.Tool.TEXT -> wordStamp?.let { Draw.stamp(base.copyOf(), w, h, it, x, y, pen) } ?: px
-                                }.let { Draw.clear(it, w, hole) }
+                                now = if (stamping) (rest + (caught?.let { Laid(it.s, x + offX, y + offY, it.scale) } ?: Laid(new!!, x, y, pen))).let { l ->
+                                    Drawn(Draw.clear(l.fold(was.base.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale) }, w, hole), was.base, l) }
+                                else Drawn(Draw.clear(if (tool == Draw.Tool.PEN) Draw.line(now.px.copyOf(), w, h, lx, ly, x, y, pen, shade) else Draw.fill(was.px.copyOf(), w, h, x, y, shade), w, hole))
                                 lx = x; ly = y
                             }
                             put(lx, ly); vm.sfx(Sfx.CLICK)
@@ -108,7 +119,7 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
                                 if (!c.pressed) break
                                 c.consume(); val (x, y) = at(c.position); if (x != lx || y != ly) put(x, y)
                             }
-                            if (tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT) vm.sfx(Sfx.LAND)
+                            if (stamping) vm.sfx(Sfx.LAND)
                         }
                     }, filterQuality = FilterQuality.Low)
                 ChipRow {
@@ -117,6 +128,7 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
                             Draw.Tool.PEN -> Icons.Default.Brush; Draw.Tool.FILL -> Icons.Default.FormatColorFill; Draw.Tool.STAMP -> Icons.Default.EmojiEmotions; Draw.Tool.TEXT -> Icons.Default.TextFields })
                     }
                 }
+                if (now.laid.isNotEmpty() && (tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT)) Text("Drag one to move it.", style = MaterialTheme.typography.bodySmall)
                 // The four shades of the photo's palette.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (0..3).forEach { s ->
@@ -150,13 +162,13 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
                 } }
                 ChipRow {
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = canUndo, onClick = {
-                        vm.sfx(Sfx.CLICK); redo += px; px = undo.removeAt(undo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Undo); Text("Undo") }
+                        vm.sfx(Sfx.CLICK); redo += now; now = undo.removeAt(undo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Undo); Text("Undo") }
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = canRedo, onClick = {
-                        vm.sfx(Sfx.CLICK); undo += px; px = redo.removeAt(redo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Redo); Text("Redo") }
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); px = Draw.clear(Draw.mirror(px.copyOf(), w, h, true), w, hole) }) {
+                        vm.sfx(Sfx.CLICK); undo += now; now = redo.removeAt(redo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Redo); Text("Redo") }
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, true), w, hole)) }) {
                         GbIcon(Icons.Default.Flip); Text("Mirror")
                     }
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); px = Draw.clear(Draw.mirror(px.copyOf(), w, h, false), w, hole) }) {
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, false), w, hole)) }) {
                         GbIcon(Icons.Default.Flip); Text("Mirror down")
                     }
                 }

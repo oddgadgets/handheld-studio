@@ -64,22 +64,26 @@ object StripPhoto {
         return Result.Found(Read(tones.map { it[1] }, tones.map { it[2] }, flat))
     }
 
-    /** The scale between the rows' [scales] whose greys come closest to evenly spread; [off]: even the end row is too light (1) or too dark (-1). */
-    class Best(val scale: Double, val light: Double, val dark: Double, val off: Int)
-    fun best(r: Read, scales: List<Double>): Best {
-        fun at(u: Double): Pair<Double, Double> {
-            val order = scales.indices.sortedBy { scales[it] }; val x = ln(u)
-            val hi = order.indexOfFirst { ln(scales[it]) >= x - 1e-9 }.let { if (it < 0) order.lastIndex else max(1, it) }; val a = order[hi - 1]; val b = order[hi]
-            val f = ((x - ln(scales[a])) / (ln(scales[b]) - ln(scales[a]))).coerceIn(0.0, 1.0)
-            return (r.light[a] + (r.light[b] - r.light[a]) * f) to (r.dark[a] + (r.dark[b] - r.dark[a]) * f)
-        }
-        val lo = scales.min(); val hi = scales.max()
-        // How light the two greys are together: it only ever falls from the lightest row to the darkest, so there's one answer.
-        // The light grey counts double, it's the first to vanish into the paper. Rows that print alike: the one nearest as built.
-        fun tone(p: Pair<Double, Double>) = (p.first * 2 + p.second) / 3
-        val aim = tone(LIGHT to DARK); val s = (0..200).map { lo * (hi / lo).pow(it / 200.0) }.minByOrNull { abs(tone(at(it)) - aim) + abs(ln(it)) * 0.02 }!!
-        val (l, d) = at(s); val bias = tone(l to d) - aim
-        return Best(s, l, d, if (s <= lo * 1.01 && bias > 0.05) 1 else if (s >= hi * 0.99 && bias < -0.05) -1 else 0)
+    /**
+     * What the two greys should be set to ([light], [dark]: in the steps of [PrintJobs.nudged], more is darker) to come
+     * out evenly spread, and how light they'll be then ([lightAt], [darkAt]). [off]: they can't be made dark (1) or light (-1) enough.
+     */
+    class Best(val light: Int, val dark: Int, val lightAt: Double, val darkAt: Double, val off: Int) { val tone get() = PrintJobs.Tone(PrintJobs.nudged(light), PrintJobs.nudged(dark)) }
+    /**
+     * Every grey box is a pattern with a known part of its dots inked ([levels] steps, [PrintJobs.inked]), so all of
+     * them together, with paper and black at the ends, show how light this printer makes any part inked. From that:
+     * the setting whose pattern comes closest, for each grey by itself, also when no row had it.
+     */
+    fun best(r: Read, scales: List<Double>, levels: Int): Best {
+        val seen = scales.indices.flatMap { i -> val t = PrintJobs.Tone(scales[i]); listOf(PrintJobs.inked(t, false, levels) to r.light[i], PrintJobs.inked(t, true, levels) to r.dark[i]) }
+            .filter { it.first > 0.0 && it.first < 1.0 }.groupBy({ it.first }, { it.second }).map { (k, v) -> k to v.average() }.sortedBy { it.first }
+        val curve = ArrayList<Pair<Double, Double>>().apply { add(0.0 to 1.0); for ((x, y) in seen) add(x to min(y, last().second).coerceAtLeast(0.0)); add(1.0 to 0.0) }
+        fun at(ink: Double): Double { val n = curve.indexOfFirst { it.first >= ink }.coerceAtLeast(1); val (x0, y0) = curve[n - 1]; val (x1, y1) = curve[n]; return y0 + (y1 - y0) * (ink - x0) / (x1 - x0) }
+        // Of settings that print alike, the one nearest as built.
+        fun find(dark: Boolean, aim: Double, other: Int = 0) = (-PrintJobs.NUDGES..PrintJobs.NUDGES).map { n ->
+            val x = PrintJobs.nudged(n); n to at(PrintJobs.inked(if (dark) PrintJobs.Tone(PrintJobs.nudged(other), x) else PrintJobs.Tone(x), dark, levels)) }.minByOrNull { (n, l) -> abs(l - aim) + abs(n) * 0.001 }!!
+        val (l, la) = find(false, LIGHT); val (d, da) = find(true, DARK, l)
+        return Best(l, d, la, da, if (la - LIGHT > 0.12 || da - DARK > 0.12) 1 else if (la - LIGHT < -0.12 || da - DARK < -0.12) -1 else 0)
     }
 
     // ----- finding it -----

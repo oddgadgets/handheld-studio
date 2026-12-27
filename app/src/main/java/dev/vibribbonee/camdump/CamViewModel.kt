@@ -870,12 +870,14 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
      * 3. what's still up or down is moved to meet the left eye point by point (`Stereo.verticalFit`), so only depth is left;
      * 4. the right eye is brightened or darkened to match, and the middle of the picture put on the screen (no
      *    sideways shift there: nearer things come out, further ones go in);
-     * 5. both are cut to what they share and written as an `.MPO` a 3DS can show (Download/GBCam/3D), then opened here.
+     * 5. both are cut to what they share and made an `.MPO` a 3DS can show;
+     * 6. up to three frames between them go through the same, for a smoother wiggle ([stereoBetween]).
+     * Then it opens as a preview ([stereoFresh]): **Keep** or **Retake**.
      */
     fun make3d(shots: List<StereoShot>, focal: Float = StereoTurn.FOCAL_LONG, turn: Int = 0) = viewModelScope.launch {
         if (shots.size < 2) { sfx(Sfx.ERROR); message = "Slide the phone while it shoots."; return@launch }
         busy = "Making a 3D photo…"
-        var turnedBy = 0f; var flat = false
+        var turnedBy = 0f; var flat = false; var between = emptyList<Pair<Float, ByteArray>>()
         try {
             val mpo = withContext(Dispatchers.Default) {
                 fun turned(i: Int, j: Int): Float { val a = shots[i].q ?: return 0f; val b = shots[j].q ?: return 0f
@@ -886,19 +888,22 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
                     flat = shots.maxOf { kotlin.math.abs(it.par) } < Stereo.SLIDE * 0.3f && (1 until shots.size).any { turned(0, it) > 3f }
                     return@withContext null
                 }
-                val a = shots[p[0]]; val b = shots[p[1]]
-                val l = PhoneFrames.bitmap(a.frame); var r = PhoneFrames.bitmap(b.frame)
+                val a = shots[p[0]]
+                val l = PhoneFrames.bitmap(a.frame)
                 val fw = l.width; val fh = l.height
                 fun lumaOf(bm: android.graphics.Bitmap) = IntArray(fw * fh).also { bm.getPixels(it, 0, fw, 0, 0, fw, fh) }
                     .let { px -> IntArray(px.size) { i -> val c = px[i]; ((c shr 16 and 255) * 299 + (c shr 8 and 255) * 587 + (c and 255) * 114) / 1000 } }
                 val ll = lumaOf(l)
                 fun misfit(bm: android.graphics.Bitmap) = Stereo.verticalFit(ll, lumaOf(bm), fw, fh)?.let { Stereo.slipMax(it, fw, fh) } ?: Double.MAX_VALUE
-                // What to cut off each side (turned-in corners, rows moved in from outside).
-                var mx = 0; var my = 0
+                /** [pic] lined up with the left eye: what to cut off each side ([mx], [my]: turned-in corners, rows moved in from outside) and how far its middle is off ([dx], [dy]). */
+                class Eye(val pic: android.graphics.Bitmap, val mx: Int, val my: Int, val dx: Int, val dy: Int, val turned: Float)
+                // Steps 2 to 4 for frame [b]: the right eye, and the ones in between.
+                fun eye(b: StereoShot): Eye {
+                var r = PhoneFrames.bitmap(b.frame); var mx = 0; var my = 0
                 // 2. The turn between the two (gyro), undone on the right eye, kept only if they then line up better.
                 val m = if (a.q != null && b.q != null) StereoTurn.between(a.q, b.q, turn) else null
-                turnedBy = m?.let { StereoTurn.degrees(it).toFloat() } ?: 0f
-                if (m != null && turnedBy > 0.2f) {
+                val deg = m?.let { StereoTurn.degrees(it).toFloat() } ?: 0f
+                if (m != null && deg > 0.2f) {
                     val h = StereoTurn.undo(m, focal * maxOf(fw, fh).toDouble(), fw / 2.0, fh / 2.0)
                     val warped = android.graphics.Bitmap.createBitmap(fw, fh, android.graphics.Bitmap.Config.ARGB_8888)
                     android.graphics.Canvas(warped).drawBitmap(r, android.graphics.Matrix().apply { setValues(FloatArray(9) { h[it].toFloat() }) },
@@ -932,26 +937,72 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
                 val dy = if (fit != null) 0 else Stereo.align(ll, lr, fw, fh).second.coerceIn(-fh / 4, fh / 4)
                 // The middle on the screen: the right eye's cut starts where the left eye's middle is in it.
                 val dx = Stereo.align(ll, lr, fw, fh).first.coerceIn(-fw / 8, fw / 8)
+                return Eye(r, mx, my, dx, dy, deg)
+                }
+                val right = eye(shots[p[1]]); turnedBy = right.turned
+                val mx = right.mx; val my = right.my; val dx = right.dx; val dy = right.dy
                 // 5. Both cut to what they share.
                 val cols = fw - 2 * mx - kotlin.math.abs(dx); val rows = fh - 2 * my - kotlin.math.abs(dy)
                 if (cols < fw / 2 || rows < fh / 2) return@withContext null
                 val lx = mx + maxOf(0, -dx); val ly = my + maxOf(0, -dy)
                 val lc = android.graphics.Bitmap.createBitmap(l, lx, ly, cols, rows)
-                val rc = android.graphics.Bitmap.createBitmap(r, lx + dx, ly + dy, cols, rows)
+                val rc = android.graphics.Bitmap.createBitmap(right.pic, lx + dx, ly + dy, cols, rows)
+                // 6. The frames in between, the same cut, for a smoother wiggle; one that doesn't cover it is left out.
+                val pars = shots.map { it.par }
+                val mids = Stereo.between(pars, shots.map { it.parY }, shots.map { it.sharp }, p[0], p[1]).mapNotNull { i ->
+                    val e = eye(shots[i]); val x = lx + e.dx; val y = ly + e.dy
+                    if (x < e.mx || y < e.my || x + cols > fw - e.mx || y + rows > fh - e.my) null
+                    else (pars[i] - pars[p[0]]) / (pars[p[1]] - pars[p[0]]) to jpeg(android.graphics.Bitmap.createBitmap(e.pic, x, y, cols, rows), 90) }
+                between = mids
                 Stereo.mpo(jpeg(lc, 92), jpeg(rc, 92))
             }
             if (mpo == null) { sfx(Sfx.ERROR); message = if (flat) "No depth: slide the phone, don't turn it." else "Slide the phone a bit further."; return@launch }
             // A 3DS only shows files named like its own.
             val name = "HNI_%04d.MPO".format(1 + (System.currentTimeMillis() / 1000 % 9999))
-            val uri = withContext(Dispatchers.IO) { Storage.saveDownload(ctx, mpo, name, "3D") }
-            sfx(Sfx.SAVED)
-            // Opened where it was taken; the 3D photos page has it too.
-            ownStereoFiles = listOf(StereoFile(name, uri, System.currentTimeMillis())) + ownStereoFiles
-            showStereo(go = false); stereoOpen = ownStereoFiles.first(); unlock(IntroStyle.CTR)
+            // Seen first, where it was taken: kept only with Keep ([keepFresh]).
+            val f = withContext(Dispatchers.IO) { freshDir.deleteRecursively(); freshDir.mkdirs()
+                java.io.File(freshDir, name).apply { writeBytes(mpo) } }
+            val shot = StereoFile(name, Uri.fromFile(f), System.currentTimeMillis(), size = mpo.size.toLong())
+            withContext(Dispatchers.IO) { if (between.isNotEmpty()) writeBetween(java.io.File(freshDir, betweenName(shot)), between) }
+            sfx(Sfx.DETECTED)
+            stereoFresh = shot; stereoOpen = shot
             if (turnedBy > 10f) message = "Keep the phone straight as it slides."
         } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
         finally { busy = null }
     }
+    // ----- A 3D photo just taken: looked at first (owner), like the other cameras' -----
+    private val freshDir get() = java.io.File(ctx.cacheDir, "shot3d")
+    /** The one just taken, open and not kept yet. */
+    var stereoFresh by mutableStateOf<StereoFile?>(null); private set
+    /** Keeps it: a file a 3DS can show in Download/GBCam/3D, with its in-between frames; the viewer stays on it. */
+    fun keepFresh() = viewModelScope.launch {
+        val f = stereoFresh ?: return@launch; stereoFresh = null
+        try {
+            val uri = withContext(Dispatchers.IO) {
+                Storage.saveDownload(ctx, java.io.File(f.uri.path!!).readBytes(), f.name, "3D").also {
+                    java.io.File(freshDir, betweenName(f)).let { b -> if (b.exists()) b.copyTo(java.io.File(betweenDir, b.name), overwrite = true) } } }
+            val kept = StereoFile(f.name, uri, f.date, size = f.size)
+            ownStereoFiles = listOf(kept) + ownStereoFiles
+            sfx(Sfx.SAVED); showStereo(go = false); stereoOpen = kept; unlock(IntroStyle.CTR)
+        } catch (e: Exception) { stereoFresh = f; sfx(Sfx.ERROR); message = "Couldn't keep it." }
+    }
+    fun dropFresh() { stereoFresh = null; viewModelScope.launch(Dispatchers.IO) { freshDir.deleteRecursively() } }
+
+    // ----- The frames between a taken 3D photo's eyes, kept beside it in GBCam (the .MPO stays one a 3DS knows) -----
+    private val betweenDir get() = java.io.File(ctx.filesDir, "stereo-between").apply { mkdirs() }
+    private fun betweenName(f: StereoFile) = depthKey(f).replace(Regex("[^A-Z0-9_]"), "-")
+    private fun writeBetween(to: java.io.File, l: List<Pair<Float, ByteArray>>) = java.io.DataOutputStream(to.outputStream().buffered()).use { o ->
+        o.writeInt(l.size); for ((t, b) in l) { o.writeFloat(t); o.writeInt(b.size); o.write(b) } }
+    /** [f]'s in-between frames from left to right, each with how far along it is (0..1); none for photos made elsewhere. */
+    suspend fun stereoBetween(f: StereoFile): List<Pair<Float, android.graphics.Bitmap>> = withContext(Dispatchers.IO) { runCatching {
+        val from = listOf(freshDir, betweenDir).map { java.io.File(it, betweenName(f)) }.firstOrNull { it.isFile } ?: return@withContext emptyList()
+        val l = java.io.DataInputStream(from.inputStream().buffered()).use { i -> List(i.readInt()) { i.readFloat() to ByteArray(i.readInt()).also(i::readFully) } }
+            .mapNotNull { (t, b) -> android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)?.let { t to it } }
+        if (stereoSwapped(f)) l.reversed().map { (t, b) -> 1f - t to b } else l
+    }.getOrDefault(emptyList()) }
+    /** The wiggle goes through the frames in between, when there are any. */
+    var smoothWiggle by mutableStateOf(prefs.getBoolean("smoothWiggle", true)); private set
+    fun turnSmoothWiggle(on: Boolean) { smoothWiggle = on; prefs.edit().putBoolean("smoothWiggle", on).apply(); sfx(Sfx.CLICK) }
     /**
      * Deletes 3D photos from where they are (the card, the phone); a 3D one on the card takes the flat copy a 3DS keeps
      * next to it (same name, .JPG) along. Ones that can't be deleted (the card was only allowed to be read) stay. The ones gone.
@@ -966,6 +1017,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
                 val id = android.provider.DocumentsContract.getDocumentId(f.uri)
                 android.provider.DocumentsContract.deleteDocument(r, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id.substringBeforeLast('.') + ".JPG"))
             }
+            if (ok) java.io.File(betweenDir, betweenName(f)).delete()
             ok } }
     }
 
@@ -4458,7 +4510,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     fun updatePrintDarkness(v: Int) { printDarkness = v.coerceIn(1, PrintJobs.DARKNESS_STEPS); prefs.edit().putInt("printDarkness", printDarkness).apply() }
 
     /** A printer's calibration for the paper or tape it has (Calibrate in the print dialog), 1 = as built. */
-    fun printScale(p: SavedPrinter): Double = prefs.getFloat(scaleKey(p), 1f).toDouble()
+    fun printTone(p: SavedPrinter): PrintJobs.Tone = prefs.getFloat(scaleKey(p), 1f).let { PrintJobs.Tone(prefs.getFloat(scaleKey(p) + ":light", it).toDouble(), it.toDouble()) }
     // Each speed darkens the paper differently, so another speed than its usual one has its own.
     private fun scaleKey(p: SavedPrinter) = "printScale:${p.id}:${p.mediaId}" + printSpeed(p).let { if (it == p.model.speeds.firstOrNull() || p.model.speeds.isEmpty()) "" else ":${it.name}" }
     /** How fast GBCam's own prints come out of [p]. */
@@ -4466,12 +4518,12 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         ?: p.model.speeds.firstOrNull() ?: PrintSpeed.NORMAL
     fun pickPrintSpeed(p: SavedPrinter, s: PrintSpeed) { prefs.edit().putInt("printSpeed:${p.id}", s.ordinal).apply(); printScaleTick++; sfx(Sfx.CLICK) }
     var printScaleTick by mutableIntStateOf(0); private set
-    fun setPrintScale(p: SavedPrinter, s: Double) {
-        prefs.edit().putFloat(scaleKey(p), s.toFloat()).apply(); printScaleTick++
+    fun setPrintTone(p: SavedPrinter, t: PrintJobs.Tone) {
+        prefs.edit().putFloat(scaleKey(p), t.dark.toFloat()).putFloat(scaleKey(p) + ":light", t.light.toFloat()).apply(); printScaleTick++
         updatePrintDarkness(PrintJobs.DARKNESS_DEFAULT)
     }
 
-    fun printPreview(photo: CameraSave.Photo, media: PrintMedia, scale: Double = 1.0): Dots {
+    fun printPreview(photo: CameraSave.Photo, media: PrintMedia, tone: PrintJobs.Tone = PrintJobs.Tone(1.0)): Dots {
         val b = printSource(photo)
         val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
         if (printSmooth) {
@@ -4479,10 +4531,10 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             // Fine dots can scale to any size, so filling the width is just cropping the empty white at the sides.
             if (printFill) {
                 val (c, cw) = PrintJobs.cropWhiteSides(px, b.width, b.height)
-                return PrintJobs.layout(c, cw, b.height, media, printDarkness, false, false, scale)
+                return PrintJobs.layout(c, cw, b.height, media, printDarkness, false, false, tone)
             }
         }
-        return PrintJobs.layout(px, b.width, b.height, media, printDarkness, printGrid && !printSmooth, printFill && !printSmooth, scale)
+        return PrintJobs.layout(px, b.width, b.height, media, printDarkness, printGrid && !printSmooth, printFill && !printSmooth, tone)
     }
 
     /** [copies] of each photo, one after the other. */
@@ -4497,7 +4549,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             show = launch { playPrint(photos.flatMap { p -> List(copies) { p } }) }
             val media = printer.media
             photos.forEachIndexed { i, p ->
-                val job = withContext(Dispatchers.Default) { PrintJobs.job(printPreview(p, media, printScale(printer)), media, printSpeed(printer)) }
+                val job = withContext(Dispatchers.Default) { PrintJobs.job(printPreview(p, media, printTone(printer)), media, printSpeed(printer)) }
                 repeat(copies) { n ->
                     if (printer.isUsb) UsbPrinter.send(ctx, printer.serviceName!!, job) else PrinterNet.send(host, port, job)
                     if (photos.size * copies > 1) progress = (i * copies + n + 1f) / (photos.size * copies)
@@ -4553,7 +4605,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             }
             when (got) {
                 is StripPhoto.Result.Found -> { val f = StripPhoto.FLAT
-                    stripSeen = StripSeen(p.id, scales, Bitmap.createBitmap(got.read.flat, StripPhoto.W * f, StripPhoto.H * f, Bitmap.Config.ARGB_8888).asImageBitmap(), StripPhoto.best(got.read, scales)); sfx(Sfx.DETECTED) }
+                    stripSeen = StripSeen(p.id, scales, Bitmap.createBitmap(got.read.flat, StripPhoto.W * f, StripPhoto.H * f, Bitmap.Config.ARGB_8888).asImageBitmap(), StripPhoto.best(got.read, scales, PrintJobs.stripLevels(p.media))); sfx(Sfx.DETECTED) }
                 StripPhoto.Result.TooFar -> { sfx(Sfx.ERROR); message = "Too far away. Fill the photo with the strip." }
                 StripPhoto.Result.None -> { sfx(Sfx.ERROR); message = "Couldn't find the strip. Get all four corners in the photo." }
             }

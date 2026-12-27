@@ -698,6 +698,31 @@ abstract class AnimBase {
       r.runOnUiThread { act.setContent { androidx.compose.material3.MaterialTheme { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(16.dp)) {
         Guide(slide = 0.6f, shown = 0.6f, height = 0.1f, roll = 1f).let { g -> StereoViewfinder(pic, g, 4f, t, 0, h, if (t) g.say else "Hold it level") } } } } }; step(400); snap("$h ${if (t) "shooting" else "ready"}") }
     board("stereoCam", 3, 5) }
+  /** Draw: a stamp put down, dragged away again from its edge, Undo puts it back, a pen line fixes it. */
+  fun stampMove() { inLook(IntroStyle.DMG, 2); var kept: ByteArray? = null; r.runOnUiThread { vm.drawing = Draw.Job(128, 112, ByteArray(128 * 112), "Draw", "Keep", null) { kept = it } }; step(400); hit("Stamp"); step(200)
+    val pic = r.onNodeWithContentDescription("Drawing"); fun at(f: Float, g: Float) = androidx.compose.ui.geometry.Offset(pic.fetchSemanticsNode().size.width * f, pic.fetchSemanticsNode().size.height * g)
+    fun drag(a: Pair<Float, Float>, b: Pair<Float, Float>) { pic.performTouchInput { down(at(a.first, a.second)); moveTo(at((a.first + b.first) / 2, (a.second + b.second) / 2)); moveTo(at(b.first, b.second)); up() }; step(200) }
+    drag(0.2f to 0.2f, 0.25f to 0.25f); snap("placed"); drag(0.27f to 0.27f, 0.72f to 0.72f); snap("moved"); drag(0.2f to 0.75f, 0.2f to 0.8f); snap("second"); drag(0.7f to 0.7f, 0.5f to 0.4f); snap("first again")
+    hit("Undo"); step(200); snap("undo"); hit("Pen"); drag(0.1f to 0.5f, 0.9f to 0.5f); hit("Stamp"); drag(0.7f to 0.7f, 0.4f to 0.2f); snap("fixed by pen, new one"); hit("Keep"); println("\nSTAMP kept ${kept?.count { it > 0 }}"); board("stampMove", 2, 3) }
+  /** A 3D photo from a made-up slide (three depths, 21 frames): opens as a preview, asks when closed, Retake leaves nothing, Keep keeps it with its frames in between; the wiggle, its GIF, Cross-eyed and Parallel. */
+  private fun fresh(t: IntroStyle) { inLook(t, 3); r.runOnUiThread { vm.wantPage = Page.CAMERA }; repeat(8) { Thread.sleep(40); step(120) }
+    val w = 640; val h = 480; val far = java.util.Random(4).let { rnd -> IntArray(40) { rnd.nextInt() } }
+    fun shot(k: Int): StereoShot { val s = 26f * k / 20; val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); val q = android.graphics.Paint(); c.drawColor(0xFF7FB2E0.toInt())
+      for (layer in 0..2) for (i in 0 until 14) { val v = far[layer * 13 + i % 13]; q.color = 0xFF000000.toInt() or (v and 0xFFFFFF); val x = (i * 71 + layer * 29) % 680 - 20 - s * (0.6f + 0.4f * layer); val z = 30f + 22 * layer; val y = 60f + layer * 130 + (v ushr 24) % 70; c.drawRect(x, y, x + z, y + z, q) }
+      val px = IntArray(w * h).also { b.getPixels(it, 0, w, 0, 0, w, h) }; val yy = ByteArray(w * h); val u = ByteArray(w * h / 4); val vv = ByteArray(w * h / 4)
+      for (i in px.indices) { val p = px[i]; val rr = p shr 16 and 255; val g = p shr 8 and 255; val bb = p and 255; val l = 0.299f * rr + 0.587f * g + 0.114f * bb; yy[i] = l.toInt().toByte()
+        val x = i % w; val y = i / w; if (x % 2 == 0 && y % 2 == 0) { val j = y / 2 * (w / 2) + x / 2; u[j] = ((bb - l) / 1.772f + 128).toInt().coerceIn(0, 255).toByte(); vv[j] = ((rr - l) / 1.402f + 128).toInt().coerceIn(0, 255).toByte() } }
+      return StereoShot(PhoneFrames.Frame(yy, u, vv, w, h, w, w / 2, 1, 0, false), null, -s / w, 0f, 10f) }
+    val burst = (0..20).map(::shot); val fresh = File(RuntimeEnvironment.getApplication().cacheDir, "shot3d")
+    fun make() { r.runOnUiThread { vm.make3d(burst) }; repeat(60) { if (vm.stereoFresh == null) { Thread.sleep(100); step(50) } }; repeat(14) { Thread.sleep(60); step(80) } }
+    make(); println("\nFRESH ${t.name} own ${vm.stereoFiles.size} fresh ${vm.stereoFresh?.name} said ${vm.message}"); snap("preview"); back(); step(400); snap("closing")
+    hit("Discard"); repeat(6) { Thread.sleep(40); step(100) }; println("\nFRESH discarded own ${vm.stereoFiles.size} left ${fresh.exists()}"); snap("discarded")
+    make(); hit("Retake"); repeat(6) { Thread.sleep(40); step(100) }; println("\nFRESH retaken own ${vm.stereoFiles.size} left ${fresh.exists()}")
+    make(); hit("Keep"); repeat(20) { Thread.sleep(60); step(80) }; println("\nFRESH kept own ${vm.stereoFiles.size} said ${vm.message}"); snap("kept")
+    val f = vm.stereoFiles.firstOrNull(); if (f != null) { val mids = kotlinx.coroutines.runBlocking { vm.stereoBetween(f) }; println("\nFRESH between ${mids.map { "%.2f %dx%d".format(it.first, it.second.width, it.second.height) }}")
+      hit("Wiggle GIF"); step(300); hit("Smooth"); step(300); snap("smooth off"); hit("Smooth"); hit("Cross-eyed"); repeat(4) { Thread.sleep(40); step(100) }; snap("cross-eyed"); hit("Parallel"); repeat(4) { Thread.sleep(40); step(100) }; hit("Dots"); step(200); snap("parallel") }
+    board("fresh${t.name}", 2, 4) }
+  fun freshDMG() = fresh(IntroStyle.DMG); fun freshCTR() = fresh(IntroStyle.CTR)
   /** Opened 3D photos are copied into GBCam: after a new look for photos (as at every start) they're still there, once each, also with the opened file gone. */
   fun stereoKeep() { val app = RuntimeEnvironment.getApplication(); start(); hit("Later"); val log = StringBuilder()
     fun eye(dx: Int) = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); c.drawColor(0xFF88AACC.toInt()); val p = android.graphics.Paint()
@@ -1531,8 +1556,8 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     fun down(y: Float) { r.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, y) }; wait(8) }
     inLook(t, 9); println("CAL start")
       if (vm.printers.isEmpty()) r.runOnUiThread { vm.addPrinter(SavedPrinter(PrinterModel.QL, null, "127.0.0.1", srv.localPort, "62")); vm.addPrinter(SavedPrinter(PrinterModel.EPSON, null, "192.0.2.10", 9100, "80")) }; step(300)
-      r.runOnUiThread { vm.setPrintScale(p(), 1.0); vm.wantPage = Page.SETTINGS }; wait(20); hit("Printers"); wait(8); got += t.name to allWindows()
-      hit("Calibrate", last = false); wait(12); hit("+"); wait(4); hit("+"); wait(12); got += "by hand" to allWindows(); println("CAL ${t.name} by hand ${vm.printScale(p())} jobs ${jobs.get()} order ${vm.printers.map { it.model.name }}")
+      r.runOnUiThread { vm.setPrintTone(p(), PrintJobs.Tone(1.0)); vm.wantPage = Page.SETTINGS }; wait(20); hit("Printers"); wait(8); got += t.name to allWindows()
+      hit("Calibrate", last = false); wait(12); hit("+"); wait(4); hit("+"); wait(12); got += "by hand" to allWindows(); println("CAL ${t.name} by hand ${vm.printTone(p())} jobs ${jobs.get()} order ${vm.printers.map { it.model.name }}")
       if (vm.lastStrip(p()) == null) hit("Print test strip"); wait(40); println("CAL strip ${vm.lastStrip(p())} jobs ${jobs.get()} said ${vm.message}")
       // The photo: the print as it comes out, on a table, turned a little.
       val d = PrintJobs.calibration(p().media, vm.lastStrip(p())!!); val look = Bitmap.createBitmap(PrintJobs.thermalLook(d, ThermalProfile.QL), d.w, d.h, Bitmap.Config.ARGB_8888)
@@ -1540,11 +1565,11 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       c.translate(d.w * 1.25f, d.h * 1.25f); c.rotate(7f); c.scale(k, k); c.drawBitmap(look, -d.w / 2f, -d.h / 2f, null)
       val f = File(RuntimeEnvironment.getApplication().cacheDir, "strip-photo.png"); f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
       r.runOnUiThread { vm.readStrip(p(), Uri.fromFile(f)) }; repeat(200) { if (vm.stripSeen == null) { Thread.sleep(50); step(50) } }; wait(4)
-      println("CAL photo ${vm.stripSeen?.best?.let { "${it.scale} ${it.light} ${it.dark} ${it.off}" }} said ${vm.message}")
+      println("CAL photo ${vm.stripSeen?.best?.let { "${it.light} ${it.dark} ${it.lightAt} ${it.darkAt} ${it.off}" }} said ${vm.message}")
       down(1100f); got += "photo" to allWindows()
-      r.onAllNodes(hasText("Use ", substring = true, ignoreCase = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); wait(8); got += "used" to allWindows(); println("CAL used ${vm.printScale(p())}")
+      r.onAllNodes(hasText("Use these", substring = true, ignoreCase = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); wait(8); got += "used" to allWindows(); println("CAL used ${vm.printTone(p())}")
       down(1100f); got += "rows" to allWindows()
-      now("4"); wait(4); println("CAL row 4 ${vm.printScale(p())} jobs ${jobs.get()}")
+      now("4"); wait(4); println("CAL row 4 ${vm.printTone(p())} jobs ${jobs.get()}")
     srv.close(); board("cal${t.name}", 1, 5) }
   /** How long the screen pattern of each theme takes to draw, and how many pieces it is: printed, no picture. The size of a phone, drawn by the processor. */
   fun gridCost() { val w = 1080; val h = 2400; val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

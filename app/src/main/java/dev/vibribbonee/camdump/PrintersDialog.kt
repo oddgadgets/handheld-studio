@@ -134,7 +134,7 @@ private fun PrinterCard(vm: CamViewModel, p: SavedPrinter, onRemove: () -> Unit)
         var paper by remember { mutableStateOf(false) }
         var tuning by remember { mutableStateOf(false) }
         val speed = remember(vm.printScaleTick, p) { vm.printSpeed(p) }
-        val scale = remember(vm.printScaleTick, p) { vm.printScale(p) }
+        val tone = remember(vm.printScaleTick, p) { vm.printTone(p) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(p.model.label, style = MaterialTheme.typography.titleSmall)
@@ -153,30 +153,33 @@ private fun PrinterCard(vm: CamViewModel, p: SavedPrinter, onRemove: () -> Unit)
             Text("Speed", style = MaterialTheme.typography.bodySmall)
             ChipRow { p.model.speeds.forEach { s -> PxChip(speed == s, { vm.pickPrintSpeed(p, s) }, { Text(s.label) }) } }
         }
-        line("Calibration", if (scale == 1.0) "Not calibrated" else "Calibrated", if (tuning) "Done" else "Calibrate") { tuning = !tuning }
-        if (tuning) PrinterCalibrate(vm, p, scale)
+        line("Calibration", if (tone == PrintJobs.Tone(1.0)) "Not calibrated" else "Calibrated", if (tuning) "Done" else "Calibrate") { tuning = !tuning }
+        if (tuning) PrinterCalibrate(vm, p, tone)
     }
 }
 
 /**
- * Calibrate one saved printer: lighter or darker by hand, seen at once and nothing printed. Or from a strip with five
+ * Calibrate one saved printer: each grey lighter or darker by hand, seen at once and nothing printed. Or from a strip with five
  * numbered rows, printed when asked: the row that looks right, or a photo of it ([StripPhoto]). Kept for this printer,
- * its paper and its speed (`printScale`).
+ * its paper and its speed (`printTone`).
  */
 @Composable
-private fun PrinterCalibrate(vm: CamViewModel, p: SavedPrinter, scale: Double) {
+private fun PrinterCalibrate(vm: CamViewModel, p: SavedPrinter, tone: PrintJobs.Tone) {
     val context = LocalContext.current; val idle = vm.busy == null && !vm.readingStrip
     val preview by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, p, vm.printScaleTick, vm.printDarkness, vm.lookKey) {
-        value = withContext(Dispatchers.Default) { dotsBitmap(vm.printPreview(vm.effectPhoto, p.media, vm.printScale(p)), ThermalProfile.of(p.model)) }
+        value = withContext(Dispatchers.Default) { dotsBitmap(vm.printPreview(vm.effectPhoto, p.media, vm.printTone(p)), ThermalProfile.of(p.model)) }
     }
     preview?.let { Box(Modifier.fillMaxWidth().background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline).padding(6.dp), contentAlignment = Alignment.Center) {
         ZoomImage(it, "Print preview. Pinch or double-tap to zoom.", Modifier.fillMaxWidth(0.7f).aspectRatio(it.width.toFloat() / it.height)) } }
-    Nudge("Darker", PrintJobs.nudgeOf(scale), -PrintJobs.NUDGES..PrintJobs.NUDGES) { vm.sfx(Sfx.CLICK); vm.setPrintScale(p, PrintJobs.nudged(it)) }
+    // More is darker.
+    val light = PrintJobs.nudgeOf(tone.light); val dark = PrintJobs.nudgeOf(tone.dark)
+    Nudge("Light grey", light, -PrintJobs.NUDGES..PrintJobs.NUDGES) { vm.sfx(Sfx.CLICK); vm.setPrintTone(p, tone.copy(light = PrintJobs.nudged(it))) }
+    Nudge("Dark grey", dark, -PrintJobs.NUDGES..PrintJobs.NUDGES) { vm.sfx(Sfx.CLICK); vm.setPrintTone(p, tone.copy(dark = PrintJobs.nudged(it))) }
     // The strip printed last, with this paper and speed.
     val strip = remember(vm.printScaleTick, p) { vm.lastStrip(p) }
     ChipRow {
         PxChip(false, { vm.sfx(Sfx.CLICK); vm.printCalibration(p) }, { Text(if (strip == null) "Print test strip" else "Print again") }, icon = Icons.Default.Print, enabled = idle)
-        if (scale != 1.0) PxChip(false, { vm.sfx(Sfx.CLICK); vm.setPrintScale(p, 1.0) }, { Text("Reset") })
+        if (tone != PrintJobs.Tone(1.0)) PxChip(false, { vm.sfx(Sfx.CLICK); vm.setPrintTone(p, PrintJobs.Tone(1.0)) }, { Text("Reset") })
     }
     if (strip == null) return
     // Its photo: taken now, or one from the phone. A tape's strip is too long for one.
@@ -196,13 +199,13 @@ private fun PrinterCalibrate(vm: CamViewModel, p: SavedPrinter, scale: Double) {
         if (vm.readingStrip) PxProgress(null)
         vm.stripSeen?.takeIf { it.of == p.id && it.scales == strip }?.let { seen ->
             Image(seen.picture, "Your strip", Modifier.fillMaxWidth().aspectRatio(seen.picture.width.toFloat() / seen.picture.height).noGrid(), filterQuality = FilterQuality.Low)
-            val at = PrintJobs.nudgeOf(seen.best.scale)
+            val l = seen.best.light; val d = seen.best.dark; val set = l == light && d == dark
             when (seen.best.off) {
-                1 -> Text("Every row is too light.", style = MaterialTheme.typography.bodyMedium)
-                -1 -> Text("Every row is too dark.", style = MaterialTheme.typography.bodyMedium)
+                1 -> Text("Too light, even at its darkest. Try Slow or other paper.", style = MaterialTheme.typography.bodyMedium)
+                -1 -> Text("Too dark, even at its lightest.", style = MaterialTheme.typography.bodyMedium)
                 else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (PrintJobs.nudgeOf(scale) == at) "Set to the best for your printer: $at." else "Best for your printer: $at.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    if (PrintJobs.nudgeOf(scale) != at) AppButton(shape = btnShape(), onClick = { vm.setPrintScale(p, PrintJobs.nudged(at)); vm.sfx(Sfx.SAVED) }) { Text("Use $at") }
+                    Text((if (set) "Set to the best for your printer" else "Best for your printer") + ": light grey $l, dark grey $d.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    if (!set) AppButton(shape = btnShape(), onClick = { vm.setPrintTone(p, seen.best.tone); vm.sfx(Sfx.SAVED) }) { Text("Use these") }
                 }
             }
         }
@@ -212,7 +215,7 @@ private fun PrinterCalibrate(vm: CamViewModel, p: SavedPrinter, scale: Double) {
     ShadeBoxes("Good", listOf(0xFFF4F2EC, 0xFFB4B2AE, 0xFF6C6A6A, 0xFF201E20), good = true)
     ShadeBoxes("Too light", listOf(0xFFF4F2EC, 0xFFEAE8E2, 0xFFB0AEAA, 0xFF504E50), good = false)
     ShadeBoxes("Too dark", listOf(0xFFF4F2EC, 0xFF7A7878, 0xFF2C2A2C, 0xFF201E20), good = false)
-    ChipRow { strip.forEachIndexed { i, sc -> PxChip(PrintJobs.nudgeOf(sc) == PrintJobs.nudgeOf(scale), { vm.setPrintScale(p, sc); vm.sfx(Sfx.SAVED) }, { Text("${i + 1}") }) } }
+    ChipRow { strip.forEachIndexed { i, sc -> PxChip(PrintJobs.nudgeOf(sc).let { it == light && it == dark }, { vm.setPrintTone(p, PrintJobs.Tone(sc)); vm.sfx(Sfx.SAVED) }, { Text("${i + 1}") }) } }
     Text("None right? Print another strip:", style = MaterialTheme.typography.bodySmall)
     ChipRow {
         PxChip(false, { vm.printCalibration(p, PrintJobs.calibrateNext(strip, darker = true)) }, { Text("Darker") }, icon = Icons.Default.Print, enabled = idle)

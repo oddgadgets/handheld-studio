@@ -494,6 +494,7 @@ fun CamScreen(vm: CamViewModel) {
         // Swipes go through the photos in the order the album shows them.
         val around = when {
             open == null -> emptyList()
+            open.stereo != null && vm.stereoFresh?.uri == open.stereo?.uri -> emptyList()
             open.stereo != null -> if (open.inLibrary) vm.stereoShown else vm.cardPhotos
             open.inLibrary -> vm.libraryPhotos
             open.index >= 30 -> listOf(open)
@@ -1065,12 +1066,18 @@ private fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: List
     }
     var leaving by remember { mutableStateOf(false) }
     val screen = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    // A 3D photo just taken isn't kept yet: closing asks first.
+    var askFresh by remember { mutableStateOf(false) }
     fun onDismiss() {
+        if (vm.stereoFresh != null && vm.stereoFresh?.uri == photo?.stereo?.uri) { askFresh = true; return }
         val to = tile()?.takeIf { it.y in 0f..screen.height.toFloat() }
         if (leaving || to == null) { onDone(); return }
         leaving = true; from = to
         scope.launch { grown.animateTo(0f, androidx.compose.animation.core.tween(if (swing) 320 else 180)); onDone() }
     }
+    if (askFresh) AppDialog(onDismissRequest = { askFresh = false }, title = { Text("Keep this photo?") },
+        confirmButton = { AppButton(shape = btnShape(), onClick = { askFresh = false; vm.keepFresh() }) { GbIcon(Icons.Default.LibraryAdd); Text("Keep") } },
+        dismissButton = { AppTextButton(shape = btnShape(), onClick = { askFresh = false; vm.dropFresh(); onDismiss() }) { Text("Discard") } })
     Dialog(::onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         // The whole screen, so nothing is cut off on the way; a tap next to the card closes it.
         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onDismiss() } }, contentAlignment = Alignment.Center) {
@@ -1122,7 +1129,7 @@ private fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: List
                 // What Save and Keep take a copy of.
                 androidx.compose.runtime.SideEffect { vm.shown = { bmp?.let { b -> onScreen[0]?.let { Shown(it, b) } } } }
                 val at = around.indexOfFirst { it.index == p.index }
-                fun go(d: Int) { around.getOrNull(at + d)?.let { vm.sfx(Sfx.SWISH); onGo(it) } }
+                fun go(d: Int) { if (at >= 0) around.getOrNull(at + d)?.let { vm.sfx(Sfx.SWISH); onGo(it) } }
                 // As tall as the ✕ pinned beside it, which would cover the photo's corner.
                 Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Library photos can be renamed: tap the name.
@@ -1906,7 +1913,7 @@ private fun PrintDialog(vm: CamViewModel, photos: List<CameraSave.Photo>, onMana
         r?.media?.let { m -> vm.printers.firstOrNull { it.id == p.id }?.takeIf { it.mediaId != m.id }?.let { vm.savePrinter(it.copy(mediaId = m.id)) } }
     }
     val preview by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, first, printer?.media, vm.printScaleTick, vm.printDarkness, vm.printGrid, vm.printFill, vm.printSmooth, vm.lookKey) {
-        value = if (first == null || printer == null) null else withContext(Dispatchers.Default) { dotsBitmap(vm.printPreview(first, printer.media, vm.printScale(printer)), ThermalProfile.of(printer.model)) }
+        value = if (first == null || printer == null) null else withContext(Dispatchers.Default) { dotsBitmap(vm.printPreview(first, printer.media, vm.printTone(printer)), ThermalProfile.of(printer.model)) }
     }
     AppDialog(
         onDismissRequest = { vm.sfx(Sfx.CLOSE); onDismiss() },
