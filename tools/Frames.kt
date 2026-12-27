@@ -1990,6 +1990,16 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     board("opensLast" + l[0].name, 4, 13) }
   fun opensLastA() = opensLast(IntroStyle.DMG, IntroStyle.SGB)
   fun opensLastB() = opensLast(IntroStyle.GBP, IntroStyle.CTR)
+  /** Draw's Paper with a camera's own pages (camera.gb and pocket.gb next to the output folder, never in the repo): stamp first, then paper under it, Undo. */
+  fun drawPaper() { val l = listOf("camera.gb", "pocket.gb").map { File(out, "../$it") }.filter { it.exists() }.flatMap { f -> val rom = f.readBytes(); CartAlbum.find { n -> rom.copyOfRange(n * 0x4000, (n + 1) * 0x4000) } }
+    println("\nPAPER ${l.size} pictures, ${CartAlbum.pages(l).size} pages, different ${CartAlbum.pages(l).distinctBy { it.contentHashCode() }.size}")
+    for (px in CartAlbum.pages(l).distinctBy { it.contentHashCode() }) got += "page" to Bitmap.createBitmap(IntArray(px.size) { intArrayOf(-1, 0xFFAAAAAA.toInt(), 0xFF555555.toInt(), 0xFF000000.toInt())[px[it].toInt()] }, 128, 112, Bitmap.Config.ARGB_8888)
+    for (t in listOf(IntroStyle.DMG, IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)) { inLook(t, 3); r.runOnUiThread { vm.cameraAlbum = if (t == IntroStyle.SGB) emptyMap() else mapOf("Camera" to l); vm.drawPhoto(photos[0]) }; step(900)
+      now("Stamp"); step(400); val d = r.onNodeWithContentDescription("Drawing").fetchSemanticsNode().boundsInRoot; println("\nPAPER $t drawing $d")
+      r.onNodeWithContentDescription("Drawing").performTouchInput { down(center); up() }; step(400)
+      now("Paper"); step(700); got += "$t paper" to front(); front().let { b -> got += "$t row" to Bitmap.createBitmap(b, 0, b.height * 7 / 10, b.width, b.height / 6) }; now("Blank"); step(400); got += "$t blank" to front(); if (t != IntroStyle.SGB) { now("Page 1"); step(400); got += "$t lined" to front(); now("Page 3"); step(400); got += "$t calendar" to front() }
+      now("Undo"); step(400); got += "$t undo" to front(); r.runOnUiThread { vm.drawing = null }; step(500) }
+    board("drawPaper", 3, 10) }
   fun edgeNext() { inLook(IntroStyle.SGB, 6); now(photos[0].title); repeat(120) { Thread.sleep(15); step(16) }; now("Next"); Thread.sleep(3500); peeks("next", 6, 48); step(500)
     println("\nNEXT ${vm.save!!.photos.size}"); repeat(3) { now("Next"); step(32) }; Thread.sleep(3500); peeks("fast", 5, 60); step(600); Thread.sleep(500); step(300); got += "settled" to front(); board("edgeNext", 3, 6) }
   fun movesA() = moves(IntroStyle.DMG, IntroStyle.GBC)

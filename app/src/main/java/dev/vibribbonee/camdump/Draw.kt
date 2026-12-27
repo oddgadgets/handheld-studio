@@ -5,7 +5,7 @@ package dev.vibribbonee.camdump
  * sizes, a fill, stamps, and mirror tricks. Works on a copy of the photo's pixels; [DrawDialog] keeps the result.
  */
 object Draw {
-    enum class Tool(val label: String) { PEN("Pen"), FILL("Fill"), STAMP("Stamp"), TEXT("Text") }
+    enum class Tool(val label: String) { PEN("Pen"), FILL("Fill"), STAMP("Stamp"), TEXT("Text"), PAPER("Paper") }
 
     /**
      * [text] in GBCam's own 5 × 7 letters as a stamp in [shade] (letters it hasn't got are left as a gap), with a
@@ -287,6 +287,19 @@ object CartAlbum {
             if (counts.count { it > W * H / 50 } < 2) null else px
         }.distinctBy { it.contentHashCode() }
         return if (out.size >= 8) out else emptyList()
+    }
+
+    /** The empty pages among them, to draw or write on (lined paper, a calendar): mostly white, at least six thin lines across or down, and most of the ink is in lines. */
+    fun pages(l: List<ByteArray>): List<ByteArray> = l.filter { px ->
+        if (px.count { it.toInt() == 0 } < W * H * 7 / 10) return@filter false
+        fun ink(x: Int, y: Int) = px[y * W + x] > 1
+        val across = (0 until H).filter { y -> (0 until W).count { ink(it, y) } > W * 2 / 5 }.toSet()
+        val down = (0 until W).filter { x -> (0 until H).count { ink(x, it) } > H * 2 / 5 }.toSet()
+        // One or two pixels thick: a drawing's dark parts are thicker.
+        fun lines(at: Set<Int>) = at.count { it - 1 !in at && it + 2 !in at }
+        var all = 0; var inLines = 0
+        for (y in 0 until H) for (x in 0 until W) if (ink(x, y)) { all++; if (y in across || x in down) inLines++ }
+        maxOf(lines(across), lines(down)) >= 6 && inLines > all * 3 / 5
     }
 
     fun file(edition: String) = "album_" + edition.lowercase().replace(Regex("[^a-z0-9]"), "") + ".bin"

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FormatColorFill
@@ -122,7 +124,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                             val stamping = tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT
                             val caught = if (stamping) was.laid.lastOrNull { it.hit(lx, ly, 3) } else null
                             val new = if (tool == Draw.Tool.STAMP) stamps.getOrNull(picked) else wordStamp
-                            if (stamping && caught == null && new == null) return@awaitEachGesture
+                            if (tool == Draw.Tool.PAPER || stamping && caught == null && new == null) return@awaitEachGesture
                             push()
                             val rest = was.laid - setOfNotNull(caught); val offX = (caught?.x ?: lx) - lx; val offY = (caught?.y ?: ly) - ly
                             // Text goes to the very middle when it's nearly there.
@@ -158,13 +160,24 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     }
                 }
                 ChipRow {
-                    Draw.Tool.entries.forEach { t ->
+                    // A border has a photo in the middle instead.
+                    Draw.Tool.entries.filter { it != Draw.Tool.PAPER || hole == null }.forEach { t ->
                         PxChip(tool == t, { vm.sfx(Sfx.CLICK); tool = t }, { Text(t.label) }, icon = when (t) {
-                            Draw.Tool.PEN -> Icons.Default.Brush; Draw.Tool.FILL -> Icons.Default.FormatColorFill; Draw.Tool.STAMP -> Icons.Default.EmojiEmotions; Draw.Tool.TEXT -> Icons.Default.TextFields })
+                            Draw.Tool.PEN -> Icons.Default.Brush; Draw.Tool.FILL -> Icons.Default.FormatColorFill; Draw.Tool.STAMP -> Icons.Default.EmojiEmotions; Draw.Tool.TEXT -> Icons.Default.TextFields; Draw.Tool.PAPER -> Icons.Default.Description })
+                    }
+                }
+                // An empty page instead of what's drawn so far; the stamps and texts that can still be moved stay on it.
+                if (tool == Draw.Tool.PAPER) ScrollRow(gap = 6.dp) {
+                    val papers = remember(vm.pages, w, h) { listOf(ByteArray(w * h)) + if (w == CartAlbum.W && h == CartAlbum.H) vm.pages else emptyList() }
+                    papers.forEachIndexed { i, page ->
+                        val thumb = remember(page, pal) { evenPixels(PhotoRenderer.render(CameraSave.Photo(97, -1, w, h, page, deleted = false, empty = false), pal)).asImageBitmap() }
+                        Image(thumb, if (i == 0) "Blank" else "Page $i", Modifier.height(56.dp).aspectRatio(w / h.toFloat()).noGrid().border(1.dp, MaterialTheme.colorScheme.primary)
+                            .clickable { vm.sfx(Sfx.SWISH); push(); val l = sheet.now.laid
+                                sheet.now = Drawn(l.fold(page.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale) }, page, l) }, filterQuality = FilterQuality.Low)
                     }
                 }
                 // The four shades of the photo's palette.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (tool != Draw.Tool.PAPER) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     (0..3).forEach { s ->
                         Box(Modifier.size(40.dp, 28.dp).background(Color(pal.argb(s))).noGrid()
                             .border(if (shade == s) 3.dp else 1.dp, MaterialTheme.colorScheme.primary)
@@ -174,7 +187,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     if (sheet.now.laid.isNotEmpty() && (tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT)) Text("Drag to move.", style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
                 if (tool == Draw.Tool.FILL) ChipRow { FramePattern.entries.forEach { p -> PxChip(pattern == p, { vm.sfx(Sfx.CLICK); pattern = p }, { Text(p.label) }) } }
-                else ChipRow {
+                else if (tool != Draw.Tool.PAPER) ChipRow {
                     (1..3).forEach { n -> PxChip(pen == n, { vm.sfx(Sfx.CLICK); pen = n }, { Text(if (tool == Draw.Tool.PEN) "$n px" else "×$n") }) }
                     if (tool == Draw.Tool.TEXT) PxChip(outline, { vm.sfx(Sfx.CLICK); outline = !outline }, { Text("Outline") })
                 }

@@ -115,4 +115,16 @@ class DrawTest {
         assertEquals(pattern(2, 0, 0).toByte(), l[0][0])
         assertTrue(CartAlbum.find { ByteArray(0x4000) }.isEmpty())
     }
+
+    @Test fun onlyEmptyPagesAreOfferedAsPaper() {
+        val w = CartAlbum.W; val h = CartAlbum.H
+        val lined = ByteArray(w * h).also { for (y in 15 until h step 16) for (x in 4 until w) if (x % 8 < 4) it[y * w + x] = 3 }
+        val upright = ByteArray(w * h).also { for (x in 15 until w step 16) for (y in 4 until h) if (y % 8 < 4) it[y * w + x] = 3 }
+        val calendar = ByteArray(w * h).also { for (y in 0 until h) for (x in 0 until w) if (y % 16 == 15 || x % 16 == 15) it[y * w + x] = 3 }
+        val face = ByteArray(w * h).also { for (y in 30 until 70) for (x in 40 until 80) it[y * w + x] = 3 }
+        // Mostly white, with dark parts as long as a line.
+        val doodle = ByteArray(w * h).also { for (k in 0 until 6) for (y in 0 until 4) for (x in 20 until 90) if (y % 3 == 0 || x % 5 == 0) it[(10 + k * 17 + y) * w + x] = 3; for (y in 20 until 60) for (x in 95 until 125) it[y * w + x] = 3 }
+        val sky = ByteArray(w * h) { ((it % w + it / w) % 4).toByte() }; val night = ByteArray(w * h) { 3 }
+        assertEquals(listOf(lined, upright, calendar).map { it.contentHashCode() }, CartAlbum.pages(listOf(lined, face, doodle, upright, sky, calendar, night, ByteArray(w * h))).map { it.contentHashCode() })
+    }
 }

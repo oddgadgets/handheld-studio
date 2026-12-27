@@ -931,6 +931,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var cameraAlbum by mutableStateOf<Map<String, List<ByteArray>>>(emptyMap()); internal set
     init { viewModelScope.launch { cameraAlbum = withContext(Dispatchers.IO) {
         ctx.filesDir.listFiles { f -> f.name.startsWith("album_") }.orEmpty().associate { f -> (prefs.getString("albumName:${f.name}", null) ?: "Camera") to CartAlbum.load(f) }.filterValues { it.isNotEmpty() } } } }
+    /** The empty pages in them, for Draw's Paper. */
+    val pages: List<ByteArray> by androidx.compose.runtime.derivedStateOf { CartAlbum.pages(cameraAlbum.values.flatten().distinctBy { it.contentHashCode() }) }
     /** Where the picture being added is on the screen, while its window is open. */
     var convertAt: androidx.compose.ui.geometry.Rect? = null
     /** Where the colour shots' slots are on the viewfinder (root coordinates). */

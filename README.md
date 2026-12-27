@@ -34,7 +34,7 @@ GBFlash and Joey Jr readers should work too, but nobody has tried them yet.
 - Game Boy Player borders from your own start-up disc image (.iso or .ciso), with the picture unstretched or stretched
 - Your own borders: a picture (covering or repeated, Super Game Boy or Player size), or drawn in four shades, thin or wide, with patterns, stamps and text
 - In the photo viewer, hold Frame or Border to switch it off (or back on)
-- Draw on photos in their four shades: pen, fill, text (also in the camera's own letters and kanji, once read), stamps (the camera's own, once read off your cartridge or ROM file), mirror. Drag a stamp or text to move it
+- Draw on photos in their four shades: pen, fill, text (also in the camera's own letters and kanji, once read), stamps (the camera's own, once read off your cartridge or ROM file), mirror; or start from a blank page or the camera's own lined paper and calendar (Paper). Drag a stamp or text to move it
 - Screen looks: the original Game Boy screen, Pocket, Light, Color, Advance and Advance SP screens (each comes with its console's unlock), an old tube TV (RGB to composite cable, NTSC or PAL), Smooth pixels (rounded pixel-art edges) and Soft
 
 **Library**
