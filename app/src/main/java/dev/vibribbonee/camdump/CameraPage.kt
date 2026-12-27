@@ -121,6 +121,8 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     GbIcon(Icons.Default.PhotoCamera); Text("Take picture")
                 }
             }
+            // What the picked camera has: opens and closes as it changes.
+            Column(Modifier.fillMaxWidth().opensUp(vm), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // The camera cart follows the light (Brightness says how bright it aims), or stays at one exposure.
             val held = !vm.phoneSource && vm.exposureHeld
             if (!vm.phoneSource) { GroupLabel("Exposure")
@@ -156,6 +158,7 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 // Which shot is next sits on the viewfinder (ShotBlocks); here only a way to start over.
                 if (vm.rgbShots.isNotEmpty()) AppTextButton(shape = btnShape(), onClick = { vm.restartShots() }) { Text("Start over") }
                 SettingRow("Brightness shot", icon = Icons.Default.Tune, subtitle = null) { PxSwitch(vm.brightShot, { vm.toggleBrightShot() }) }
+            }
             }
             SettingRow("Stream", icon = Icons.Default.Tv, subtitle = vm.streamUrl ?: "Use it as a camera on a computer") {
                 PxSwitch(vm.streamUrl != null, { vm.toggleStream() })

@@ -118,7 +118,7 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
         properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false),
         title = { Text(if (vm.mergeEditing != null) "Edit merge" else "Merge ${photos.size} photos") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).opensUp(vm), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChipRow { modes.forEach { m -> PxChip(mode == m, { vm.sfx(Sfx.CLICK); picked = m }, { Text(m.label) }) } }
                 // The photos in order. Tap one, then ‹ › moves it and ✕ takes it out.
                 ScrollRow(gap = 6.dp) {

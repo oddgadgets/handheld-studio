@@ -106,7 +106,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
         properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false),
         title = { Text(job.title) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 1.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).opensUp(vm).padding(vertical = 1.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (sheets.size > 1) ChipRow { sheets.forEachIndexed { i, s -> PxChip(at == i, { vm.sfx(Sfx.CLICK); at = i }, { Text(s.job.size) }) } }
                 val edge = MaterialTheme.colorScheme.outline
                 Image(bmp, "Drawing", Modifier.fillMaxWidth().pictureSize(w / h.toFloat()).noGrid()

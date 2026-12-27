@@ -127,7 +127,7 @@ internal fun CombineDialog(vm: CamViewModel, job: Combine, onDismiss: () -> Unit
         properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(if (job.editing != null) "Colors" else "Combine colors") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).opensUp(vm), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Colour fringes show how far off a photo is. Auto fits every photo to the green one (or the first).
                 Box(Modifier.pictureSize(w.toFloat() / h).noGrid().background(Color.Black)
                     .dragsLineUp(vm, line, w),

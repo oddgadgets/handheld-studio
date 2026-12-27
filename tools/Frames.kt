@@ -1969,6 +1969,27 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun cartCloseB() = cartClose(IntroStyle.GBP, IntroStyle.CTR)
   fun opensUpsA() = opensUps(IntroStyle.DMG, IntroStyle.SGB, null)
   fun opensUpsB() = opensUps(IntroStyle.GBP, IntroStyle.CTR)
+  /** The same in the windows and on the Camera page: exposure by hand, Text in Draw, a printer's paper. */
+  private fun opensMore(vararg l: IntroStyle) { fun shots(name: String, n: Int, ms: Long) { for (k in 1..n) { step(ms); got += "$name $k" to front() } }
+    fun go(vararg t: String) { for (x in t) if (runCatching { now(x) }.isSuccess) return; println("\nOPENS no ${t.toList()}") }
+    for (t in l) { inLook(t, 6); r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1500); go("Manual"); shots("$t by hand", 3, 60); step(600); go("Auto"); shots("$t auto", 2, 60); step(600)
+      r.runOnUiThread { vm.drawing = Draw.Job(128, 112, ByteArray(128 * 112), "Draw", "Keep", null) { } }; step(900); go("Text"); shots("$t text", 3, 60); r.runOnUiThread { vm.drawing = null }; step(600)
+      if (vm.printers.isEmpty()) r.runOnUiThread { vm.addPrinter(SavedPrinter(PrinterModel.QL, "Label printer", "192.0.2.11", 9100, PrinterModel.QL.media.first().id)) }
+      r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); go("Printers"); step(900); go("Change"); shots("$t paper", 3, 60); step(500); back(); step(300) }
+    board("opensMore" + l[0].name, 4, 11) }
+  fun opensMoreA() = opensMore(IntroStyle.GBC, IntroStyle.SGB)
+  fun opensMoreB() = opensMore(IntroStyle.GBP, IntroStyle.CTR)
+  /** Print, Merge and Combine colors: what a choice there brings. */
+  private fun opensLast(vararg l: IntroStyle) { fun shots(name: String, n: Int, ms: Long) { for (k in 1..n) { step(ms); got += "$name $k" to front() } }
+    fun go(what: String, f: () -> Unit) { runCatching(f).onFailure { println("\nOPENS no $what: ${it.message?.take(120)}") } }
+    fun soak() = repeat(40) { Thread.sleep(8); step(20) }
+    for (t in l) { inLook(t, 6); if (vm.printers.isEmpty()) r.runOnUiThread { vm.addPrinter(SavedPrinter(PrinterModel.QL, "Label printer", "192.0.2.11", 9100, PrinterModel.QL.media.first().id)) }
+      go("print") { hit(photos[0].title, last = false); step(500); hit("Print"); soak(); got += "$t print" to front(); now("Change"); shots("$t size", 3, 60); step(500); got += "$t print open" to front(); back(); step(300); back(); step(300) }
+      r.runOnUiThread { vm.merging = vm.save!!.photos.filter { !it.empty && !it.deleted }.take(3) }; soak(); got += "$t merge" to front()
+      go("add") { now("Add…"); shots("$t add", 3, 60); step(500) }; go("animation") { now("Animation"); shots("$t animation", 3, 60) }; soak(); got += "$t settled" to front(); r.runOnUiThread { vm.merging = null }; step(500) }
+    board("opensLast" + l[0].name, 4, 13) }
+  fun opensLastA() = opensLast(IntroStyle.DMG, IntroStyle.SGB)
+  fun opensLastB() = opensLast(IntroStyle.GBP, IntroStyle.CTR)
   fun edgeNext() { inLook(IntroStyle.SGB, 6); now(photos[0].title); repeat(120) { Thread.sleep(15); step(16) }; now("Next"); Thread.sleep(3500); peeks("next", 6, 48); step(500)
     println("\nNEXT ${vm.save!!.photos.size}"); repeat(3) { now("Next"); step(32) }; Thread.sleep(3500); peeks("fast", 5, 60); step(600); Thread.sleep(500); step(300); got += "settled" to front(); board("edgeNext", 3, 6) }
   fun movesA() = moves(IntroStyle.DMG, IntroStyle.GBC)

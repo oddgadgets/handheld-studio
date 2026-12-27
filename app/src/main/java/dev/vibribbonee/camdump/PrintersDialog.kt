@@ -51,6 +51,7 @@ internal fun PrintersDialog(vm: CamViewModel, onDismiss: () -> Unit) {
         onDismissRequest = { vm.sfx(Sfx.CLOSE); onDismiss() },
         title = { Text("Printers") },
         text = {
+            // Each printer's card opens by itself (PrinterCard); the window just follows.
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (vm.printers.isNotEmpty()) {
                     vm.printers.forEach { p -> key(p.id) { PrinterCard(vm, p) { removed = removed + (p to vm.removePrinter(p)) } } }
@@ -130,7 +131,7 @@ internal fun PrintersDialog(vm: CamViewModel, onDismiss: () -> Unit) {
 /** One saved printer: how it's reached, the paper in it, its speed and its calibration. */
 @Composable
 private fun PrinterCard(vm: CamViewModel, p: SavedPrinter, onRemove: () -> Unit) = AppCard(Modifier.fillMaxWidth()) {
-    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.padding(12.dp).opensUp(vm), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         var paper by remember { mutableStateOf(false) }
         var tuning by remember { mutableStateOf(false) }
         val speed = remember(vm.printScaleTick, p) { vm.printSpeed(p) }

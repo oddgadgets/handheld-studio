@@ -55,7 +55,7 @@ internal fun PrintDialog(vm: CamViewModel, photos: List<CameraSave.Photo>, onMan
         onDismissRequest = { vm.sfx(Sfx.CLOSE); onDismiss() },
         title = { Text(if (photos.size == 1) "Print ${photos[0].title}" else "Print ${photos.size} photos") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).opensUp(vm), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (vm.printers.isEmpty()) {
                     Text("No printer yet.")
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = onManage) { Text("Find printers…") }
