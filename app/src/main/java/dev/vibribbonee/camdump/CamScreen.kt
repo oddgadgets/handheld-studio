@@ -480,6 +480,7 @@ fun CamScreen(vm: CamViewModel) {
     // From the viewer it shows the photo being viewed; from Settings, the first photo.
     vm.converting?.let { src -> ConvertDialog(vm, src) }
     combining?.let { job -> CombineDialog(vm, job) { combining = null } }
+    vm.tagging?.let { TagsDialog(vm, it) { vm.tagging = null; vm.pickDone++ } }
     vm.merging?.let { MergeDialog(vm, it) { vm.merging = null; vm.mergeEditing = null; vm.mergeStart = null } }
     vm.drawing?.let { DrawDialog(vm, it) { vm.drawing = null } }
     // The Camera page's three filter shots open the same dialog.

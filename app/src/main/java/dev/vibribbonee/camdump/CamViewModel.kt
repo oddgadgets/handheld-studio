@@ -1431,9 +1431,14 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal var wifiJob: kotlinx.coroutines.Job? = null
     internal var wifiWatch: kotlinx.coroutines.Job? = null
 
-    // ----- Favorites: starred photos of the Library and its 3D photos, and a switch to see only those -----
+    // ----- Favorites and tags on photos of the Library and its 3D photos, and which of them the page shows -----
     var favorites by mutableStateOf(prefs.getStringSet("favorites", null).orEmpty().toSet()); internal set
-    var onlyFavorites by mutableStateOf(false)
+    /** Each tag's photos, by the same keys as [favorites]. */
+    var tags by mutableStateOf(prefs.getStringSet("tags", null).orEmpty().groupBy({ it.substringBefore('\n') }, { it.substringAfter('\n') }).mapValues { it.value.toSet() }); internal set
+    /** Only these are shown: [FAVORITES], a tag, or null for all. */
+    var only by mutableStateOf<String?>(null)
+    /** The photos whose tags are being picked. */
+    var tagging by mutableStateOf<List<CameraSave.Photo>?>(null)
     /** Photos taken with the Game Boy on its side: quarter turns clockwise, by their pixels, so a kept copy has them too. */
     var turns by mutableStateOf(prefs.getStringSet("turns", null).orEmpty().mapNotNull { t -> t.substringBefore(':').toIntOrNull()?.let { it to (t.substringAfter(':').toIntOrNull() ?: 0) } }.toMap()); internal set
     /** Whether the cartridge's album can be edited now (delete, recover…). */

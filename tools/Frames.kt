@@ -928,15 +928,31 @@ abstract class AnimBase {
     for (t in listOf("OFF", "DMG", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "frame" to "FLASHGBX", "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
       r.runOnUiThread { vm.wantPage = Page.LIBRARY }; repeat(20) { Thread.sleep(50); step(80) }; if (t == "OFF") snap("library"); for (p in vm.libraryPhotos.filter { it.width == 331 || it.height == 300 }) { hit(p.title, last = p.width != 331); repeat(16) { Thread.sleep(50); step(80) }; snap("${p.width} $t"); back(); step(600) } }
     board("frameGrow", 2, 5) }
+  /** Tags: from a selection and the viewer, the Library's chips, one that's gone. TAGS lines say what each step did. */
+  fun tags() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    fun say(n: String) = println("\nTAGS $n: ${vm.tags.map { (t, k) -> "$t ${k.size}" }} only ${vm.only} shown ${vm.shownOf(vm.libraryPhotos).size} of ${vm.libraryPhotos.size} chips ${vm.filtersOf(vm.libraryPhotos)}")
+    start("gbMode" to false, "intro" to "OFF"); hit("Later"); r.runOnUiThread { vm.addToLibrary(photos.take(8)); vm.wantPage = Page.LIBRARY }; repeat(24) { Thread.sleep(40); step(150) }; r.runOnUiThread { vm.message = null; vm.tagging = vm.libraryPhotos.take(3) }; step(500); snap("window, empty")
+    // Typed text with a cursor never settles here: both actions are fetched before typing.
+    fun type(t: String, shot: String? = null) { val set = r.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onLast().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.SetText].action!!
+      val done = r.onAllNodes(hasText("Done", ignoreCase = true) and hasClickAction()).onLast().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
+      r.runOnUiThread { set(androidx.compose.ui.text.AnnotatedString(t)) }; step(300); if (shot != null) snap(shot); r.runOnUiThread { done() }; step(500) }
+    fun open(n: Int) { r.runOnUiThread { vm.tagging = vm.libraryPhotos.take(n) }; step(500) }
+    type("Holiday"); say("added"); open(2); type("  holiday "); say("same again"); open(3); type("Cats and the garden of my neighbour", "window"); say("long")
+    snap("library"); hit("Holiday"); step(500); say("only Holiday"); snap("only one"); hit(vm.shownOf(vm.libraryPhotos)[0].title, last = false); repeat(14) { Thread.sleep(50); step(80) }; snap("viewer"); back(); step(500)
+    r.runOnUiThread { vm.tagging = vm.libraryPhotos.take(1) }; step(400); hit("Holiday"); step(200); say("one off"); snap("window with tags"); hit("Done"); step(300)
+    r.runOnUiThread { vm.tag(vm.libraryPhotos, "Holiday", false) }; step(300); say("Holiday gone")
+    start("gbMode" to false, "intro" to "OFF"); hit("Later"); step(300); say("after a restart"); r.runOnUiThread { vm.toggleFavorite(vm.libraryPhotos.take(2)); vm.tag(vm.libraryPhotos.takeLast(3), "Holiday", true) }
+    for (t in listOf("DMG", "SGB", "GBP", "CTR")) { start("gbMode" to true, "intro" to t, "theme" to t); hit("Later"); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; repeat(20) { Thread.sleep(40); step(150) }; snap("library $t"); r.runOnUiThread { vm.tagging = vm.libraryPhotos.take(2) }; step(500); snap("window $t"); hit("Done"); step(400) }
+    board("tags", 2, 7) }
   /** Favorites: stars on tiles, only those shown, the star in the viewer and in the bar while picking, in every look. */
   fun favorites() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     var three: List<CameraSave.Photo>? = null
     for (t in listOf(null) + IntroStyle.entries.drop(1)) { val n = t?.name ?: "plain"
       start("gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG")); hit("Later"); val ph = three ?: photos.filter { !it.empty }.take(6).also { three = it }
       r.runOnUiThread { vm.addToLibrary(ph); vm.wantPage = Page.LIBRARY }; repeat(20) { Thread.sleep(40); step(150) }; r.runOnUiThread { if (vm.favorites.isEmpty()) vm.toggleFavorite(vm.libraryPhotos.take(5).filterIndexed { i, _ -> i % 2 == 0 }); vm.message = null }; step(400); snap("stars $n")
-      hit("Only favorites"); step(600); snap("only $n"); println("\nFAV $n shown ${vm.shownOf(vm.libraryPhotos).size} of ${vm.libraryPhotos.size}")
+      hit("Favorites"); step(600); snap("only $n"); println("\nFAV $n shown ${vm.shownOf(vm.libraryPhotos).size} of ${vm.libraryPhotos.size}")
       if (t == null || t == IntroStyle.DMG || t == IntroStyle.GBP || t == IntroStyle.CTR) { r.onAllNodes(androidx.compose.ui.test.hasContentDescription(vm.libraryPhotos.first().title)).onFirst().performClick(); repeat(12) { Thread.sleep(50); step(100) }; snap("viewer $n"); back(); step(700) }
-      r.runOnUiThread { vm.onlyFavorites = false } }
+      r.runOnUiThread { vm.only = null } }
     board("favorites", 3, 6) }
   /** A 3D screenshot as Luma3DS saves it (left, right and bottom as files, or zipped), the right eye darker and bluer: opened, lined up, both eyes alike (LIGHT lines). */
   fun stereoPairs() { val app = RuntimeEnvironment.getApplication(); val rnd = java.util.Random(3); val dots = List(150) { intArrayOf(rnd.nextInt(400), rnd.nextInt(240), rnd.nextInt(0xFFFFFF)) }

@@ -26,7 +26,8 @@ GBFlash and Joey Jr readers should work too, but nobody has tried them yet.
 - Reads the 30 photos, the Game Face, the last seen image, deleted photos, and photos the camera just overwrote
 - Palettes, frames and borders (yours too), saved at 1× to 10× with sharp pixels. Frames grow with a panorama
 - **Rotate** in the viewer for photos taken with the Game Boy on its side: saved, shared and shown that way
-- **Favorites**: the star in the viewer, or on a selection; **Only favorites** in the Library shows just those (3D photos too)
+- **Favorites**: the star in the viewer, or on a selection; **Favorites** in the Library shows just those (3D photos too)
+- **Tags**: name your own (Holiday, Cats…) in the viewer or on a selection, and tap one in the Library to see only those. Save all and Share all then take just those
 - Settings → **Palettes** → **Share** sends a palette as text; **Add…** takes one from there, from Lospec or from gb-printer-web
 - Super Game Boy borders, the camera's 18 frames, its tall ones and Photo! frames: read them off your own cartridges, or open game files (Super Game Boy files too)
 - Game Boy Player borders from your own start-up disc image (.iso or .ciso), with the picture unstretched or stretched

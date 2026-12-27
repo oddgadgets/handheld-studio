@@ -48,9 +48,9 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
     val photos = (if (shelf == Shelf.CARD) everything else vm.shownOf(everything))
         .distinctBy { it.stereo?.uri?.toString() ?: "#${it.index}" }
     val three = shelf != Shelf.PHOTOS
-    val starred = if (shelf != Shelf.CARD && everything.any { vm.isFavorite(it) }) vm.onlyFavorites else null
+    val filters = if (shelf == Shelf.CARD) emptyList() else vm.filtersOf(everything)
     // A photo on its way in must have a place to land.
-    LaunchedEffect(vm.arrivingIdx.isNotEmpty()) { if (vm.arrivingIdx.isNotEmpty()) vm.onlyFavorites = false }
+    LaunchedEffect(vm.arrivingIdx.isNotEmpty()) { if (vm.arrivingIdx.isNotEmpty()) vm.only = null }
     val toCard = rememberToCard(vm)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -90,6 +90,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                     else if (kept.isNotEmpty()) {
                         val all = kept.all { vm.isFavorite(it) }
                         AppTonalButton(shape = btnShape(), border = pxBorder(), onClick = { vm.toggleFavorite(kept); picked = emptySet() }) { GbIcon(if (all) Icons.Default.StarBorder else Icons.Default.Star); Text(if (all) "Unfavorite" else "Favorite") }
+                        AppTonalButton(shape = btnShape(), border = pxBorder(), onClick = { vm.sfx(Sfx.OPEN); vm.tagging = kept }) { GbIcon(Icons.Default.Sell); Text("Tags…") }
                         AppButton(shape = btnShape(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                             onClick = { onRemove(kept); picked = emptySet() }) { GbIcon(Icons.Default.Delete); Text("Remove") }
                         if (!three) AppTonalButton(shape = btnShape(), border = pxBorder(), enabled = vm.canEditCart && vm.save != null,
@@ -126,7 +127,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                             onSaveAll = if (ready) ({ vm.saveStereoFiles(live) }) else null,
                             onShareAll = if (ready) ({ scope.launch { shareStereo(context, vm, live) }; Unit }) else null,
                             showAll = live.isNotEmpty(), hint = if (photos.isEmpty()) "" else null,
-                            showDeleted = if (shelf == Shelf.THREE_D && vm.stereoBin.isNotEmpty() || shelf == Shelf.CARD && vm.cardBin.isNotEmpty() && vm.binHours != 0) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, starred = starred, onStarred = { vm.sfx(Sfx.CLICK); vm.onlyFavorites = it },
+                            showDeleted = if (shelf == Shelf.THREE_D && vm.stereoBin.isNotEmpty() || shelf == Shelf.CARD && vm.cardBin.isNotEmpty() && vm.binHours != 0) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
                             more = { StereoShelfButtons(vm, card = shelf == Shelf.CARD) })
                     } else
                     PhotosHeader(null,
@@ -135,7 +136,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                         onSaveAll = if (ready) ({ vm.askSaveAll(photos) }) else null,
                         onShareAll = if (ready) ({ sharePhotos(context, scope, vm, photos); Unit }) else null,
                         showAll = photos.isNotEmpty(), hint = if (photos.isEmpty()) "" else null,
-                        showDeleted = if (vm.libraryHasBin) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, starred = starred, onStarred = { vm.sfx(Sfx.CLICK); vm.onlyFavorites = it },
+                        showDeleted = if (vm.libraryHasBin) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
                         more = {
                             ChipRow {
                                 if (vm.phoneCamera) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { pickPicture.launch("image/*") }) {

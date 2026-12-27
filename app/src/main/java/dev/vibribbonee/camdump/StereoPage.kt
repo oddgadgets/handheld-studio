@@ -453,6 +453,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { busy { shareStereo(context, vm, listOf(p)) } }) {
             GbIcon(Icons.Default.Share); Text("Share") }
         showButton()
+        TagsButton(vm, p)
         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = if (p.inLibrary) onRemove else onDelete,
             colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
             GbIcon(Icons.Default.Delete); Text(if (p.inLibrary) "Remove" else "Delete") }

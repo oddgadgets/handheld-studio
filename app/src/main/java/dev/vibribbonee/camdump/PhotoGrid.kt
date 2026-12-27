@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.HdrOn
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -99,8 +100,8 @@ fun <K> Set<K>.toggled(k: K): Set<K> = if (k in this) this - k else this + k
 fun PhotosHeader(
     title: String?, line: String, onSaveAll: (() -> Unit)?, onShareAll: (() -> Unit)?, hint: String? = null, showAll: Boolean = true,
     showDeleted: Boolean? = null, onShowDeleted: (() -> Unit)? = null,
-    /** Only the favorites are shown; null = there are none. */
-    starred: Boolean? = null, onStarred: (Boolean) -> Unit = {}, more: (@Composable () -> Unit)? = null,
+    /** What there is to show only (favorites, tags), and which is. */
+    filters: List<String> = emptyList(), only: String? = null, onOnly: (String?) -> Unit = {}, more: (@Composable () -> Unit)? = null,
     /** Photos that look like one color picture: which ones, and what opens them. They take the hint's place, so nothing moves. */
     /** Found sets: their label (with an HDR one's icon) and what tapping does. */
     sets: List<Pair<String, () -> Unit>> = emptyList(),
@@ -110,7 +111,11 @@ fun PhotosHeader(
         // Two lines reserved, so the big pixel font fits and nothing below moves when the text changes.
         Text(line, style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (showDeleted != null) CheckRow(showDeleted, { onShowDeleted?.invoke() }, "Show deleted photos", enabled = onShowDeleted != null)
-        if (starred != null) CheckRow(starred, onStarred, "Only favorites")
+        if (filters.isNotEmpty()) ChipRow {
+            PxChip(only !in filters, { onOnly(null) }, { Text("All") })
+            filters.forEach { f -> PxChip(only == f, { onOnly(if (only == f) null else f) }, { Text(if (f == FAVORITES) "Favorites" else f) }, icon = if (f == FAVORITES) Icons.Default.Star else null) }
+        }
+        if (filters.isNotEmpty() && (LocalCtrLook.current || LocalPlayerLook.current)) Spacer(Modifier.height(6.dp))
         if (showAll) Row(verticalAlignment = Alignment.CenterVertically) {
             AppTonalButton(shape = btnShape(), border = pxBorder(), onClick = { onSaveAll?.invoke() }, enabled = onSaveAll != null) {
                 GbIcon(Icons.Default.Collections); Text("Save all")

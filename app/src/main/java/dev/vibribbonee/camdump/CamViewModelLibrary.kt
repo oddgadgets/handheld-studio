@@ -122,7 +122,7 @@ fun CamViewModel.setCustomFrame(uri: Uri) = viewModelScope.launch {
 }
 
 /** What a favorite is remembered by: a 3D photo's name and size, so it's still one after a restore. */
-private fun CamViewModel.favoriteKey(p: CameraSave.Photo) = p.stereo?.let { depthKey(it) } ?: p.fileStem
+internal fun CamViewModel.favoriteKey(p: CameraSave.Photo) = p.stereo?.let { depthKey(it) } ?: p.fileStem
 fun CamViewModel.isFavorite(p: CameraSave.Photo) = p.inLibrary && favoriteKey(p) in favorites
 /** Stars [photos], or takes the stars off when all of them have one. */
 fun CamViewModel.toggleFavorite(photos: List<CameraSave.Photo>) {
@@ -130,8 +130,24 @@ fun CamViewModel.toggleFavorite(photos: List<CameraSave.Photo>) {
     favorites = if (on) favorites + keys else favorites - keys
     prefs.edit().putStringSet("favorites", favorites).apply(); sfx(if (on) Sfx.SAVED else Sfx.CLICK)
 }
-/** [photos] as the page shows them: only the favorites with **Only favorites** on (all of them once there are none left). */
-fun CamViewModel.shownOf(photos: List<CameraSave.Photo>) = if (!onlyFavorites) photos else photos.filter { isFavorite(it) }.ifEmpty { photos }
+/** The Library's chip for the starred ones; a tag can't be called this. */
+const val FAVORITES = "\u2605"
+const val TAG_LENGTH = 20
+/** What there is to show only: the favorites and each tag, as far as [photos] have them. */
+fun CamViewModel.filtersOf(photos: List<CameraSave.Photo>): List<String> { val keys = photos.filter { it.inLibrary }.map { favoriteKey(it) }
+    return listOfNotNull(FAVORITES.takeIf { keys.any { it in favorites } }) + tags.filter { (_, k) -> keys.any { it in k } }.keys.sortedBy { it.lowercase() } }
+fun CamViewModel.tagsOf(p: CameraSave.Photo): List<String> = if (!p.inLibrary) emptyList() else favoriteKey(p).let { k -> tags.filter { k in it.value }.keys.sortedBy { it.lowercase() } }
+/** Puts [name] on [photos], or takes it off ([on] false). The same name in other letters is the same tag. */
+fun CamViewModel.tag(photos: List<CameraSave.Photo>, name: String, on: Boolean) {
+    val clean = name.replace(Regex("\\s+"), " ").trim().take(TAG_LENGTH).trim(); if (clean.isEmpty() || clean == FAVORITES) return
+    val t = tags.keys.firstOrNull { it.equals(clean, true) } ?: clean; val keys = photos.filter { it.inLibrary }.map { favoriteKey(it) }.toSet()
+    val now = if (on) tags[t].orEmpty() + keys else tags[t].orEmpty() - keys
+    tags = if (now.isEmpty()) tags - t else tags + (t to now); if (now.isEmpty() && only == t) only = null
+    prefs.edit().putStringSet("tags", tags.flatMap { (n, k) -> k.map { "$n\n$it" } }.toSet()).apply(); sfx(if (on) Sfx.SAVED else Sfx.CLICK)
+}
+/** [photos] as the page shows them: only the favorites or one tag's ([CamViewModel.only]), all of them once there are none left. */
+fun CamViewModel.shownOf(photos: List<CameraSave.Photo>): List<CameraSave.Photo> { val o = only ?: return photos
+    val keys = if (o == FAVORITES) favorites else tags[o].orEmpty(); return photos.filter { it.inLibrary && favoriteKey(it) in keys }.ifEmpty { photos } }
 
 internal fun CamViewModel.loadCustom(): Palette {
     val s = prefs.getString("custom", null) ?: return Palettes.defaultCustom
