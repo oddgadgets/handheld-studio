@@ -698,6 +698,17 @@ abstract class AnimBase {
       r.runOnUiThread { act.setContent { androidx.compose.material3.MaterialTheme { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(16.dp)) {
         Guide(slide = 0.6f, shown = 0.6f, height = 0.1f, roll = 1f).let { g -> StereoViewfinder(pic, g, 4f, t, 0, h, if (t) g.say else "Hold it level") } } } } }; step(400); snap("$h ${if (t) "shooting" else "ready"}") }
     board("stereoCam", 3, 5) }
+  /** The one border maker: a new thin one with a pattern, a line and text, kept; the wide one beside it; one made up to 0.4.54 drawn on, then gone. */
+  fun borderDMG() = borderMaker(IntroStyle.DMG); fun borderCTR() = borderMaker(IntroStyle.CTR)
+  /** Borders as kept up to 0.4.54: one saved, and the picked one, not saved. */
+  private val oldBorders = arrayOf<Pair<String, Any>>("savedBorders" to "[{\"name\":\"Old saved\",\"spec\":\"1,STRIPES,3,true,3,3,false,\\nSAVED ONE\\n\"}]", "frameSpec" to "2,DOTS,0,true,3,0,false,\nOLD ONE\n", "frame" to "MADE")
+  private fun borderMaker(t: IntroStyle) { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().apply { oldBorders.forEach { putString(it.first, it.second as String) } }.commit(); inLook(t, 6); fun wait(n: Int) = repeat(n) { Thread.sleep(40); step(100) }
+    r.runOnUiThread { vm.wantPage = Page.FRAMES }; wait(20); println("\nBORDER choices ${frameChoices(vm).map { it.label }}"); hit("Draw a border"); wait(6)
+    fun tap(f: Float, g: Float) { r.onNodeWithContentDescription("Drawing").performTouchInput { down(androidx.compose.ui.geometry.Offset(width * f, height * g)); up() }; step(200) }
+    hit("Fill"); hit("Checker"); tap(0.03f, 0.5f); hit("Line round photo"); hit("Text"); step(200); r.onNode(hasSetTextAction()).performTextInput("HELLO"); hit("♥"); step(200); tap(0.51f, 0.05f); snap("thin"); got += "thin all" to allWindows()
+    hit("Wide"); step(300); snap("wide"); hit("Thin"); step(300); hit("Keep"); wait(12); snap("kept"); println("\nBORDER kept ${vm.kept.map { "${it.name} ${it.around} ${it.own} ${it.shades}" }} frame ${vm.frame} said ${vm.message}"); vm.message = null
+    hit("Old saved"); wait(8); snap("old saved"); println("\nBORDER picked ${frameName(vm)} left ${RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).all.keys.filter { "order" in it || it == "frameSpec" }}")
+    r.runOnUiThread { vm.drawPicked() }; wait(6); snap("drawn on"); hit("Stamp"); tap(0.05f, 0.5f); hit("Keep"); wait(12); snap("replaced"); println("\nBORDER after ${vm.frame} choices ${frameChoices(vm).map { it.label }}"); board("border$t", 2, 4) }
   /** Draw: a stamp put down, dragged away again from its edge, Undo puts it back, a pen line fixes it. */
   fun stampMove() { inLook(IntroStyle.DMG, 2); var kept: ByteArray? = null; r.runOnUiThread { vm.drawing = Draw.Job(128, 112, ByteArray(128 * 112), "Draw", "Keep", null) { kept = it } }; step(400); hit("Stamp"); step(200)
     val pic = r.onNodeWithContentDescription("Drawing"); fun at(f: Float, g: Float) = androidx.compose.ui.geometry.Offset(pic.fetchSemanticsNode().size.width * f, pic.fetchSemanticsNode().size.height * g)
@@ -953,7 +964,7 @@ abstract class AnimBase {
   }
   fun epson() = vm.addPrinter(SavedPrinter(PrinterModel.EPSON, "Receipt printer", "192.0.2.10", 9100, PrinterModel.EPSON.media.first().id))
   fun settings() { start("phoneCamera" to true); hit("Later"); toPage("SETTINGS"); for (n in listOf("Look", "Sound & feel", "Effects", "Palettes", "Cartridge", "Updates & about")) { hit(n); snap(n); back() }; board("settings", 3, 6) }
-  fun popups() { start(); hit("Later"); epson(); step(200); hit(photos[0].title, last = false); snap("viewer"); hit("Frame"); snap("frames"); hit("My border"); hit("Edit border"); snap("border"); back(); hit("Palette"); snap("palettes")
+  fun popups() { start(*oldBorders); hit("Later"); epson(); step(200); hit(photos[0].title, last = false); snap("viewer"); hit("Frame"); snap("frames"); hit("My border"); hit("Edit border"); snap("border"); hit("Cancel"); hit("Palette"); snap("palettes")
     hit("Print"); Thread.sleep(500); snap("print"); back(); back(); back()
     hit("Save all"); snap("save all"); back(); for (i in 0..2) if (i == 0) hit(photos[i].title, false, true) else hit(photos[i].title, false); snap("selected"); hit("Combine colors"); snap("combine"); back()
     hit("Delete"); snap("delete"); back(); hit("Merge…"); snap("merge"); hit("Animation"); snap("animation"); back(); back(); hit("Share all"); snap("share"); board("popups", 3, 6) }
@@ -973,7 +984,7 @@ abstract class AnimBase {
   /** The Library's own bar and questions. */
   fun libpops() { start(); hit("Later"); vm.addToLibrary(photos.take(4)); step(3000); toPage("Library"); step(5000); snap("library"); val t = vm.libraryPhotos.map { it.title }; hit(t[0], false, true); hit(t[1], false); hit(t[2], false); snap("selected")
     hit("Print"); snap("no printer"); back(); hit("Put on cartridge"); snap("put"); back(); hit("Delete"); snap("deleted"); toPage("Library"); hit(vm.libraryPhotos[0].title, false); snap("viewer"); board("libpops", 3, 6) }
-  fun popupsPlain() { start("gbMode" to false); hit("Later"); epson(); step(200); hit(photos[0].title, last = false); snap("viewer"); hit("Frame: No frame"); snap("frames"); hit("My border"); hit("Edit border"); snap("border"); back(); hit("Print"); Thread.sleep(500); snap("print"); back(); back()
+  fun popupsPlain() { start("gbMode" to false, *oldBorders); hit("Later"); epson(); step(200); hit(photos[0].title, last = false); snap("viewer"); hit("Frame: My border"); snap("frames"); hit("Edit border"); snap("border"); hit("Cancel"); hit("Print"); Thread.sleep(500); snap("print"); back(); back()
     hit("Save all"); snap("save all"); back(); hit(photos[0].title, false, true); hit(photos[1].title, false); hit(photos[2].title, false); snap("selected"); hit("Combine colors"); snap("combine"); back(); hit("Delete"); snap("delete"); back(); hit("Merge…"); snap("merge"); back(); board("popupsPlain", 3, 5) }
   /** Opening a photo out of its tile, and closing it. */
   fun open() { start(); hit("Later"); r.mainClock.autoAdvance = false
@@ -1792,7 +1803,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     hit(photos[1].title, long = true); hit("Delete"); snap("$n delete"); back(); step(700); hit("Cancel")
     r.runOnUiThread { vm.merging = ps.take(3) }; step(1200); snap("$n merge"); back(); step(700)
     hit(photos[1].title); step(700); snap("$n viewer"); hit("Print"); step(700); snap("$n print"); back(); step(700); back(); step(700)
-    r.runOnUiThread { vm.wantPage = Page.FRAMES }; step(2500); hit("Edit MADE UP GAME"); snap("$n name field"); hit("My border"); step(700); snap("$n border editor"); board("windows$n", 3, 7) }
+    r.runOnUiThread { vm.wantPage = Page.FRAMES }; step(2500); hit("Edit MADE UP GAME"); snap("$n name field"); hit("Draw a border"); step(700); snap("$n border editor"); board("windows$n", 3, 7) }
   /** What [windows] leaves out: the bar for picked photos, combine, animation, a photo with its palettes and frames, share. */
   private fun moreWindows(name: String, t: IntroStyle?, dark: Boolean = false) { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     withBorders("gbMode" to (t != null)); if (t != null) r.runOnUiThread { vm.pickTheme(t); vm.pickCtrDark(if (dark) CtrDark.DARK else CtrDark.LIGHT) }; step(1500); vm.message = null; step(300)
@@ -1876,13 +1887,25 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     val bm = Bitmap.createBitmap(200, stamps.size * 12 + 4, Bitmap.Config.ARGB_8888); bm.eraseColor(-1)
     stamps.forEachIndexed { k, st -> for (i in st.px.indices) if (st.px[i] >= 0 && 2 + i % st.w < 200) bm.setPixel(2 + i % st.w, 2 + k * 12 + i / st.w, intArrayOf(-1, 0xFFAAAAAA.toInt(), 0xFF555555.toInt(), 0xFF000000.toInt())[st.px[i]]) }
     File(out, "photoFonts.png").outputStream().use { Bitmap.createScaledBitmap(bm, bm.width * 4, bm.height * 4, false).compress(Bitmap.CompressFormat.PNG, 100, it) }
-    // My border in each font (and GBCam's), as the viewer draws it.
+    // A border as made up to 0.4.54 in each font (and GBCam's).
     val named = fonts.mapIndexedNotNull { k, d -> VwfFont.glyphs(d)?.let { (if (k == 0) "Photo!" else "Photo! ${k + 1}") to it } }
-    LetterFonts.byName = named.toMap()
-    val borders = (listOf("") + named.map { it.first }).map { n -> PhotoRenderer.madeFrame(FrameSpec(border = 1, top = "Hello, Photo! ❤️", bottom = "Summer 1998 ☀️", font = n), Palettes.builtIn[0]) }
+    val borders = (listOf<Pair<String, Map<Int, PxGlyph>?>>("" to null) + named).map { (n, g) -> PhotoRenderer.madeFrame(FrameSpec(border = 1, top = "Hello, Photo! ❤️", bottom = "Summer 1998 ☀️", font = n), Palettes.builtIn[0], g) }
     val sheet = Bitmap.createBitmap(borders.size * 164, 144, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(sheet)
     borders.forEachIndexed { i, b -> c.drawBitmap(b, i * 164f, 0f, null) }
     File(out, "photoBorders.png").outputStream().use { Bitmap.createScaledBitmap(sheet, sheet.width * 3, sheet.height * 3, false).compress(Bitmap.CompressFormat.PNG, 100, it) } }
+  /** The camera's small letters and its kanji out of each camera ROM next to the output folder (never in the repo), as Draw's text; then Draw with them. */
+  fun camLetters() { val roms = listOf("camera.gb", "pocket.gb").map { File(out, "../$it") }.filter { it.exists() }.map { f -> f.readBytes().let { r -> { n: Int -> r.copyOfRange(n * 0x4000, (n + 1) * 0x4000) } } }
+    val stamps = roms.flatMap { b -> val s = CartFont.findSmall(b(CartFont.SMALL_BANK)); val k = CartFont.findKanji(b(CartFont.BANK), b(CartFont.MORE_BANK)); val big = CartFont.find(b(CartFont.BANK))
+      println("\nLETTERS small ${s?.size} kanji ${k?.size} kana ${k?.let(CartFont::hasKana)} big ${big?.size}")
+      listOfNotNull(s?.let { Draw.textStamp("HELLO, SMALL WORLD! 0123456789 + - ?", 3, false, CartFont.smallGlyphs(it)) }) + (k?.let { d -> CartFont.kanjiGlyphs(d, big?.let(CartFont::glyphs)) }?.let { g ->
+        listOf("Love 愛 & 友!", CartFont.KANJI.take(16), CartFont.KANJI.takeLast(16), "こんにちは カメラ ♥", "ざじずぜぞ ァィゥェォ、。").mapNotNull { Draw.textStamp(it, 3, false, g) } } ?: emptyList()) }
+    val bm = Bitmap.createBitmap(300, stamps.size * 20 + 4, Bitmap.Config.ARGB_8888); bm.eraseColor(-1)
+    stamps.forEachIndexed { k, st -> for (i in st.px.indices) if (st.px[i] >= 0 && 2 + i % st.w < 300) bm.setPixel(2 + i % st.w, 2 + k * 20 + i / st.w, 0xFF000000.toInt()) }
+    File(out, "camSigns.png").outputStream().use { Bitmap.createScaledBitmap(bm, bm.width * 3, bm.height * 3, false).compress(Bitmap.CompressFormat.PNG, 100, it) }
+    inLook(IntroStyle.DMG, 2); roms.firstOrNull()?.let { b -> r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.keepSmallAndKanji(b(CartFont.SMALL_BANK), b(CartFont.BANK), b(CartFont.MORE_BANK)) } } }
+    repeat(10) { Thread.sleep(40); step(100) }; r.runOnUiThread { vm.drawing = Draw.Job(160, 144, ByteArray(160 * 144) { 1 }, "Draw", "Keep") {} }; step(900); hit("Text"); step(300); hit("Kanji"); step(300); hit("四"); hit("五"); step(200)
+    fun tap(f: Float, g: Float) { r.onNodeWithContentDescription("Drawing").performTouchInput { down(androidx.compose.ui.geometry.Offset(width * f, height * g)); up() }; step(200) }
+    tap(0.5f, 0.3f); snap("kanji"); hit("Small"); step(300); tap(0.5f, 0.7f); snap("small"); board("camLetters", 2, 2) }
   /** The camera's own pictures ([CartAlbum]) of each camera ROM next to the output folder (never in the repo). */
   fun camAlbum() { val roms = listOf("camera.gb", "pocket.gb").map { File(out, "../$it") }.filter { it.exists() }
     val all = roms.flatMap { f -> val rom = f.readBytes(); CartAlbum.find { n -> rom.copyOfRange(n * 0x4000, (n + 1) * 0x4000) }.also { println("ALBUM ${f.name} ${it.size}") } }
@@ -1896,7 +1919,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     val bm = Bitmap.createBitmap(6 * 164, ((all.size + 5) / 6) * 148, Bitmap.Config.ARGB_8888); bm.eraseColor(0xFFC0C0FF.toInt())
     all.forEachIndexed { k, sh -> for (i in sh.indices) if (sh[i] >= 0) bm.setPixel(k % 6 * 164 + i % 160, k / 6 * 148 + i / 160, intArrayOf(-1, 0xFFAAAAAA.toInt(), 0xFF555555.toInt(), 0xFF000000.toInt())[sh[i]]) }
     File(out, "camFrames.png").outputStream().use { bm.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-  /** Common emoji as pixel art ([EmojiPixels]) at 16 and 14 px, and in a My border band, to judge them. */
+  /** Common emoji as pixel art ([EmojiPixels]) at 16 and 14 px, and in a border's band, to judge them. */
   fun emojiSheet() { val list = "😀😂😍😎😭😡👍👋🙏❤️💔⭐🔥🌈☀️🌙⚡❄️🌸🍀🐱🐶🐟🐸🦆🍕🍔🍰🍓☕🎂🎉🎈🎁🎮📷🎵💡🔒✈️🚗🏠⚽👻💀👾🤖".let { EmojiPixels.graphemes(it) }
     val pal = intArrayOf(-1, 0xFFAAAAAA.toInt(), 0xFF555555.toInt(), 0xFF000000.toInt())
     val bm = Bitmap.createBitmap(12 * 40, ((list.size + 11) / 12) * 40 * 2, Bitmap.Config.ARGB_8888); bm.eraseColor(0xFFC0C0FF.toInt())

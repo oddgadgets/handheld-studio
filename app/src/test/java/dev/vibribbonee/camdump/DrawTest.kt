@@ -7,6 +7,15 @@ import org.junit.Test
 class DrawTest {
     private fun blank(w: Int = 8, h: Int = 8) = ByteArray(w * h)
 
+    @Test fun aPatternFillsOnlyItsDots() {
+        val px = ByteArray(64) { if (it % 8 < 4) 1 else 2 }
+        Draw.fill(px, 8, 8, 0, 0, 3, FramePattern.STRIPES)
+        for (i in px.indices) assertEquals(if (i % 8 >= 4) 2 else if ((i % 8 + i / 8) % 6 == 0) 3 else 1, px[i].toInt())
+        // In its own shade it would be invisible: the next one then.
+        Draw.fill(px, 8, 8, 4, 0, 2, FramePattern.CHECKER)
+        assertTrue(px.any { it.toInt() == 3 && true }); assertEquals(3, px[4 * 8 + 4].toInt())
+    }
+
     @Test fun lineHasNoGaps() {
         val px = Draw.line(blank(), 8, 8, 0, 0, 7, 3, 1, 3)
         assertEquals(3.toByte(), px[0]); assertEquals(3.toByte(), px[3 * 8 + 7])

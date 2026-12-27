@@ -152,34 +152,92 @@ object CartFont {
         val dot = sheet[ORDER.indexOf('.')]
         if (dot.count { it } > 9 || (0 until 256).any { dot[it] && it / 16 < 9 }) return null
         if ((0 until 256).filter { sheet[ORDER.indexOf('-')][it] }.map { it / 16 }.distinct().size > 3) return null
+        val out = doubled()
+        ORDER.forEachIndexed { k, ch -> out[ch.code] = trimmed(sheet[k]) }
+        return out
+    }
+
+    /** Ours, twice as big, for whatever the camera has no drawing of. */
+    private fun doubled(): HashMap<Int, PxGlyph> {
         val out = HashMap<Int, PxGlyph>()
-        // Ours first, doubled, for whatever the camera has no drawing of.
         ConsoleFonts.withSmall(PixelFont.glyphs.filterKeys { it <= 0xFFFF }).forEach { (cp, b) ->
             val w = PixelFont.W * 2; val h = 16
             out[cp] = PxGlyph(w, h, BooleanArray(w * h) { i -> val y = i / w - 2; y in 0 until 14 && b[y / 2 * PixelFont.W + i % w / 2] }, w + 2)
         }
-        ORDER.forEachIndexed { k, ch ->
-            val p = sheet[k]
-            val cols = (0 until 16).filter { x -> (0 until 16).any { p[it * 16 + x] } }
-            val l = cols.first(); val w = cols.last() - l + 1
-            out[ch.code] = PxGlyph(w, 16, BooleanArray(w * 16) { p[(it / w) * 16 + l + it % w] }, w + 2)
-        }
         out[' '.code] = PxGlyph(0, 16, BooleanArray(0), 8)
         return out
+    }
+    /** A 16 × 16 letter as wide as its ink. */
+    private fun trimmed(p: BooleanArray): PxGlyph {
+        val cols = (0 until 16).filter { x -> (0 until 16).any { p[it * 16 + x] } }
+        val l = cols.first(); val w = cols.last() - l + 1
+        return PxGlyph(w, 16, BooleanArray(w * 16) { p[(it / w) * 16 + l + it % w] }, w + 2)
+    }
+
+    /**
+     * Its kanji, in every edition: 90 in [BANK] at 0x2000. The Japanese one has them at 0x1800, after its hiragana, and
+     * its katakana in [MORE_BANK].
+     */
+    const val KANJI = "一二三四五六七八九十月火水木金土日()休春夏秋冬期年入学卒業式生祝記念百千万時分今点才名前組部会" +
+        "男女父母子君様私兄弟姉妹新高大中小校上下左右恋好愛楽正悪笑命肉超人山川海空友泣怒心爆"
+    private const val HIRAGANA = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよっ らりるれろわをん" +
+        "!?がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゃゅょ&♥ぁぃぅぇぉ|ー 〜・"
+    private const val KATAKANA = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨッ ラリルレロワヲン" +
+        "、。ガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポャュョヴ ァィゥェォ"
+    const val KANJI_FILE = "camkanji.bin"
+
+    /** The kanji's data out of [bank], then the kana's when it's the Japanese camera ([more] is [MORE_BANK]). */
+    fun findKanji(bank: ByteArray, more: ByteArray): ByteArray? {
+        val n = KANJI.length * 64
+        fun at(o: Int) = bank.copyOfRange(o, o + n).takeIf { d -> kanjiGlyphs(d) != null }
+        if (bank.size < 0x4000 || more.size < 0x4000) return null
+        at(0x2000)?.let { return it }
+        return at(0x1800)?.let { it + bank.copyOfRange(0, HIRAGANA.length * 64) + more.copyOfRange(0, KATAKANA.length * 64) }?.takeIf { kanjiGlyphs(it) != null }
+    }
+    /** Whether [findKanji]'s data has the kana too. */
+    fun hasKana(data: ByteArray) = data.size > KANJI.length * 64
+
+    /** The kanji (and kana) by code point, the rest from [base] (the camera's letters) or ours doubled; null if [data] isn't them. */
+    fun kanjiGlyphs(data: ByteArray, base: Map<Int, PxGlyph>? = null): Map<Int, PxGlyph>? {
+        val order = if (hasKana(data)) KANJI + HIRAGANA + KATAKANA else KANJI
+        if (data.size != order.length * 64) return null
+        val sheet = List(order.length) { lit(data, it) }
+        if (order.indices.any { order[it] != ' ' && sheet[it].none { p -> p } }) return null
+        // One, two and three: that many strokes under each other.
+        fun strokes(k: Int) = (0 until 16).map { y -> (0 until 16).count { sheet[k][y * 16 + it] } >= 3 }.let { r -> r.indices.count { r[it] && (it == 0 || !r[it - 1]) } }
+        if ((0..2).any { strokes(it) != it + 1 }) return null
+        val out = HashMap(base ?: doubled())
+        order.forEachIndexed { k, ch -> if (ch != ' ' && (ch.code > 127 || base == null)) out[ch.code] = trimmed(sheet[k]) }
+        return out
+    }
+
+    /** Its small 8 × 8 letters, two tiles bytes a row: digits, capitals, + and - ([SMALL_BANK] at [SMALL_AT]). */
+    const val SMALL_BANK = 0x24
+    private const val SMALL_AT = 0x17E0
+    private const val SMALL = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-"
+    const val SMALL_FILE = "camsmall.bin"
+    fun findSmall(bank: ByteArray): ByteArray? = if (bank.size < SMALL_AT + SMALL.length * 16) null else
+        bank.copyOfRange(SMALL_AT, SMALL_AT + SMALL.length * 16).takeIf { smallGlyphs(it) != null }
+
+    /** The small letters by code point, the rest from ours; null if [data] isn't them. */
+    fun smallGlyphs(data: ByteArray): Map<Int, PxGlyph>? {
+        if (data.size != SMALL.length * 16) return null
+        val sheet = List(SMALL.length) { k -> PxGlyph(8, 8, BooleanArray(64) { i -> ((data[k * 16 + i / 8 * 2].toInt() or data[k * 16 + i / 8 * 2 + 1].toInt()) shr (7 - i % 8)) and 1 != 0 }, 8) }
+        fun rows(g: PxGlyph) = (0 until 8).filter { y -> (0 until 8).any { g[it, y] } }
+        // Every letter different and with ink; the minus is one bar, the plus the same bar with an upright.
+        if (sheet.any { rows(it).isEmpty() } || sheet.map { it.px.toList() }.distinct().size != sheet.size) return null
+        val minus = sheet.last(); if (rows(minus).size > 2 || rows(sheet[SMALL.length - 2]).size < 4) return null
+        val top = sheet.minOf { rows(it).first() }; val h = sheet.maxOf { rows(it).last() } - top + 1
+        val out = HashMap<Int, PxGlyph>()
+        PixelFont.glyphs.filterKeys { it <= 0xFFFF }.forEach { (cp, b) -> out[cp] = PxGlyph(PixelFont.W, PixelFont.H, b, PixelFont.ADVANCE) }
+        SMALL.forEachIndexed { k, ch -> val g = sheet[k]; out[ch.code] = ConsoleFonts.proportional(PxGlyph(8, h, BooleanArray(8 * h) { g[it % 8, it / 8 + top] }, 8)) }
+        return ConsoleFonts.withSmall(out)
     }
 
     fun load(ctx: android.content.Context, name: String = FILE): ByteArray? = File(ctx.filesDir, name).takeIf { it.exists() }?.readBytes()
     fun store(ctx: android.content.Context, data: ByteArray, name: String = FILE) = File(ctx.filesDir, name).writeBytes(data)
     /** Where [MORE]'s font [k] is kept. */
     fun moreFile(k: Int) = "camfont_${MORE[k].first.lowercase()}.bin"
-}
-
-/**
- * The fonts read so far besides GBCam's own (the camera's, Photo!'s), by name: Draw's Text and My border pick from them.
- * Set by [CamViewModel] (one list, `letterFonts`), read where a border is drawn.
- */
-object LetterFonts {
-    @Volatile var byName: Map<String, Map<Int, PxGlyph>> = emptyMap()
 }
 
 /**

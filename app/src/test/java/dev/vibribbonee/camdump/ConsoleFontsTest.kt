@@ -115,6 +115,34 @@ class ConsoleFontsTest {
         assertNotNull(CartFont.find(sheet() + ByteArray(0x4000 - 6400)))
     }
 
+    /** Made up: every sign its own block of dots, the first three 1, 2 and 3 bars. */
+    private fun signs(n: Int, seed: Int) = ByteArray(n * 64) { b -> (((b / 64 + seed) * 37 + b % 64 * 11) or 1).toByte() }
+    private fun kanji() = signs(CartFont.KANJI.length, 0).also { d -> for (k in 0..2) { d.fill(0, k * 64, k * 64 + 64)
+        for (s in 0..k) for (x in 0..15) { val y = 2 + s * 4; val o = k * 64 + (y / 8) * 32 + (x / 8) * 16 + (y % 8) * 2; d[o] = (d[o].toInt() or (0x80 shr (x % 8))).toByte() } } }
+
+    @Test fun kanjiAreFoundInBothEditions() {
+        val west = ByteArray(0x4000); kanji().copyInto(west, 0x2000)
+        val a = CartFont.findKanji(west, ByteArray(0x4000))!!
+        assertFalse(CartFont.hasKana(a))
+        val g = CartFont.kanjiGlyphs(a)!!
+        assertEquals(16, g['一'.code]!!.w); assertNotNull(g['爆'.code]); assertNull(g['あ'.code]); assertNotNull(g['A'.code])
+        val east = signs(256, 9); kanji().copyInto(east, 0x1800)
+        val b = CartFont.findKanji(east, signs(256, 5))!!
+        assertTrue(CartFont.hasKana(b))
+        CartFont.kanjiGlyphs(b)!!.let { assertNotNull(it['あ'.code]); assertNotNull(it['ン'.code]); assertNotNull(it['爆'.code]) }
+        assertNull(CartFont.findKanji(ByteArray(0x4000), ByteArray(0x4000))); assertNull(CartFont.findKanji(ByteArray(0x4000) { 0x55 }, ByteArray(0x4000)))
+    }
+
+    @Test fun smallLettersAreFound() {
+        val bank = ByteArray(0x4000); val at = 0x17E0
+        // Made up: the letter's number in dots over a foot, then a plus and a minus.
+        for (k in 0 until 36) { for (y in 0..5) bank[at + k * 16 + y * 2] = (if (k + 1 shr y and 1 != 0) 0x7C else 0x40).toByte(); bank[at + k * 16 + 12] = 0x7C }
+        for (y in 1..5) bank[at + 36 * 16 + y * 2] = if (y == 3) 0x7C else 0x10; bank[at + 37 * 16 + 6] = 0x7C
+        val g = CartFont.smallGlyphs(CartFont.findSmall(bank)!!)!!
+        assertEquals(7, g['A'.code]!!.h); assertEquals(g['A'.code], g['a'.code]); assertNotNull(g['!'.code])
+        assertNull(CartFont.findSmall(ByteArray(0x4000))); assertNull(CartFont.findSmall(ByteArray(0x4000) { 0x55 }))
+    }
+
     @Test fun anythingElseIsNotTakenForTheCameraFont() {
         assertNull(CartFont.glyphs(ByteArray(6400)))
         assertNull(CartFont.find(ByteArray(0x4000) { 0x55 }))

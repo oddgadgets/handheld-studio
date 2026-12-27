@@ -93,7 +93,7 @@ private class Spot(val key: String, val title: String? = null, val frame: FrameC
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit, onEditBorder: () -> Unit) {
+internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit) {
     val picture = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::setCustomFrame) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.openGames(it) }
     var picked by remember { mutableStateOf(setOf<Long>()) }
@@ -105,8 +105,8 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit, onEditBorder: ()
     // What the buttons under the photo are for: the one tapped last, else the one that's picked.
     val frame = vm.myFrames.firstOrNull { it.id == vm.myFrame && vm.frame == FrameMode.CUSTOM }
     val border = vm.borders.firstOrNull { it.id == vm.around }
-    val shown = listOfNotNull(border, frame).let { l -> l.firstOrNull { it.id == last } ?: l.firstOrNull() }.takeIf { !(vm.frame == FrameMode.MADE && last == null) }
-    val spots = remember(vm.kept, vm.savedBorders, vm.frameSpec, vm.flashgbxFrame) {
+    val shown = listOfNotNull(border, frame).let { l -> l.firstOrNull { it.id == last } ?: l.firstOrNull() }
+    val spots = remember(vm.kept, vm.flashgbxFrame) {
         buildList {
             fun part(title: String, l: List<Spot>) { if (l.isNotEmpty()) { add(Spot("t$title", title)); addAll(l) } }
             val all = frameChoices(vm)
@@ -114,8 +114,8 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit, onEditBorder: ()
             if (vm.borders.isNotEmpty()) part(when { sgb.isNotEmpty() -> "Super Game Boy borders"; gbp.isNotEmpty() -> "Game Boy Player borders"; else -> "Borders" }, listOf(Spot("no border")) + sgb.map { Spot("${it.id}", border = it) })
             if (sgb.isNotEmpty() && gbp.isNotEmpty()) part("Game Boy Player borders", gbp.map { Spot("${it.id}", border = it) }) else if (sgb.isEmpty()) addAll(gbp.map { Spot("${it.id}", border = it) })
             part("Frames", all.filter { it.mine == null }.mapIndexed { i, c -> Spot("f$i", frame = c) })
-            part("Off a cartridge", all.filter { it.mine?.shades == true }.map { Spot("${it.mine!!.id}", frame = it) })
-            part("My pictures", all.filter { it.mine?.shades == false }.map { Spot("${it.mine!!.id}", frame = it) } + vm.borders.filter { it.own }.map { Spot("${it.id}", border = it) })
+            part("Off a cartridge", all.filter { it.mine?.shades == true && !it.mine.own }.map { Spot("${it.mine!!.id}", frame = it) })
+            part("My pictures", all.filter { it.mine != null && (it.mine.own || !it.mine.shades) }.map { Spot("${it.mine!!.id}", frame = it) } + vm.borders.filter { it.own }.map { Spot("${it.id}", border = it) })
         }
     }
     val choices = previewPhotos(vm); val photo = choices[vm.previewPhoto.mod(choices.size)]
@@ -142,10 +142,10 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit, onEditBorder: ()
                         AppIconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = label }) { SmallIcon(icon) }
                     if (shown != null) {
                         act("Edit ${shown.name}", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); editing = !editing }
-                        if (shown.around) act("Draw on ${shown.name}", Icons.Default.Brush) { vm.drawBorder(shown) }
+                        if (vm.drawable(shown)) act("Draw on ${shown.name}", Icons.Default.Brush) { vm.drawBorder(shown) }
                         act("Save ${shown.name}", Icons.Default.Download) { vm.saveKept(listOf(shown)) }
                         act("Delete ${shown.name}", Icons.Default.Delete) { editing = false; vm.deleteKept(listOf(shown)) }
-                    } else if (vm.frame == FrameMode.MADE) act("Edit border", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); onEditBorder() }
+                    }
                 }
                 if (shown != null && editing) {
                     var name by remember(shown.id) { mutableStateOf(shown.name) }
@@ -167,17 +167,16 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit, onEditBorder: ()
                         add("Game files…", Icons.Default.FolderOpen, vm.busy == null) { files.launch(arrayOf("*/*")) }
                         add("Picture…", Icons.Default.Image) { picture.launch("image/*") }
                         add("Draw a border", Icons.Default.Brush) { vm.drawBorder() }
-                        add("My border", FrameIcon) { last = null; vm.updateFrameSpec(vm.frameSpec); onEditBorder() }
                     }
                 }
                 spots.forEach { s ->
                     if (s.title != null) item(span = { GridItemSpan(maxLineSpan) }, key = s.key) { GroupLabel(s.title) }
                     else item(key = s.key) {
                         val c = s.frame; val id = s.kept?.id
-                        val pic by produceState<ImageBitmap?>(null, photo, if (c == null) vm.lookKey else listOf(vm.palette, vm.frameInk), s.kept, c?.spec) {
+                        val pic by produceState<ImageBitmap?>(null, photo, if (c == null) vm.lookKey else listOf(vm.palette, vm.frameInk), s.kept) {
                             value = withContext(Dispatchers.Default) {
                                 if (c == null) evenPixels(vm.framed(photo, vm.paletteWith(s.border), border = s.border), 2).asImageBitmap()
-                                else evenPixels(vm.framed(photo, mode = c.mode, spec = c.spec ?: vm.frameSpec, mine = c.mine, border = null)).asImageBitmap()
+                                else evenPixels(vm.framed(photo, mode = c.mode, mine = c.mine, border = null)).asImageBitmap()
                             }
                         }
                         val on = if (picked.isNotEmpty()) id in picked else if (c != null) c.picked(vm) else (s.border?.id ?: 0L) == vm.around

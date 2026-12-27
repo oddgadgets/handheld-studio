@@ -135,6 +135,8 @@ object PixelFont {
 
     /** Letters in [text], counting an emoji as one. */
     fun length(text: String): Int = text.codePointCount(0, text.length)
+    /** The first [n] letters of [s], never splitting an emoji. */
+    fun take(s: String, n: Int): String = if (length(s) <= n) s else s.substring(0, s.offsetByCodePoints(0, n))
 
     fun width(text: String, size: Int): Int = if (text.isEmpty()) 0 else (length(text) * ADVANCE - 1) * size
 

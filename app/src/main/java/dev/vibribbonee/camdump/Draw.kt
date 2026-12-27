@@ -52,7 +52,9 @@ object Draw {
      * What's being drawn: a photo's pixels, or a border's with the screen's place ([hole]) kept clear, where a photo
      * shows. [keep] takes the result.
      */
-    class Job(val w: Int, val h: Int, val px: ByteArray, val title: String, val keepLabel: String, val hole: android.graphics.Rect? = null, val keep: (ByteArray) -> Unit)
+    class Job(val w: Int, val h: Int, val px: ByteArray, val title: String, val keepLabel: String, val hole: android.graphics.Rect? = null,
+              /** A new border comes in more than one [size]: this one's name, and the [others] to switch to. */
+              val size: String = "", val others: List<Job> = emptyList(), val keep: (ByteArray) -> Unit)
 
     /** [hole] back to the lightest shade (nothing is drawn where the screen goes). */
     fun clear(px: ByteArray, w: Int, hole: android.graphics.Rect?): ByteArray = if (hole == null) px else clear(px, w, hole.left, hole.top, hole.right, hole.bottom)
@@ -89,10 +91,18 @@ object Draw {
         return px
     }
 
-    /** Everything of the same shade joined to (x, y) side by side becomes [shade]. */
-    fun fill(px: ByteArray, w: Int, h: Int, x: Int, y: Int, shade: Int): ByteArray {
+    /**
+     * Everything of the same shade joined to (x, y) side by side becomes [shade]; with a [pattern] only its dots do
+     * (the next shade when it's [shade] already, or they couldn't be seen).
+     */
+    fun fill(px: ByteArray, w: Int, h: Int, x: Int, y: Int, shade: Int, pattern: FramePattern = FramePattern.NONE): ByteArray {
         if (x !in 0 until w || y !in 0 until h) return px
         val from = px[y * w + x]; val to = shade.toByte()
+        if (pattern != FramePattern.NONE) {
+            val dot = if (from != to) shade else if (shade < 3) shade + 1 else 2; val all = fill(px.copyOf(), w, h, x, y, (from + 1) % 4)
+            for (i in px.indices) if (all[i] != px[i] && pattern.on(i % w, i / w)) px[i] = dot.toByte()
+            return px
+        }
         if (from == to) return px
         val stack = IntArray(w * h); var n = 0
         stack[n++] = y * w + x; px[y * w + x] = to
@@ -101,6 +111,13 @@ object Draw {
             fun go(j: Int) { if (px[j] == from) { px[j] = to; stack[n++] = j } }
             if (a > 0) go(i - 1); if (a < w - 1) go(i + 1); if (b > 0) go(i - w); if (b < h - 1) go(i + w)
         }
+        return px
+    }
+
+    /** A line of one pixel round the photo's place [hole]. */
+    fun around(px: ByteArray, w: Int, h: Int, hole: android.graphics.Rect, shade: Int): ByteArray {
+        val l = hole.left - 1; val t = hole.top - 1
+        for ((x, y) in listOf(l to t, hole.right to hole.bottom)) { line(px, w, h, l, y, hole.right, y, 1, shade); line(px, w, h, x, t, x, hole.bottom, 1, shade) }
         return px
     }
 

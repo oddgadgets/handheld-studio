@@ -1,5 +1,6 @@
 package dev.vibribbonee.camdump
 
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.layout.findRootCoordinates
 import android.app.Application
 import android.graphics.Bitmap
@@ -124,7 +125,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     private var paletteBefore: String? = prefs.getString("paletteBefore", null)
     var customPalette by mutableStateOf(loadCustom()); private set
     var scale by mutableStateOf(prefs.getInt("scale", 4)); private set
-    var frame by mutableStateOf(runCatching { FrameMode.valueOf(prefs.getString("frame", "NONE")!!.replace("PLAIN", "MADE").replace("CART", "CUSTOM")) }.getOrDefault(FrameMode.NONE)); private set
+    var frame by mutableStateOf(runCatching { FrameMode.valueOf(prefs.getString("frame", "NONE")!!.replace("CART", "CUSTOM")) }.getOrDefault(FrameMode.NONE)); private set
     var showDeleted by mutableStateOf(prefs.getBoolean("showDeleted", false)); private set
     /** How long the library's bin keeps photos ([Library.BIN_HOURS]). */
     var binHours by mutableStateOf(prefs.getInt("binHours", 24).also { Library.binHours = it }); private set
@@ -185,14 +186,14 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         else -> palettes.firstOrNull { it.name == name }
     }
     /** [photo] with everything around it, for saving, printing, the preview and the tiles to pick from. */
-    fun framed(photo: CameraSave.Photo, pal: Palette = palette, scale: Int = 1, lcd: LcdSpec = LcdSpec(), mode: FrameMode = frame, spec: FrameSpec = frameSpec,
+    fun framed(photo: CameraSave.Photo, pal: Palette = palette, scale: Int = 1, lcd: LcdSpec = LcdSpec(), mode: FrameMode = frame,
                mine: KeptFrame? = myPick, border: KeptFrame? = pickedBorder): Bitmap {
-        if (border != null && mode == FrameMode.CUSTOM && tall(mine)) return framed(photo, pal, scale, lcd, FrameMode.NONE, spec, null, border)
+        if (border != null && mode == FrameMode.CUSTOM && tall(mine)) return framed(photo, pal, scale, lcd, FrameMode.NONE, null, border)
         // A colour picture isn't in the palette: "as photo" is then its own colours.
         val own = photo.color?.takeIf { pal !== PRINT_GRAYS && it.complete }?.let(PhotoInk::of)
         val ink = ink(frameInk, own ?: pal)
-        return PhotoRenderer.export(photo, pal, scale, mode, mine?.let { keptPicture(it, ink ?: own ?: pal) }, flashgbxFrame, spec, lcd,
-            (ink ?: own.takeIf { mode == FrameMode.MADE }).takeUnless { mode == FrameMode.CUSTOM && mine?.shades == true }, border?.let { keptPicture(it) },
+        return PhotoRenderer.export(photo, pal, scale, mode, mine?.let { keptPicture(it, ink ?: own ?: pal) }, flashgbxFrame, lcd,
+            ink.takeUnless { mode == FrameMode.CUSTOM && mine?.shades == true }, border?.let { keptPicture(it) },
             if (pal === PRINT_GRAYS) pal else ink(aroundInk, own ?: pal), mine?.takeIf { it.shades }?.top, stretch = border?.player == true && playerStretch)
     }
     /** How big a photo is with what's picked around it ([framed]), in Game Boy pixels. */
@@ -303,7 +304,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         val around = found.borders.map { keepFrame(if (camera && CartFrames.knownTitle(name)) CartFrames.name(name) else name, Bitmap.createBitmap(it, SgbBorder.W, SgbBorder.H, Bitmap.Config.ARGB_8888), around = true, palettes = found.palettes) }
         val own = when {
             !camera -> emptyList()
-            CartFrames.knownTitle(name) -> { keepAlbum(CartFrames.name(name), once); keepStamps(once(CartStamps.BANK) + once(CartStamps.BANK + 1), CartFrames.name(name)); keepSymbols(once(CartSymbols.BANK)); keepMoreFonts(once(CartFont.MORE_BANK)); keepCameraFont(once(CartFont.BANK)); keepCartFrames(once(CartFrames.FIRST_BANK) + once(CartFrames.FIRST_BANK + 1), CartFrames.name(name)) +
+            CartFrames.knownTitle(name) -> { keepAlbum(CartFrames.name(name), once); keepStamps(once(CartStamps.BANK) + once(CartStamps.BANK + 1), CartFrames.name(name)); keepSymbols(once(CartSymbols.BANK)); keepMoreFonts(once(CartFont.MORE_BANK)); keepCameraFont(once(CartFont.BANK)); keepSmallAndKanji(once(CartFont.SMALL_BANK), once(CartFont.BANK), once(CartFont.MORE_BANK)); keepCartFrames(once(CartFrames.FIRST_BANK) + once(CartFrames.FIRST_BANK + 1), CartFrames.name(name)) +
                 keepTallFrames((0 until CartFrames.TALL_BANKS).map { once(CartFrames.TALL_BANK + it) }.reduce(ByteArray::plus), CartFrames.name(name)) }
             else -> withContext(Dispatchers.Default) { PhotoFrames.find(h.banks, once) }.map { f -> keepShades(f.name, f.shades, f.height, f.top) }
                 .also { if (it.isNotEmpty()) keepPhotoFonts(h.banks, once) }
@@ -352,37 +353,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     private fun gameName(h: SgbBorder.Header) = if (h.type == 0xFC && CartFrames.knownTitle(h.title)) CartFrames.name(h.title) else h.title.ifEmpty { "Game" }
 
     /** Everything that decides how a saved picture looks, for screens that redraw it when any of it changes. */
-    val lookKey: List<Any?> get() = listOf(playerStretch, palette, scale, frame, myFrames.firstOrNull { it.id == myFrame }, frameSpec, lcd, frameInk, aroundInk, pickedBorder, palettes)
+    val lookKey: List<Any?> get() = listOf(playerStretch, palette, scale, frame, myFrames.firstOrNull { it.id == myFrame }, lcd, frameInk, aroundInk, pickedBorder, palettes)
 
     var lcd by mutableStateOf(LcdSpec.decode(prefs.getString("lcd", null))); private set
     fun updateLcd(spec: LcdSpec) { sfx(Sfx.CLICK); lcd = spec; prefs.edit().putString("lcd", spec.encode()).apply() }
 
-    var frameSpec by mutableStateOf(FrameSpec.decode(prefs.getString("frameSpec", null))); private set
-
-    /** Borders saved under a name, like saved palettes. */
-    class SavedBorder(val name: String, val spec: FrameSpec)
-    var savedBorders by mutableStateOf(loadBorders()); private set
-    private fun loadBorders(): List<SavedBorder> = runCatching {
-        val a = org.json.JSONArray(prefs.getString("savedBorders", null) ?: "[]")
-        List(a.length()) { a.getJSONObject(it).let { o -> SavedBorder(o.getString("name"), FrameSpec.decode(o.getString("spec"))) } }
-    }.getOrDefault(emptyList())
-    private fun storeBorders() = prefs.edit().putString("savedBorders", org.json.JSONArray(savedBorders.map {
-        org.json.JSONObject().put("name", it.name).put("spec", it.spec.encode())
-    }).toString()).apply()
-    /** Saves [spec] as "Border N" and returns that name. */
-    fun saveBorder(spec: FrameSpec): String {
-        val used = savedBorders.map { it.name }.toSet()
-        val name = generateSequence(1) { it + 1 }.map { "Border $it" }.first { it !in used }
-        savedBorders = savedBorders + SavedBorder(name, spec); storeBorders(); sfx(Sfx.SAVED)
-        return name
-    }
-    fun deleteBorder(name: String) { savedBorders = savedBorders.filter { it.name != name }; storeBorders(); sfx(Sfx.CLOSE) }
-
-    fun updateFrameSpec(spec: FrameSpec) {
-        frameSpec = spec
-        prefs.edit().putString("frameSpec", spec.encode()).apply()
-        updateFrame(FrameMode.MADE)
-    }
     /** FlashGBX's own photo frame (res/pc_frame.png, GPL-3.0). */
     val flashgbxFrame: Bitmap? = runCatching { app.assets.open("flashgbx_frame.png").use { BitmapFactory.decodeStream(it) } }.getOrNull()
 
@@ -2339,35 +2314,43 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var drawing by mutableStateOf<Draw.Job?>(null)
     fun drawPhoto(p: CameraSave.Photo) { drawing = Draw.Job(p.width, p.height, p.pixels, "Draw", "Keep in library") { keepDrawing(p, it) } }
     /**
-     * Draw a border in the four shades: a new one, one drawn before (changed in place), or any other border (drawn
-     * on a copy, turned into four shades). Player size when [from] is one.
+     * Draw a border in the four shades: a new one (thin, the photo's own 160 × 144, or wide like a Super Game Boy's),
+     * one drawn before (changed in place), or any other frame or border (drawn on a copy, turned into four shades).
      */
     fun drawBorder(from: KeptFrame? = null) = viewModelScope.launch {
         sfx(Sfx.OPEN)
-        val player = from?.player == true
-        val w = if (player) PlayerBorders.W else SgbBorder.W; val h = if (player) PlayerBorders.H else SgbBorder.H
-        val sw = if (player) PlayerBorders.SCREEN_W else 160; val sh = if (player) PlayerBorders.SCREEN_H else 144
+        if (from == null) { val wide = borderJob("Draw a border", null, around = true, size = "Wide"); drawing = borderJob("Draw a border", null, around = false, size = "Thin", others = listOf(wide)); return@launch }
+        val src = withContext(Dispatchers.IO) { keptPicture(from, PRINT_FRAME) }
+        drawing = borderJob("Draw on ${from.name}", src, from.around, from.player, from.takeIf { it.own && it.shades })
+    }
+    /** Draws on the picked frame. */
+    fun drawPicked() { myPick?.let { drawBorder(it) } }
+    /** Whether Draw can open [f]: everything but the frames taller than the screen. */
+    fun drawable(f: KeptFrame) = f.around || !tall(f)
+    /** The picked frame was drawn or made here, so it can be changed. */
+    val framePickedOwn: Boolean get() = frame == FrameMode.CUSTOM && myPick?.let { it.own && it.shades } == true
+    private suspend fun borderJob(title: String, src: Bitmap?, around: Boolean, player: Boolean = false, mine: KeptFrame? = null, size: String = "", others: List<Draw.Job> = emptyList()): Draw.Job {
+        val w = if (!around) 160 else if (player) PlayerBorders.W else SgbBorder.W; val h = if (!around) 144 else if (player) PlayerBorders.H else SgbBorder.H
+        val sw = if (!around) GbPicture.W else if (player) PlayerBorders.SCREEN_W else 160; val sh = if (!around) GbPicture.H else if (player) PlayerBorders.SCREEN_H else 144
         val hole = android.graphics.Rect((w - sw) / 2, (h - sh) / 2, (w + sw) / 2, (h + sh) / 2)
-        val src = from?.let { f -> withContext(Dispatchers.IO) { keptPicture(f, PRINT_FRAME) } }
         val px = withContext(Dispatchers.Default) {
             val argb = IntArray(w * h).also { a -> src?.takeIf { it.width == w && it.height == h }?.getPixels(a, 0, w, 0, 0, w, h) }
             // Each pixel to the nearest of four greys by its brightness; a new one starts light grey.
             Draw.clear(ByteArray(w * h) { i -> if (src == null) 1 else argb[i].let { c -> if (c ushr 24 < 128) 0 else
                 (3 - (((c shr 16 and 255) * 3 + (c shr 8 and 255) * 6 + (c and 255)) / 10 + 42) / 85).coerceIn(0, 3) }.toByte() }, w, hole)
         }
-        val mine = from?.takeIf { it.own && it.shades }
-        drawing = Draw.Job(w, h, px, if (from == null) "Draw a border" else "Draw on ${from.name}", "Keep", hole) { keepDrawnBorder(it, w, h, hole, player, mine) }
+        return Draw.Job(w, h, px, title, "Keep", hole, size, others) { keepDrawnBorder(it, w, h, hole, player, mine, around) }
     }
-    private fun keepDrawnBorder(px: ByteArray, w: Int, h: Int, hole: android.graphics.Rect, player: Boolean, replaces: KeptFrame?) = viewModelScope.launch {
+    private fun keepDrawnBorder(px: ByteArray, w: Int, h: Int, hole: android.graphics.Rect, player: Boolean, replaces: KeptFrame?, around: Boolean) = viewModelScope.launch {
         // Greys like a cartridge's frames ([PhotoRenderer.recolor] draws them in the palette); the screen's place see-through.
         val b = Bitmap.createBitmap(IntArray(w * h) { i -> if (hole.contains(i % w, i / w)) (if (player) PRINT_FRAME.argb(3) else 0) else PRINT_FRAME.argb(px[i].toInt()) }, w, h, Bitmap.Config.ARGB_8888)
-        val f = keepFrame(replaces?.name ?: "Drawn border", b, around = true, shades = true, player = player, own = true)
+        val f = keepFrame(replaces?.name ?: "Drawn border", b, around = around, shades = true, player = player, own = true)
         if (replaces != null && replaces.id != f.id) {
             // In the old one's place in the list, with its name.
             val i = kept.indexOfFirst { it.id == replaces.id }.coerceAtLeast(0); val rest = kept.filter { it.id != replaces.id && it.id != f.id }
             storeKept(rest.take(i) + f.copy(name = replaces.name) + rest.drop(i))
         }
-        pickAround(f.id); sfx(Sfx.SAVED); message = "Border kept."
+        if (around) pickAround(f.id) else pickMyFrame(f.id); sfx(Sfx.SAVED); message = "Border kept."
     }
     var drawAt: androidx.compose.ui.geometry.Rect? = null
     /** The camera's own face parts, once read off a cartridge or ROM file ([CartStamps]). */
@@ -2398,20 +2381,20 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Its other fonts ([CartFont.MORE]: handwritten, italic) by name, for Draw's Text. */
     var cameraMoreFonts by mutableStateOf<Map<String, ByteArray>>(emptyMap()); private set
     init { viewModelScope.launch { cameraMoreFonts = withContext(Dispatchers.IO) { CartFont.MORE.indices.mapNotNull { k -> CartFont.load(ctx, CartFont.moreFile(k))?.let { CartFont.MORE[k].first to it } }.toMap() } } }
-    /** Every font read so far besides GBCam's, by name, in the order Draw and My border show them ([LetterFonts]). */
+    /** Its small letters and its kanji ([CartFont.findSmall], [CartFont.findKanji]), for Draw's Text too. */
+    private var cameraSmall by mutableStateOf<ByteArray?>(null); private var cameraKanji by mutableStateOf<ByteArray?>(null)
+    init { viewModelScope.launch { val (a, b) = withContext(Dispatchers.IO) { CartFont.load(ctx, CartFont.SMALL_FILE) to CartFont.load(ctx, CartFont.KANJI_FILE) }; cameraSmall = a; cameraKanji = b } }
+    /** Every font read so far besides GBCam's, by name, in the order Draw shows them ([LetterFonts]). */
     val letterFonts: List<Pair<String, Map<Int, PxGlyph>>> by androidx.compose.runtime.derivedStateOf {
         (listOfNotNull(cameraFontData?.let { d -> CartFont.glyphs(d)?.let { "Camera" to it } }) +
             cameraMoreFonts.mapNotNull { (n, d) -> CartFont.glyphs(d)?.let { n to it } } +
+            listOfNotNull(cameraSmall?.let(CartFont::smallGlyphs)?.let { "Small" to it },
+                cameraKanji?.let { d -> CartFont.kanjiGlyphs(d, cameraFontData?.let(CartFont::glyphs))?.let { (if (CartFont.hasKana(d)) "Japanese" else "Kanji") to it } }) +
             photoFonts.mapIndexedNotNull { k, d -> VwfFont.glyphs(d)?.let { (if (k == 0) "Photo!" else "Photo! ${k + 1}") to it } })
-            .also { LetterFonts.byName = it.toMap() }
     }
     /** Photo!'s own fonts ([VwfFont]), read along with its frames; Draw's Text offers them. */
     var photoFonts by mutableStateOf<List<ByteArray>>(emptyList()); private set
     init { viewModelScope.launch { photoFonts = withContext(Dispatchers.IO) { generateSequence(0) { it + 1 }.map { CartFont.load(ctx, VwfFont.file(it)) }.takeWhile { it != null }.filterNotNull().toList() } } }
-    // Kept filled from the start: borders are drawn without anything else reading it. Started only here, below
-    // everything it reads ([photoFonts], [cameraMoreFonts], [cameraFontData]): the scope runs it at once, and a
-    // property further down would still be unset (0.3.4 crashed on start that way).
-    init { viewModelScope.launch { androidx.compose.runtime.snapshotFlow { letterFonts }.collect { } } }
     /** Its fonts sit in its first banks (4 and 6 in the builds seen); only those are looked through. */
     private suspend fun keepPhotoFonts(banks: Int, bank: (Int) -> ByteArray) {
         if (photoFonts.isNotEmpty()) return
@@ -2419,6 +2402,12 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         if (got.isEmpty()) return
         withContext(Dispatchers.IO) { got.forEachIndexed { k, d -> CartFont.store(ctx, d, VwfFont.file(k)) } }
         photoFonts = got
+    }
+    /** The small letters and the kanji out of a camera's banks ([CartFont.SMALL_BANK], [CartFont.BANK], [CartFont.MORE_BANK]). The Japanese camera's win: they have the kana too. */
+    internal suspend fun keepSmallAndKanji(small: ByteArray, bank: ByteArray, more: ByteArray) {
+        val (a, b) = withContext(Dispatchers.Default) { CartFont.findSmall(small) to CartFont.findKanji(bank, more) }
+        if (a != null && cameraSmall == null) { withContext(Dispatchers.IO) { CartFont.store(ctx, a, CartFont.SMALL_FILE) }; cameraSmall = a }
+        if (b != null && b.size > (cameraKanji?.size ?: 0)) { withContext(Dispatchers.IO) { CartFont.store(ctx, b, CartFont.KANJI_FILE) }; cameraKanji = b }
     }
     private suspend fun keepMoreFonts(bank: ByteArray) {
         if (cameraMoreFonts.size == CartFont.MORE.size) return
@@ -3418,6 +3407,24 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { file.delete() }
         }
     }
+    /** Up to 0.4.54 borders were also made from settings ([FrameSpec]): now they're drawn ones, with their names, and the picked one stays picked. */
+    internal fun moveMadeBorders() {
+        val was = prefs.getString("frame", null) in listOf("MADE", "PLAIN"); val last = FrameSpec.decode(prefs.getString("frameSpec", null))
+        val l = runCatching { org.json.JSONArray(prefs.getString("savedBorders", null) ?: "[]").let { a -> List(a.length()) { a.getJSONObject(it).let { o -> o.getString("name") to FrameSpec.decode(o.getString("spec")) } } } }.getOrDefault(emptyList())
+            .let { l -> if (l.any { it.second == last } || !was && last == FrameSpec()) l else l + ("My border" to last) }
+        if (l.isEmpty()) return
+        viewModelScope.launch {
+            // Their fonts are read from the app's files meanwhile.
+            val fonts = l.map { it.second.font }.filter { it.isNotEmpty() }
+            kotlinx.coroutines.withTimeoutOrNull(5000) { androidx.compose.runtime.snapshotFlow { letterFonts }.first { f -> fonts.all { n -> f.any { it.first == n } } } }
+            l.forEach { (name, spec) ->
+                val b = withContext(Dispatchers.Default) { PhotoRenderer.madeFrame(spec, PRINT_FRAME, letterFonts.firstOrNull { it.first == spec.font }?.second) }
+                val f = keepFrame(name, b, around = false, shades = true, own = true)
+                if (was && spec == last && frame == FrameMode.NONE) pickMyFrame(f.id)
+            }
+            prefs.edit().remove("savedBorders").remove("frameSpec").apply()
+        }
+    }
     /** For the drawn scenes (tools/Frames.kt): a camera's frames as if just read; [asked] for, or along with its photos. */
     internal fun framesCame(two: ByteArray, asked: Boolean = false) { viewModelScope.launch { val l = keepCartFrames(two, "Camera"); if (asked) framesKept(Kept(l, l), "Camera") else playFrames(l) } }
     /** The first time a camera is read its frames come along: they take about a second. How many. */
@@ -3428,6 +3435,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         if (cameraSymbols.isEmpty()) runCatching { keepSymbols(cam.readRomBanks(CartSymbols.BANK, 1)) }
         if (cameraMoreFonts.size < CartFont.MORE.size) runCatching { keepMoreFonts(cam.readRomBanks(CartFont.MORE_BANK, 1)) }
         if (cameraFontData == null) runCatching { keepCameraFont(cam.readRomBanks(CartFont.BANK, 1)) }
+        // Looked for once per edition: some may not have them.
+        if (!prefs.getBoolean("cameraLetters:${CartFrames.name(title)}", false)) runCatching {
+            keepSmallAndKanji(cam.readRomBanks(CartFont.SMALL_BANK, 1), cam.readRomBanks(CartFont.BANK, 1), cam.readRomBanks(CartFont.MORE_BANK, 1))
+            prefs.edit().putBoolean("cameraLetters:${CartFrames.name(title)}", true).apply()
+        }
         // Its own pictures, once per edition (8 banks: about 3 s through the reader).
         if (!cameraAlbum.containsKey(CartFrames.name(title))) runCatching {
             val b = cam.readRomBanks(CartAlbum.FIRST_BANK, CartAlbum.BANKS)
@@ -3532,7 +3544,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             libraryState = v
         }
     init { viewModelScope.launch { library = withContext(Dispatchers.IO) { Library.load(ctx) }; libraryLoaded = true } }
-    init { moveCartFrames(); viewModelScope.launch(Dispatchers.IO) { KeptFrames.tidy(ctx) } }
+    init { moveCartFrames(); moveMadeBorders(); viewModelScope.launch(Dispatchers.IO) { KeptFrames.tidy(ctx) } }
     /**
      * The other side of a trip to the library: entries that just came in (id → when). If the Library page is open
      * (or opened within [ARRIVAL_WAIT_MS]), each one arrives there ([ArrivalOverlay]); its tile stays hidden until then.

@@ -4,9 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class FrameSpecTest {
-    @Test fun roundTripsThroughPrefs() {
-        val spec = FrameSpec(2, FramePattern.STRIPES, 1, false, 0, "Summer, 2026!", "♥ a,b ♥", 3, true)
-        assertEquals(spec, FrameSpec.decode(spec.encode()))
+    @Test fun readsWhatWasKeptUpTo0454() {
+        assertEquals(FrameSpec(2, FramePattern.STRIPES, 1, false, 0, "Summer, 2026!", "♥ a,b ♥", 3, true, "Italic"),
+            FrameSpec.decode("2,STRIPES,1,false,0,3,true,Italic\nSummer, 2026!\n♥ a,b ♥"))
     }
 
     @Test fun badPrefsFallBackToDefault() {

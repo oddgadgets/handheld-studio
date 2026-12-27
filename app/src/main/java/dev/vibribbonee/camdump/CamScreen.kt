@@ -106,7 +106,6 @@ fun CamScreen(vm: CamViewModel) {
     var entering by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<ConfirmAction?>(null) }
     var editColor by remember { mutableStateOf<Int?>(null) }
-    var editBorder by remember { mutableStateOf(false) }
     var printing by remember { mutableStateOf<List<CameraSave.Photo>?>(null) }
     // Photos being combined into one colour picture.
     var combining by remember { mutableStateOf<Combine?>(null) }
@@ -273,7 +272,7 @@ fun CamScreen(vm: CamViewModel) {
     }
     Page.FRAMES -> {
         BackHandler { vm.sfx(Sfx.CLOSE); back() }
-        FramesScreen(vm, onMenu = { navOpen = true }, onEditBorder = { editBorder = true })
+        FramesScreen(vm, onMenu = { navOpen = true })
     }
     Page.CAMERA -> {
         BackHandler { vm.sfx(Sfx.CLOSE); back() }
@@ -501,7 +500,7 @@ fun CamScreen(vm: CamViewModel) {
             else -> vm.live?.let { l -> l.photos.values.sortedBy { q -> q.index } } ?: vm.cartPhotos
         }
         PhotoDialog(vm, open, around, waitingTitle = "Photo %02d".format((waiting ?: 0) + 1), entrance = entering,
-            onGo = { n -> entering = false; viewing = n }, onPrint = { open?.let { printing = listOf(it) } }, onEditBorder = { editBorder = true },
+            onGo = { n -> entering = false; viewing = n }, onPrint = { open?.let { printing = listOf(it) } },
             onRecover = { viewing = null; open?.let { vm.recoverPhoto(it) } },
             onForget = { open?.let { confirm = ConfirmAction.Forget(listOf(it)) }; viewing = null },
             onDelete = { open?.let { confirm = ConfirmAction.DeleteOne(it) } },
@@ -517,7 +516,6 @@ fun CamScreen(vm: CamViewModel) {
     }
     if (managePrinters) PrintersDialog(vm) { managePrinters = false }
     // From the viewer it shows the photo being viewed; from Settings, the first photo.
-    if (editBorder) BorderEditor(vm, viewing?.takeIf { it.index != CameraSave.LAST_SEEN }) { editBorder = false }
     vm.converting?.let { src -> ConvertDialog(vm, src) }
     combining?.let { job -> CombineDialog(vm, job) { combining = null } }
     vm.merging?.let { MergeDialog(vm, it) { vm.merging = null; vm.mergeEditing = null; vm.mergeStart = null } }
@@ -1036,7 +1034,7 @@ internal fun ScreenChips(vm: CamViewModel, l: LcdSpec, onPick: (LcdSpec) -> Unit
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: List<CameraSave.Photo>, waitingTitle: String = "", entrance: Boolean = false, onGo: (CameraSave.Photo) -> Unit, onPrint: () -> Unit, onEditBorder: () -> Unit, onRecover: () -> Unit, onForget: () -> Unit, onUnkeep: () -> Unit = {}, onPut: () -> Unit = {}, onColors: () -> Unit = {}, onDelete: () -> Unit = {}, onDone: () -> Unit) {
+private fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: List<CameraSave.Photo>, waitingTitle: String = "", entrance: Boolean = false, onGo: (CameraSave.Photo) -> Unit, onPrint: () -> Unit, onRecover: () -> Unit, onForget: () -> Unit, onUnkeep: () -> Unit = {}, onPut: () -> Unit = {}, onColors: () -> Unit = {}, onDelete: () -> Unit = {}, onDone: () -> Unit) {
     ShowingPicture(vm)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1210,7 +1208,7 @@ private fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: List
                     // This photo in each frame (there can be a lot of saved ones), and what the picked one can do.
                     if (fold == 2) {
                         FrameStrip(vm, p)
-                        if (vm.frame == FrameMode.MADE) PxChip(false, { vm.sfx(Sfx.CLICK); onEditBorder() }, { Text("Edit border") }, icon = Icons.Default.Edit)
+                        if (vm.framePickedOwn) PxChip(false, { vm.drawPicked() }, { Text("Edit border") }, icon = Icons.Default.Edit)
                         if (vm.frame != FrameMode.NONE) InkStrip(vm, around = false)
                         if (vm.frame == FrameMode.CUSTOM) FrameImageControls(vm)
                     }
@@ -1247,7 +1245,7 @@ private fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: List
                         if (sgb.any { it.id == vm.around && it.player }) PxChip(vm.playerStretch, { vm.togglePlayerStretch() }, { Text("Stretch") }, icon = Icons.Default.Fullscreen)
                         val sizes = ((if (l.enabled) LcdSpec.MIN_SCALE else 1)..10).toList()
                         MenuChip("Size: ×$sc", Icons.Default.PhotoSizeSelectLarge, sizes.map { "×$it" }, sizes.indexOf(sc)) { vm.updateScale(sizes[it]) }
-                        if (vm.frame == FrameMode.MADE) PxChip(false, { onEditBorder() }, { Text("Edit border") }, icon = Icons.Default.Edit)
+                        if (vm.framePickedOwn) PxChip(false, { vm.drawPicked() }, { Text("Edit border") }, icon = Icons.Default.Edit)
                     }
                     if (vm.frame == FrameMode.CUSTOM) FrameImageControls(vm)
                 }
@@ -1355,7 +1353,7 @@ private fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: List
 
 /** A symbol drawn with the border's own pixel font, 2 dp per font pixel, so the button shows exactly what goes on the picture. */
 @Composable
-private fun FontGlyph(c: String) {
+internal fun FontGlyph(c: String) {
     val ink = LocalContentColor.current
     val w = PixelFont.width(c, 1).coerceAtLeast(1)
     val cell = LocalScreenGrid.current?.unit ?: 5
@@ -1731,144 +1729,12 @@ private fun ColorDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Un
     )
 }
 
-/** Make your own 160×144 border: background, pattern, outline and pixel text above and below the photo. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun BorderEditor(vm: CamViewModel, photo: CameraSave.Photo? = null, onDismiss: () -> Unit) {
-    var spec by remember { mutableStateOf(vm.frameSpec) }
-    val focus = LocalFocusManager.current
-    val sample = remember(vm.save, photo) {
-        photo ?: vm.save?.photos?.firstOrNull { !it.deleted && !it.empty } ?: vm.save?.gameFace
-    }
-    // Drawn like the saved picture: at the save size with the screen look that's on (dots, shadow, grain, edge
-    // shade), off the main thread; the last one stays up while the next is drawn.
-    var preview by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    LaunchedEffect(spec, vm.palette, sample, vm.scale, vm.lcd) {
-        preview = withContext(Dispatchers.Default) {
-            val shown = sample ?: CameraSave.Photo(0, -1, 128, 112, ByteArray(128 * 112) { i -> if ((((i % 128) / 8) + ((i / 128) / 8)) % 2 == 0) 1 else 2 }, deleted = false, empty = false)
-            PhotoRenderer.export(shown, vm.palette, vm.scale, FrameMode.MADE, null, null, spec, vm.lcd).asImageBitmap()
-        }
-    }
-
-    AppWindow(onDismiss, DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        Card(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.92f).popOpen().screenGrid()) {
-            Column(Modifier.padding(16.dp)) {
-                Text("My border", style = MaterialTheme.typography.titleLarge)
-                // On its side there's little height: a smaller picture, so the settings under it stay in reach.
-                val low = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
-                Box(Modifier.padding(vertical = 8.dp).then(if (low) Modifier.height(110.dp) else Modifier.fillMaxWidth(0.62f)).align(Alignment.CenterHorizontally).aspectRatio(160f / 144f).noGrid()) {
-                    preview?.let { Image(it, "Border preview", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Low) }
-                }
-                // Saved borders: tap one to load it; save the one on screen as a new one, or remove the one picked.
-                val same = vm.savedBorders.firstOrNull { it.spec == spec }
-                ChipRow(Modifier.padding(bottom = 8.dp)) {
-                    vm.savedBorders.forEach { b -> PxChip(b === same, { vm.sfx(Sfx.CLICK); spec = b.spec }, { Text(b.name) }) }
-                    if (same == null) PxChip(false, { vm.saveBorder(spec) }, { Text("Keep as new") })
-                    else PxChip(false, { vm.deleteBorder(same.name) }, { Text("Remove ${same.name}") })
-                }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val max = FrameSpec.maxChars(spec.bigText)
-                    var editingTop by remember { mutableStateOf(false) }
-                    AppTextField(
-                        spec.top, { spec = spec.copy(top = takeLetters(it.replace("\n", ""), max)) },
-                        label = { Text("Text above the photo") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) editingTop = true },
-                        supportingText = { Text("${PixelFont.length(spec.top)}/$max") },
-                    )
-                    AppTextField(
-                        spec.bottom, { spec = spec.copy(bottom = takeLetters(it.replace("\n", ""), max)) },
-                        label = { Text("Text below the photo") }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                        modifier = Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) editingTop = false },
-                        supportingText = { Text("${PixelFont.length(spec.bottom)}/$max") },
-                    )
-                    // Symbols go into whichever line was edited last (the bottom one to start with).
-                    Text("Add a symbol ${if (editingTop) "above" else "below"}:", style = MaterialTheme.typography.bodySmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        PixelFont.symbols.forEach { c ->
-                            AppTextButton(shape = btnShape(), contentPadding = PaddingValues(horizontal = 6.dp), modifier = Modifier.defaultMinSize(minWidth = 40.dp), onClick = {
-                                vm.sfx(Sfx.CLICK)
-                                spec = if (editingTop) { if (PixelFont.length(spec.top) < max) spec.copy(top = spec.top + c) else spec }
-                                    else { if (PixelFont.length(spec.bottom) < max) spec.copy(bottom = spec.bottom + c) else spec }
-                            }) { FontGlyph(c) }
-                        }
-                    }
-                    // The camera's and Photo!'s fonts, once read (the same list as Draw's Text).
-                    if (vm.letterFonts.isNotEmpty()) {
-                        Text("Font", style = MaterialTheme.typography.titleSmall)
-                        ChipRow {
-                            (listOf("GBCam") + vm.letterFonts.map { it.first }).forEach { n -> val k = if (n == "GBCam") "" else n
-                                PxChip(spec.font == k, { vm.sfx(Sfx.CLICK); spec = spec.copy(font = k, bigText = spec.bigText && k.isEmpty()) }, label = { Text(n) }, modifier = Modifier.chosen(spec.font == k)) }
-                        }
-                    }
-                    if (spec.font.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                        PxSwitch(spec.bigText, { big ->
-                            val m = FrameSpec.maxChars(big)
-                            spec = spec.copy(bigText = big, top = takeLetters(spec.top, m), bottom = takeLetters(spec.bottom, m))
-                        })
-                        Text("Big text", Modifier.padding(start = 8.dp))
-                    }
-                    SlotPicker("Text color", spec.textColor, vm.palette) { spec = spec.copy(textColor = it) }
-                    SlotPicker("Border color", spec.border, vm.palette) { spec = spec.copy(border = it) }
-                    Text("Pattern", style = MaterialTheme.typography.titleSmall)
-                    ChipRow {
-                        FramePattern.entries.forEach { p ->
-                            PxChip(spec.pattern == p, { spec = spec.copy(pattern = p) }, label = { Text(p.label) })
-                        }
-                    }
-                    if (spec.pattern != FramePattern.NONE) {
-                        SlotPicker("Pattern color", spec.patternColor, vm.palette) { spec = spec.copy(patternColor = it) }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PxSwitch(spec.outline, { spec = spec.copy(outline = it) })
-                        Text("Line around the photo", Modifier.padding(start = 8.dp))
-                    }
-                    if (spec.outline) SlotPicker("Line color", spec.outlineColor, vm.palette) { spec = spec.copy(outlineColor = it) }
-                    Text("Follows the palette.", style = MaterialTheme.typography.bodySmall)
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-                    AppTextButton(shape = btnShape(), onClick = { spec = FrameSpec() }) { Text("Reset") }
-                    Spacer(Modifier.weight(1f))
-                    AppTextButton(shape = btnShape(), onClick = onDismiss) { Text("Cancel") }
-                    AppButton(shape = btnShape(), onClick = { vm.updateFrameSpec(spec); onDismiss() }) { Text("Use border") }
-                }
-            }
-        }
-    }
-}
-
 /** A pop-up's picture: as wide as it gets, but on a phone on its side only part of the height, so the controls show too. */
 @Composable
 internal fun Modifier.pictureSize(ratio: Float): Modifier {
     val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
     return if (tall >= 480) fillMaxWidth().aspectRatio(ratio)
         else fillMaxWidth().height((tall * 0.45f).dp).wrapContentSize(Alignment.Center).aspectRatio(ratio, matchHeightConstraintsFirst = true)
-}
-
-/** The first [n] letters of [s], never splitting an emoji. */
-private fun takeLetters(s: String, n: Int): String = if (PixelFont.length(s) <= n) s else s.substring(0, s.offsetByCodePoints(0, n))
-
-@Composable
-private fun SlotPicker(label: String, selected: Int, palette: Palette, onPick: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(110.dp))
-        palette.colors.forEachIndexed { i, c ->
-            val col = Color(0xFF000000 or c.toLong())
-            // The picked one gets a ✓ in whichever palette shade stands out on it, so even the lightest shows.
-            val mark = Color(0xFF000000 or (if (col.luminance() > 0.45f) palette.colors[3] else palette.colors[0]).toLong())
-            Box(
-                Modifier.padding(end = 8.dp).size(36.dp).clip(pxShape(8.dp))
-                    .background(col)
-                    .border(if (i == selected) 3.dp else 1.dp, if (i == selected) mark else MaterialTheme.colorScheme.outline, pxShape(8.dp))
-                    .clickable { onPick(i) }
-                    .semantics { if (i == selected) contentDescription = "Picked" },
-                contentAlignment = Alignment.Center,
-            ) { if (i == selected) CheckMark(mark) }
-        }
-    }
 }
 
 /** The app name drawn with the pixel font, for the Game Boy look. */

@@ -48,7 +48,6 @@ import kotlinx.coroutines.withContext
 
 /** The picked frame's name, and the picked border's. */
 internal fun frameName(vm: CamViewModel): String = when (vm.frame) {
-    FrameMode.MADE -> vm.savedBorders.firstOrNull { it.spec == vm.frameSpec }?.name ?: vm.frame.label
     FrameMode.CUSTOM -> vm.myFrames.firstOrNull { it.id == vm.myFrame }?.name ?: "No frame"
     else -> vm.frame.label
 }
@@ -57,22 +56,17 @@ internal fun aroundName(vm: CamViewModel): String = vm.borders.firstOrNull { it.
 internal fun frameLine(vm: CamViewModel): String = frameName(vm).lowercase() + if (vm.borders.any { it.id == vm.around }) " + ${aroundName(vm)}" else ""
 
 /** One frame to pick: [mode], and which one of that kind. */
-internal class FrameChoice(val label: String, val mode: FrameMode, val spec: FrameSpec? = null, val mine: KeptFrame? = null) {
-    fun picked(vm: CamViewModel) = vm.frame == mode && (spec == null || spec == vm.frameSpec) && (mine == null || mine.id == vm.myFrame)
+internal class FrameChoice(val label: String, val mode: FrameMode, val mine: KeptFrame? = null) {
+    fun picked(vm: CamViewModel) = vm.frame == mode && (mine == null || mine.id == vm.myFrame)
     fun pick(vm: CamViewModel) {
-        if (spec != null) vm.updateFrameSpec(spec)
-        else if (mine != null) vm.pickMyFrame(mine.id) else vm.updateFrame(mode)
+        if (mine != null) vm.pickMyFrame(mine.id) else vm.updateFrame(mode)
     }
 }
 
-/** Every frame to pick from: no frame, the built-in ones, the border being edited, every saved border, and the kept ones. */
+/** Every frame to pick from: no frame, the built-in one, and the kept ones. */
 internal fun frameChoices(vm: CamViewModel): List<FrameChoice> = buildList {
-    val saved = vm.savedBorders
     add(FrameChoice("No frame", FrameMode.NONE))
     if (vm.flashgbxFrame != null) add(FrameChoice(FrameMode.FLASHGBX.label, FrameMode.FLASHGBX))
-    // The border being edited, when it isn't one of the saved ones.
-    if (saved.none { it.spec == vm.frameSpec }) add(FrameChoice(FrameMode.MADE.label, FrameMode.MADE, vm.frameSpec))
-    saved.forEach { add(FrameChoice(it.name, FrameMode.MADE, it.spec)) }
     vm.myFrames.forEach { add(FrameChoice(it.name, FrameMode.CUSTOM, mine = it)) }
 }
 
@@ -116,8 +110,8 @@ internal fun landing(vm: CamViewModel, id: Long?): Modifier {
 internal fun FrameStrip(vm: CamViewModel, p: CameraSave.Photo) {
     ScrollRow(gap = 8.dp) {
         frameChoices(vm).forEach { c ->
-            val thumb by produceState<ImageBitmap?>(null, p, vm.palette, c.mode, c.spec, c.mine, vm.frameInk) {
-                value = withContext(Dispatchers.Default) { evenPixels(vm.framed(p, mode = c.mode, spec = c.spec ?: vm.frameSpec, mine = c.mine, border = null)).asImageBitmap() }
+            val thumb by produceState<ImageBitmap?>(null, p, vm.palette, c.mode, c.mine, vm.frameInk) {
+                value = withContext(Dispatchers.Default) { evenPixels(vm.framed(p, mode = c.mode, mine = c.mine, border = null)).asImageBitmap() }
             }
             // One just read lands here.
             val show = remember { BringIntoViewRequester() }
@@ -147,7 +141,7 @@ internal fun borderRatio(f: KeptFrame?) = if (f?.player == true) PlayerBorders.W
 /** What the picked frame, or the border [around] it, can be coloured with: the usual way first, then every palette. */
 internal class Inks(private val vm: CamViewModel, private val around: Boolean) {
     /** Game Boy frames are in the photo's palette by themselves; pictures and borders have colours of their own. */
-    private val follows = !around && (vm.frame == FrameMode.MADE || vm.myFrames.firstOrNull { it.id == vm.myFrame }?.shades == true && vm.frame == FrameMode.CUSTOM)
+    private val follows = !around && vm.myFrames.firstOrNull { it.id == vm.myFrame }?.shades == true && vm.frame == FrameMode.CUSTOM
     private val names: List<String?> = (if (follows) listOf(null) else listOf(null, CamViewModel.FOLLOW)) + vm.palettes.map { it.name }
     val items: List<Pair<String, List<Int>?>> = (if (follows) listOf("As photo" to null) else listOf("Own colors" to null, "As photo" to null)) + vm.palettes.map { it.short to it.colors }
     val picked: Int = (if (around) vm.aroundInk else vm.frameInk).let { p -> if (follows && p == CamViewModel.FOLLOW) 0 else names.indexOf(p).coerceAtLeast(0) }

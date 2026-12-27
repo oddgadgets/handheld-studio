@@ -49,11 +49,20 @@ object Palettes {
     const val DEFAULT_INDEX = 3
 }
 
-enum class FrameMode(val label: String) { NONE("No frame"), FLASHGBX("FlashGBX"), MADE("My border"), CUSTOM("My frame image") }
+enum class FrameMode(val label: String) { NONE("No frame"), FLASHGBX("FlashGBX"), CUSTOM("My frame image") }
 
-enum class FramePattern(val label: String) { NONE("Solid"), DOTS("Dots"), STRIPES("Stripes"), CHECKER("Checker"), GRID("Grid") }
+enum class FramePattern(val label: String) { NONE("Solid"), DOTS("Dots"), STRIPES("Stripes"), CHECKER("Checker"), GRID("Grid");
+    /** Whether the pattern has a dot at ([x], [y]): for borders made before and for Draw's Fill. */
+    fun on(x: Int, y: Int) = when (this) {
+        NONE -> false
+        DOTS -> x % 4 == 1 && y % 4 == 1
+        STRIPES -> (x + y) % 6 == 0
+        CHECKER -> ((x / 4) + (y / 4)) % 2 == 0
+        GRID -> x % 8 == 0 || y % 8 == 0
+    }
+}
 
-/** A border made in the app. Colors are palette slots (0 = lightest … 3 = darkest), so it follows the palette. */
+/** A border as they were made up to 0.4.54, only read to turn it into a drawn one (`moveMadeBorders`). Colors are palette slots (0 = lightest … 3 = darkest), so it follows the palette. */
 data class FrameSpec(
     val border: Int = 0,
     val pattern: FramePattern = FramePattern.NONE,
@@ -64,12 +73,9 @@ data class FrameSpec(
     val bottom: String = "",
     val textColor: Int = 3,
     val bigText: Boolean = false,
-    /** A font by name from [LetterFonts] (the camera's, Photo!'s); empty = GBCam's 5×7. */
+    /** A font by name (the camera's, Photo!'s); empty = GBCam's 5×7. */
     val font: String = "",
 ) {
-    fun encode(): String = listOf(border, pattern.name, patternColor, outline, outlineColor, textColor, bigText, font.replace(",", "")).joinToString(",") +
-        "\n" + top + "\n" + bottom
-
     companion object {
         /** Characters per line at each text size. */
         fun maxChars(big: Boolean) = if (big) 13 else 26
@@ -95,21 +101,14 @@ object PhotoRenderer {
     }
 
     /** 160×144 border from a [FrameSpec], with the photo window (16,16)–(144,128) left for the picture. */
-    fun madeFrame(spec: FrameSpec, palette: Palette): Bitmap {
+    fun madeFrame(spec: FrameSpec, palette: Palette, letters: Map<Int, PxGlyph>? = null): Bitmap {
         val w = 160; val h = 144
         val px = IntArray(w * h)
         val bg = palette.argb(spec.border)
         // A pattern in the border's own color would be invisible; use the next shade instead.
         val fg = palette.argb(if (spec.patternColor != spec.border) spec.patternColor else if (spec.border < 3) spec.border + 1 else 2)
         for (y in 0 until h) for (x in 0 until w) {
-            val on = when (spec.pattern) {
-                FramePattern.NONE -> false
-                FramePattern.DOTS -> x % 4 == 1 && y % 4 == 1
-                FramePattern.STRIPES -> (x + y) % 6 == 0
-                FramePattern.CHECKER -> ((x / 4) + (y / 4)) % 2 == 0
-                FramePattern.GRID -> x % 8 == 0 || y % 8 == 0
-            }
-            px[y * w + x] = if (on) fg else bg
+            px[y * w + x] = if (spec.pattern.on(x, y)) fg else bg
         }
         fun set(x: Int, y: Int, c: Int) { if (x in 0 until w && y in 0 until h) px[y * w + x] = c }
         if (spec.outline) {
@@ -120,7 +119,6 @@ object PhotoRenderer {
         val size = if (spec.bigText) 2 else 1
         val textH = PixelFont.H * size
         val tc = palette.argb(spec.textColor)
-        val letters = spec.font.takeIf { it.isNotEmpty() }?.let { LetterFonts.byName[it] }
         fun line(text: String, bandTop: Int) {
             val t = text.take(FrameSpec.maxChars(spec.bigText))
             // Another font: Draw's text stamp, in the middle of the 15-row band (what's past it is cut).
@@ -159,9 +157,8 @@ object PhotoRenderer {
         frame: FrameMode,
         customFrame: Bitmap?,
         flashgbxFrame: Bitmap? = null,
-        spec: FrameSpec = FrameSpec(),
         lcd: LcdSpec = LcdSpec(),
-        /** The frame's own palette; null: a made one follows [palette], a picture keeps its colours. */
+        /** The frame's own palette; null: it keeps its colours. */
         frameInk: Palette? = null,
         /** A Super Game Boy border ([SgbBorder]) that goes around the framed picture. */
         around: Bitmap? = null,
@@ -179,7 +176,6 @@ object PhotoRenderer {
             val base: Bitmap? = when (frame) {
                 FrameMode.NONE -> null
                 FrameMode.FLASHGBX -> flashgbxFrame?.let { f -> frameInk?.let { toPalette(f, it) } ?: f.copy(Bitmap.Config.ARGB_8888, true) }
-                FrameMode.MADE -> madeFrame(spec, frameInk ?: palette)
                 FrameMode.CUSTOM -> customFrame?.takeIf { it.width >= 160 && it.height >= 144 }
                     ?.let { f -> frameInk?.let { toPalette(f, it) } ?: f.copy(Bitmap.Config.ARGB_8888, true) }
             }

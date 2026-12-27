@@ -1,5 +1,12 @@
 package dev.vibribbonee.camdump
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,21 +57,29 @@ private class Laid(val s: Draw.Stamp, val x: Int, val y: Int, val scale: Int) {
     fun hit(a: Int, b: Int, slack: Int) = kotlin.math.abs(a - x) <= s.w * scale / 2 + slack && kotlin.math.abs(b - y) <= s.h * scale / 2 + slack
 }
 
+/** One [Draw.Job] being worked on, with its undo and redo. */
+private class Sheet(val job: Draw.Job) {
+    var now by mutableStateOf(Drawn(job.px.copyOf()))
+    val undo = ArrayList<Drawn>(); val redo = ArrayList<Drawn>()
+}
+
 /**
- * Draw on a grey photo or a border ([Draw.Job]): pen, fill, stamps, mirror; undo and redo. A border shows a photo
- * where the screen goes, and nothing is drawn there.
+ * Draw on a grey photo or a border ([Draw.Job]): pen, fill (plain or a pattern), stamps, text, mirror; undo and redo.
+ * A border shows a photo where the screen goes, and nothing is drawn there. This is the one place borders are made.
  */
 @Composable
-fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
+fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
+    // Each size keeps what was drawn on it.
+    val sheets = remember(given) { (listOf(given) + given.others).map(::Sheet) }; var at by remember(given) { mutableIntStateOf(0) }
+    val sheet = sheets[at]; val job = sheet.job
     val w = job.w; val h = job.h; val hole = job.hole
-    var now by remember(job) { mutableStateOf(Drawn(job.px.copyOf())) }
-    val px = now.px
-    val undo = remember(job) { ArrayList<Drawn>() }; val redo = remember(job) { ArrayList<Drawn>() }
+    val px = sheet.now.px; val undo = sheet.undo; val redo = sheet.redo
     var steps by remember { mutableIntStateOf(0) }
     var tool by remember { mutableStateOf(Draw.Tool.PEN) }
     var shade by remember { mutableIntStateOf(3) }
     var pen by remember { mutableIntStateOf(1) }
     var picked by remember { mutableIntStateOf(0) }
+    var pattern by remember { mutableStateOf(FramePattern.NONE) }
     var words by remember { mutableStateOf("") }
     var outline by remember { mutableStateOf(true) }
     // The camera's own lettering, once read off a cartridge or ROM file.
@@ -79,7 +94,7 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
     val pal = vm.palette
     // Read through [steps], so the buttons follow the lists.
     val canUndo = steps >= 0 && undo.isNotEmpty(); val canRedo = steps >= 0 && redo.isNotEmpty()
-    fun push() { undo += now; if (undo.size > 50) undo.removeAt(0); redo.clear(); steps++ }
+    fun push() { undo += sheet.now; if (undo.size > 50) undo.removeAt(0); redo.clear(); steps++ }
     val sample = remember(hole, pal) { hole?.let { PhotoRenderer.render(vm.effectPhoto, pal) } }
     val bmp = remember(px, pal) {
         val b = PhotoRenderer.render(CameraSave.Photo(97, -1, w, h, px, deleted = false, empty = false), pal).copy(android.graphics.Bitmap.Config.ARGB_8888, true)
@@ -91,14 +106,18 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
         properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false),
         title = { Text(job.title) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 1.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (sheets.size > 1) ChipRow { sheets.forEachIndexed { i, s -> PxChip(at == i, { vm.sfx(Sfx.CLICK); at = i }, { Text(s.job.size) }) } }
+                val edge = MaterialTheme.colorScheme.outline
                 Image(bmp, "Drawing", Modifier.fillMaxWidth().pictureSize(w / h.toFloat()).noGrid()
+                    // A line just outside it: a border as light as the window would have no edge.
+                    .drawBehind { drawRect(edge, Offset(-1.dp.toPx(), -1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 2.dp.toPx(), size.height + 2.dp.toPx())) }
                     .onGloballyPositioned { vm.drawAt = it.boundsInRoot() }
-                    .pointerInput(tool, shade, pen, picked, stamps, wordStamp) {
+                    .pointerInput(sheet, tool, shade, pen, picked, stamps, wordStamp, pattern) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); down.consume()
                             fun at(o: Offset) = (o.x / size.width * w).toInt().coerceIn(0, w - 1) to (o.y / size.height * h).toInt().coerceIn(0, h - 1)
-                            var (lx, ly) = at(down.position); val was = now
+                            var (lx, ly) = at(down.position); val was = sheet.now
                             // One that's there already is picked up (the top one); it stays under the finger where it was caught.
                             val stamping = tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT
                             val caught = if (stamping) was.laid.lastOrNull { it.hit(lx, ly, 3) } else null
@@ -106,10 +125,12 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
                             if (stamping && caught == null && new == null) return@awaitEachGesture
                             push()
                             val rest = was.laid - setOfNotNull(caught); val offX = (caught?.x ?: lx) - lx; val offY = (caught?.y ?: ly) - ly
+                            // Text goes to the very middle when it's nearly there.
+                            fun mid(x: Int) = if (tool == Draw.Tool.TEXT && kotlin.math.abs(x - w / 2) <= 2) w / 2 else x
                             fun put(x: Int, y: Int) {
-                                now = if (stamping) (rest + (caught?.let { Laid(it.s, x + offX, y + offY, it.scale) } ?: Laid(new!!, x, y, pen))).let { l ->
+                                sheet.now = if (stamping) (rest + (caught?.let { Laid(it.s, mid(x + offX), y + offY, it.scale) } ?: Laid(new!!, mid(x), y, pen))).let { l ->
                                     Drawn(Draw.clear(l.fold(was.base.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale) }, w, hole), was.base, l) }
-                                else Drawn(Draw.clear(if (tool == Draw.Tool.PEN) Draw.line(now.px.copyOf(), w, h, lx, ly, x, y, pen, shade) else Draw.fill(was.px.copyOf(), w, h, x, y, shade), w, hole))
+                                else Drawn(Draw.clear(if (tool == Draw.Tool.PEN) Draw.line(sheet.now.px.copyOf(), w, h, lx, ly, x, y, pen, shade) else Draw.fill(was.px.copyOf(), w, h, x, y, shade, pattern), w, hole))
                                 lx = x; ly = y
                             }
                             put(lx, ly); vm.sfx(Sfx.CLICK)
@@ -123,21 +144,37 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
                         }
                     }, filterQuality = FilterQuality.Low)
                 ChipRow {
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = canUndo, onClick = {
+                        vm.sfx(Sfx.CLICK); redo += sheet.now; sheet.now = undo.removeAt(undo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Undo); Text("Undo") }
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = canRedo, onClick = {
+                        vm.sfx(Sfx.CLICK); undo += sheet.now; sheet.now = redo.removeAt(redo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Redo); Text("Redo") }
+                    hole?.let { r -> AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); push(); sheet.now = Drawn(Draw.around(px.copyOf(), w, h, r, shade)) }) {
+                        GbIcon(Icons.Default.CropFree); Text("Line round photo") } }
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); sheet.now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, true), w, hole)) }) {
+                        GbIcon(Icons.Default.Flip); Text("Mirror")
+                    }
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); sheet.now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, false), w, hole)) }) {
+                        GbIcon(Icons.Default.Flip); Text("Mirror down")
+                    }
+                }
+                ChipRow {
                     Draw.Tool.entries.forEach { t ->
                         PxChip(tool == t, { vm.sfx(Sfx.CLICK); tool = t }, { Text(t.label) }, icon = when (t) {
                             Draw.Tool.PEN -> Icons.Default.Brush; Draw.Tool.FILL -> Icons.Default.FormatColorFill; Draw.Tool.STAMP -> Icons.Default.EmojiEmotions; Draw.Tool.TEXT -> Icons.Default.TextFields })
                     }
                 }
-                if (now.laid.isNotEmpty() && (tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT)) Text("Drag one to move it.", style = MaterialTheme.typography.bodySmall)
                 // The four shades of the photo's palette.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     (0..3).forEach { s ->
                         Box(Modifier.size(40.dp, 28.dp).background(Color(pal.argb(s))).noGrid()
                             .border(if (shade == s) 3.dp else 1.dp, MaterialTheme.colorScheme.primary)
-                            .clickable { vm.sfx(Sfx.CLICK); shade = s })
+                            .clickable { vm.sfx(Sfx.CLICK); shade = s }.semantics { if (shade == s) contentDescription = "Picked" }, contentAlignment = Alignment.Center) {
+                            if (shade == s) CheckMark(Color(pal.argb(if (Color(pal.argb(s)).luminance() > 0.45f) 3 else 0))) }
                     }
+                    if (sheet.now.laid.isNotEmpty() && (tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT)) Text("Drag to move.", style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
-                if (tool != Draw.Tool.FILL) ChipRow {
+                if (tool == Draw.Tool.FILL) ChipRow { FramePattern.entries.forEach { p -> PxChip(pattern == p, { vm.sfx(Sfx.CLICK); pattern = p }, { Text(p.label) }) } }
+                else ChipRow {
                     (1..3).forEach { n -> PxChip(pen == n, { vm.sfx(Sfx.CLICK); pen = n }, { Text(if (tool == Draw.Tool.PEN) "$n px" else "×$n") }) }
                     if (tool == Draw.Tool.TEXT) PxChip(outline, { vm.sfx(Sfx.CLICK); outline = !outline }, { Text("Outline") })
                 }
@@ -145,8 +182,14 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
                     fonts.forEachIndexed { k, (n, _) -> PxChip(font == k, { vm.sfx(Sfx.CLICK); font = k }, { Text(n) }) }
                 }
                 // Type, then tap or drag on the picture to place it.
-                if (tool == Draw.Tool.TEXT) AppTextField(words, { words = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true,
+                if (tool == Draw.Tool.TEXT) AppTextField(words, { words = PixelFont.take(it, 40) }, Modifier.fillMaxWidth(), singleLine = true,
                     placeholder = { Text("Text") })
+                if (tool == Draw.Tool.TEXT) ScrollRow(gap = 2.dp) {
+                    // The camera's kanji can't be typed on every keyboard.
+                    val kanji = letters?.containsKey(CartFont.KANJI[0].code) == true
+                    (if (kanji) CartFont.KANJI.map { "$it" } else PixelFont.symbols).forEach { c -> AppTextButton(shape = btnShape(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.defaultMinSize(minWidth = 40.dp), onClick = { vm.sfx(Sfx.CLICK); if (PixelFont.length(words) < 40) words += c }) { if (kanji) LetterGlyph(c, letters.getValue(c[0].code)) else FontGlyph(c) } }
+                }
                 if (tool == Draw.Tool.STAMP && kinds.size > 1) ChipRow {
                     kinds.forEachIndexed { k, (n, _) -> PxChip(kind == k, { vm.sfx(Sfx.CLICK); kind = k; picked = 0 }, { Text(n) }) }
                 }
@@ -160,18 +203,6 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
                         }
                     }
                 } }
-                ChipRow {
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = canUndo, onClick = {
-                        vm.sfx(Sfx.CLICK); redo += now; now = undo.removeAt(undo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Undo); Text("Undo") }
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = canRedo, onClick = {
-                        vm.sfx(Sfx.CLICK); undo += now; now = redo.removeAt(redo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Redo); Text("Redo") }
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, true), w, hole)) }) {
-                        GbIcon(Icons.Default.Flip); Text("Mirror")
-                    }
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, false), w, hole)) }) {
-                        GbIcon(Icons.Default.Flip); Text("Mirror down")
-                    }
-                }
             }
         },
         confirmButton = { AppButton(shape = btnShape(), enabled = canUndo, onClick = { job.keep(px); onDismiss() }) { Text(job.keepLabel) } },
@@ -179,3 +210,13 @@ fun DrawDialog(vm: CamViewModel, job: Draw.Job, onDismiss: () -> Unit) {
     )
 }
 
+
+/** [c] as [g] draws it, in the colour of the text around it. */
+@Composable
+private fun LetterGlyph(c: String, g: PxGlyph) {
+    val ink = androidx.compose.material3.LocalContentColor.current; val cell = LocalScreenGrid.current?.cellPx ?: 4
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.foundation.Canvas(Modifier.size(with(d) { (g.w * cell).toDp() }, with(d) { (g.h * cell).toDp() }).semantics { contentDescription = c }) {
+        for (y in 0 until g.h) for (x in 0 until g.w) if (g[x, y]) drawRect(ink, Offset(x * cell.toFloat(), y * cell.toFloat()), androidx.compose.ui.geometry.Size(cell.toFloat(), cell.toFloat()))
+    }
+}
