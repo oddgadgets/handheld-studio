@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -410,9 +411,23 @@ internal fun DotGaps(paper: Color, share: Float) {
     }
 }
 
+private const val ZOOM_TURN = 540f
+/** Zoom: how big the photo is at [v] (0..1 of the effect) and how far it's still turned, in degrees. Upright before it fills its place, then a little too big and back. */
+internal fun zoomIn(v: Float): Pair<Float, Float> {
+    val f = (v / 0.78f).coerceIn(0f, 1f)
+    val over = ((v - 0.78f) / 0.22f).coerceIn(0f, 1f)
+    return (0.04f + 0.96f * f * f + 0.1f * kotlin.math.sin(Math.PI.toFloat() * over)) to ZOOM_TURN * (1f - f) * (1f - f)
+}
+
 /** One shockwave going out from a hit photo. */
 internal class Wave(val center: Offset, val start: Long, val strength: Float)
 internal const val WAVE_LIFE_NS = 1_100_000_000L
+/** Where the whole background is [ms] after a hit, in screen pixels: down, up, less each time, held three frames each. */
+internal fun jolt(ms: Float, strength: Float): Int {
+    val k = (ms / 50f).toInt(); if (ms < 0f || k >= 6) return 0
+    val far = (if (strength > 20f) 3 else 2) - k / 2
+    return if (far <= 0) 0 else if (k % 2 == 0) far else -far
+}
 /** How fast a shockwave crosses the grid, in dp per second. */
 internal const val WAVE_SPEED_DP = 2200f
 
@@ -544,6 +559,8 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                         // A thunk each time a row lands.
                         LoadEffect.TETRIS -> { val landed = (0 until 14).count { k -> tetrisFall(value, k) >= 1f }; if (landed != step && landed > 0) { step = landed; sound(Sfx.LAND, 0f) } }
                         LoadEffect.SHUFFLE -> if (step < 0) { step = 0; sound(Sfx.SWISH, 0f) }
+                        // A swish, a tick each half turn, slower and slower.
+                        LoadEffect.ZOOM -> { val k = ((ZOOM_TURN - zoomIn(value).second) / 180f).toInt(); if (step < 0) { step = 0; sound(Sfx.SWISH, 0f) } else if (k != step) { step = k; sound(null, k / 3f) } }
                         // Two shakes, and the pop when it opens.
                         LoadEffect.PRESENT -> { val k = if (value >= PRESENT_OPENS) 3 else if (value >= 0.36f) 2 else if (value >= 0.2f) 1 else 0
                             if (k != step) { step = k; when (k) { 1, 2 -> sound(null, 0.3f * k); 3 -> sound(Sfx.POP, 1f) } } }
@@ -696,6 +713,9 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                     // Still in the package, or falling: the tile stays empty.
                     LoadEffect.PARCEL -> {}
                     LoadEffect.PRESENT -> drawPresent(v, index, even)
+                    LoadEffect.ZOOM -> { val (k, turn) = zoomIn(v)
+                        rotate(turn) { val w = size.width * k; val h = size.height * k
+                            drawImage(even, dstOffset = IntOffset(((size.width - w) / 2f).roundToInt(), ((size.height - h) / 2f).roundToInt()), dstSize = IntSize(w.roundToInt().coerceAtLeast(1), h.roundToInt().coerceAtLeast(1)), filterQuality = FilterQuality.Low) } }
                     LoadEffect.FLY, LoadEffect.BITS -> {
                         // Only the pieces that have landed; the ones on their way are drawn by [FlyInOverlay].
                         val ord = FlyIn.order(index, effect == LoadEffect.BITS)

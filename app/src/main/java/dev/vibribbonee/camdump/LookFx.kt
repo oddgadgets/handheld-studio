@@ -21,7 +21,7 @@ internal class LookFx(
         private val GBC = LookFx(LoadEffect.DISSOLVE, PlugLook.SPARKLES, SendLook.FULL, BundleLook.HOP, CombineLook.COLLIDE,
             SaveStyle.BOOK, DeleteLook.SHRED, EraseLook.WIPE, ReviveLook.GLOW, PageLook.CURTAIN, LibraryHit.BOUNCE)
         /** Advance: sprites that turn and scale. */
-        private val GBA = LookFx(LoadEffect.SHUFFLE, PlugLook.RING, SendLook.FULL, BundleLook.GULP, CombineLook.SPIN,
+        private val GBA = LookFx(LoadEffect.ZOOM, PlugLook.RING, SendLook.FULL, BundleLook.GULP, CombineLook.SPIN,
             SaveStyle.BOOK, DeleteLook.EXPLODE, EraseLook.SHRED, ReviveLook.GLOW, PageLook.FADE, LibraryHit.BOUNCE)
         /** Super: always moving. A TV, the mosaic, a vacuum and a scoop for the photos; they bounce onto a pile and go in a puff of smoke. */
         private val SGB = LookFx(LoadEffect.MOSAIC, PlugLook.RING, SendLook.VACUUM, BundleLook.SCOOP, CombineLook.PILE,

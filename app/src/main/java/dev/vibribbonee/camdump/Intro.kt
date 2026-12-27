@@ -51,6 +51,9 @@ private const val DMG_STEP = 2.43 * FRAME
  */
 private const val DMG_STEPS = 80
 
+/** Consoles that could turn and scale a picture (Advance sprites, the Super's Mode 7). */
+internal val IntroStyle.turns: Boolean get() = this == IntroStyle.GBA || this == IntroStyle.SGB
+
 /**
  * Start-up animations in the style of the three handhelds' boot screens: their screen, layout, motion and timing
  * (from captures of the real ones and the boot ROM disassembly), with the app's own name where the console maker's

@@ -127,8 +127,8 @@ private fun DrawScope.drawParcel(kind: Bundle, shades: List<Color>, cell: Float,
     val since = t - last
     val hard = when { t < OPEN - 60f || gone != null -> 0f; since < 260f || drops.any { it.go == null } -> 1f; since % 900f < 160f -> 0.4f; else -> 0f }
     val sx = sin(t / 22f) * 3f * cell * hard; val sy = abs(sin(t / 45f)) * 3f * cell * hard
-    val ww = snap(w * (1f - 0.55f * thin) * (1f + 0.12f * stop) * (1f - 0.8f * away)).coerceAtLeast(6 * cell)
-    val hh = snap(h * (1f + 0.15f * thin) * (1f - 0.14f * stop) * abs(cos(PI.toFloat() * turn)) * (1f - 0.8f * away)).coerceAtLeast(3 * cell)
+    val ww = snap(w * (1f - 0.55f * thin) * (1f + 0.12f * stop) * (1f - 0.8f * FxLook.sized(away))).coerceAtLeast(6 * cell)
+    val hh = snap(h * (1f + 0.15f * thin) * (1f - 0.14f * stop) * abs(cos(PI.toFloat() * turn)) * (1f - 0.8f * FxLook.sized(away))).coerceAtLeast(3 * cell)
     val port = out ?: Offset(size.width / 2f, size.height)
     val y = port.y + (hold.y - port.y) * f; val x = port.x - w / 2f + (hold.x - port.x + w / 2f) * f
     val at = Offset(snap(x + (w - ww) / 2f + sx), snap(y + (if (t < IN) 0f else (h - hh) / 2f) + sy - away * h * 1.3f))

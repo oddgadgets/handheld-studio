@@ -35,7 +35,7 @@ class LookFxTest {
 
     @Test fun everyLooksOwnEffectsAreOfferedThere() = IntroStyle.entries.forEach { t ->
         val f = LookFx.of(t); val player = t == IntroStyle.GBP; val ctr = t == IntroStyle.CTR
-        assertTrue("$t load", f.load in LoadEffect.choicesFor(player, ctr))
+        assertTrue("$t load", f.load in LoadEffect.choicesFor(player, ctr, t.turns))
         assertTrue("$t send", f.send in SendLook.shownIn(player))
         assertTrue("$t combine", f.combine in CombineLook.shownIn(player, ctr))
         assertTrue("$t delete", f.delete in DeleteLook.shownIn(!player && !ctr))

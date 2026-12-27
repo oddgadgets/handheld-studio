@@ -296,10 +296,10 @@ internal fun SettingsScreen(
                             if (vm.gbMode) Text("Photos appear while reading", style = MaterialTheme.typography.titleSmall)
                             var replay by remember { mutableIntStateOf(0) }
                             var trying by remember { androidx.compose.runtime.mutableStateOf<LoadEffect?>(null) }
-                            if (vm.gbMode) FxRow(vm, vm.loadFx, LoadEffect.choicesFor(vm.playerLook, vm.ctrLook), { it.label }) { vm.pickLoadEffect(it); trying = vm.loadEffect; replay++ }
+                            if (vm.gbMode) FxRow(vm, vm.loadFx, LoadEffect.choicesFor(vm.playerLook, vm.ctrLook, vm.turnsLook), { it.label }) { vm.pickLoadEffect(it); trying = vm.loadEffect; replay++ }
                             if (vm.gbMode) Text("Opening a backup", style = MaterialTheme.typography.titleSmall)
                             if (vm.gbMode) ChipRow {
-                                (listOf(-1 to "Same", -2 to "Off") + LoadEffect.choicesFor(vm.playerLook, vm.ctrLook).map { it.ordinal to it.label }).forEach { (n, l) ->
+                                (listOf(-1 to "Same", -2 to "Off") + LoadEffect.choicesFor(vm.playerLook, vm.ctrLook, vm.turnsLook).map { it.ordinal to it.label }).forEach { (n, l) ->
                                     PxChip(vm.backupEffectNow == n, { vm.pickBackupEffect(n); trying = when (n) { -1 -> vm.loadEffect; -2 -> null; else -> LoadEffect.entries.getOrNull(n) }; replay++ }, { Text(l) })
                                 }
                             }
@@ -308,7 +308,7 @@ internal fun SettingsScreen(
                             val picked = trying
                             if (vm.gbMode && picked != null) {
                                 // Random modes show a different effect each time, and say which one it was.
-                                val shown = remember(replay) { if (picked.random) LoadEffect.playableFor(vm.playerLook, vm.ctrLook).random() else picked }
+                                val shown = remember(replay) { if (picked.random) LoadEffect.playableFor(vm.playerLook, vm.ctrLook, vm.turnsLook).random() else picked }
                                 androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.33f).clickable { replay++ }) {
                                     androidx.compose.runtime.key(replay) { LiveThumb(sample.index, sample, vm.palette, shown, vm::loadSound) }
                                 }

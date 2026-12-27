@@ -126,7 +126,11 @@ fun CamScreen(vm: CamViewModel) {
     // Each wave reaches a photo after distance / speed; the photo is flung away from the hit at once, then springs
     // back with a damped wobble. Closer photos are hit sooner and harder.
     fun shove(at: Offset?): Offset {
-        if (at == null || waves.isEmpty()) return Offset.Zero
+        if (waves.isEmpty()) return Offset.Zero
+        // Game Boy and Color: tiles can't leave the background, so all of it jolts (they shook the scroll position).
+        if (vm.gbMode && (vm.theme == IntroStyle.DMG || vm.theme == IntroStyle.GBC))
+            return Offset(0f, waves.maxBy { it.start }.let { jolt((now - it.start) / 1_000_000f, it.strength) } * vm.gridCell.toFloat())
+        if (at == null) return Offset.Zero
         var out = Offset.Zero
         for (w in waves) {
             val d = (at - w.center).getDistance()

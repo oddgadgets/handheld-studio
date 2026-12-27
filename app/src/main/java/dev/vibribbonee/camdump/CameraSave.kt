@@ -94,7 +94,7 @@ class CameraSave(val data: ByteArray) {
             Photo(position, slot, 128, 112, px, deleted = position >= active, empty = empty,
                 info = if (empty) null else PhotoInfo.of(infos[slot], data.copyOfRange(thumb, thumb + GbPicture.THUMB_BYTES), japanese))
         }
-        gameFace = decode(0x11FC, false).let { Photo(GAME_FACE, -1, 128, 112, it, false, it.all { p -> p.toInt() == 0 }) }
+        gameFace = (if (kitty) threeFaces() else decode(0x11FC, false)).let { Photo(GAME_FACE, -1, 128, 112, it, false, it.all { p -> p.toInt() == 0 }) }
         lastSeen = decode(0, true).let { Photo(LAST_SEEN, -1, 128, 123, it, false, it.all { p -> p.toInt() == 0 }) }
     }
 
@@ -141,6 +141,16 @@ class CameraSave(val data: ByteArray) {
         CameraSave(data.copyOf().also { java.util.Arrays.fill(it, slotOffset(slot), slotOffset(slot) + SLOT_PICTURE_BYTES, 0) })
 
     /** 2bpp Game Boy tiles → one byte per pixel. */
+    /** The unreleased Hello Kitty Pocket Camera: its own marks, and nothing after them up to the album (from Raphaël Boichot's notes). */
+    val kitty: Boolean get() = String(data, 0x1012, 5, Charsets.US_ASCII) == "Magic" && (0x1017 until ALBUM_START).all { data[it].toInt() == 0 }
+    /** That one keeps three moving pictures of its owner (40 × 56, one after another) where others have one: side by side on white. */
+    private fun threeFaces(): ByteArray = ByteArray(128 * 112).also { out ->
+        for (n in 0 until 3) for (t in 0 until 35) for (row in 0 until 8) {
+            val at = 0x11FC + (n * 35 + t) * 16 + row * 2; val a = data[at].toInt(); val b = data[at + 1].toInt()
+            for (col in 0 until 8) out[(28 + t / 5 * 8 + row) * 128 + 2 + n * 42 + t % 5 * 8 + col] = ((((b shr (7 - col)) and 1) shl 1) or ((a shr (7 - col)) and 1)).toByte()
+        }
+    }
+
     private fun decode(offset: Int, lastSeen: Boolean): ByteArray {
         val tilesHigh = if (lastSeen) 16 else 14
         val fullH = tilesHigh * 8

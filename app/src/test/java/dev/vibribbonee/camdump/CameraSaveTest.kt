@@ -60,6 +60,20 @@ class CameraSaveTest {
         assertFalse(CameraSave(LsdjSave.empty(LsdjRescue.blank(9)).bytes).real)
     }
 
+    @Test fun helloKittysThreeFacesAreShownSideBySide() {
+        val data = saveWithOrder(0); assertFalse(CameraSave(data).kitty)
+        "Magic".toByteArray().copyInto(data, 0x1012)
+        // The second picture's first tile all black; the others stay white.
+        for (i in 0 until 16) data[0x11FC + 35 * 16 + i] = -1
+        val s = CameraSave(data); assertTrue(s.kitty)
+        val f = s.gameFace; assertEquals(128, f.width); assertEquals(112, f.height)
+        assertEquals(64, f.pixels.count { it.toInt() == 3 })
+        assertEquals(3, f.pixels[28 * 128 + 44].toInt()); assertEquals(3, f.pixels[35 * 128 + 51].toInt())
+        assertEquals(1, s.activeCount)
+        // An ordinary camera with something after those marks isn't one.
+        data[0x1040] = 5; assertFalse(CameraSave(data).kitty)
+    }
+
     @Test fun filesAreReadUpToALimit() {
         assertEquals(100, readUpTo(ByteArray(100).inputStream(), 100).size)
         assertThrows(java.io.IOException::class.java) { readUpTo(ByteArray(101).inputStream(), 100) }

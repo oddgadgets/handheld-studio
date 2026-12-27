@@ -1865,6 +1865,8 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     r.runOnUiThread { vm.previewCombine() }; peeks("merge ${vm.combineLookNow}", 7, 260); step(3000)
     val l = CamViewModel.LiveRead(6); r.runOnUiThread { vm.live = l; l.photos[0] = photos[0]; l.photos[4] = photos[4] }; peeks("load ${vm.loadEffect}", 7, 130); board("own$t", 2, 7) }
   fun ownDMG() = ownFx(IntroStyle.DMG)
+  fun ownGBA() = ownFx(IntroStyle.GBA)
+  fun ownGBP() = ownFx(IntroStyle.GBP)
   fun ownGBC() = ownFx(IntroStyle.GBC)
   fun ownSGB() = ownFx(IntroStyle.SGB)
   fun ownCTR() = ownFx(IntroStyle.CTR)

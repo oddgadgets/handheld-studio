@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntOffset
@@ -211,7 +212,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
                 // Each leaves a beat after the one before, and they all get there together.
                 val g = ((t - i * 60f) / (GATHER - i * 60f)).coerceIn(0f, 1f)
                 val small = fit(p); val big = end(p)
-                fun sized(f: Float) = Size(small.width + (big.width - small.width) * f, small.height + (big.height - small.height) * f)
+                fun sized(f: Float) = FxLook.sized(f).let { Size(small.width + (big.width - small.width) * it, small.height + (big.height - small.height) * it) }
                 when (c.look) {
                     CombineLook.STACK -> {
                         // A row above the middle, then one by one onto the middle.
@@ -282,7 +283,9 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
             else drawMix(c.mix, c.channels, pics, places.map { (at, sz) ->
                 val sw = snap(sz.width).coerceAtLeast(cell); val sh = snap(sz.height).coerceAtLeast(cell)
                 Offset(snap(at.x - sw / 2f), snap(at.y - sh / 2f)) to Size(sw, sh)
-            }, cell, shades)
+            }, cell, shades,
+                // Advance: they turn over and over as they circle in, and are upright as they meet.
+                turn = if (c.look == CombineLook.SPIN && FxLook.turns) 720f * ((t - GATHER) / SPIN).coerceIn(0f, 1f).let { it * it } else 0f)
             if (c.look == CombineLook.PILE) for (i in 0 until n) { val q = (t - GATHER - PILE_STEP * (i + PILE_HIT)) / 520f; if (q !in 0f..1f) continue
                 for (k in 0 until 6) { val a = PI.toFloat() * (1.05f + 0.9f * k / 5f); val d = w * 0.95f * q * (2f - q)
                     if (q < 0.75f || (q * 40).toInt() % 2 == 0) pixelStar(target(i) + Offset(cos(a) * d, sin(a) * d * 0.8f + h * 0.9f * q * q), cell) } }
@@ -321,7 +324,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
                 val g = ((t - homeFrom) / HOME).coerceIn(0f, 1f); val gg = g * g
                 val to = spot ?: Offset(mid.x, -h)
                 at = quadTo(mid, Offset((mid.x + to.x) / 2f, minOf(mid.y, to.y) - h * 0.6f), to, gg)
-                val small = fit(c.result); sz = Size(whole.width + (small.width - whole.width) * gg, whole.height + (small.height - whole.height) * gg)
+                val small = fit(c.result); val sg = FxLook.sized(gg); sz = Size(whole.width + (small.width - whole.width) * sg, whole.height + (small.height - whole.height) * sg)
                 val hit = ((t - homeFrom - HOME) / SQUASH)
                 if (hit in 0f..1f) { val q = sin(PI.toFloat() * hit); kx = 1f + 0.12f * q; ky = 1f - 0.16f * q; sink = sz.height * 0.08f * q }
             }
@@ -330,7 +333,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
             if (away > 0f) {
                 val exit = vm.libraryAt()?.let { it - origin } ?: Offset(if (c.right) size.width + w else -w, size.height * 0.2f)
                 at = quadTo(mid, Offset(mid.x, minOf(mid.y, exit.y) - 14 * cell), exit, away * away)
-                kx = 1f - 0.8f * away; ky = kx
+                kx = 1f - 0.8f * FxLook.sized(away); ky = kx
             }
         }
         val ww = snap(sz.width * kx).coerceAtLeast(4 * cell); val hh = snap(sz.height * ky).coerceAtLeast(3 * cell)
@@ -411,26 +414,27 @@ fun SplitOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
 }
 
 /** The shots where they are now (top-left and size), mixed for real wherever they overlap. */
-private fun DrawScope.drawMix(mix: CombineMix, channels: List<Int>, pics: List<ImageBitmap>, places: List<Pair<Offset, Size>>, cell: Float, shades: List<Color>) {
+private fun DrawScope.drawMix(mix: CombineMix, channels: List<Int>, pics: List<ImageBitmap>, places: List<Pair<Offset, Size>>, cell: Float, shades: List<Color>, turn: Float = 0f) {
+    fun spun(i: Int, draw: DrawScope.() -> Unit) { val (at, sz) = places[i]; if (turn == 0f) draw() else rotate(turn, at + Offset(sz.width / 2f, sz.height / 2f)) { draw() } }
     // 3DS: each shot on its print's white paper, as every 3DS photo is; the pictures still mix where they overlap.
     if (FxLook.soft) places.forEach { (at, sz) -> val b = sz.width * 0.045f; softPaper(at - Offset(b, b), Size(sz.width + 2 * b, sz.height + 2 * b)) }
-    else places.forEach { (at, sz) -> drawRect(shades[3].copy(alpha = 0.25f), at + Offset(2 * cell, 2 * cell), sz) }
+    else places.forEachIndexed { i, (at, sz) -> spun(i) { drawRect(shades[3].copy(alpha = 0.25f), at + Offset(2 * cell, 2 * cell), sz) } }
     drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), Paint()) }
     when (mix) {
         CombineMix.LIGHT -> {
             // Light adds up on black; the brightness shot then sets how light it is and keeps the colours.
-            places.forEach { (at, sz) -> drawRect(Color.Black, at, sz) }
+            places.forEachIndexed { i, (at, sz) -> spun(i) { drawRect(Color.Black, at, sz) } }
             val order = pics.indices.sortedBy { channels[it] == 3 }
-            for (i in order) drawPic(pics[i], places[i].first, places[i].second, if (channels[i] == 3) BlendMode.Luminosity else BlendMode.Plus)
+            for (i in order) spun(i) { drawPic(pics[i], places[i].first, places[i].second, if (channels[i] == 3) BlendMode.Luminosity else BlendMode.Plus) }
         }
-        CombineMix.DARKEN -> pics.forEachIndexed { i, p -> drawPic(p, places[i].first, places[i].second, BlendMode.Darken) }
-        CombineMix.LIGHTEN -> pics.forEachIndexed { i, p -> drawPic(p, places[i].first, places[i].second, BlendMode.Lighten) }
+        CombineMix.DARKEN -> pics.forEachIndexed { i, p -> spun(i) { drawPic(p, places[i].first, places[i].second, BlendMode.Darken) } }
+        CombineMix.LIGHTEN -> pics.forEachIndexed { i, p -> spun(i) { drawPic(p, places[i].first, places[i].second, BlendMode.Lighten) } }
         CombineMix.AVERAGE -> pics.forEachIndexed { i, p ->
             // Full where there's nothing yet, its share where there is.
-            drawPic(p, places[i].first, places[i].second, BlendMode.DstOver)
-            if (i > 0) drawPic(p, places[i].first, places[i].second, BlendMode.SrcAtop, 1f / (i + 1))
+            spun(i) { drawPic(p, places[i].first, places[i].second, BlendMode.DstOver) }
+            if (i > 0) spun(i) { drawPic(p, places[i].first, places[i].second, BlendMode.SrcAtop, 1f / (i + 1)) }
         }
-        else -> pics.forEachIndexed { i, p -> drawPic(p, places[i].first, places[i].second) }
+        else -> pics.forEachIndexed { i, p -> spun(i) { drawPic(p, places[i].first, places[i].second) } }
     }
     drawIntoCanvas { it.restore() }
 }

@@ -351,7 +351,7 @@ private class SendPath(val hold: Offset, val exit: Offset, val w: Float, val h: 
             val ctrl = if (toCart) Offset(if (right) width * 0.05f else width * 0.95f - w, start.y + (exit.y - start.y) * 0.25f)
                 else Offset(start.x + (exit.x - start.x) * 0.45f, minOf(start.y, exit.y) - 8 * cell)
             pos = quad(start, ctrl, exit, f)
-            if (!toCart) k = 1f - 0.8f * g
+            if (!toCart) k = 1f - 0.8f * FxLook.sized(g)
             else if (g < 1f && hop) {
                 // A little jump up first, then it falls into the port.
                 val up = 6 * cell
@@ -522,8 +522,8 @@ private fun DrawScope.drawUnpacking(kind: Bundle, shades: List<Color>, pics: Lis
     val shakeX = if (u < 1f) kotlin.math.sin(u * 4f * Math.PI.toFloat()) * (1f - u * 0.6f) * 4f * cell else 0f
     val shakeY = if (u < 1f) kotlin.math.sin(u * Math.PI.toFloat()) * 5f * cell else 0f
     val away = ((t - unpackAt(n - 1, n) - 120f) / 240f).coerceIn(0f, 1f)
-    val ww = snap(w * (1f + 0.12f * stop) * (1f - 0.8f * away), cell)
-    val hh = snap(h * (1f - 0.14f * stop) * kotlin.math.abs(kotlin.math.cos(Math.PI.toFloat() * turn)) * (1f - 0.8f * away), cell).coerceAtLeast(3 * cell)
+    val ww = snap(w * (1f + 0.12f * stop) * (1f - 0.8f * FxLook.sized(away)), cell)
+    val hh = snap(h * (1f - 0.14f * stop) * kotlin.math.abs(kotlin.math.cos(Math.PI.toFloat() * turn)) * (1f - 0.8f * FxLook.sized(away)), cell).coerceAtLeast(3 * cell)
     val still = Offset(size.width / 2f, hold.y + h)
     at = Offset(snap(at.x + (w - ww) / 2f + shakeX, cell), snap(at.y + (h - hh) / 2f + shakeY - away * (h * 1.3f), cell))
     fun photos(out: Boolean) { for (k in n - 1 downTo 0) {

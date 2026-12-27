@@ -49,7 +49,9 @@ enum class LoadEffect(val label: String) {
     /** Ones and zeros run up out of the port like along a circuit board and turn into the picture ([FlyIn]). */
     BITS("Data bits"),
     /** 3DS only: each photo comes wrapped up as a present that pops open ([drawPresent]). */
-    PRESENT("Presents");
+    PRESENT("Presents"),
+    /** Advance and Super, which could turn and scale a picture: it comes up from far away, turning ([zoomIn]). */
+    ZOOM("Zoom");
     /** In pieces out of the port, drawn by [FlyInOverlay] until they land. */
     val flies get() = this == FLY || this == BITS
     val random get() = this == RANDOM_PHOTO || this == RANDOM_READ
@@ -58,14 +60,14 @@ enum class LoadEffect(val label: String) {
      * Player, a GameCube on a TV: blocks, scanlines and plain moves, no pixel tricks. The 3DS draws smooth: plain moves
      * and a real fade only.
      */
-    fun fits(player: Boolean, ctr: Boolean) = when { ctr -> this in CTR_FIT; player -> this in PLAYER_FIT; else -> this != SMOOTH && this != PRESENT }
+    fun fits(player: Boolean, ctr: Boolean, turns: Boolean = true) = when { this == ZOOM -> turns && !player && !ctr; ctr -> this in CTR_FIT; player -> this in PLAYER_FIT; else -> this != SMOOTH && this != PRESENT }
     companion object {
         private val CTR_FIT = setOf(PRESENT, PARCEL, FLY, SMOOTH, OFF, BLINDS, SHUFFLE, RANDOM_PHOTO, RANDOM_READ)
         private val PLAYER_FIT = setOf(PARCEL, FLY, TETRIS, SHUFFLE, SCANLINE, FADE, OFF, BLINDS, RANDOM_PHOTO, RANDOM_READ)
         /** What Settings offers in a look: [choices] that fit it (the 3DS gets the smooth fade in place of the stepped one). */
-        fun choicesFor(player: Boolean, ctr: Boolean) = (choices + SMOOTH).filter { it.fits(player, ctr) }
+        fun choicesFor(player: Boolean, ctr: Boolean, turns: Boolean = true) = (choices + SMOOTH).filter { it.fits(player, ctr, turns) }
         /** The effects random modes pick from in a look. */
-        fun playableFor(player: Boolean, ctr: Boolean) = entries.filter { !it.random && it.fits(player, ctr) }
+        fun playableFor(player: Boolean, ctr: Boolean, turns: Boolean = true) = entries.filter { !it.random && it.fits(player, ctr, turns) }
 
         /** What Settings offers. */
         val choices get() = listOf(PARCEL, BITS) + entries.filter { it != SMOOTH && it != PARCEL && it != BITS }
@@ -706,14 +708,14 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal val buzz by lazy { Haptics(ctx) }
     /** The effects of the look on screen ([LookFx]): what plays where nothing else is picked. */
     internal val lookFx: LookFx get() = LookFx.of(introOnce ?: theme)
-    internal val loadFx = FxPick(prefs, "loadEffect", LoadEffect.entries, { it.fits(playerLook, ctrLook) }) { lookFx.load }
+    internal val loadFx = FxPick(prefs, "loadEffect", LoadEffect.entries, { it.fits(playerLook, ctrLook, turnsLook) }) { lookFx.load }
     /** The playful effects are part of GB mode; outside it photos simply fade in. */
     val loadEffect: LoadEffect get() = if (!gbMode) LoadEffect.SMOOTH else loadFx.now
     /** Changes with every read, so "Random per read" picks a new effect each time and "per photo" a new mix. */
     var readSeed by mutableStateOf(System.nanoTime()); internal set
     /** The effect photo [index] plays in with. */
     fun effectFor(index: Int): LoadEffect {
-        val all = LoadEffect.playableFor(playerLook, ctrLook)
+        val all = LoadEffect.playableFor(playerLook, ctrLook, turnsLook)
         val e = playing
         return when (e) {
             LoadEffect.RANDOM_READ -> all[java.util.Random(readSeed).nextInt(all.size)]
@@ -741,7 +743,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Opening a backup (GB mode): -1 the same effect as reads, -2 none (all at once), else a [LoadEffect] ordinal. */
     var backupEffect by mutableIntStateOf(prefs.getInt("backupEffect", -1)); private set
     /** [backupEffect] in this look: one that doesn't fit it is "Same". */
-    val backupEffectNow: Int get() = backupEffect.takeIf { n -> n < 0 || LoadEffect.entries.getOrNull(n)?.fits(playerLook, ctrLook) == true } ?: -1
+    val backupEffectNow: Int get() = backupEffect.takeIf { n -> n < 0 || LoadEffect.entries.getOrNull(n)?.fits(playerLook, ctrLook, turnsLook) == true } ?: -1
     fun pickBackupEffect(n: Int) { backupEffect = n; prefs.edit().putInt("backupEffect", n).apply(); sfx(Sfx.POP) }
     fun pickLoadEffect(e: LoadEffect?) { loadFx.set(e); sfx(Sfx.POP) }
     /** Every effect with a pick of its own, and all of them back to the look's ([LookFx]). */
@@ -898,6 +900,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     val playerLook: Boolean get() = gbMode && (introOnce ?: theme) == IntroStyle.GBP
     /** The 3DS theme: light and rounded, with a dock. */
     val ctrLook: Boolean get() = gbMode && (introOnce ?: theme) == IntroStyle.CTR
+    /** Its console could turn and scale a picture. */
+    val turnsLook: Boolean get() = gbMode && (introOnce ?: theme).turns
     /** The camera's own lettering ([CartFont]), once read off a cartridge or ROM file; Retro mode uses it with [cameraFont] on. */
     var cameraFontData by mutableStateOf<ByteArray?>(null); internal set
     /** Which of the camera's fonts Retro mode writes in ("Camera", "Handwritten", "Italic"), or null for the theme's own. */
