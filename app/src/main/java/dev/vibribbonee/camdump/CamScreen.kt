@@ -208,7 +208,7 @@ fun CamScreen(vm: CamViewModel) {
         // An SD card opens on the Cartridge page like a cartridge: 3D photos, games, LSDj.
         NavAction(if (vm.sdOpen) "Close SD card" else "Open SD card…", Icons.Default.SdCard) {
             when { vm.sdOpen -> vm.sdOpen = false; vm.stereoTree == null -> pickCard.launch(null); else -> vm.openCard() } },
-        NavAction("New 3DS over Wi-Fi…", Icons.Default.Wifi) { vm.wifiOpen = true },
+        NavAction("3DS over Wi-Fi…", Icons.Default.Wifi) { vm.wifiOpen = true },
     )
     NavShell(vm, navOpen, { navOpen = it }, page, { go(it, tapped = true) }, navActions) {
     Box(Modifier.fillMaxSize()) {

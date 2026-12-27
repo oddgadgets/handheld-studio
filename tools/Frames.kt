@@ -822,6 +822,26 @@ abstract class AnimBase {
       r.runOnUiThread { vm.wifiOpen = true }; step(700); snap("known ${t ?: "plain"}"); hit("Change 127.0.0.1…"); step(500); snap("login ${t ?: "plain"}"); r.runOnUiThread { vm.wifiOpen = false }; step(600) }
     r.runOnUiThread { vm.wifiForget() }; step(200); println("\nWIFI forgotten ${vm.wifiLogin} seen ${File(app.filesDir, "wifi-seen.txt").exists()}")
     board("wifi", 3, 6) }
+  /** A homebrew 3DS over FTP, through the window: wants any FTP server over the folder `card` next to `out` on 127.0.0.1:4451, and one with the login player / sesame on 4452. */
+  fun wifiHomebrew() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    val nin = File(out, "../card/DCIM/100NIN03"); nin.mkdirs(); nin.listFiles()?.forEach { it.delete() }
+    for (k in 1..3) File(nin, "HNI_000$k.MPO").writeBytes(Stereo.mpo(jpeg(Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888).also { it.eraseColor(-0x1000000 or k * 0x305020) }), jpeg(Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888))))
+    val cm = app.getSystemService(android.net.ConnectivityManager::class.java); for (n in cm.allNetworks) { val c = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance(); Shadows.shadowOf(c).addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI); Shadows.shadowOf(cm).setNetworkCapabilities(n, c) }
+    fun wait(most: Int = 300) { var n = 0; step(100); while (vm.wifiOn && n++ < most) { Thread.sleep(50); step(50) }; step(400) }
+    fun say(n: String) = println("\nHOMEBREW $n: ${vm.wifiSays} | has ${vm.ownStereoFiles.map { it.name }.sorted()} | at ${vm.wifiLogin?.name}")
+    // Two fields in a window never settle here (a plain Material one neither): found first, then used without waiting.
+    fun signIn(user: String, password: String) { fun field(l: String) = r.onNode(hasText(l, ignoreCase = true) and androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.SetText].action!!
+      val u = field("User name"); val p = field("Password"); val go = r.onAllNodes(hasText("Get photos") and hasClickAction()).onLast().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!!
+      r.runOnUiThread { u(androidx.compose.ui.text.AnnotatedString(user)) }; step(200); r.runOnUiThread { p(androidx.compose.ui.text.AnnotatedString(password)) }; step(200); snap("typed"); r.runOnUiThread { go() } }
+    for (t in listOf(null, "DMG", "CTR")) { start("wifiAuto" to false, "gbMode" to (t != null), "intro" to (t ?: "OFF"), "theme" to (t ?: "DMG")); hit("Later"); r.runOnUiThread { vm.wantPage = Page.STEREO }; step(900); val n = t ?: "plain"
+      if (t == null) { vm.wifiHosts = listOf("127.0.0.1"); r.runOnUiThread { vm.wifiOpen = true }; step(700); hit("Homebrew"); step(400); snap("homebrew")
+        ConsoleFtp.port = 1; hit("Get photos"); wait(); say("not there"); snap("not there")
+        ConsoleFtp.port = 4452; hit("Get photos"); wait(); say("asks"); snap("asks"); signIn("player", "sesame"); wait(); say("signed in"); snap("done")
+        // Its address changed: looked for again.
+        File(app.filesDir, "stereo/HNI_0002.MPO").delete(); File(nin, "HNI_0004.MPO").writeBytes(File(nin, "HNI_0001.MPO").readBytes() + 0); vm.wifiLogin = ConsoleShare.Login("127.0.0.9", "player", "sesame", true); hit("Get photos"); wait(); say("moved") }
+      else { r.runOnUiThread { vm.wifiOpen = true }; step(700); snap("known $n"); hit("Change…"); step(400); snap("change $n"); hit("New 3DS"); step(300); snap("other $n") }
+      r.runOnUiThread { vm.wifiOpen = false }; step(500) }
+    board("wifiHomebrew", 2, 6) }
   /** Favorites: stars on tiles, only those shown, the star in the viewer and in the bar while picking, in every look. */
   fun favorites() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     var three: List<CameraSave.Photo>? = null

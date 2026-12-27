@@ -7,6 +7,7 @@ import jcifs.smb.SmbFile
 import jcifs.smb.SmbFileInputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -27,14 +28,15 @@ internal object DsFiles {
 /**
  * The microSD card a New 3DS shares over Wi-Fi while System Settings → Data Management → microSD Management is open:
  * SMB 1 (jcifs), share "microSD", found by the console's name so its address can change. **Only ever read**: writing
- * this way is said to damage cards. Signs in as Windows does by default (NTLMv2).
+ * this way is said to damage cards. Signs in as Windows does by default (NTLMv2). A 3DS with homebrew does it over FTP ([ConsoleFtp]).
  */
 internal object ConsoleShare {
-    class Login(val name: String, val user: String, val password: String) {
-        fun encode() = listOf(name, user, password).joinToString("\n")
-        companion object { fun decode(s: String?) = s?.split('\n')?.takeIf { it.size == 3 && it[0].isNotBlank() }?.let { Login(it[0], it[1], it[2]) } }
+    /** [ftp]: a homebrew console's; [name] is then the address it had last, if it was found. */
+    class Login(val name: String, val user: String, val password: String, val ftp: Boolean = false) {
+        fun encode() = (listOf(name, user, password) + if (ftp) listOf("ftp") else emptyList()).joinToString("\n")
+        companion object { fun decode(s: String?) = s?.split('\n')?.takeIf { it.size == 4 && it[3] == "ftp" || it.size == 3 && it[0].isNotBlank() }?.let { Login(it[0], it[1], it[2], it.size == 4) } }
     }
-    class Remote(val name: String, val size: Long, val date: Long, internal val file: SmbFile) { val key get() = "$name|$size|$date" }
+    class Remote(val name: String, val size: Long, val date: Long, internal val open: () -> InputStream) { val key get() = "$name|$size|$date" }
     class Refused : IOException("Wrong user name or password.")
 
     /** 139 asks for the console by its name, as it may insist on; 445 when that's closed. (Tests have their own.) */
@@ -49,7 +51,7 @@ internal object ConsoleShare {
     }
 
     /** Whether it's on this network now. */
-    fun there(l: Login): Boolean = if (address.matches(l.name)) ports.any { p -> runCatching { Socket().use { it.connect(InetSocketAddress(l.name, p), 1500) } }.isSuccess }
+    fun there(l: Login): Boolean = if (l.ftp) ConsoleFtp.knock(l.name) else if (address.matches(l.name)) ports.any { p -> runCatching { Socket().use { it.connect(InetSocketAddress(l.name, p), 1500) } }.isSuccess }
         else runCatching { NbtAddress.getByName(l.name) }.isSuccess
 
     private fun root(l: Login): SmbFile {
@@ -59,18 +61,20 @@ internal object ConsoleShare {
         throw last!!
     }
 
-    /** Its photos and videos, newest first. */
-    fun list(l: Login): List<Remote> {
+    /** Its photos and videos, newest first, for [use] to read while the line is open. */
+    suspend fun <T> visit(l: Login, use: suspend (List<Remote>) -> T): T =
+        if (l.ftp) ConsoleFtp.Session(l.name, l.user, l.password).use { use(sorted(ConsoleFtp.list(it))) } else use(sorted(shared(l)))
+    private fun sorted(all: List<Remote>) = DsFiles.alone(all) { it.name }.sortedWith(compareByDescending<Remote> { it.date }.thenByDescending { it.name })
+    private fun shared(l: Login): List<Remote> {
         val dcim = SmbFile(root(l), "DCIM/"); if (!dcim.exists()) return emptyList()
-        val all = dcim.listFiles().filter { it.isDirectory && DsFiles.folder(it.name.trimEnd('/')) }.flatMap { d -> d.listFiles().toList() }
-            .filter { !it.isDirectory && DsFiles.photo(it.name, true) }.map { Remote(it.name, it.length(), it.lastModified(), it) }
-        return DsFiles.alone(all) { it.name }.sortedWith(compareByDescending<Remote> { it.date }.thenByDescending { it.name })
+        return dcim.listFiles().filter { it.isDirectory && DsFiles.folder(it.name.trimEnd('/')) }.flatMap { d -> d.listFiles().toList() }
+            .filter { !it.isDirectory && DsFiles.photo(it.name, true) }.map { f -> Remote(f.name, f.length(), f.lastModified()) { SmbFileInputStream(f) } }
     }
 
     /** [r] whole into [to], or not at all; stops as soon as [go] says no. */
     fun read(r: Remote, to: File, go: () -> Boolean) {
         var n = 0L
-        SmbFileInputStream(r.file).use { i -> to.outputStream().use { o ->
+        r.open().use { i -> to.outputStream().use { o ->
             val b = ByteArray(32768); while (true) { if (!go()) throw java.util.concurrent.CancellationException("Stopped."); val k = i.read(b); if (k < 0) break; o.write(b, 0, k); n += k } } }
         if (n != r.size) throw IOException("Cut off.")
     }

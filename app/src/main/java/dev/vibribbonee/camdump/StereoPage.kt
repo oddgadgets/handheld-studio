@@ -219,7 +219,7 @@ internal fun StereoShelfButtons(vm: CamViewModel, card: Boolean) {
         } else {
             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); if (vm.stereoTree == null) tree.launch(null) else vm.openCard() }) { GbIcon(Icons.Default.SdCard); Text("SD card…") }
             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); files.launch(arrayOf("*/*")) }) { GbIcon(Icons.Default.FolderOpen); Text("Open files…") }
-            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.OPEN); vm.wifiOpen = true }) { GbIcon(Icons.Default.Wifi); Text("New 3DS over Wi-Fi…") }
+            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.OPEN); vm.wifiOpen = true }) { GbIcon(Icons.Default.Wifi); Text("3DS over Wi-Fi…") }
         }
     }
 }
