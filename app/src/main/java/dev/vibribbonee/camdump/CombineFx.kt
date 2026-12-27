@@ -48,8 +48,10 @@ enum class CombineLook(val label: String) {
     /** 3DS only: prints at different depths, seen from side to side as they line up into one. */
     LAYERS("Layers"),
     /** Pixel looks only: they drop from above and bounce onto a pile, stars flying off at each hit. */
-    PILE("Pile up");
-    companion object { fun shownIn(glass: Boolean, ctr: Boolean) = listOf(COLLIDE, if (glass) JOSTLE else if (ctr) LAYERS else PILE, STACK, SPIN, OFF) }
+    PILE("Pile up"),
+    /** Player only: the blocks slam together, burst into cubes, and those build the new picture ([Burst]). */
+    BURST("Burst");
+    companion object { fun shownIn(glass: Boolean, ctr: Boolean) = listOf(COLLIDE) + (if (glass) listOf(BURST, JOSTLE) else if (ctr) listOf(LAYERS) else listOf(PILE)) + listOf(STACK, SPIN, OFF) }
 }
 
 /**
@@ -83,6 +85,8 @@ class Combining(val shots: List<CameraSave.Photo>, val channels: List<Int>, val 
 }
 
 private const val GATHER = 760f
+/** They meet this far down the page. */
+private const val MIDDLE = 0.38f
 private const val MERGE = 260f
 private const val SHOW = 420f
 private const val AWAY = 520f
@@ -126,6 +130,7 @@ private fun meetAt(look: CombineLook, n: Int) = when (look) {
     CombineLook.JOSTLE -> GATHER + JOSTLE_MS
     CombineLook.LAYERS -> GATHER + LAYERS_MS
     CombineLook.PILE -> GATHER + PILE_STEP * n + 120f
+    CombineLook.BURST -> GATHER + Burst.MS
     else -> GATHER
 }
 
@@ -140,7 +145,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
     val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
     val pal = vm.palette
     val shades = vm.fxShades
-    var origin by remember { mutableStateOf(Offset.Zero) }
+    var origin by remember { mutableStateOf(Offset.Zero) }; var area by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var t by remember(c) { mutableFloatStateOf(0f) }
     // Where they leave from: their tiles, wherever those are scrolled to by then.
     val homes = remember(c) { c.shots.map { centers[it.index] }.toTypedArray() }  // null: not on screen, up from the bottom edge
@@ -162,6 +167,13 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
             CombineLook.PILE -> c.shots.indices.forEach { i -> cue(GATHER + PILE_STEP * (i + PILE_HIT)) { vm.sendHit(); vm.sfx(Sfx.POP) } }
             CombineLook.LAYERS -> for (k in 0 until 6) cue(GATHER + LAYERS_MS * k / 6f) { vm.sendTick(0.2f + 0.1f * k) }
             CombineLook.JOSTLE -> SHOVES.forEachIndexed { k, a -> cue(GATHER + a) { vm.sendTick(0.25f + 0.6f * k / SHOVES.size) } }
+            CombineLook.BURST -> { val crash = GATHER + Burst.CRASH; val rows = Burst.grid(c.result.width, c.result.height).second
+                cue(GATHER) { vm.sendSwell(Burst.WIND.toLong()) }; for (k in 0 until 4) cue(GATHER + Burst.WIND * k / 4f) { vm.sendTick(0.2f + 0.15f * k) }
+                cue(GATHER + Burst.WIND) { vm.sfx(Sfx.SWISH) }
+                // The photos behind it are knocked aside.
+                cue(crash) { vm.sendHit(); vm.sfx(Sfx.EXPLODE); vm.thump = origin + Offset(area.width / 2f, area.height * MIDDLE) }
+                cue(crash + Burst.BLAST) { vm.sfx(Sfx.SWISH) }
+                for (k in 0 until rows - 1) cue(crash + Burst.rowIn(k, rows)) { vm.sendTick(0.3f + 0.6f * k / rows) } }
             CombineLook.SPIN -> { var a = GATHER; var gap = 160f; while (a < meet) { val lv = (a - GATHER) / SPIN; cue(a) { vm.sendTick(0.3f + 0.7f * lv) }; a += gap; gap = (gap * 0.86f).coerceAtLeast(40f) } }
             else -> { cue(GATHER * HANG) { vm.sendSwell((GATHER * (1f - HANG)).toLong()) }; cue(GATHER * 0.8f) { vm.sfx(Sfx.SWISH) } }
         }
@@ -185,12 +197,12 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
         }
         c.landed.complete(Unit)
     }
-    Box(Modifier.fillMaxSize().graphicsLayer { translationX = -vm.pageShift }.onGloballyPositioned { origin = it.positionInRoot() }.drawBehind {
+    Box(Modifier.fillMaxSize().graphicsLayer { translationX = -vm.pageShift }.onGloballyPositioned { origin = it.positionInRoot(); area = it.size }.drawBehind {
         fun snap(v: Float) = fxSnap(v, cell)
         val side = TileSize.on(size)
         val w = snap(side); val h = snap(side * 112f / 128f)
         // Everything by its middle.
-        val mid = Offset(size.width / 2f, size.height * 0.38f)
+        val mid = Offset(size.width / 2f, size.height * MIDDLE)
         val n = c.shots.size
         // A tile's picture and the result keep their own shape; a wide or tall result (a panorama) still fits on screen.
         fun fit(p: CameraSave.Photo) = minOf(w / p.width, h / p.height).let { Size(p.width * it, p.height * it) }
@@ -205,7 +217,17 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
             val e = end(c.shots[i])
             return mid - Offset(whole.width / 2f, whole.height / 2f) + Offset(x * scale + e.width / 2f, y * scale + e.height / 2f)
         }
-        if (t < meet + MERGE * 0.4f) {
+        // Burst: to a ring round where they crash (a panorama's pieces along it), back a little, and in.
+        fun burstAt(i: Int, e: Float): Offset {
+            val a = 2 * PI.toFloat() * i / n - PI.toFloat() / 2f; val k = i - (n - 1) / 2f
+            val dir = if (!join) Offset(cos(a), sin(a) * 0.8f) * (minOf(w * 0.95f, (size.width - w) / 2f)) else if (c.mix == CombineMix.BESIDE) Offset(k * w * 0.45f, 0f) else Offset(0f, k * h * 0.45f)
+            return target(i) + dir * Burst.out(e, if (join) 0f else 0.55f)
+        }
+        val crashed = t - GATHER - Burst.CRASH
+        if (c.look == CombineLook.BURST && crashed >= 0f) {
+            if (t < meet + MERGE * 0.4f) drawBurst(crashed, pics, c.channels.let { ch -> List(n) { if (c.mix == CombineMix.LIGHT) SHOT_GLASS.getOrNull(ch.getOrElse(it) { 3 }) else null } },
+                List(n) { burstAt(it, Burst.CRASH) }, if (join) end(c.shots[0]) else Size(w, h), merged[0], Burst.grid(c.result.width, c.result.height), mid, whole)
+        } else if (t < meet + MERGE * 0.4f) {
             val places = c.shots.mapIndexed { i, p ->
                 val from = homes[i]?.let { it - origin } ?: Offset(mid.x, size.height + h)
                 val to = target(i)
@@ -249,6 +271,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
                         else { val q = ((s - PILE_HIT) / (1f - PILE_HIT)).coerceIn(0f, 1f); val hit = (1f - q / 0.25f).coerceIn(0f, 1f); val z = sized(1f)
                             slot - Offset(0f, h * 0.22f * sin(PI.toFloat() * ((q - 0.2f) / 0.8f).coerceIn(0f, 1f)) - z.height * 0.09f * hit) to Size(z.width * (1f + 0.12f * hit), z.height * (1f - 0.18f * hit)) }
                     }
+                    CombineLook.BURST -> (if (t < GATHER) lerp(from, burstAt(i, 0f), ease(g)) else burstAt(i, t - GATHER)) to small
                     CombineLook.JOSTLE -> {
                         // To a ring round where they end, then the shoving: in, thrown out, in again, until they give in.
                         val a = 2 * PI.toFloat() * i / n - PI.toFloat() / 2f
@@ -301,7 +324,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
             if (e < MERGE * 0.5f) drawRect(Color.White.copy(alpha = 1f - e / (MERGE * 0.5f)), Offset(mid.x - fw / 2f, mid.y - fh / 2f), Size(fw, fh)) }
         else if (e < MERGE) fxRect(shades[0].copy(alpha = 0.9f * (1f - e / MERGE)), Offset(snap(mid.x - fw / 2f), snap(mid.y - fh / 2f)), Size(fw, fh), cell)
         val f = (e / 520f).coerceIn(0f, 1f)
-        if (f < 1f) for (k in 0 until 16) {
+        if (f < 1f && c.look != CombineLook.BURST) for (k in 0 until 16) {
             val a = 2 * PI * k / 16
             val d = (1f - (1f - f) * (1f - f)) * (w * 0.75f + 18 * cell)
             val z = if (k % 2 == 0) 2 * cell else cell

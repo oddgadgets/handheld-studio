@@ -45,6 +45,20 @@ class LookFxTest {
         assertTrue("$t page", f.page in PageLook.shown)
     }
 
+    @Test fun burstIsForPlayerOnly() = IntroStyle.entries.forEach { t ->
+        assertEquals("$t", t == IntroStyle.GBP, CombineLook.BURST in CombineLook.shownIn(t == IntroStyle.GBP, t == IntroStyle.CTR))
+    }
+
+    @Test fun everyCubeOfABurstComesHomeBottomRowFirst() {
+        for ((w, h) in listOf(128 to 112, 112 to 128, 600 to 112, 128 to 900)) {
+            val (cols, rows) = Burst.grid(w, h); assertTrue("$w x $h: $cols x $rows", cols * rows in 40..80)
+            for (j in 0 until cols * rows) { assertEquals(0f, Burst.home(j, cols, rows, 0f), 0f); assertEquals(1f, Burst.home(j, cols, rows, 1f), 0f) }
+            assertTrue(Burst.home(cols * rows - 1, cols, rows, 0.5f) > Burst.home(0, cols, rows, 0.5f))
+        }
+        // They start on the ring, pull back, and are touching at the crash.
+        assertEquals(1f, Burst.out(0f, 0.55f), 0.001f); assertEquals(1.2f, Burst.out(Burst.WIND, 0.55f), 0.001f); assertEquals(0.55f, Burst.out(Burst.CRASH, 0.55f), 0.001f)
+    }
+
     @Test fun nothingPickedFollowsTheLook() {
         var look = IntroStyle.SGB
         val fx = FxPick(Mem(), "combineLook", CombineLook.entries, { it in CombineLook.shownIn(look == IntroStyle.GBP, look == IntroStyle.CTR) }) { LookFx.of(look).combine }

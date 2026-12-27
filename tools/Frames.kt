@@ -441,6 +441,17 @@ abstract class AnimBase {
     start(*gbp); hit("Later"); r.runOnUiThread { vm.previewCombine() }; step(16); sheet("tintCombine", 10, 140, 10, 3); scen.close(); step(200)
     start(*gbp, "gbGrid" to true); hit("Later"); step(600); snap("crt cartridge"); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(900); snap("crt settings"); hit("Look"); step(900); snap("crt look")
     board("crtScreen", 3, 3); scen.close(); step(200) }
+  /** Player look: Burst, for a colour photo, a double exposure and a panorama. */
+  private fun burst(name: String, mix: CombineMix) { inLook(IntroStyle.GBP, 9); r.runOnUiThread { vm.pickCombineLook(CombineLook.BURST) }; step(200)
+    if (mix == CombineMix.LIGHT) r.runOnUiThread { vm.previewCombine() } else { val ph = vm.save!!.photos.filter { !it.empty && !it.deleted }.take(if (mix == CombineMix.BESIDE) 3 else 2)
+      val w = if (mix == CombineMix.BESIDE) 128 * ph.size else 128; val px = ByteArray(w * 112) { i -> val x = i % w; val y = i / w; if (mix == CombineMix.BESIDE) ph[x / 128].pixels[y * 128 + x % 128] else maxOf(ph[0].pixels[i], ph[1].pixels[i]) }
+      val res = CameraSave.Photo(CameraSave.PREVIEW, -1, w, 112, px, false, false, label = "Merged"); r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playCombine(ph, emptyList(), res, mix) } } }
+    // Its own copy: the test's phone clock runs twice as fast as its frames, so the app's time limit would cut the end off.
+    step(16); r.runOnUiThread { vm.combining!!.let { c -> vm.combining = Combining(c.shots, c.channels, c.result, c.look, c.right, c.mix, c.frameMs, false, c.at) } }; step(1150)
+    sheet(name, 24, 125, 12, 3) }
+  fun burstColor() = burst("burstColor", CombineMix.LIGHT)
+  fun burstDouble() = burst("burstDouble", CombineMix.DARKEN)
+  fun burstPano() = burst("burstPano", CombineMix.BESIDE)
   /** Player look: Jostle, the blocks that won't merge until they do. */
   fun jostle() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     start("gbMode" to true, "intro" to "GBP", "theme" to "GBP", "combineLook" to CombineLook.JOSTLE.ordinal); hit("Later"); r.runOnUiThread { vm.previewCombine() }; step(16); sheet("jostle", 24, 110, 12, 3); scen.close(); step(200)
