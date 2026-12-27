@@ -170,7 +170,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** The borders and frames kept from one or more games, and how many of them are new. */
     internal class Kept(val all: List<KeptFrame>, val new: List<KeptFrame>)
     /** Everything that decides how a saved picture looks, for screens that redraw it when any of it changes. */
-    val lookKey: List<Any?> get() = listOf(playerStretch, palette, scale, frame, myFrames.firstOrNull { it.id == myFrame }, lcd, frameInk, aroundInk, pickedBorder, palettes)
+    val lookKey: List<Any?> get() = listOf(playerStretch, palette, scale, frame, myFrames.firstOrNull { it.id == myFrame }, lcd, frameInk, aroundInk, pickedBorder, palettes, turns)
 
     var lcd by mutableStateOf(LcdSpec.decode(prefs.getString("lcd", null))); internal set
     /** FlashGBX's own photo frame (res/pc_frame.png, GPL-3.0). */
@@ -1123,9 +1123,10 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** The photos as an animated GIF at the export size, in the palette; saved to Pictures/GBCam or shared. */
     fun gifOf(photos: List<CameraSave.Photo>, delayMs: Int): ByteArray {
         // Exactly as Save draws each frame: palette, size, border and screen look. One at a time: they're big.
-        val sizes = photos.distinctBy { it.width to it.height }.map { p -> exportBitmap(p).let { it.width to it.height } }
+        val turn = turnOf(photos[0])
+        val sizes = photos.distinctBy { it.width to it.height }.map { p -> exportBitmap(p, turn).let { it.width to it.height } }
         val w = sizes.minOf { it.first }; val h = sizes.minOf { it.second }
-        return Merge.gif(photos.size, w, h, delayMs) { i -> IntArray(w * h).also { exportBitmap(photos[i]).getPixels(it, 0, w, 0, 0, w, h) } }
+        return Merge.gif(photos.size, w, h, delayMs) { i -> IntArray(w * h).also { exportBitmap(photos[i], turn).getPixels(it, 0, w, 0, 0, w, h) } }
     }
     fun saveGif(photos: List<CameraSave.Photo>, delayMs: Int) = saveFile("Saved the animation to Pictures/GBCam.", SaveFx.Kind.PHOTO, photos,
         tooBig = "Too big for this phone. Pick a smaller size.") { Storage.saveGif(ctx, gifOf(photos, delayMs), "GBCam-animation-${Storage.stamp()}") }
@@ -1403,6 +1404,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         // with "Show deleted photos", like deleted photos on the cartridge.
         library.mapIndexed { i, it -> it.photo(i) }.filter { !it.deleted || showDeleted }
     }
+    // ----- Favorites: starred photos of the Library and its 3D photos, and a switch to see only those -----
+    var favorites by mutableStateOf(prefs.getStringSet("favorites", null).orEmpty().toSet()); internal set
+    var onlyFavorites by mutableStateOf(false)
+    /** Photos taken with the Game Boy on its side: quarter turns clockwise, by their pixels, so a kept copy has them too. */
+    var turns by mutableStateOf(prefs.getStringSet("turns", null).orEmpty().mapNotNull { t -> t.substringBefore(':').toIntOrNull()?.let { it to (t.substringAfter(':').toIntOrNull() ?: 0) } }.toMap()); internal set
     /** Whether the cartridge's album can be edited now (delete, recover…). */
     val canEditCart get() = (readerPresent || fileCart != null) && busy == null && !partial
     /** Goes up when a confirmed action on a selection is done, so the page's selection clears. */

@@ -121,6 +121,18 @@ fun CamViewModel.setCustomFrame(uri: Uri) = viewModelScope.launch {
     } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
 }
 
+/** What a favorite is remembered by: a 3D photo's name and size, so it's still one after a restore. */
+private fun CamViewModel.favoriteKey(p: CameraSave.Photo) = p.stereo?.let { depthKey(it) } ?: p.fileStem
+fun CamViewModel.isFavorite(p: CameraSave.Photo) = p.inLibrary && favoriteKey(p) in favorites
+/** Stars [photos], or takes the stars off when all of them have one. */
+fun CamViewModel.toggleFavorite(photos: List<CameraSave.Photo>) {
+    val keys = photos.map { favoriteKey(it) }.toSet(); val on = !favorites.containsAll(keys)
+    favorites = if (on) favorites + keys else favorites - keys
+    prefs.edit().putStringSet("favorites", favorites).apply(); sfx(if (on) Sfx.SAVED else Sfx.CLICK)
+}
+/** [photos] as the page shows them: only the favorites with **Only favorites** on (all of them once there are none left). */
+fun CamViewModel.shownOf(photos: List<CameraSave.Photo>) = if (!onlyFavorites) photos else photos.filter { isFavorite(it) }.ifEmpty { photos }
+
 internal fun CamViewModel.loadCustom(): Palette {
     val s = prefs.getString("custom", null) ?: return Palettes.defaultCustom
     val c = s.split(",").mapNotNull { it.toIntOrNull() }

@@ -84,6 +84,9 @@ fun shareUris(context: Context, uris: ArrayList<android.net.Uri>, type: String =
     context.startActivity(Intent.createChooser(send.setType(type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null))
 }
 
+/** A few words through the share sheet (a palette). */
+fun shareText(context: Context, text: String) = context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text).setType("text/plain"), null))
+
 /** Adds [k] to the set or takes it out. */
 fun <K> Set<K>.toggled(k: K): Set<K> = if (k in this) this - k else this + k
 
@@ -95,7 +98,9 @@ fun <K> Set<K>.toggled(k: K): Set<K> = if (k in this) this - k else this + k
 @Composable
 fun PhotosHeader(
     title: String?, line: String, onSaveAll: (() -> Unit)?, onShareAll: (() -> Unit)?, hint: String? = null, showAll: Boolean = true,
-    showDeleted: Boolean? = null, onShowDeleted: (() -> Unit)? = null, more: (@Composable () -> Unit)? = null,
+    showDeleted: Boolean? = null, onShowDeleted: (() -> Unit)? = null,
+    /** Only the favorites are shown; null = there are none. */
+    starred: Boolean? = null, onStarred: (Boolean) -> Unit = {}, more: (@Composable () -> Unit)? = null,
     /** Photos that look like one color picture: which ones, and what opens them. They take the hint's place, so nothing moves. */
     /** Found sets: their label (with an HDR one's icon) and what tapping does. */
     sets: List<Pair<String, () -> Unit>> = emptyList(),
@@ -105,6 +110,7 @@ fun PhotosHeader(
         // Two lines reserved, so the big pixel font fits and nothing below moves when the text changes.
         Text(line, style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (showDeleted != null) CheckRow(showDeleted, { onShowDeleted?.invoke() }, "Show deleted photos", enabled = onShowDeleted != null)
+        if (starred != null) CheckRow(starred, onStarred, "Only favorites")
         if (showAll) Row(verticalAlignment = Alignment.CenterVertically) {
             AppTonalButton(shape = btnShape(), border = pxBorder(), onClick = { onSaveAll?.invoke() }, enabled = onSaveAll != null) {
                 GbIcon(Icons.Default.Collections); Text("Save all")

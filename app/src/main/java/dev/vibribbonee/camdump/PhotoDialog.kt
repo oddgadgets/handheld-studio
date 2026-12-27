@@ -37,6 +37,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -143,7 +145,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 // The LCD look takes a moment to draw, so the preview is made off the main thread.
                 // Drawn at the save size, so zooming in shows exactly what gets saved, dot grid and all.
                 val bmps by produceState<List<androidx.compose.ui.graphics.ImageBitmap>?>(null, p, vm.lookKey) {
-                    if (p.stereo == null) value = withContext(Dispatchers.Default) { p.stills.map { vm.exportBitmap(it).asImageBitmap() } }
+                    if (p.stereo == null) value = withContext(Dispatchers.Default) { vm.turnOf(p).let { t -> p.stills.map { vm.exportBitmap(it, t).asImageBitmap() } } }
                 }
                 // An animation plays its frames here too.
                 var frameAt by remember(p) { mutableStateOf(0) }
@@ -160,7 +162,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     var renaming by remember(p.index) { mutableStateOf(false) }
                     var name by remember(p.index) { mutableStateOf(p.title) }
                     val canRename = p.inLibrary && !p.deleted && p.stereo == null
-                    Text(name + if (p.deleted) " (deleted)" else "", style = MaterialTheme.typography.titleMedium,
+                    Text(name + if (p.deleted) " (deleted)" else "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).then(if (canRename) Modifier.clickable { renaming = true } else Modifier))
                     if (renaming) {
                         var text by remember { mutableStateOf(p.title.substringBefore(" · ")) }
@@ -171,10 +173,15 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                             }) { Text("Rename") } },
                             dismissButton = { AppTextButton(shape = btnShape(), onClick = { renaming = false }) { Text("Cancel") } })
                     }
+                    // Narrow, so the name stays on one line (the 3DS buttons have a width of their own).
+                    val slim = if (LocalCtrLook.current) Modifier else Modifier.width(40.dp); val snug = PaddingValues(0.dp)
+                    if (p.inLibrary && !p.deleted) { val star = vm.isFavorite(p)
+                        AppTextButton(shape = btnShape(), onClick = { vm.toggleFavorite(listOf(p)) }, contentPadding = snug, modifier = slim.semantics { contentDescription = if (star) "Unfavorite" else "Favorite" }) {
+                            GbIcon(if (star) Icons.Default.Star else Icons.Default.StarBorder, gap = false) } }
                     if (at >= 0 && around.size > 1) {
-                        AppTextButton(shape = btnShape(), enabled = at > 0, onClick = { go(-1) }) { Text("<") }
+                        AppTextButton(shape = btnShape(), enabled = at > 0, modifier = slim, contentPadding = snug, onClick = { go(-1) }) { Text("<") }
                         Text("${at + 1} / ${around.size}", style = MaterialTheme.typography.bodySmall)
-                        AppTextButton(shape = btnShape(), enabled = at < around.size - 1, onClick = { go(1) }) { Text(">") }
+                        AppTextButton(shape = btnShape(), enabled = at < around.size - 1, modifier = slim, contentPadding = snug, onClick = { go(1) }) { Text(">") }
                     }
                     Spacer(Modifier.width(40.dp))
                 }
@@ -182,14 +189,14 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 if (p.stereo != null) StereoView(vm, p, atPic, onSwipe = { go(it) }, onDismiss = { onDismiss() },
                     onRecover = onRecover, onForget = onForget, onRemove = onUnkeep, onDelete = onDelete) else {
                 // Waited for: it plays in with the load-in effect at full size, then the finished picture takes over.
-                var playIn by remember(p.index) { mutableStateOf(entrance) }
+                var playIn by remember(p.index) { mutableStateOf(entrance && vm.turnOf(p) == 0) }
                 if (playIn) LaunchedEffect(p.index) { kotlinx.coroutines.delay(loadFxMs(vm.effectFor(p.index)) + 150); playIn = false }
                 val b = bmp
                 // The frame and screen look are there from the first moment: the same picture with a blank photo,
                 // with the photo playing in through the window (dot gaps on top when the screen look is on).
                 val shell by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, p.index, vm.lookKey) {
                     val blank = CameraSave.Photo(p.index, -1, 128, 112, ByteArray(128 * 112), deleted = false, empty = false)
-                    value = withContext(Dispatchers.Default) { evenPixels(vm.exportBitmap(blank), 2).asImageBitmap() }
+                    value = withContext(Dispatchers.Default) { evenPixels(vm.exportBitmap(blank, 0), 2).asImageBitmap() }
                 }
                 val sh = shell
                 if (playIn || b == null) Box(atPic.pictureSize((b ?: sh)?.let { it.width.toFloat() / it.height } ?: (128f / 112f)),
@@ -229,6 +236,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                         PxChip(fold == 2, { fold(2) }, { Text("Frame") }, icon = FrameIcon, modifier = Modifier.onHold { vm.toggleFrame() })
                         if (vm.borders.isNotEmpty()) PxChip(fold == 3, { fold(3) }, { Text("Border") },
                             icon = if (vm.borders.any { it.id == vm.around }) Icons.Default.Tv else Icons.Default.TvOff, modifier = Modifier.onHold { vm.toggleBorder() })
+                        PxChip(false, { vm.turnPhoto(p) }, { Text("Rotate") }, icon = Icons.Default.RotateRight)
                     }
                     if (fold == 1 && p.color == null) PaletteStrip(vm)
                     // This photo in each frame (there can be a lot of saved ones), and what the picked one can do.
@@ -271,6 +279,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                         if (sgb.any { it.id == vm.around && it.player }) PxChip(vm.playerStretch, { vm.togglePlayerStretch() }, { Text("Stretch") }, icon = Icons.Default.Fullscreen)
                         val sizes = ((if (l.enabled) LcdSpec.MIN_SCALE else 1)..10).toList()
                         MenuChip("Size: ×$sc", Icons.Default.PhotoSizeSelectLarge, sizes.map { "×$it" }, sizes.indexOf(sc)) { vm.updateScale(sizes[it]) }
+                        PxChip(false, { vm.turnPhoto(p) }, { Text("Rotate") }, icon = Icons.Default.RotateRight)
                         if (vm.framePickedOwn) PxChip(false, { vm.drawPicked() }, { Text("Edit border") }, icon = Icons.Default.Edit)
                     }
                     if (vm.frame == FrameMode.CUSTOM) FrameImageControls(vm)

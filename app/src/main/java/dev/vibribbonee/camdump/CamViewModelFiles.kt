@@ -267,7 +267,16 @@ fun CamViewModel.exportSav() = viewModelScope.launch {
     } catch (e: Exception) { sfx(Sfx.ERROR); message = e.message }
 }
 
-fun CamViewModel.exportBitmap(photo: CameraSave.Photo): Bitmap = framed(photo, scale = scale, lcd = lcd)
+fun CamViewModel.exportBitmap(photo: CameraSave.Photo, turn: Int = turnOf(photo)): Bitmap = framed(photo, scale = scale, lcd = lcd).let { b ->
+    if (turn == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(turn * 90f) }, false) }
+
+/** Quarter turns clockwise [p] is saved, shared and shown with (**Rotate**); an animation's are its first picture's. Prints stay as they are. */
+fun CamViewModel.turnOf(p: CameraSave.Photo): Int = if (turns.isEmpty() || p.stereo != null) 0 else turns[p.stills[0].pixels.contentHashCode()] ?: 0
+fun CamViewModel.turnPhoto(p: CameraSave.Photo) {
+    val k = p.stills[0].pixels.contentHashCode(); val n = (turnOf(p) + 1) % 4
+    turns = if (n == 0) turns - k else turns + (k to n)
+    prefs.edit().putStringSet("turns", turns.map { (a, b) -> "$a:$b" }.toSet()).apply(); sfx(Sfx.CLICK)
+}
 
 /**
  * Where the photo itself sits in [exportBitmap] (fractions of its width and height): drawn once all dark and once
@@ -279,8 +288,10 @@ fun CamViewModel.photoWindow(p: CameraSave.Photo): android.graphics.RectF = runC
     val a = framed(plain(0)); val b = framed(plain(3))
     var l = a.width; var t = a.height; var r = -1; var bt = -1
     for (y in 0 until a.height) for (x in 0 until a.width) if (a.getPixel(x, y) != b.getPixel(x, y)) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bt) bt = y }
-    if (r < 0) android.graphics.RectF(0f, 0f, 1f, 1f)
+    var w = if (r < 0) android.graphics.RectF(0f, 0f, 1f, 1f)
     else android.graphics.RectF(l.toFloat() / a.width, t.toFloat() / a.height, (r + 1f) / a.width, (bt + 1f) / a.height)
+    repeat(turnOf(p)) { w = android.graphics.RectF(1f - w.bottom, w.left, 1f - w.top, w.right) }
+    w
 }.getOrElse { android.graphics.RectF(0f, 0f, 1f, 1f) }
 
 fun CamViewModel.savePhoto(photo: CameraSave.Photo) = if (photo.frames != null) saveGif(photo.stills, photo.frameMs)

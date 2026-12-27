@@ -770,6 +770,30 @@ abstract class AnimBase {
       // Each look closes its viewer: else the next look snaps this one's window again.
       r.runOnUiThread { vm.stereoOpen = null }; back(); step(800) }
     board("stereoVideo", 3, 8) }
+  /** Rotate in the viewer (with a frame), its exported size, and adding a palette someone sent. */
+  fun turnAndPalettes() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    var ph: List<CameraSave.Photo>? = null
+    for (t in listOf(null, IntroStyle.DMG, IntroStyle.GBP, IntroStyle.CTR)) { val n = t?.name ?: "plain"
+      start("gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG")); hit("Later"); val one = ph ?: photos.filter { !it.empty }.take(1).also { ph = it }
+      r.runOnUiThread { vm.addToLibrary(one); vm.wantPage = Page.LIBRARY }; repeat(20) { Thread.sleep(40); step(150) }; r.runOnUiThread { vm.message = null }; step(300)
+      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(vm.libraryPhotos.first().title)).onFirst().performClick(); repeat(12) { Thread.sleep(50); step(100) }
+      hit("Rotate"); repeat(8) { Thread.sleep(60); step(100) }; snap("rotated $n"); val b = vm.exportBitmap(vm.libraryPhotos.first()); val g = vm.exportBitmap(vm.libraryPhotos.first(), 0)
+      println("\nTURN $n ${g.width}x${g.height} to ${b.width}x${b.height} corner right ${b.getPixel(b.width - 1, 0) == g.getPixel(0, 0) && b.getPixel(b.width / 3, 5) == g.getPixel(5, g.height - 1 - b.width / 3)}")
+      hit("Rotate"); hit("Rotate"); hit("Rotate"); println("\nTURN $n back to ${vm.turnOf(vm.libraryPhotos.first())}"); back(); step(700)
+      r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(900); r.runOnUiThread { vm.openSettings("PICTURES") }; step(900); snap("colors $n")
+      hit("Add…"); r.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onLast().performTextInput("081820\n346856\n88c070\ne0f8d0"); step(500); snap("add $n"); hit("Add"); step(600); snap("added $n")
+      println("\nPAL $n picked ${vm.palette.name} ${vm.palette.colors.map { "%06X".format(it) }}") }
+    board("turnAndPalettes", 3, 4) }
+  /** Favorites: stars on tiles, only those shown, the star in the viewer and in the bar while picking, in every look. */
+  fun favorites() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    var three: List<CameraSave.Photo>? = null
+    for (t in listOf(null) + IntroStyle.entries.drop(1)) { val n = t?.name ?: "plain"
+      start("gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG")); hit("Later"); val ph = three ?: photos.filter { !it.empty }.take(6).also { three = it }
+      r.runOnUiThread { vm.addToLibrary(ph); vm.wantPage = Page.LIBRARY }; repeat(20) { Thread.sleep(40); step(150) }; r.runOnUiThread { if (vm.favorites.isEmpty()) vm.toggleFavorite(vm.libraryPhotos.take(5).filterIndexed { i, _ -> i % 2 == 0 }); vm.message = null }; step(400); snap("stars $n")
+      hit("Only favorites"); step(600); snap("only $n"); println("\nFAV $n shown ${vm.shownOf(vm.libraryPhotos).size} of ${vm.libraryPhotos.size}")
+      if (t == null || t == IntroStyle.DMG || t == IntroStyle.GBP || t == IntroStyle.CTR) { r.onAllNodes(androidx.compose.ui.test.hasContentDescription(vm.libraryPhotos.first().title)).onFirst().performClick(); repeat(12) { Thread.sleep(50); step(100) }; snap("viewer $n"); back(); step(700) }
+      r.runOnUiThread { vm.onlyFavorites = false } }
+    board("favorites", 3, 6) }
   /** A 3D screenshot as Luma3DS saves it (left, right and bottom as files, or zipped), the right eye darker and bluer: opened, lined up, both eyes alike (LIGHT lines). */
   fun stereoPairs() { val app = RuntimeEnvironment.getApplication(); val rnd = java.util.Random(3); val dots = List(150) { intArrayOf(rnd.nextInt(400), rnd.nextInt(240), rnd.nextInt(0xFFFFFF)) }
     fun eye(dx: Int, k: Float) = Bitmap.createBitmap(400, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); val p = android.graphics.Paint()

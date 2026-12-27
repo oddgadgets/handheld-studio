@@ -67,7 +67,7 @@ internal fun SavedPreview(vm: CamViewModel) {
     val at = vm.previewPhoto.mod(choices.size)
     val photo = choices[at]
     fun step(d: Int) { vm.sfx(Sfx.CLICK); vm.previewPhoto = at + d }
-    val bmp by produceState<ImageBitmap?>(null, photo, vm.lookKey) { value = withContext(Dispatchers.Default) { vm.exportBitmap(photo).asImageBitmap() } }
+    val bmp by produceState<ImageBitmap?>(null, photo, vm.lookKey) { value = withContext(Dispatchers.Default) { vm.exportBitmap(photo, 0).asImageBitmap() } }
     val tall = (LocalConfiguration.current.screenHeightDp * 0.3f).coerceIn(110f, 240f).dp
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         AppTextButton(shape = btnShape(), onClick = { step(-1) }, enabled = choices.size > 1) { Text("<", style = MaterialTheme.typography.titleLarge) }

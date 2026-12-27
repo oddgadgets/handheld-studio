@@ -151,6 +151,10 @@ object AppBackup {
         if (names.isNotEmpty() || more.isNotEmpty()) out["savedPalettes"] = (names + more).joinToString("\n")
         val open = ((here["unlocked"] as? Set<*>).orEmpty() + (backup["unlocked"] as? Set<*>).orEmpty()).map { "$it" }.toSet()
         if (open.isNotEmpty()) out["unlocked"] = open
+        val stars = ((here["favorites"] as? Set<*>).orEmpty() + (backup["favorites"] as? Set<*>).orEmpty()).map { "$it" }.toSet()
+        if (stars.isNotEmpty()) out["favorites"] = stars
+        val turns = LinkedHashMap<String, String>(); for (m in listOf(backup, here)) for (t in (m["turns"] as? Set<*>).orEmpty()) turns["$t".substringBefore(':')] = "$t"
+        if (turns.isNotEmpty()) out["turns"] = turns.values.toSet()
         return out
     }
 

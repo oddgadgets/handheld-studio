@@ -47,6 +47,23 @@ fun PaletteStrip(vm: CamViewModel) {
     }
 }
 
+/** Someone's palette, pasted: from GBCam's own Share, Lospec or gb-printer-web. */
+@Composable
+private fun AddPalette(vm: CamViewModel, onDone: () -> Unit) {
+    var text by remember { mutableStateOf("") }; var flip by remember { mutableStateOf(false) }
+    val got = remember(text, flip) { Palettes.read(text)?.let { if (flip) it.copy(colors = it.colors.reversed()) else it } }
+    AppDialog(onDismissRequest = onDone, title = { Text("Add a palette") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Paste its four colors, like #E0F8D0.", style = MaterialTheme.typography.bodySmall)
+            AppTextField(text, { text = it.take(2000) }, singleLine = false)
+            Row(Modifier.fillMaxWidth().height(32.dp).clip(pxShape(6.dp)).border(1.dp, MaterialTheme.colorScheme.outline, pxShape(6.dp))) {
+                got?.colors?.forEach { c -> Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF000000 or c.toLong()))) } }
+            PxChip(flip, { vm.sfx(Sfx.CLICK); flip = !flip }, { Text("Light and dark swapped") })
+        }
+    }, confirmButton = { AppButton(shape = btnShape(), enabled = got != null, onClick = { got?.let { vm.addPalette(it) }; onDone() }) { Text("Add") } },
+        dismissButton = { AppTextButton(shape = btnShape(), onClick = onDone) { Text("Cancel") } })
+}
+
 /** A sideways row of palettes by name; one without colours (Own colors, Same as photo) is just its name. */
 @Composable
 internal fun PaletteTiles(items: List<Pair<String, List<Int>?>>, picked: Int, onPick: (Int) -> Unit) {
@@ -174,11 +191,16 @@ internal fun SettingsScreen(
                                 )
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val ctx = LocalContext.current; var adding by remember { mutableStateOf(false) }
+                        if (adding) AddPalette(vm) { adding = false }
+                        ChipRow {
+                            PxChip(false, { vm.sfx(Sfx.OPEN); adding = true }, { Text("Add…") }, icon = Icons.Default.Add)
+                            PxChip(false, { vm.sfx(Sfx.CLICK); shareText(ctx, Palettes.text(vm.palette)) }, { Text("Share") }, icon = Icons.Default.Share)
                             if (!vm.isSaved(vm.palette)) PxChip(false, { vm.saveCurrentPalette() }, { Text("Keep as my palette") })
                             else PxChip(false, { vm.sfx(Sfx.CLICK); vm.deleteSavedPalette(vm.palette) }, { Text("Remove ${vm.palette.name}") })
                         }
-                        PaletteStrip(vm)
+                        // A new one: the row opens again, scrolled to it.
+                        key(vm.savedPalettes.size) { PaletteStrip(vm) }
                     }
                     SettingsPage.PRINTERS -> {}
                     SettingsPage.LOOK -> {

@@ -19,6 +19,20 @@ data class Palette(val name: String, val colors: List<Int>, val short: String = 
 }
 
 object Palettes {
+    /** A palette as text anyone can read, which [read] takes back exactly. */
+    fun text(p: Palette) = "GBCam palette \"${p.name}\": " + p.colors.joinToString(" ") { "#%06X".format(it) }
+    /**
+     * Four colors in any text: `#E0F8D0 …`, a Lospec .hex file (one a line) or JSON like gb-printer-web's; with its name
+     * when it has one, else "". Lightest first, as the app keeps them; ours stay as they are. Null for anything else.
+     */
+    fun read(text: String): Palette? {
+        val marked = Regex("(?:#|0x)([0-9a-fA-F]{6})(?![0-9a-fA-F])").findAll(text).toList()
+        val c = marked.ifEmpty { Regex("(?<![0-9a-zA-Z])([0-9a-fA-F]{6})(?![0-9a-zA-Z])").findAll(text).toList() }.map { it.groupValues[1].toInt(16) }
+        if (c.size != 4) return null
+        fun luma(v: Int) = 299 * (v shr 16 and 255) + 587 * (v shr 8 and 255) + 114 * (v and 255)
+        val name = (Regex("GBCam palette \"([^\"]*)\"").find(text) ?: Regex("\"name\"\\s*:\\s*\"([^\"]*)\"").find(text))?.groupValues?.get(1).orEmpty()
+        return Palette(name.replace(Regex("\\s+"), " ").trim().take(24).trim(), if ("GBCam palette" !in text && luma(c[0]) < luma(c[3])) c.reversed() else c)
+    }
     // Same values as FlashGBX's PocketCamera.PALETTES.
     val builtIn = listOf(
         Palette("Grayscale", listOf(0xFFFFFF, 0xB0B0B0, 0x686868, 0x000000), "Gray"),

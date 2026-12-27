@@ -58,6 +58,8 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                   there: Boolean = true,
                   /** Also on the other side: kept in the library (a cartridge photo), or on the cartridge (a library photo). */
                   elsewhere: Boolean = false,
+                  /** One of the favorites: a star in the corner. */
+                  starred: Boolean = false,
                   shove: () -> Offset = { Offset.Zero }, onPlaced: (Offset) -> Unit = {}, explodeDelay: Long = 0, reviving: Boolean = false, picked: Boolean = false, onLongClick: (() -> Unit)? = null,
                   /** Player: in its glass block ([PlayerLook.cube]), which moves, breaks and comes [near] as a whole. */
                   cubed: Boolean = false, near: () -> Float = { 0f },
@@ -286,6 +288,10 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                     if (p.inLibrary) "On the cartridge" else "In the library", Modifier.size(14.dp), tint = Color.White)
             }
         }
+        if (starred && !p.deleted) Box(Modifier.align(Alignment.TopStart).padding(4.dp).background(Color(0x99000000)).padding(3.dp)) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
+                if (gb) GbIcon(Icons.Default.Star, gap = false) else Icon(Icons.Default.Star, "Favorite", Modifier.size(14.dp), tint = Color.White) }
+        }
         // In the library's bin: the hours it has left, where cartridge photos show their number.
         val lost = p.index in CameraSave.LOST_BASE until CameraSave.LIBRARY_BASE
         if (lost) Text("!", color = Color.White, style = MaterialTheme.typography.headlineMedium,
@@ -379,7 +385,7 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
     val elsewhere = if (p.stereo != null) !p.inLibrary && vm.stereoKept(p) else hash in if (p.inLibrary) vm.cartHashes else vm.libraryHashes
     // 3DS: each photo a print in a white frame; picked = the frame turns blue; animations on a strip of film.
     if (vm.ctrLook) Box(with(CtrControls) { Modifier.buildBounce() }) { CtrThumb(vm, p, boomAt, playful, elsewhere, shove, hop, cellPx, onPlaced, picked, onLongClick, tap, near, pics) }
-    else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, there = !away && !wiped, elsewhere = elsewhere, shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
+    else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, there = !away && !wiped, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
         onPlaced = onPlaced, explodeDelay = 60L * boomAt.coerceIn(0, 10), reviving = playful && p.index in vm.reviving,
         picked = picked, onLongClick = onLongClick, onClick = tap, cubed = vm.playerLook, near = { near.value }, pictures = pics)
     }
@@ -389,7 +395,7 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
 private fun CtrThumb(vm: CamViewModel, p: CameraSave.Photo, boomAt: Int, playful: Boolean, elsewhere: Boolean, shove: () -> Offset,
                      hop: () -> Float, cellPx: Float, onPlaced: (Offset) -> Unit, picked: Boolean,
                      onLongClick: (() -> Unit)?, tap: () -> Unit, near: androidx.compose.animation.core.Animatable<Float, *>, pics: List<androidx.compose.ui.graphics.ImageBitmap>?) =
-    Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, elsewhere = elsewhere, shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
+    Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
         onPlaced = onPlaced, explodeDelay = 60L * boomAt.coerceIn(0, 10), reviving = playful && p.index in vm.reviving,
         picked = picked, onLongClick = onLongClick, onClick = tap, cubed = false, near = { near.value }, framed = true, pictures = pics)
 

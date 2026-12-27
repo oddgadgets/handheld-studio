@@ -454,8 +454,8 @@ fun CamScreen(vm: CamViewModel) {
         val around = when {
             open == null -> emptyList()
             open.stereo != null && vm.stereoFresh?.uri == open.stereo?.uri -> emptyList()
-            open.stereo != null -> if (open.inLibrary) vm.stereoShown else vm.cardPhotos
-            open.inLibrary -> vm.libraryPhotos
+            open.stereo != null -> if (open.inLibrary) vm.shownOf(vm.stereoShown) else vm.cardPhotos
+            open.inLibrary -> vm.shownOf(vm.libraryPhotos)
             open.index >= 30 -> listOf(open)
             else -> vm.live?.let { l -> l.photos.values.sortedBy { q -> q.index } } ?: vm.cartPhotos
         }

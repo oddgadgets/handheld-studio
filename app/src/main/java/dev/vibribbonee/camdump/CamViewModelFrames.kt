@@ -225,6 +225,17 @@ fun CamViewModel.saveCurrentPalette() {
     storeSaved(); selectPalette(palettes.indexOfFirst { it.name == name }); sfx(Sfx.SAVED)
 }
 
+/** Adds [p] ([Palettes.read]) to your palettes and picks it; one with these colors already there is just picked. */
+fun CamViewModel.addPalette(p: Palette) {
+    val same = palettes.firstOrNull { it.colors == p.colors && it.name != customPalette.name }
+    if (same != null) { selectPalette(palettes.indexOf(same)); sfx(Sfx.CLICK); message = "You have it: ${same.name}."; return }
+    val used = palettes.map { it.name }.toSet(); val own = p.name.isEmpty() || p.name.startsWith("My palette ")
+    val name = if (own) generateSequence(1) { it + 1 }.map { "My palette $it" }.first { it !in used }
+        else (listOf(p.name) + generateSequence(2) { it + 1 }.map { "${p.name} $it" }.take(99)).first { it !in used }
+    savedPalettes = savedPalettes + Palette(name, p.colors, name.removePrefix("My palette ").let { if (own) "Mine $it" else name })
+    storeSaved(); selectPalette(palettes.indexOfFirst { it.name == name }); sfx(Sfx.SAVED)
+}
+
 fun CamViewModel.deleteSavedPalette(p: Palette) {
     val wasPicked = palette.name == p.name
     savedPalettes = savedPalettes.filter { it.name != p.name }; storeSaved()
@@ -237,7 +248,7 @@ internal fun CamViewModel.storeSaved() = prefs.edit().putString("savedPalettes",
 internal fun CamViewModel.loadSaved(): List<Palette> = prefs.getString("savedPalettes", null).orEmpty().lines().mapNotNull { line ->
     val name = line.substringBefore('\t', "").takeIf { it.isNotBlank() } ?: return@mapNotNull null
     val c = line.substringAfter('\t').split(',').mapNotNull { it.trim().toIntOrNull() }
-    if (c.size == 4) Palette(name, c, name.removePrefix("My palette ").let { "Mine $it" }) else null
+    if (c.size == 4) Palette(name, c, if (name.startsWith("My palette ")) "Mine " + name.removePrefix("My palette ") else name) else null
 }
 fun CamViewModel.toggleAutoRead() { autoRead = !autoRead; prefs.edit().putBoolean("autoRead", autoRead).apply() }
 fun CamViewModel.toggleAutoDump() { autoDump = !autoDump; prefs.edit().putBoolean("autoDump", autoDump).apply() }

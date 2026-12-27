@@ -68,4 +68,10 @@ class AppBackupTest {
         assertFalse(File(tmp.root, "out.txt").exists())
         assertNull(AppBackup.about("not a zip".byteInputStream()))
     }
+
+    @Test fun starsAndTurnsOfBothAreKept() {
+        val back = mapOf<String, Any>("favorites" to setOf("a", "b"), "turns" to setOf("1:1", "2:2")); val here = mapOf("favorites" to setOf("b", "c"), "turns" to setOf("2:3", "-4:1"))
+        for (settings in listOf(true, false)) { val m = AppBackup.merge(back, here, settings, emptyMap())
+            assertEquals(setOf("a", "b", "c"), m["favorites"]); assertEquals(setOf("1:1", "2:3", "-4:1"), m["turns"]) }
+    }
 }
