@@ -1869,6 +1869,49 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   private fun inLook(t: IntroStyle, n: Int) { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     many(n); r.runOnUiThread { vm.pickTheme(t) }; step(1000); vm.message = null }
   private fun peeks(name: String, n: Int, ms: Long) { for (k in 1..n) { step(ms); got += "$name $k" to front() } }
+  /** What answers a finger, per look: a button held and let go, the switch, picking photos, the menu, a window, another page. */
+  private fun feel(t: IntroStyle) { inLook(t, 6); val v = act.window.decorView; var down = 0L
+    fun touch(kind: Int, at: androidx.compose.ui.geometry.Offset) { val now = android.os.SystemClock.uptimeMillis(); if (kind == 0) down = now; r.runOnUiThread { v.dispatchTouchEvent(android.view.MotionEvent.obtain(down, now, kind, at.x, at.y, 0)) } }
+    fun peek(name: String, n: Int, ms: Long) = peeks(name, n, ms)
+    val share = r.onAllNodes(hasText("Share all", ignoreCase = true) and hasClickAction()).onFirst().fetchSemanticsNode().boundsInRoot.center
+    touch(0, share); peek("held", 2, 60); touch(3, share); peek("let go", 2, 50); step(500)
+    r.runOnUiThread { vm.toggleShowDeleted() }; peek("switch", 3, 60); step(900); r.runOnUiThread { vm.toggleShowDeleted() }; step(900)
+    hit(vm.save!!.photos.first { !it.empty && !it.deleted }.title, last = false, long = true); now(vm.save!!.photos.filter { !it.empty && !it.deleted }[1].title); peek("pick", 3, 70); step(600); back(); step(500)
+    runCatching { now("MENU") }.onFailure { missed += "menu" }; peek("menu", 4, 70); step(600); if (vm.save != null && missed.none { it == "menu" }) { back(); step(500) }
+    r.runOnUiThread { vm.wantPage = Page.LIBRARY }; peek("page", 5, 90); step(900)
+    r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1300); r.runOnUiThread { vm.openSettings("SOUND") }; peek("window", 4, 50); step(700); got += "window open" to front()
+    val d = org.robolectric.shadows.ShadowDialog.getShownDialogs().lastOrNull { it.isShowing }; if (d is androidx.activity.ComponentDialog) r.runOnUiThread { d.onBackPressedDispatcher.onBackPressed() }; peek("shut", 3, 45)
+    board("feel$t", 3, 14) }
+  /** One button up close in every look: at rest, held, let go. */
+  private fun press(vararg looks: IntroStyle) { for (t in looks) { inLook(t, 6); val v = act.window.decorView; var down = 0L
+      for (name in listOf("Share all", "Open a backup")) { val n = r.onAllNodes(hasText(name, substring = true, ignoreCase = true) and hasClickAction()).onFirst().fetchSemanticsNode().boundsInRoot
+        fun touch(kind: Int) { val now = android.os.SystemClock.uptimeMillis(); if (kind == 0) down = now; r.runOnUiThread { v.dispatchTouchEvent(android.view.MotionEvent.obtain(down, now, kind, n.center.x, n.center.y, 0)) } }
+        fun shot(l: String) { val f = frame(); val m = 24; val x = (n.left.toInt() - m).coerceAtLeast(0); val y = (n.top.toInt() - m).coerceAtLeast(0); got += "$t $l" to Bitmap.createBitmap(f, x, y, minOf(460, f.width - x), minOf(n.height.toInt() + 2 * m, f.height - y)) }
+        shot("rest"); touch(0); step(48); shot("48"); step(150); shot("200"); touch(3); step(48); shot("up 48"); step(100); shot("up 150"); step(600) }
+      scen.close(); step(200) }
+    board("press${looks[0]}", 1, 5) }
+  /** Everything else that can be pressed, held: a photo, the switch, a settings row, a chip, the back button. */
+  private fun pressMore(vararg looks: IntroStyle) { for (t in looks) { inLook(t, 6); val v = act.window.decorView
+      fun held(l: String, m: androidx.compose.ui.test.SemanticsMatcher) { val n = runCatching { r.onAllNodes(m and hasClickAction()).onFirst().fetchSemanticsNode().boundsInRoot }.getOrNull() ?: run { missed += "$t $l"; return }
+        val t0 = android.os.SystemClock.uptimeMillis(); fun touch(kind: Int) = r.runOnUiThread { v.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, android.os.SystemClock.uptimeMillis(), kind, n.center.x, n.center.y, 0)) }
+        fun shot(k: String) { val f = frame(); val x = (n.left.toInt() - 20).coerceAtLeast(0); val y = (n.top.toInt() - 20).coerceAtLeast(0); got += "$t $k" to Bitmap.createBitmap(f, x, y, minOf(440, f.width - x), minOf(n.height.toInt() + 40, 260, f.height - y)) }
+        shot(l); touch(0); step(180); shot("held"); touch(3); step(600) }
+      held("photo", hasContentDescription(vm.save!!.photos.first { !it.empty && !it.deleted }.title)); held("switch", hasText("Show deleted photos", ignoreCase = true) or hasContentDescription("Show deleted photos"))
+      r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1600); held("row", hasText("Sound & feel", substring = true, ignoreCase = true))
+      r.runOnUiThread { vm.openSettings("LOOK") }; step(1800); held("chip", androidx.compose.ui.test.isSelectable() or androidx.compose.ui.test.isSelected()); if (t != IntroStyle.CTR) held("back", hasContentDescription("Back"))
+      else held("back", hasText("Back"))
+      scen.close(); step(200) }
+    board("more${looks[0]}", 1, 10) }
+  fun moreA() = pressMore(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
+  fun moreB() = pressMore(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
+  fun pressA() = press(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
+  fun pressB() = press(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
+  fun feelDMG() = feel(IntroStyle.DMG)
+  fun feelGBC() = feel(IntroStyle.GBC)
+  fun feelGBA() = feel(IntroStyle.GBA)
+  fun feelSGB() = feel(IntroStyle.SGB)
+  fun feelGBP() = feel(IntroStyle.GBP)
+  fun feelCTR() = feel(IntroStyle.CTR)
   /** Player: a block breaks down whole, glass and all (Shredder, Explode), and is built back up (Develop). */
   fun blockBreaks() { inLook(IntroStyle.GBP, 9); r.runOnUiThread { if (!vm.showDeleted) vm.toggleShowDeleted() }; step(500)
     for ((k, l) in listOf(DeleteLook.SHRED, DeleteLook.EXPLODE).withIndex()) { r.runOnUiThread { vm.pickDeleteLook(l); vm.deletePhotos(vm.save!!.photos.filter { !it.empty && !it.deleted }.let { listOf(it[k], it[k + 3]) }) }; peeks(l.label, 6, 170); step(1500); vm.message = null }

@@ -7,7 +7,8 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.indication
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
@@ -31,7 +32,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 /**
@@ -46,9 +46,10 @@ fun AppButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boole
               colors: ButtonColors = ButtonDefaults.buttonColors(), elevation: ButtonElevation? = ButtonDefaults.buttonElevation(),
               border: BorderStroke? = null, contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
               interactionSource: MutableInteractionSource? = null, content: @Composable RowScope.() -> Unit) {
-    if (LocalPlayerLook.current) Button(clicked(onClick), modifier.metal(true, enabled, colors.red()), enabled, metalShape, metalColors(), null, null, contentPadding, interactionSource, metalLabel(content))
+    val src = interactionSource ?: remember { MutableInteractionSource() }
+    if (LocalPlayerLook.current) Button(clicked(onClick), modifier.presses(src).metal(true, enabled, colors.red()), enabled, metalShape, metalColors(), null, null, contentPadding, src, metalLabel(content))
     else if (LocalCtrLook.current) CtrControls.Button(onClick, modifier, enabled, true, contentPadding, colors.red(), content)
-    else Button(onClick, modifier, enabled, shape, colors, elevation, border, contentPadding, interactionSource, content)
+    else Button(onClick, modifier.presses(src), enabled, shape, colors.pressed(src), elevation, border, contentPadding, src, content)
 }
 
 @Composable
@@ -56,9 +57,10 @@ fun AppOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enable
                       colors: ButtonColors = ButtonDefaults.outlinedButtonColors(), elevation: ButtonElevation? = null,
                       border: BorderStroke? = ButtonDefaults.outlinedButtonBorder(enabled), contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
                       interactionSource: MutableInteractionSource? = null, content: @Composable RowScope.() -> Unit) {
-    if (LocalPlayerLook.current) OutlinedButton(clicked(onClick), modifier.metal(false, enabled, colors.red()), enabled, metalShape, metalColors(), null, null, contentPadding, interactionSource, metalLabel(content))
+    val src = interactionSource ?: remember { MutableInteractionSource() }
+    if (LocalPlayerLook.current) OutlinedButton(clicked(onClick), modifier.presses(src).metal(false, enabled, colors.red()), enabled, metalShape, metalColors(), null, null, contentPadding, src, metalLabel(content))
     else if (LocalCtrLook.current) CtrControls.Button(onClick, modifier, enabled, false, contentPadding, colors.red(), content)
-    else OutlinedButton(onClick, modifier, enabled, shape, colors, elevation, border, contentPadding, interactionSource, content)
+    else OutlinedButton(onClick, modifier.presses(src), enabled, shape, colors.pressed(src), elevation, border, contentPadding, src, content)
 }
 
 @Composable
@@ -66,9 +68,10 @@ fun AppTonalButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: 
                    colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(), elevation: ButtonElevation? = ButtonDefaults.filledTonalButtonElevation(),
                    border: BorderStroke? = null, contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
                    interactionSource: MutableInteractionSource? = null, content: @Composable RowScope.() -> Unit) {
-    if (LocalPlayerLook.current) androidx.compose.material3.FilledTonalButton(clicked(onClick), modifier.metal(false, enabled, colors.red()), enabled, metalShape, metalColors(), null, null, contentPadding, interactionSource, metalLabel(content))
+    val src = interactionSource ?: remember { MutableInteractionSource() }
+    if (LocalPlayerLook.current) androidx.compose.material3.FilledTonalButton(clicked(onClick), modifier.presses(src).metal(false, enabled, colors.red()), enabled, metalShape, metalColors(), null, null, contentPadding, src, metalLabel(content))
     else if (LocalCtrLook.current) CtrControls.Button(onClick, modifier, enabled, false, contentPadding, colors.red(), content)
-    else androidx.compose.material3.FilledTonalButton(onClick, modifier, enabled, shape, colors, elevation, border, contentPadding, interactionSource, content)
+    else androidx.compose.material3.FilledTonalButton(onClick, modifier.presses(src), enabled, shape, colors.pressed(src), elevation, border, contentPadding, src, content)
 }
 
 /**
@@ -80,8 +83,12 @@ fun AppTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: B
                   colors: ButtonColors = ButtonDefaults.textButtonColors(), contentPadding: PaddingValues = ButtonDefaults.TextButtonContentPadding,
                   content: @Composable RowScope.() -> Unit) {
     if (LocalCtrLook.current) CtrControls.Button(onClick, modifier.padding(horizontal = 2.dp), enabled, false, PaddingValues(horizontal = 14.dp, vertical = 6.dp), colors.red(), content)
-    else androidx.compose.material3.TextButton(onClick, modifier, enabled, shape, colors, contentPadding = contentPadding, content = content)
+    else { val src = remember { MutableInteractionSource() }
+        androidx.compose.material3.TextButton(onClick, modifier.presses(src), enabled, shape, colors.pressed(src), contentPadding = contentPadding, interactionSource = src, content = content) }
 }
+
+/** Moves as the look's buttons do when pressed; nothing in the plain look, where Material's ripple shows it. */
+@Composable internal fun Modifier.presses(src: MutableInteractionSource): Modifier { val look = pressLook(); return if (look == null) this else indication(src, remember(look) { look.copy(bare = true) }) }
 
 /** The Player's metal buttons click when pressed (the other looks' buttons are their actions' sounds). */
 @Composable private fun clicked(onClick: () -> Unit, on: Boolean = true): () -> Unit { val click = LocalClick.current; return { if (on) click(); onClick() } }
@@ -150,12 +157,10 @@ fun AppIconButton(label: String, onClick: () -> Unit, modifier: Modifier = Modif
     val player = LocalPlayerLook.current; val ctr = LocalCtrLook.current
     if (!player && !ctr && !LocalGbLook.current) { androidx.compose.material3.IconButton(onClick, modifier, enabled, content = content); return }
     val ink = if (player) Color.White else if (ctr) CtrLook.ink else androidx.compose.material3.LocalContentColor.current
-    val src = androidx.compose.runtime.remember { MutableInteractionSource() }
-    val held by src.collectIsPressedAsState(); val cell = LocalScreenGrid.current?.cellPx ?: 4
+    val src = remember { MutableInteractionSource() }
     val face = if (ctr) with(CtrControls) { modifier.padding(3.dp).defaultMinSize(38.dp, 38.dp).pressPill(false, enabled, onClick = onClick) }
-        else modifier.defaultMinSize(if (player) 42.dp else 44.dp, if (player) 38.dp else 44.dp).then(if (player) Modifier.padding(3.dp).metal(false, enabled) else Modifier)
-            .clickable(src, if (player) androidx.compose.foundation.LocalIndication.current else null, enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = clicked(onClick, player))
-            .offset { IntOffset(0, if (held && !player) cell else 0) }
+        else modifier.presses(src).defaultMinSize(if (player) 42.dp else 44.dp, if (player) 38.dp else 44.dp).then(if (player) Modifier.padding(3.dp).metal(false, enabled) else Modifier)
+            .clickable(src, null, enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = clicked(onClick, player))
     Box(face, contentAlignment = androidx.compose.ui.Alignment.Center) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (enabled) ink else ink.copy(alpha = 0.38f), content = content)
     }

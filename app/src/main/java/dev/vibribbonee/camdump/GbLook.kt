@@ -35,6 +35,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.boundsInWindow
@@ -121,12 +123,13 @@ fun Modifier.onHold(action: () -> Unit): Modifier = pointerInput(action) {
     if (LocalCtrLook.current) { CtrControls.Chip(selected, onClick, label, icon, modifier.chosen(selected), enabled); return }
     val lead: (@Composable () -> Unit)? = icon?.let { { SmallIcon(it) } }
     if (!LocalGbLook.current) { androidx.compose.material3.FilterChip(selected, onClick, label, modifier.chosen(selected), enabled, leadingIcon = lead); return }
-    val c = MaterialTheme.colorScheme
+    val c = MaterialTheme.colorScheme; val src = remember { MutableInteractionSource() }; val look = pressLook(); val v = look.level(src)
+    val (face, ink) = (if (selected) c.primary to c.onPrimary else c.surface to c.primary).let { (f, i) -> look?.colors(f, i, v) ?: (f to i) }
     androidx.compose.material3.FilterChip(
-        selected, onClick, label, modifier.chosen(selected), enabled, leadingIcon = lead,
+        selected, onClick, label, modifier.chosen(selected).presses(src), enabled, leadingIcon = lead, interactionSource = src,
         colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
-            selectedContainerColor = c.primary, selectedLabelColor = c.onPrimary, labelColor = c.primary,
-            iconColor = c.primary, selectedLeadingIconColor = c.onPrimary,
+            containerColor = if (v == 0f) Color.Transparent else face, selectedContainerColor = face, selectedLabelColor = ink, labelColor = ink,
+            iconColor = ink, selectedLeadingIconColor = ink,
         ),
         border = BorderStroke(2.dp, c.primary),
     )
@@ -445,9 +448,9 @@ class SuperColors(val bar: androidx.compose.material3.ColorScheme, val menu: and
 
 /** [content] in [scheme]'s colours, text included; as it is when null. Those are four shades, so the page's own red for deleting stays, where it has one. */
 @Composable fun InColors(scheme: androidx.compose.material3.ColorScheme?, content: @Composable () -> Unit) {
-    val page = MaterialTheme.colorScheme
+    val page = MaterialTheme.colorScheme; val press = pressLook()
     if (scheme == null) content() else MaterialTheme(colorScheme = if (page.hasRed) scheme.copy(error = page.error, onError = page.onError) else scheme) {
-        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onSurface, content = content)
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onSurface) { SamePress(press, content) }
     }
 }
 

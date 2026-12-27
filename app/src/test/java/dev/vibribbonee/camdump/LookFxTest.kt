@@ -59,6 +59,16 @@ class LookFxTest {
         assertEquals(1f, Burst.out(0f, 0.55f), 0.001f); assertEquals(1.2f, Burst.out(Burst.WIND, 0.55f), 0.001f); assertEquals(0.55f, Burst.out(Burst.CRASH, 0.55f), 0.001f)
     }
 
+    @Test fun everyConsoleAnswersAPressItsOwnWay() {
+        val face = androidx.compose.ui.graphics.Color.White; val ink = androidx.compose.ui.graphics.Color.Black
+        fun of(t: IntroStyle) = PressLook.of(t, 4, ink)
+        assertEquals(null, of(IntroStyle.OFF)); IntroStyle.entries.filter { it != IntroStyle.OFF }.forEach { assertTrue("$it", of(it) != null) }
+        for (t in listOf(IntroStyle.DMG, IntroStyle.GBC)) { assertEquals(ink to face, of(t)!!.colors(face, ink, 1f)); assertEquals(face to ink, of(t)!!.colors(face, ink, 0f)) }
+        // Blended: darker, its letters still in the same ink.
+        for (t in listOf(IntroStyle.GBA, IntroStyle.SGB)) of(t)!!.colors(face, ink, 1f).let { (f, i) -> assertEquals(ink, i); assertTrue(f.red in 0.5f..0.9f) }
+        assertEquals(face to ink, of(IntroStyle.GBP)!!.colors(face, ink, 1f))
+    }
+
     @Test fun nothingPickedFollowsTheLook() {
         var look = IntroStyle.SGB
         val fx = FxPick(Mem(), "combineLook", CombineLook.entries, { it in CombineLook.shownIn(look == IntroStyle.GBP, look == IntroStyle.CTR) }) { LookFx.of(look).combine }

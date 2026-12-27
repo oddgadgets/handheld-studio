@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
                                 Box(Modifier.fillMaxSize().then(if (player) with(PlayerLook) { Modifier.backdrop() } else Modifier).screenGrid()) {
                                     // Pop-ups live here, so they can still go out after what opened them is done.
                                     val windows = androidx.compose.runtime.remember { WindowHost() }
-                                    CompositionLocalProvider(LocalWindowHost provides windows) { CamScreen(vm); windows.Show() } }
+                                    ConsolePress(if (gb) console else IntroStyle.OFF) { CompositionLocalProvider(LocalWindowHost provides windows) { CamScreen(vm); windows.Show() } } }
                             }
                             if (!gb) vm.introStartedAt?.let { PlainIntro(APP_NAME, it) { vm.introStartedAt = null } }
                             else if ((vm.introOnce ?: vm.introStyle) == IntroStyle.CTR) vm.introStartedAt?.let { CtrIntro(vm.introText, vm.introSub, it, sfx = { s -> vm.sfx(s) }, onReady = vm::readyBuild, onHold = vm::holdBuild, onBuild = vm::startBuild, onSkip = vm::introSkipped) { vm.introStartedAt = null } }

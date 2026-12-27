@@ -77,10 +77,7 @@ object CtrControls {
     @Composable
     fun sink(source: MutableInteractionSource): State<Float> {
         val a = remember { androidx.compose.animation.core.Animatable(0f) }
-        androidx.compose.runtime.LaunchedEffect(source) { source.interactions.collect { when (it) {
-            is androidx.compose.foundation.interaction.PressInteraction.Press -> a.animateTo(1f, androidx.compose.animation.core.tween(45))
-            is androidx.compose.foundation.interaction.PressInteraction.Release, is androidx.compose.foundation.interaction.PressInteraction.Cancel -> launch { a.animateTo(0f, androidx.compose.animation.core.spring(0.32f, 650f)) }
-        } } }
+        androidx.compose.runtime.LaunchedEffect(source) { a.follow(source, PressLook.Kind.SOFT) }
         return a.asState()
     }
 
