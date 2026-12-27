@@ -1950,6 +1950,25 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     board("nextStereo" + l[0].name, 4, 10) }
   fun nextStereoA() = nextStereo(IntroStyle.SGB, IntroStyle.GBA)
   fun nextStereoB() = nextStereo(IntroStyle.GBP, IntroStyle.CTR)
+  /** Options that come and go: the viewer's palettes and what a TV look adds, a settings group; then a photo deleted on the cartridge. */
+  private fun opensUps(vararg l: IntroStyle?) { fun half(b: Bitmap) = Bitmap.createBitmap(b, 0, b.height / 3, b.width, b.height - b.height / 3)
+    fun shots(name: String, n: Int, ms: Long) { for (k in 1..n) { step(ms); got += "$name $k" to half(front()) } }
+    for (t in l) { if (t == null) start("gbMode" to false) else inLook(t, 6); val n = t?.name ?: "plain"
+      r.runOnUiThread { vm.updateLcd(vm.lcd.copy(enabled = false)) }; now(photos[0].title); repeat(60) { Thread.sleep(8); step(16) }
+      r.runOnUiThread { vm.updateLcd(vm.lcd.copy(enabled = true, crt = true)) }; shots("$n TV", 5, 40); step(700); r.runOnUiThread { vm.updateLcd(vm.lcd.copy(enabled = false)) }; shots("$n off", 3, 48); step(600); back(); step(500)
+      if (t != null) { r.runOnUiThread { vm.toggleGbSounds() }; step(200); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); r.runOnUiThread { vm.openSettings("SOUND") }; step(1200); r.runOnUiThread { vm.toggleGbSounds() }; shots("$n sounds", 4, 48) } }
+    board("opensUps" + (l[0]?.name ?: "plain"), 4, 12) }
+  /** Two photos deleted on the Cartridge page keep their places; then Show deleted photos on and off: those come last, so nothing else moves. */
+  private fun cartClose(vararg l: IntroStyle) { for (t in l) { inLook(t, 9)
+      r.runOnUiThread { vm.deletePhotos(vm.save!!.photos.filter { !it.empty && !it.deleted }.let { listOf(it[0], it[4]) }) }; repeat(60) { step(40); Thread.sleep(6) }
+      r.runOnUiThread { vm.message = null; vm.letGo() }; step(900); got += "$t closed" to front()
+      for (on in listOf("on", "off")) { hit("Show deleted photos"); for (n in 1..5) { step(48); got += "$t $on $n" to front() }; step(900) }
+      println("\nCART $t ${vm.cartPlaces.map { it.first }}") }
+    board("cartClose" + l[0].name, 3, 11) }
+  fun cartCloseA() = cartClose(IntroStyle.GBC, IntroStyle.SGB)
+  fun cartCloseB() = cartClose(IntroStyle.GBP, IntroStyle.CTR)
+  fun opensUpsA() = opensUps(IntroStyle.DMG, IntroStyle.SGB, null)
+  fun opensUpsB() = opensUps(IntroStyle.GBP, IntroStyle.CTR)
   fun edgeNext() { inLook(IntroStyle.SGB, 6); now(photos[0].title); repeat(120) { Thread.sleep(15); step(16) }; now("Next"); Thread.sleep(3500); peeks("next", 6, 48); step(500)
     println("\nNEXT ${vm.save!!.photos.size}"); repeat(3) { now("Next"); step(32) }; Thread.sleep(3500); peeks("fast", 5, 60); step(600); Thread.sleep(500); step(300); got += "settled" to front(); board("edgeNext", 3, 6) }
   fun movesA() = moves(IntroStyle.DMG, IntroStyle.GBC)

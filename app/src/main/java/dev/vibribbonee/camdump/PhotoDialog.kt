@@ -237,6 +237,8 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 val frameName = frameName(vm)
                 // A colour photo has its own colours instead of a palette.
                 val colors: (() -> Unit)? = if (p.color != null && p.inLibrary && !p.deleted) onColors else null
+                // What a choice brings or takes away opens and closes.
+                Column(Modifier.fillMaxWidth().opensUp(vm), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 GroupLabel("Picture")
                 if (gbLook) {
                     fun fold(n: Int) { vm.sfx(Sfx.CLICK); fold = if (fold == n) 0 else n }
@@ -320,6 +322,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                         PxChip(l.grain, { vm.updateLcd(l.copy(grain = !l.grain)) }, { Text("Grain") }, icon = Icons.Default.Grain)
                         PxChip(l.bezel, { vm.updateLcd(l.copy(bezel = !l.bezel)) }, { Text("Edge shade") }, icon = Icons.Default.Vignette)
                     }
+                }
                 }
                 if (p.deleted) {
                     // On the cartridge it needs the reader; the library's bin is on the phone.

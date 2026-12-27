@@ -61,6 +61,18 @@ internal object Moves {
 @Composable internal fun LazyItemScope.movesOver(vm: CamViewModel): Modifier =
     if (Moves.on(vm)) Modifier.animateItem(null, Moves.spec(Moves.look(vm), IntOffset(1, 1)), null) else Modifier
 
+/** A section that gets longer or shorter as options come and go: what's under it moves along, instead of jumping. Cut off at its edge only while it moves. */
+@Composable internal fun Modifier.opensUp(vm: CamViewModel): Modifier {
+    if (!Moves.on(vm)) return this
+    val look = Moves.look(vm); val cell = if (LocalGbLook.current) LocalScreenGrid.current?.cellPx ?: 1 else 1
+    val high = remember { Animatable(-1f) }; var full by remember { mutableStateOf(-1) }
+    LaunchedEffect(full) { if (full >= 0) { if (high.value < 0f) high.snapTo(full.toFloat()) else if (high.value != full.toFloat()) high.animateTo(full.toFloat(), Moves.spec(look, 1f)) } }
+    val moving by remember { derivedStateOf { high.value >= 0f && high.value != full.toFloat() } }
+    return (if (moving) clipToBounds() else this).layout { m, c -> val p = m.measure(c); full = p.height
+        val h = high.value; val now = if (h < 0f) p.height else if (h == p.height.toFloat()) p.height else ((h / cell).roundToInt() * cell).coerceAtLeast(0)
+        layout(p.width, now) { p.place(0, 0) } }
+}
+
 /** The bar for what's picked: up from the bottom edge, and down again. [bar] gets what's picked, on its way out what was. */
 @Composable internal fun <T> PickSlot(vm: CamViewModel, picked: Set<T>, bar: @Composable (Set<T>) -> Unit) {
     val open = picked.isNotEmpty(); val on = Moves.on(vm); val look = Moves.look(vm)

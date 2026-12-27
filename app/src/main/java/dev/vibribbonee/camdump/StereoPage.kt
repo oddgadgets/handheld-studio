@@ -395,7 +395,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
                 }, filterQuality = FilterQuality.Medium)
         }
     }
-    if (!f.flat) {
+    if (!f.flat) Column(Modifier.fillMaxWidth().opensUp(vm), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // The point is picked on the wiggle and on every format lined up on it (Cross-eyed, TV, glasses); VR and 2D use
         // the whole eyes, so there's nothing to tap there (owner: the + and the line made no sense on them).
         val wiggling = saveAs == null || Stereo.lined(saveAs)
