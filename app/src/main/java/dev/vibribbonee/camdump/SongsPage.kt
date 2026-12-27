@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.SdCard
 import androidx.compose.material.icons.filled.PlayArrow
@@ -98,7 +99,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.scanCard() }
     // Songs play only while the page is open.
     androidx.compose.runtime.DisposableEffect(Unit) { vm.lsdjTouched(); onDispose { vm.stopSong(); vm.lsdjTouched() } }
-    val romPick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.useLsdjRom(u) }
+    val romPick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.useLsdjRom(u) else vm.kitsAfter = false }
     androidx.compose.runtime.LaunchedEffect(vm.lsdjRomWanted) { if (vm.lsdjRomWanted) { vm.lsdjRomWanted = false; romPick.launch(arrayOf("*/*")) } }
     var deleting by remember { mutableStateOf<LsdjSave.Song?>(null) }
     // A song being renamed, and what to do with its new name.
@@ -150,6 +151,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                         if (s != null && s.songs.isNotEmpty()) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.keepSongs(s.songs.map { s.file(it.slot) }) }) { GbIcon(Icons.Default.LibraryAdd); Text("Keep all") }
                         if (s != null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.backUpSongs() }) { GbIcon(Icons.Default.SaveAlt); Text("Back up") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.openLsdj() }) { GbIcon(Icons.Default.VideogameAsset); Text("LSDj") }
+                        AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.openKits() }) { GbIcon(Icons.Default.GraphicEq); Text("Kits") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); open.launch(arrayOf("*/*")) }) { GbIcon(Icons.Default.FolderOpen); Text("Open a backup…") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); card.launch(vm.cardTree) }) { GbIcon(Icons.Default.SdCard); Text(if (vm.cardTree == null) "SD card…" else "Other SD card…") }
                     }
@@ -219,15 +221,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     audioOf?.let { f -> AudioDialog(vm, "${f.name.ifBlank { "Song" }} as audio", lengths = true, drop = "Cancel",
         make = { wav, minutes, apart, share -> if (share) vm.songAudio(f, wav, minutes * 60, apart) { u -> shareAudio(u); audioOf = null } else { vm.songAudio(f, wav, minutes * 60, apart); audioOf = null } },
         onDrop = { audioOf = null }) }
-    naming?.let { (old, rename) ->
-        var name by remember(old) { mutableStateOf(old) }
-        fun close() { vm.sfx(Sfx.CLOSE); naming = null }
-        AppDialog(onDismissRequest = ::close, title = { Text("Rename") },
-            // What LSDj can write: 8 letters and numbers.
-            text = { AppTextField(name, { t -> name = t.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == ' ' }.take(LsdjSave.NAME) }, Modifier.fillMaxWidth()) },
-            confirmButton = { AppButton(shape = btnShape(), enabled = name.isNotBlank() && name.trim() != old, onClick = { naming = null; rename(name.trim()) }) { Text("Rename") } },
-            dismissButton = { AppTextButton(shape = btnShape(), onClick = ::close) { Text("Cancel") } })
-    }
+    naming?.let { (old, rename) -> NameDialog(old, LsdjSave.NAME, { naming = null; rename(it) }) { vm.sfx(Sfx.CLOSE); naming = null } }
     forgetting?.let { k ->
         AppDialog(onDismissRequest = { forgetting = null },
             title = { Text("Remove ${k.song.name.ifBlank { "this song" }}?") },
@@ -237,6 +231,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); forgetting = null }) { Text("Cancel") } })
     }
     LsdjDialog(vm)
+    KitsWindow(vm)
     deleting?.let { song ->
         AppDialog(onDismissRequest = { deleting = null },
             title = { Text("Delete ${song.name}?") },
@@ -307,11 +302,11 @@ private fun NowPlaying(vm: CamViewModel) {
     }
 }
 
-private class RowAct(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+internal class RowAct(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
 /** A song: Play and Add (or Put back) in reach, the rest under ⋮. */
 @Composable
-private fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Boolean, onPlay: () -> Unit, more: List<RowAct>, add: RowAct? = null) {
+internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Boolean, onPlay: () -> Unit, more: List<RowAct>, add: RowAct? = null) {
     var open by remember { mutableStateOf(false) }
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

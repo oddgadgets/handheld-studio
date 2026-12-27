@@ -842,6 +842,65 @@ abstract class AnimBase {
       else { r.runOnUiThread { vm.wifiOpen = true }; step(700); snap("known $n"); hit("Change…"); step(400); snap("change $n"); hit("New 3DS"); step(300); snap("other $n") }
       r.runOnUiThread { vm.wifiOpen = false }; step(500) }
     board("wifiHomebrew", 2, 6) }
+  /** Kits against the real thing: wants the owner's own LSDj as lsdj.gb next to `out`. Its kits rewritten, which bank a kit number plays, and a kit made here played by LSDj. */
+  fun kitsReal() { start("gbMode" to false); val rom = File(out, "../lsdj.gb").readBytes(); val kits = LsdjKits.read(rom)
+    println("\nKITS ${kits.count { !it.empty }} of ${kits.size}: ${kits.filter { !it.empty }.joinToString { "${it.slot} ${it.name} ${it.samples.size}" }} first ${kits[0].samples.map { it.name + " " + it.steps.size }}")
+    for (k in kits.filter { !it.empty }) { val again = LsdjKits.write(rom, k); val diff = rom.indices.filter { rom[it] != again[it] }; if (diff.isNotEmpty()) println("\nKITS ${k.slot} ${k.name} differs in ${diff.size}: ${diff.take(6).map { "%x %02x>%02x".format(it % 0x4000, rom[it], again[it]) }} last ${"%x".format(diff.last() % 0x4000)} used ${"%x".format(0x60 + LsdjKits.ROOM - k.free)}") }
+    // A song: one kit note on the wave channel, every step.
+    fun song(kit: Int, half: Boolean = false) = LsdjRescue.blank(9).also { b -> b[0x2040] = 1; b[0x3E82] = 1; b[0x3EA2] = 1
+      byteArrayOf(2, 0x60, (kit or (if (half) 64 else 0)).toByte(), 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0).copyInto(b, 0x3080)
+      b[0x1290 + 2] = 0; b[0x2080] = 0; b[0] = 0x10; b[0x7000] = 0 }
+    fun play(r: ByteArray, song: ByteArray, secs: Int): Pair<Set<Int>, ShortArray> { val asked = java.util.TreeSet<Int>(); val parts = ArrayList<ShortArray>()
+      LsdjPlayer(r.size / 0x4000, r[0x147].toInt() and 255) { asked += it; r.copyOfRange(it * 0x4000, (it + 1) * 0x4000) }.stream(LsdjSave.empty(song).bytes, secs, quiet = 9.0) { pcm, _ -> parts += pcm.copyOf() }
+      return asked to ShortArray(parts.sumOf { it.size }).also { a -> var o = 0; parts.forEach { it.copyInto(a, o); o += it.size } } }
+    val banks = LsdjKits.banks(rom); val none = play(rom, LsdjRescue.blank(9), 1).first
+    // Measured the second time round (the phrase is some 1.9 s): the first is under the press of Start. How long it sounds, and how strong a note is in it.
+    fun heard(pcm: ShortArray): FloatArray { val l = FloatArray(pcm.size / 2) { pcm[2 * it].toFloat() }; val w = 220; fun loud(i: Int) = (i until minOf(i + w, l.size)).let { r -> r.maxOf { l[it] } - r.minOf { l[it] } > 1500 }
+      var i = 44100; while (i + w < l.size && loud(i)) i += w; while (i + w < l.size && !loud(i)) i += w; val a = i; while (i + w < l.size && loud(i)) i += w; return l.copyOfRange(a, i) }
+    fun note(p: FloatArray, f: Double): Double { val m = p.average(); var a = 0.0; var b = 0.0; p.forEachIndexed { i, v -> a += (v - m) * kotlin.math.sin(i * 2 * Math.PI * f / 44100); b += (v - m) * kotlin.math.cos(i * 2 * Math.PI * f / 44100) }; return kotlin.math.hypot(a, b) / maxOf(1, p.size) }
+    fun best(p: FloatArray) = (200..1200 step 5).maxByOrNull { note(p, it.toDouble()) }
+    for (n in listOf(0, 5, 20)) { val (b, pcm) = play(rom, song(n), 4); val p = heard(pcm); println("\nKITS number $n should be bank ${banks[n]}: asked ${b - none} lasts ${p.size * 1000 / 44100} ms, sample ${kits[n].samples[0].steps.size * 1000 / LsdjKits.RATE} ms") }
+    val tone = FloatArray(16000) { (kotlin.math.sin(it * 2 * Math.PI * 500 / 48000) * 0.4).toFloat() }
+    for ((n, half) in listOf(kits.first { it.empty }.slot to false, 40 to false, 21 to true)) { val made = LsdjKits.make(tone, 48000, half)!!; val r = LsdjKits.write(rom, LsdjKits.Kit(n, "MINE", listOf(LsdjKits.Sample("TON", made.steps))))
+      val (b, pcm) = play(r, song(n, half), 4); val p = heard(pcm); File(out, "../kit$n$half.wav").outputStream().use { SongAudio.wav(SongAudio.Pcm.of(pcm, 44100), it) }
+      println("\nKITS mine in $n half $half: bank ${banks[n]} asked ${b - none} lasts ${p.size * 1000 / 44100} ms of 333, loudest note ${best(p)} Hz of 500, 500 is ${"%.1f".format(note(p, 500.0) / maxOf(1.0, note(p, 740.0)))} x 740") }
+    snap("done"); board("kitsReal", 2, 1) }
+  /** The kits window, as someone would go through it: wants the owner's own LSDj as lsdj.gb next to `out`. KITS lines say what each step did. */
+  fun kitsWindow() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("songsUnlocked", true).commit()
+    val rom = File(out, "../lsdj.gb").readBytes(); File(app.filesDir, "lsdj.gb").writeBytes(rom)
+    fun wav(name: String, secs: Double, hz: Double) = android.net.Uri.fromFile(File(app.cacheDir, name).also { f -> f.outputStream().use { o -> SongAudio.wav(SongAudio.Pcm.of(ShortArray((secs * 88200).toInt()) { (kotlin.math.sin(it / 2 * 2 * Math.PI * hz / 44100) * 9000).toInt().toShort() }, 44100), o) } })
+    fun wait() { var n = 0; step(100); while ((vm.kitsBusy != null || vm.kitsJob?.isActive == true) && n++ < 300) { Thread.sleep(30); step(50) }; step(300) }
+    fun say(n: String) = println("\nKITS $n: says ${vm.kitsSay} state ${vm.kitsState} undo ${vm.kitsBefore.size} open ${vm.kitOpen} kits ${vm.kits?.filter { !it.empty }?.drop(20)?.map { k -> k.name + k.samples.map { it.name } }} msg ${vm.message}")
+    fun mine() = LsdjKits.read(File(app.filesDir, "lsdj.gb").readBytes())
+    // A song on it that plays kit 22 (made below) and one that plays the TR-606.
+    fun song(kit: Int) = LsdjRescue.blank(9).also { b -> b[0x2040] = 1; b[0x3080] = 2; b[0x3082] = kit.toByte(); b[0] = 0x10; b[0x7000] = 0 }
+    val save = LsdjSave.empty(LsdjRescue.blank(9)).with(LsdjSave.SongFile("TUNE", 1, song(21)))!!.first.with(LsdjSave.SongFile("BEAT", 1, song(0)))!!.first; val sav = File(app.cacheDir, "songs.sav").apply { writeBytes(save.bytes) }
+    start("gbMode" to false, "intro" to "OFF"); hit("Later"); r.runOnUiThread { vm.openSaveFile(android.net.Uri.fromFile(sav)); vm.wantPage = Page.SONGS }; repeat(20) { Thread.sleep(50); step(80) }; snap("page")
+    hit("Kits"); repeat(20) { Thread.sleep(50); step(50) }; say("opened"); snap("list")
+    hit("New kit"); wait(); say("new"); snap("new kit")
+    r.runOnUiThread { vm.addSamples(21, listOf(wav("Kick 01.wav", 0.3, 90.0), wav("Kick 02.wav", 0.2, 200.0), wav("Bell.wav", 1.0, 880.0)), false) }; step(20); snap("making"); wait(); say("three added"); snap("samples")
+    r.runOnUiThread { vm.addSamples(21, listOf(wav("Long.wav", 4.0, 300.0), wav("More.wav", 0.1, 300.0)), false) }; wait(); say("too much"); snap("full")
+    hit("Undo"); wait(); say("undone"); hit("Half speed"); step(300); snap("half")
+    r.runOnUiThread { vm.addSamples(21, listOf(android.net.Uri.fromFile(File(app.cacheDir, "nope.wav"))), false) }; wait(); say("not there")
+    File(app.cacheDir, "quiet.wav").outputStream().use { SongAudio.wav(SongAudio.Pcm.of(ShortArray(20000), 44100), it) }; r.runOnUiThread { vm.addSamples(21, listOf(android.net.Uri.fromFile(File(app.cacheDir, "quiet.wav"))), false) }; wait(); say("silent")
+    hit("More KI2"); step(300); snap("menu"); hit("Delete KI2"); wait(); say("one deleted"); hit("Rename"); step(300); snap("rename"); back(); step(400)
+    hit("Back"); step(400); say("back"); snap("list after"); println("\nKITS in the file ${mine()[21].let { k -> k.name + k.samples.map { it.name } }}, others untouched ${(0..20).all { n -> val at = LsdjKits.banks(rom)[n] * 0x4000; val now = File(app.filesDir, "lsdj.gb").readBytes(); (at until at + 0x4000).all { now[it] == rom[it] } }}")
+    hit("Save"); wait(); say("saved"); hit("Close"); step(500); say("closed")
+    // Another version: the same one here, in a .zip as they come; then one that isn't LSDj.
+    File(app.cacheDir, "new.zip").outputStream().use { o -> java.util.zip.ZipOutputStream(o).use { z -> z.putNextEntry(java.util.zip.ZipEntry("readme.txt")); z.write(1); z.putNextEntry(java.util.zip.ZipEntry("lsdj.gb")); z.write(rom.copyOf().also { it[0x13C] = '5'.code.toByte() }) } }
+    hit("Kits"); repeat(20) { Thread.sleep(50); step(50) }; r.runOnUiThread { vm.moveLsdj(android.net.Uri.fromFile(File(app.cacheDir, "new.zip"))) }; wait(); say("moved"); snap("moved"); println("\nKITS after the move ${mine()[21].name} ${String(File(app.filesDir, "lsdj.gb").readBytes(), 0x134, 11)}")
+    r.runOnUiThread { vm.moveLsdj(wav("Bell.wav", 0.1, 880.0)) }; wait(); say("not LSDj"); hit("Undo"); wait(); say("move undone")
+    // Picking a game file again with kits only here: they go to Download first.
+    hit("New kit"); wait(); hit("Back"); step(300); hit("Close"); step(300); r.runOnUiThread { vm.useLsdjRom(android.net.Uri.fromFile(File(out, "../lsdj.gb"))) }; repeat(20) { Thread.sleep(50); step(50) }; say("replaced"); println("\nKITS replaced ${mine().count { !it.empty }}")
+    // An SD card with LSDj on it: the one with kits goes beside it.
+    val card = File(app.cacheDir, "made-up-card").apply { deleteRecursively() }; File(card, "Games").mkdirs(); File(card, "Games/lsdj.gb").writeBytes(rom)
+    org.robolectric.Robolectric.setupContentProvider(TestCard::class.java, "card"); TestCard.root = card; r.runOnUiThread { vm.useCard(android.provider.DocumentsContract.buildTreeDocumentUri("card", "card:")) }; repeat(20) { Thread.sleep(60); step(100) }
+    hit("Kits"); repeat(20) { Thread.sleep(50); step(50) }; hit("New kit"); wait(); hit("Back"); step(300); snap("card"); hit("Put on SD card"); wait(); say("to the card"); println("\nKITS card ${File(card, "Games").listFiles()!!.map { f -> f.name + " " + LsdjKits.read(f.readBytes()).count { !it.empty } }}")
+    TestCard.full = ".gb"; hit("Put on SD card"); wait(); TestCard.full = null; say("card full"); println("\nKITS card ${File(card, "Games").list()!!.toList()}"); hit("Close"); step(500)
+    // No LSDj here yet: Kits asks for it, then opens.
+    r.runOnUiThread { vm.cardRoms = emptyList(); vm.forgetLsdjRom() }; step(300); hit("Kits"); repeat(6) { Thread.sleep(50); step(50) }; say("none here"); r.runOnUiThread { vm.useLsdjRom(android.net.Uri.fromFile(File(out, "../lsdj.gb"))) }; repeat(20) { Thread.sleep(50); step(50) }; say("picked, ${vm.kits?.size}"); r.runOnUiThread { vm.closeKits() }; step(400)
+    for (t in listOf("DMG", "SGB", "GBP", "CTR")) { start("gbMode" to true, "intro" to t, "theme" to t); hit("Later"); r.runOnUiThread { vm.wantPage = Page.SONGS }; step(900); if (t == "DMG") snap("page $t"); hit("Kits"); repeat(20) { Thread.sleep(50); step(50) }; snap("list $t"); r.runOnUiThread { vm.kitOpen = 1 }; step(500); snap("kit $t"); r.runOnUiThread { vm.closeKits() }; step(500) }
+    board("kitsWindow", 3, 7) }
   /** Favorites: stars on tiles, only those shown, the star in the viewer and in the bar while picking, in every look. */
   fun favorites() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     var three: List<CameraSave.Photo>? = null
@@ -2158,7 +2217,9 @@ class TestCard : android.content.ContentProvider() {
   override fun call(method: String, arg: String?, x: android.os.Bundle?): android.os.Bundle { val uri = x!!.getParcelable<android.net.Uri>("uri")!!; val f = file(android.provider.DocumentsContract.getDocumentId(uri))
     if (method == "android:deleteDocument") { check(f.delete()) { "gone" }; return android.os.Bundle() }
     check(method == "android:createDocument") { method }
-    val new = File(f, x.getString("_display_name")!!); if (x.getString("mime_type") == DIR) new.mkdirs() else new.createNewFile()
+    val name = x.getString("_display_name")!!
+    // A name that's taken gets a number, as Android does it; never the file that's there.
+    val new = generateSequence(0) { it + 1 }.map { File(f, if (it == 0) name else name.substringBeforeLast('.') + " ($it)" + name.substringAfterLast('.', "").let { e -> if (e.isEmpty()) "" else ".$e" }) }.first { !it.exists() }; if (x.getString("mime_type") == DIR) new.mkdirs() else new.createNewFile()
     return android.os.Bundle().apply { putParcelable("uri", android.provider.DocumentsContract.buildDocumentUriUsingTree(uri, id(new))) } }
   override fun getType(uri: android.net.Uri) = "application/octet-stream"
   override fun insert(uri: android.net.Uri, v: android.content.ContentValues?) = null

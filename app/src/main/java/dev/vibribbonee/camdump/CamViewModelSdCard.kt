@@ -65,18 +65,15 @@ fun CamViewModel.deleteCardStereo(photos: List<CameraSave.Photo>) = viewModelSco
 }
 /** Writes binned card photos back onto the card (it has to be in); the ones put back leave the bin. */
 internal fun CamViewModel.recoverCard(dirs: List<java.io.File>) = viewModelScope.launch {
-    val tree = stereoTree; val r = ctx.contentResolver
+    val tree = stereoTree
     val bins = cardBin.filter { it.dir in dirs }
     if (tree == null || bins.isEmpty()) return@launch
     var failed = 0
     withContext(Dispatchers.IO) { for (b in bins) {
         // The photo itself first, then the left eye's JPG: without the photo nothing is written, and the bin keeps both.
         var ok = false
-        for ((k, held) in runCatching { heldOf(b) }.getOrDefault(emptyList()).withIndex()) { val (folder, name, data) = held; var made: Uri? = null
-            val put = runCatching {
-                val out = android.provider.DocumentsContract.createDocument(r, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, folder), "application/octet-stream", name)!!.also { made = it }
-                r.openFileDescriptor(out, "w")!!.use { fd -> java.io.FileOutputStream(fd.fileDescriptor).run { write(data); flush() }; fd.fileDescriptor.sync() }; true
-            }.getOrElse { made?.let { u -> runCatching { android.provider.DocumentsContract.deleteDocument(r, u) } }; false }
+        for ((k, held) in runCatching { heldOf(b) }.getOrDefault(emptyList()).withIndex()) { val (folder, name, data) = held
+            val put = putOnCard(tree, folder, name, data) != null
             if (k == 0) { ok = put; if (!put) break }
         }
         if (ok) b.dir.deleteRecursively() else failed++

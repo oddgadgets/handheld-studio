@@ -296,13 +296,7 @@ fun CamViewModel.copyToCard(files: List<StereoFile>, full: Boolean = false) = vi
             .mapNotNull { (id, _, _) -> runCatching { r.openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id))?.use { s ->
                 val head = ByteArray(65536); var n = 0; while (n < head.size) { val k = s.read(head, n, head.size - n); if (k < 0) break; n += k }
                 CtrPhoto.sample(head.copyOf(n)) } }.getOrNull() }.firstOrNull()
-        fun put(name: String, mime: String, data: ByteArray): Boolean {
-            val out = android.provider.DocumentsContract.createDocument(r, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, folder), mime, name) ?: return false
-            // Synced to the card before it counts as copied: a card taken out right after kept only empty files.
-            val ok = runCatching { r.openFileDescriptor(out, "w")!!.use { fd -> java.io.FileOutputStream(fd.fileDescriptor).run { write(data); flush() }; fd.fileDescriptor.sync() }; true }.getOrDefault(false)
-            if (!ok) runCatching { android.provider.DocumentsContract.deleteDocument(r, out) }
-            return ok
-        }
+        fun put(name: String, mime: String, data: ByteArray) = putOnCard(tree, folder, name, data, mime) != null
         var done = 0
         // Each one its own second: a 3DS skips a photo whose time matches one it has (copies of one photo did).
         val used = HashSet<Long>()

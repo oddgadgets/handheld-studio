@@ -28,7 +28,7 @@ internal fun CamViewModel.unlockSongs() {
 /** Everything Songs keeps on the phone goes: kept songs, the game file. The page hides until the game file is opened again. The SD card stays picked: it's shared. */
 fun CamViewModel.wipeSongs() = viewModelScope.launch {
     stopSong(); lsdj = null; songsUri = null
-    cardSaves = emptyList(); cardRoms = emptyList(); romHeld = null; lsdjRomName = null; keptSongs = emptyList()
+    cardSaves = emptyList(); cardRoms = emptyList(); romHeld = null; lsdjRomName = null; kitsState = ""; keptSongs = emptyList()
     withContext(Dispatchers.IO) { keptDir.deleteRecursively(); lsdjRomFile.delete(); ctx.filesDir.listFiles { f -> f.name.startsWith("lsdj-new-") }?.forEach { it.delete() } }
     songsUnlocked = false; MenuPages.songs = false; prefs.edit().remove("songsUnlocked").remove("lsdjTree").apply()
     sfx(Sfx.DELETED); message = "Songs' data is deleted."
@@ -450,7 +450,8 @@ internal suspend fun CamViewModel.lsdjRom(): ByteArray? = romHeld?.takeIf { it.f
     fun version(b: ByteArray) = String(b, 0x134, 11, Charsets.US_ASCII)
     val kept = lsdjRomFile.takeIf { it.exists() }?.readBytes()?.takeIf(LsdjPlayer::isLsdjRom)
     val card = cardRoms.mapNotNull { u -> runCatching { bytes(u) }.getOrNull()?.takeIf(LsdjPlayer::isLsdjRom) }.maxByOrNull(::version)
-    if (card != null && (kept == null || version(card) > version(kept))) { lsdjRomFile.writeBytes(card); card } else kept
+    // One with kits made here stays, whatever is on the card.
+    if (card != null && (kept == null || kitsState.isEmpty() && version(card) > version(kept))) { lsdjRomFile.writeBytes(card); card } else kept
 }?.also { romHeld = cardRoms to it }
 /** The user picked their LSDj game file: kept, then the song they wanted plays. */
 fun CamViewModel.useLsdjRom(uri: Uri) = viewModelScope.launch {
@@ -459,14 +460,16 @@ fun CamViewModel.useLsdjRom(uri: Uri) = viewModelScope.launch {
     keepLsdjRom(b)
 }
 internal suspend fun CamViewModel.keepLsdjRom(b: ByteArray) {
-    withContext(Dispatchers.IO) { lsdjRomFile.writeBytes(b) }; romHeld = null
+    // Kits made here that are nowhere else: that file goes to Download first.
+    val mine = kitsState == "new" && withContext(Dispatchers.IO) { lsdjRomFile.takeIf { it.exists() }?.readBytes()?.let { old -> if (!old.contentEquals(b)) { Storage.saveDownload(ctx, old, "${romTitle(old)} kits.gb", "LSDj"); true } else false } ?: false }
+    withContext(Dispatchers.IO) { lsdjRomFile.writeBytes(b) }; romHeld = null; kitsState = ""
     lsdjRomName = romTitle(b)
     if (!MenuPages.songs) { unlockSongs(); return }
-    pendingPlay?.let { (k, f) -> pendingPlay = null; playSong(k, f) } ?: run { sfx(Sfx.SAVED); message = "LSDj added." }
+    pendingPlay?.let { (k, f) -> pendingPlay = null; playSong(k, f) } ?: run { if (kitsAfter) { kitsAfter = false; openKits() } else sfx(Sfx.SAVED); message = if (mine) "LSDj added. The one with your kits is in Download/GBCam/LSDj." else "LSDj added." }
 }
 
 internal fun CamViewModel.romTitle(b: ByteArray) = String(b, 0x134, 15, Charsets.US_ASCII).trimEnd('\u0000', ' ').filter { it in ' '..'~' }
-fun CamViewModel.forgetLsdjRom() { stopSong(); lsdjRomFile.delete(); romHeld = null; ctx.filesDir.listFiles { f -> f.name.startsWith("lsdj-new-") }?.forEach { it.delete() }; lsdjRomName = null; sfx(Sfx.CLOSE) }
+fun CamViewModel.forgetLsdjRom() { stopSong(); kitsState = ""; lsdjRomFile.delete(); romHeld = null; ctx.filesDir.listFiles { f -> f.name.startsWith("lsdj-new-") }?.forEach { it.delete() }; lsdjRomName = null; sfx(Sfx.CLOSE) }
 
 /** Next (+1) or previous (-1) song of the list; at the start of a song, previous plays it again. */
 fun CamViewModel.skipSong(by: Int) {

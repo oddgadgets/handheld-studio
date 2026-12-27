@@ -397,6 +397,15 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     val cardHasLsdj: Boolean get() = cardRoms.isNotEmpty() || cardSaves.isNotEmpty()
 
     /** The game file read last and the card's files it was picked from, so each Play doesn't read them all again. */
+    // The sample kits in it ([openKits]): all of them while the window is open, the one opened, which songs play each, what's going on and came of it, and what to go back to.
+    var kits by mutableStateOf<List<LsdjKits.Kit>?>(null); internal set
+    var kitOpen by mutableStateOf<Int?>(null)
+    var kitSongs by mutableStateOf<Map<Int, List<String>>>(emptyMap()); internal set
+    var kitsBusy by mutableStateOf<String?>(null); internal set
+    var kitsSay by mutableStateOf<String?>(null)
+    var kitsBefore by mutableStateOf<List<Pair<ByteArray, String>>>(emptyList()); internal set
+    var kitsChanged by mutableStateOf(prefs.getString("lsdjKits", "") != ""); internal set
+    internal var kitsAfter = false; internal var kitsJob: kotlinx.coroutines.Job? = null; internal var sampleTrack: android.media.AudioTrack? = null
     internal var romHeld: Pair<List<Uri>, ByteArray>? = null
 
     /** The kept LSDj's title ("LSDj-v9.4.2"), or null when there's none. */
