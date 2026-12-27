@@ -65,6 +65,17 @@ class LookFxTest {
         for (y in 0 until n) for (x in 1 until n) { assertTrue(kotlin.math.abs(l[y][x] - l[y][x - 1]) < 0.12f); assertTrue(kotlin.math.abs(l[x][y] - l[x - 1][y]) < 0.12f) }
     }
 
+    @Test fun thePlayersMenuIconsTurnInOneAfterAnother() {
+        val end = MenuIn.ms(6)
+        for (k in 0 until 6) { assertEquals(90f, MenuIn.turn(k, 0f), 0f); assertEquals(1f, MenuIn.hop(k, 0f), 0f); assertEquals(0f, MenuIn.turn(k, end), 0.01f); assertEquals(0f, MenuIn.hop(k, end), 0.01f); assertEquals(1f, MenuIn.alpha(k, end), 0f) }
+        assertTrue(MenuIn.turn(0, 200f) < MenuIn.turn(1, 200f)); assertEquals(-1f, MenuIn.hop(0, 200f), 0.01f)
+    }
+
+    @Test fun theSuperDocksWoodIsRingsOfEveryBrown() {
+        val seen = IntArray(4); for (y in 0 until 28) for (x in 0 until 300) seen[Wood.tone(x, y)]++
+        for (n in seen) assertTrue("a brown is missing or takes over: ${seen.toList()}", n in 300 * 28 / 8..300 * 28 / 2)
+    }
+
     @Test fun everyConsoleAnswersAPressItsOwnWay() {
         val face = androidx.compose.ui.graphics.Color.White; val ink = androidx.compose.ui.graphics.Color.Black
         fun of(t: IntroStyle) = PressLook.of(t, 4, ink)

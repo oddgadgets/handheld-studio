@@ -1888,6 +1888,14 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     hit(photos[1].title, last = false, long = true); step(900); val f = frame(); val n = r.onAllNodes(hasContentDescription(photos[0].title)).onFirst().fetchSemanticsNode().boundsInRoot
     got += "picked" to Bitmap.createBitmap(f, 0, n.top.toInt() - 60, f.width, (n.height * 2.4f).toInt()); step(500); got += "picked, a beat later" to Bitmap.createBitmap(frame(), 0, n.top.toInt() - 60, f.width, (n.height * 2.4f).toInt())
     board("glassUp", 1, 2) }
+  /** Super: the dock's wood, on the page and with its Menu open. */
+  fun superWood() { inLook(IntroStyle.SGB, 6); fun low(n: String) { val f = front(); got += n to Bitmap.createBitmap(f, 0, f.height * 3 / 4, f.width, f.height / 4) }
+    low("dock"); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1500); low("settings"); now("Menu"); step(900); got += "menu" to front(); board("superWood", 3, 3) }
+  /** Player: the Menu panel opening, its icons turning in, and the bar after the intro. */
+  fun menuTurns() { inLook(IntroStyle.GBP, 6); now("Menu"); peeks("menu", 8, 64); step(600); back(); step(500)
+    scen.close(); step(200)
+    scen = ActivityScenario.launch(MainActivity::class.java); scen.onActivity { act = it }; vm = ViewModelProvider(act)[CamViewModel::class.java]
+    r.runOnUiThread { vm.playIntro() }; step(100); r.runOnUiThread { vm.introStartedAt = null }; peeks("bar", 8, 64); board("menuTurns", 3, 8) }
   /** One button up close in every look: at rest, held, let go. */
   private fun press(vararg looks: IntroStyle) { for (t in looks) { inLook(t, 6); val v = act.window.decorView; var down = 0L
       for (name in listOf("Share all", "Open a backup")) { val n = r.onAllNodes(hasText(name, substring = true, ignoreCase = true) and hasClickAction()).onFirst().fetchSemanticsNode().boundsInRoot

@@ -88,6 +88,22 @@ private fun superTint(p: Page) = when (p) {
     Page.CAMERA -> Color(0xFF98E890); Page.SETTINGS -> Color(0xFFA8E0F0); Page.SONGS -> Color(0xFFF0B8E8); Page.STEREO -> Color(0xFFF8C890)
 }
 
+/**
+ * The Super dock's wood: rings nested round long knots, as the menu of the console's Game Boy adapter has it (the idea
+ * only: ours is computed). [tone] is the brown of a cell, an index into [TONES].
+ */
+internal object Wood {
+    val TONES = intArrayOf(0xFFB48448.toInt(), 0xFFC89858.toInt(), 0xFFD6A868.toInt(), 0xFFC89858.toInt())
+    private const val KNOT = 74; private const val RING = 5f; private const val MEET = 2.5f
+    fun tone(x: Int, y: Int): Int {
+        // How far from the knots, blended where two meet (the nearest alone left a seam): one every [KNOT] cells, higher and lower in turn, each three and a half times as wide as tall.
+        val n = Math.floorDiv(x, KNOT); var near = 0f
+        for (k in n - 1..n + 1) { val dx = (x - (k * KNOT + KNOT / 2)) / 3.5f; val dy = y - (if (Math.floorMod(k, 2) == 0) 9f else 19f); near += kotlin.math.exp(-kotlin.math.sqrt(dx * dx + dy * dy) / MEET) }
+        val v = -MEET * kotlin.math.ln(near) + kotlin.math.sin(x * 0.21f + y * 0.13f) * 0.9f + kotlin.math.sin(x * 0.07f - y * 0.31f) * 1.1f
+        return Math.floorMod(kotlin.math.floor(v * 4f / RING).toInt(), 4)
+    }
+}
+
 @Composable
 private fun SuperDock(page: Page, onGo: (Page) -> Unit, placed: (Page, androidx.compose.ui.layout.LayoutCoordinates) -> Unit, onMenu: () -> Unit) {
     val cellPx = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
@@ -95,15 +111,13 @@ private fun SuperDock(page: Page, onGo: (Page) -> Unit, placed: (Page, androidx.
     Row(
         Modifier.fillMaxWidth()
             .drawWithCache {
-                // Wavy light grain over tan wood, in whole cells; a groove (dark, then light) one cell inside the edge.
-                // One small picture, a pixel a cell: as a shape it was thousands of boxes every frame.
+                // The grain, a groove (dark, then light) one cell inside the edge. One small picture, a pixel a cell: as a shape
+                // it was thousands of boxes every frame.
                 val cols = (size.width / cellPx).toInt() + 1; val rows = (size.height / cellPx).toInt() + 1
-                val grain = android.graphics.Bitmap.createBitmap(IntArray(cols * rows) { i -> val x = i % cols; val y = i / cols
-                    if (kotlin.math.sin(x * 0.32f + kotlin.math.sin(y * 0.8f + x * 0.05f) * 2.2f + y * 0.45f) > 0.55f) 0xFFE2B878.toInt() else 0 }, cols, rows, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+                val grain = android.graphics.Bitmap.createBitmap(IntArray(cols * rows) { i -> Wood.TONES[Wood.tone(i % cols, i / cols)] }, cols, rows, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
                 onDrawBehind {
                     drawRect(Color(0xFF5A3C18))
-                    drawRect(Color(0xFFC89858), Offset(0f, cellPx), Size(size.width, size.height - cellPx))
-                    clipRect { drawImage(grain, dstSize = androidx.compose.ui.unit.IntSize((cols * cellPx).toInt(), (rows * cellPx).toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.None) }
+                    clipRect(top = cellPx) { drawImage(grain, dstSize = androidx.compose.ui.unit.IntSize((cols * cellPx).toInt(), (rows * cellPx).toInt()), filterQuality = androidx.compose.ui.graphics.FilterQuality.None) }
                     val g = Size(size.width - 2 * cellPx, size.height - 3 * cellPx)
                     drawRect(Color(0xFF8A6430), Offset(cellPx, 2 * cellPx), g, style = Stroke(cellPx))
                     drawRect(Color(0xFFF4DCA8), Offset(2 * cellPx, 3 * cellPx), Size(g.width - 2 * cellPx, g.height - 2 * cellPx), style = Stroke(cellPx))
@@ -185,8 +199,9 @@ private fun PlayerDock(page: Page, go: (Page) -> Unit, placed: (Page, androidx.c
         drawPath(line, Brush.horizontalGradient(listOf(Color(0xFFF0A0C8), Color(0xFFF4F6FA), Color(0xFF9CB0F8))), style = Stroke(2.dp.toPx()))
     }.windowInsetsPadding(WindowInsets.navigationBars).padding(top = 4.dp, bottom = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Bottom) {
-            PlayerButton(Icons.Default.Menu, "Menu", false, cyan, onMenu)
-            MenuPages.shown.forEach { p -> Box(Modifier.onGloballyPositioned { placed(p, it) }.knocked(p)) { PlayerButton(p.icon, p.label, p == page.home, cyan) { onGo(p) } } }
+            val clock = barClock(MenuPages.shown.size + 1)
+            Box(Modifier.menuIn(0) { clock.value }) { PlayerButton(Icons.Default.Menu, "Menu", false, cyan, onMenu) }
+            MenuPages.shown.forEachIndexed { k, p -> Box(Modifier.onGloballyPositioned { placed(p, it) }.knocked(p).menuIn(k + 1) { clock.value }) { PlayerButton(p.icon, p.label, p == page.home, cyan) { onGo(p) } } }
         }
     }
 }

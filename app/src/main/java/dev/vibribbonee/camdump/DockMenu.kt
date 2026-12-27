@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 /**
  * The menu of the themes with a dock (Super, Player): what isn't a page ([NavAction]) on a panel that rises out of
  * the dock, in the theme's own style, instead of the Game Boy's side menu. Super: a stepped box that pops up in
- * whole cells and settles with a bounce; Player: a glass panel that fades in. A tap outside or on an item closes it.
+ * whole cells and settles with a bounce; Player: a glass panel that fades in, its icons turning in one after another ([MenuIn]). A tap outside or on an item closes it.
  */
 @Composable
 fun DockMenu(kind: IntroStyle, open: Boolean, actions: List<NavAction>, onClose: () -> Unit) {
@@ -75,12 +75,13 @@ fun DockMenu(kind: IntroStyle, open: Boolean, actions: List<NavAction>, onClose:
             .verticalScroll(rememberScrollState())
             .padding(8.dp)) {
             val ink = if (player) Color.White else MaterialTheme.colorScheme.onSurface
-            actions.forEach { a ->
+            val clock = if (player) menuClock(open, actions.size) else null
+            actions.forEachIndexed { k, a ->
                 CompositionLocalProvider(LocalContentColor provides if (a.enabled) ink else ink.copy(alpha = 0.38f)) {
                     Row(Modifier.fillMaxWidth().clickable(enabled = a.enabled) { onClose(); a.onClick() }.padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        GbIcon(a.icon)
-                        Text(a.label, style = MaterialTheme.typography.bodyLarge)
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                        if (clock == null) GbIcon(a.icon, gap = false) else Box(Modifier.menuIn(k) { clock.value }) { GbIcon(a.icon, gap = false) }
+                        Text(a.label, if (clock == null) Modifier else Modifier.graphicsLayer { alpha = MenuIn.alpha(k, clock.value) }, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
