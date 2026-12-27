@@ -178,32 +178,32 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     listOf(RowAct("Open in LSDj", Icons.Default.VideogameAsset) { vm.openLsdj() }) + common({ it(s.working()) })) }
                 item(key = "savedLabel") { GroupLabel("Saved songs") }
                 if (s.songs.isEmpty()) item(key = "none") { Text("None yet.", style = MaterialTheme.typography.bodyMedium) }
-                items(s.songs, key = { "song${it.slot}" }) { song ->
+                items(s.songs, key = { "song${it.blocks.firstOrNull() ?: "s${it.slot}"}" }) { song ->
                     SongRow(vm, "%02d  %s".format(song.slot + 1, song.name.ifEmpty { "(no name)" }), "v.%02X · %d bl.".format(song.version, song.blocks.size),
                         vm.playingSong == "slot:${song.slot}", { vm.playSong("slot:${song.slot}", s.file(song.slot), queue()) },
                         common({ it(s.file(song.slot)) }, edit = true) + listOfNotNull(
                             if (idle) RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = song.name to { n -> vm.renameSong(song.slot, n) } } else null,
                             if (idle && song !== s.songs.first()) RowAct("Move up", Icons.Default.KeyboardArrowUp) { vm.moveSong(song.slot, -1) } else null,
                             if (idle && song !== s.songs.last()) RowAct("Move down", Icons.Default.KeyboardArrowDown) { vm.moveSong(song.slot, 1) } else null,
-                            if (idle) RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = song } else null))
+                            if (idle) RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = song } else null), moves = movesOver(vm))
                 }
             }
             if (s != null && found.isNotEmpty()) {
-                item(key = "foundLabel") { GroupLabel(if (found.all { it.whole }) "Deleted, still there" else if (found.none { it.whole }) "Damaged" else "Deleted or damaged") }
+                item(key = "foundLabel") { GroupLabel(if (found.all { it.whole }) "Deleted, still there" else if (found.none { it.whole }) "Damaged" else "Deleted or damaged", movesOver(vm)) }
                 items(found, key = { "found${it.blocks.first()}" }) { f -> val id = "found:${f.blocks.first()}"
                     SongRow(vm, f.song.name.ifBlank { "(no name)" }, if (f.whole) "Deleted" else "Damaged, ${(f.read * 100).toInt()}% read", vm.playingSong == id,
                         { vm.playSong(id, f.song, found.map { "found:${it.blocks.first()}" to it.song }) },
                         common({ it(f.song) }, edit = true) + listOfNotNull(f.slot?.takeIf { idle }?.let { n -> RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = LsdjSave.Song(n, f.song.name, f.song.version, f.blocks) } }),
-                        add = if (idle) RowAct("Put back", Icons.Default.Add) { vm.putBackSong(f) } else null)
+                        add = if (idle) RowAct("Put back", Icons.Default.Add) { vm.putBackSong(f) } else null, moves = movesOver(vm))
                 }
             }
             if (vm.keptSongs.isNotEmpty()) {
-                item(key = "keptLabel") { GroupLabel("Kept in GBCam") }
+                item(key = "keptLabel") { GroupLabel("Kept in GBCam", movesOver(vm)) }
                 items(vm.keptSongs, key = { "kept${it.file.name}" }) { k ->
                     SongRow(vm, k.song.name.ifBlank { "(no name)" }, k.file.nameWithoutExtension.takeIf { it != k.song.name.trim() }, vm.playingSong == "kept:${k.file.name}",
                         { vm.playSong("kept:${k.file.name}", k.song, vm.keptSongs.map { "kept:${it.file.name}" to it.song }) },
                         common({ it(k.song) }, keep = false, edit = true) + RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = k.song.name to { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
-                        add = if (s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null)
+                        add = if (s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null, moves = movesOver(vm))
                 }
             }
         }
@@ -306,9 +306,9 @@ internal class RowAct(val label: String, val icon: ImageVector, val onClick: () 
 
 /** A song: Play and Add (or Put back) in reach, the rest under ⋮. */
 @Composable
-internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Boolean, onPlay: () -> Unit, more: List<RowAct>, add: RowAct? = null) {
+internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Boolean, onPlay: () -> Unit, more: List<RowAct>, add: RowAct? = null, moves: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    Column {
+    Column(moves) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Tapped: what it can do, the same as ⋮.
             Column(Modifier.weight(1f).clickable(onClickLabel = "Actions") { vm.sfx(Sfx.CLICK); open = true }.padding(vertical = 4.dp)) {

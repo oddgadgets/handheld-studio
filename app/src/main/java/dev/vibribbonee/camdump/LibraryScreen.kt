@@ -60,11 +60,11 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
     // Removed photos drop out of the selection.
     LaunchedEffect(photos) { picked = picked.filter { s -> photos.any { pickKey(it) == s } }.toSet() }
     BackHandler(picked.isNotEmpty()) { picked = emptySet() }
-    val pickedPhotos = photos.filter { pickKey(it) in picked }
     // Put on cartridge asks first; once it's confirmed the selection is done.
     LaunchedEffect(vm.selectionDone) { picked = emptySet() }
     Scaffold(bottomBar = {
-        if (picked.isNotEmpty()) {
+        PickSlot(vm, picked) { now ->
+                val pickedPhotos = photos.filter { pickKey(it) in now }
                 val every = photos.map { pickKey(it) }.toSet()
                 SelectionBar(vm, pickedPhotos, all = picked.containsAll(every), onAll = { picked = every },
                     onCancel = { picked = emptySet() },
@@ -180,7 +180,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                         val pic = rememberStereoThumb(vm, p.stereo!!)?.firstOrNull()
                         LiveThumb(p.index, if (pic != null) p else null, vm.palette, vm.cardEffectFor(p.index), vm::loadSound, picture = pic, number = false, came = came)
                     } else GridThumb(vm, p, picked = pickKey(p) in picked, shove = { shove(p.index) }, onPlaced = { onPlaced(p.index, it) },
-                        onLongClick = { vm.sfx(Sfx.CLICK); held.value = pickKey(p); picked = picked + pickKey(p) }) {
+                        onLongClick = { vm.sfx(Sfx.CLICK); held.value = pickKey(p); picked = picked + pickKey(p) }, moves = movesOver(vm)) {
                         if (picked.isEmpty()) { vm.sfx(Sfx.OPEN); onOpen(p) }
                         else { vm.sfx(Sfx.CLICK); picked = picked.toggled(pickKey(p)) }
                     }

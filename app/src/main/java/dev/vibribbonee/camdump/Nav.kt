@@ -199,7 +199,8 @@ private fun PlainNav(right: Boolean, open: Boolean, onOpenChange: (Boolean) -> U
         },
     ) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides outer) { content() }
-        BackHandler(open) { onOpenChange(false) }
+        // Only there while open: the last one put up answers first, and a page puts its own up after the menu's.
+        if (open) BackHandler { onOpenChange(false) }
     }
     }
 }
@@ -343,7 +344,7 @@ private fun GbNav(vm: CamViewModel, open: Boolean, onOpenChange: (Boolean) -> Un
                 vm.sfx(Sfx.CLOSE); onOpenChange(false)
             })
         }
-        BackHandler(open) { vm.sfx(Sfx.CLOSE); onOpenChange(false) }
+        if (open) BackHandler { vm.sfx(Sfx.CLOSE); onOpenChange(false) }
     }
 }
 

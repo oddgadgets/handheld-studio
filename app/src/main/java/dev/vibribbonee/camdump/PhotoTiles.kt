@@ -347,7 +347,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
  */
 @Composable
 internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, shove: () -> Offset, onPlaced: (Offset) -> Unit,
-                      onLongClick: (() -> Unit)?, onClick: () -> Unit) {
+                      onLongClick: (() -> Unit)?, moves: Modifier = Modifier, onClick: () -> Unit) {
     val boomAt = vm.exploding.sorted().indexOf(p.index)
     // Outside GB mode it's an everyday app: deleting just fades the photo out (or dims it when deleted
     // photos are shown) and recovering fades it back, instead of the stamp, explosion and shockwave.
@@ -373,7 +373,7 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
     val arriving by remember(p.index) { androidx.compose.runtime.derivedStateOf { p.index in vm.arrivingIdx } }
     val away = sent || arriving
     val wiped by remember(p.index) { androidx.compose.runtime.derivedStateOf { (vm.wiping?.rubbed?.get(p.index) ?: 0f) > 0f } }
-    Box(Modifier.zIndex(if (playful && boomAt >= 0) 1f else if (near.value > 0.01f) 2f else 0f).graphicsLayer { alpha = if (away) 0f else if (!playful) fadeAlpha.value else 1f }
+    Box(moves.zIndex(if (playful && boomAt >= 0) 1f else if (near.value > 0.01f) 2f else 0f).graphicsLayer { alpha = if (away) 0f else if (!playful) fadeAlpha.value else 1f }
         .turnsUp(vm, p).rubbedOut(vm, p.index)) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val tap: () -> Unit = if (!vm.playerLook) onClick else ({ onClick(); scope.launch { near.animateTo(1f, androidx.compose.animation.core.tween(160))

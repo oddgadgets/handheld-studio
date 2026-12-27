@@ -1,5 +1,6 @@
 package dev.vibribbonee.camdump
 
+import androidx.compose.animation.core.VectorConverter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -69,6 +70,24 @@ class LookFxTest {
         val end = MenuIn.ms(6)
         for (k in 0 until 6) { assertEquals(90f, MenuIn.turn(k, 0f), 0f); assertEquals(1f, MenuIn.hop(k, 0f), 0f); assertEquals(0f, MenuIn.turn(k, end), 0.01f); assertEquals(0f, MenuIn.hop(k, end), 0.01f); assertEquals(1f, MenuIn.alpha(k, end), 0f) }
         assertTrue(MenuIn.turn(0, 200f) < MenuIn.turn(1, 200f)); assertEquals(-1f, MenuIn.hop(0, 200f), 0.01f)
+    }
+
+    @Test fun whatMovesOverGetsThereInEveryLook() {
+        for (n in listOf(4, 6, 8, 16)) { val e = Moves.steps(n)
+            assertEquals(0f, e.transform(0f), 0f); assertEquals(1f, e.transform(1f), 0f)
+            val seen = (0..1000).map { e.transform(it / 1000f) }
+            assertEquals("the places $n steps stop at", n + 1, seen.distinct().size); assertEquals(seen.sorted(), seen) }
+        val v = Float.VectorConverter
+        for (l in IntroStyle.entries) { val a = Moves.spec<Float>(l).vectorize(v); val from = v.convertToVector(0f); val to = v.convertToVector(1f)
+            val ms = a.getDurationNanos(from, to, from) / 1_000_000
+            assertTrue("$l takes $ms ms", ms in 150..1200)
+            assertEquals("$l", 1f, a.getValueFromNanos(ms * 1_000_000 + 1_000_000, from, to, from).value, 0.02f) }
+    }
+
+    @Test fun theNextPhotoWaitsWhereItWas() {
+        val n = NextPhoto(); assertEquals(0, n.way); assertEquals(1f, n.far, 0f)
+        n.go(-1, null); assertEquals(-1, n.way); assertEquals(0f, n.far, 0f); assertEquals(1, n.turns)
+        n.done(); assertEquals(0, n.way); assertEquals(1f, n.far, 0f)
     }
 
     @Test fun theSuperDocksWoodIsRingsOfEveryBrown() {

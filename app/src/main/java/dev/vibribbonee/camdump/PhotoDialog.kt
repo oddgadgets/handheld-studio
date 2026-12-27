@@ -85,6 +85,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
     var window by remember { mutableStateOf<android.graphics.RectF?>(null) }
     LaunchedEffect(photo?.index, vm.lookKey) { photo?.let { p -> window = if (p.stereo != null) android.graphics.RectF(0f, 0f, 1f, 1f) else withContext(Dispatchers.Default) { vm.photoWindow(p) } } }
     var drawn by remember { mutableStateOf(photo == null) }
+    val next = remember { NextPhoto() }
     val ready = card != null && pic != null && (drawn && window != null || from == null)
     LaunchedEffect(ready) {
         if (!ready) { kotlinx.coroutines.delay(600); if (!ready) drawn = true; if (window == null) window = android.graphics.RectF(0f, 0f, 1f, 1f) }
@@ -144,9 +145,12 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 val p = photo
                 // The LCD look takes a moment to draw, so the preview is made off the main thread.
                 // Drawn at the save size, so zooming in shows exactly what gets saved, dot grid and all.
-                val bmps by produceState<List<androidx.compose.ui.graphics.ImageBitmap>?>(null, p, vm.lookKey) {
-                    if (p.stereo == null) value = withContext(Dispatchers.Default) { vm.turnOf(p).let { t -> p.stills.map { vm.exportBitmap(it, t).asImageBitmap() } } }
+                val made by produceState<Pair<Int, List<androidx.compose.ui.graphics.ImageBitmap>>?>(null, p, vm.lookKey) {
+                    if (p.stereo == null) value = p.index to withContext(Dispatchers.Default) { vm.turnOf(p).let { t -> p.stills.map { vm.exportBitmap(it, t).asImageBitmap() } } }
                 }
+                // Whose picture this is: a moment behind the photo.
+                val whose = made?.first
+                val bmps = made?.second
                 // An animation plays its frames here too.
                 var frameAt by remember(p) { mutableStateOf(0) }
                 if (p.frames != null) LaunchedEffect(p) { while (true) { kotlinx.coroutines.delay(p.frameMs.coerceAtLeast(60).toLong()); frameAt++ } }
@@ -155,7 +159,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 // What Save and Keep take a copy of.
                 androidx.compose.runtime.SideEffect { vm.shown = { bmp?.let { b -> onScreen[0]?.let { Shown(it, b) } } } }
                 val at = around.indexOfFirst { it.index == p.index }
-                fun go(d: Int) { if (at >= 0) around.getOrNull(at + d)?.let { vm.sfx(Sfx.SWISH); onGo(it) } }
+                fun go(d: Int) { if (at >= 0) around.getOrNull(at + d)?.let { vm.sfx(Sfx.SWISH); next.go(d, if (p.stereo != null) next.stereo else bmp); onGo(it) } }
                 // As tall as the ✕ pinned beside it, which would cover the photo's corner.
                 Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Library photos can be renamed: tap the name.
@@ -192,8 +196,9 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     GbIcon(Icons.Default.PlayArrow); Text("Slide show") } }
                 if (showing) SlideShow(vm, shows, p) { showing = false; if (it.index != p.index) onGo(it) }
                 // A 3D photo: the same viewer, with what a 3D photo has instead of palette, frame and screen.
-                if (p.stereo != null) StereoView(vm, p, atPic, onSwipe = { go(it) }, onDismiss = { onDismiss() },
-                    onRecover = onRecover, onForget = onForget, onRemove = onUnkeep, onDelete = onDelete, showButton = showButton) else {
+                // Its own viewer per photo: nothing of the last one left in it.
+                if (p.stereo != null) androidx.compose.runtime.key(p.stereo.uri) { StereoView(vm, p, next, atPic, onSwipe = { go(it) }, onDismiss = { onDismiss() },
+                    onRecover = onRecover, onForget = onForget, onRemove = onUnkeep, onDelete = onDelete, showButton = showButton) } else {
                 // Waited for: it plays in with the load-in effect at full size, then the finished picture takes over.
                 var playIn by remember(p.index) { mutableStateOf(entrance && vm.turnOf(p) == 0) }
                 if (playIn) LaunchedEffect(p.index) { kotlinx.coroutines.delay(loadFxMs(vm.effectFor(p.index)) + 150); playIn = false }
@@ -221,8 +226,8 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     else if (playIn) LiveThumb(p.index, p, vm.palette, vm.effectFor(p.index), vm::loadSound)
                     // The bare photo until it's drawn with its border and screen look.
                     else Image(remember(p, vm.palette) { evenPixels(PhotoRenderer.render(p, vm.palette)).asImageBitmap() }, null, Modifier.fillMaxSize(), filterQuality = FilterQuality.Low)
-                } else ZoomImage(b, "${p.title}. Pinch or double-tap to zoom, swipe for the next photo.", Modifier.turnsOver(b, vm.turnOf(p), p.index).then(atPic.pictureSize(b.width.toFloat() / b.height)), key = p,
-                    onSwipe = { d -> go(d) }, over = { if (p.frames == null) WipedOff(vm, b, p.index, CardDefaults.cardColors().containerColor, vm.turnOf(p)) })
+                } else ZoomImage(b, "${p.title}. Pinch or double-tap to zoom, swipe for the next photo.", Modifier.turnsOver(b, vm.turnOf(p), whose).then(atPic.nextPhoto(vm, next, there = whose == p.index).pictureSize(b.width.toFloat() / b.height)), key = p,
+                    onSwipe = { d -> go(d) }, over = { if (p.frames == null) WipedOff(vm, b, whose, CardDefaults.cardColors().containerColor, vm.turnOf(p)) })
                 // Quick controls in two groups: changes show in the picture right away.
                 val l = vm.lcd
                 // GB mode: what folds out under the three buttons (0 = nothing), so they stay where they were tapped.

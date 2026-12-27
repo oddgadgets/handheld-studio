@@ -231,7 +231,7 @@ internal fun StereoShelfButtons(vm: CamViewModel, card: Boolean) {
  * it is and can become a Game Boy picture.
  */
 @Composable
-internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, onSwipe: (Int) -> Unit, onDismiss: () -> Unit,
+internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, pic: Modifier, onSwipe: (Int) -> Unit, onDismiss: () -> Unit,
                         onRecover: () -> Unit, onForget: () -> Unit, onRemove: () -> Unit, onDelete: () -> Unit, showButton: @Composable () -> Unit) {
     val f = p.stereo ?: return
     val scope = rememberCoroutineScope()
@@ -339,8 +339,10 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
         layOut(l, r, lay, vm.glasses, dots = vm.crossDots).asImageBitmap() } }
     val shown = if (f.flat) flat else laid ?: frames?.let { it[eye % it.size] }
 
-    val ratio = shown?.let { it.width.toFloat() / it.height } ?: pair?.first?.let { it.width.toFloat() / it.height } ?: (4f / 3f)
-    Box(pic.pictureSize(ratio).then(swipe), contentAlignment = Alignment.Center) {
+    // Until it's there the last one is still up, in its own shape.
+    val ratio = (shown ?: next.before.takeIf { next.way != 0 })?.let { it.width.toFloat() / it.height } ?: pair?.first?.let { it.width.toFloat() / it.height } ?: (4f / 3f)
+    androidx.compose.runtime.SideEffect { next.stereo = shown }
+    Box(pic.nextPhoto(vm, next, there = shown != null).pictureSize(ratio).then(swipe), contentAlignment = Alignment.Center) {
         if (shown == null) Text(if (f.flat) "Opening…" else "Lining up…", style = MaterialTheme.typography.bodySmall)
         // Every format lined up on the point takes its taps and shows its cross, as the wiggle does (owner); VR and 2D
         // (the whole eyes) don't.

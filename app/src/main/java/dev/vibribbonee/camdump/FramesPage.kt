@@ -127,11 +127,11 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit) {
         TopAppBar(title = { BarTitle(vm, Page.FRAMES.label) }, navigationIcon = { if (!vm.menuRight) NavButton(vm, onMenu) },
             actions = { if (vm.menuRight) NavButton(vm, onMenu) }, modifier = Modifier.gridCover().barEdge(), colors = gbBarColors(vm.gbTheme))
     }, bottomBar = {
-        if (picked.isNotEmpty()) PickBar(vm, picked.size, all = vm.kept.all { it.id in picked }, onAll = { picked = vm.kept.map { it.id }.toSet() }, onCancel = { picked = emptySet() }) {
-            val l = vm.kept.filter { it.id in picked }
+        PickSlot(vm, picked) { now -> PickBar(vm, now.size, all = vm.kept.all { it.id in picked }, onAll = { picked = vm.kept.map { it.id }.toSet() }, onCancel = { picked = emptySet() }) {
+            val l = vm.kept.filter { it.id in now }
             AppTonalButton(shape = btnShape(), border = pxBorder(), onClick = { picked = emptySet(); vm.saveKept(l) }) { GbIcon(Icons.Default.Download); Text("Save") }
             AppButton(shape = btnShape(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error), onClick = { picked = emptySet(); vm.deleteKept(l) }) { GbIcon(Icons.Default.Delete); Text("Delete") }
-        }
+        } }
     }) { pad ->
         Column(Modifier.padding(top = pad.calculateTopPadding()).fillMaxSize()) {
             SavedPreview(vm)
@@ -184,7 +184,7 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit) {
                             vm.sfx(Sfx.CLICK)
                             if (picked.isNotEmpty()) { if (id != null) picked = if (id in picked) picked - id else picked + id }
                             else { editing = editing && id == last; last = id; if (c != null) c.pick(vm) else vm.pickAround(s.border?.id ?: 0L) }
-                        }, landing(vm, id), Modifier.fillMaxWidth(), id?.let { { vm.sfx(Sfx.CLICK); held.value = it; picked = picked + it } }, marked = picked.isNotEmpty() && on)
+                        }, landing(vm, id), movesOver(vm).fillMaxWidth(), id?.let { { vm.sfx(Sfx.CLICK); held.value = it; picked = picked + it } }, marked = picked.isNotEmpty() && on)
                     }
                 }
             }

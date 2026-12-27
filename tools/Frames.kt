@@ -1888,6 +1888,73 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     hit(photos[1].title, last = false, long = true); step(900); val f = frame(); val n = r.onAllNodes(hasContentDescription(photos[0].title)).onFirst().fetchSemanticsNode().boundsInRoot
     got += "picked" to Bitmap.createBitmap(f, 0, n.top.toInt() - 60, f.width, (n.height * 2.4f).toInt()); step(500); got += "picked, a beat later" to Bitmap.createBitmap(frame(), 0, n.top.toInt() - 60, f.width, (n.height * 2.4f).toInt())
     board("glassUp", 1, 2) }
+  /** Windows coming and going, 40 ms apart, per look: the delete question. */
+  private fun opens(vararg l: IntroStyle?) { for (t in l) { if (t == null) { start("gbMode" to false) } else inLook(t, 6); val n = t?.name ?: "plain"
+      hit(vm.save!!.photos.first { !it.empty && !it.deleted }.title, last = false, long = true); step(500); runCatching { now("Delete") }.onFailure { missed += "delete $n" }; peeks("$n open", 5, 40); step(700); got += "$n" to front()
+      runCatching { now("Cancel") }.onFailure { missed += "cancel $n" }; peeks("$n shut", 4, 40); step(400) }
+    board("opens" + (l[0]?.name ?: "plain"), 4, 10) }
+  fun opensA() = opens(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
+  fun opensB() = opens(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR, null)
+  /** The next photo in the viewer; the picking bar coming and going; the library closing up after one is deleted. */
+  private fun moves(vararg l: IntroStyle?) { fun soak(n: Int = 40) { repeat(n) { Thread.sleep(10); step(16) } }
+    fun half(b: Bitmap, from: Float, to: Float) = Bitmap.createBitmap(b, 0, (b.height * from).toInt(), b.width, (b.height * (to - from)).toInt())
+    fun shots(name: String, n: Int, ms: Long, from: Float, to: Float) { for (k in 1..n) { step(ms); got += "$name $k" to half(front(), from, to) } }
+    for (t in l) { if (t == null) start("gbMode" to false) else inLook(t, 6); val n = t?.name ?: "plain"
+      now(photos[0].title); soak(80); now("Next"); Thread.sleep(700); shots("$n next", 6, 48, 0.1f, 0.6f); soak(); back(); step(600)
+      hit(vm.save!!.photos.first { !it.empty && !it.deleted }.title, last = false, long = true); r.runOnUiThread { act.onBackPressedDispatcher.onBackPressed() }; shots("$n bar down", 3, 40, 0.6f, 1f); step(500)
+      r.onAllNodes((hasText(photos[1].title, ignoreCase = true) or hasContentDescription(photos[1].title, ignoreCase = true)) and hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick); shots("$n bar up", 3, 40, 0.6f, 1f); r.runOnUiThread { act.onBackPressedDispatcher.onBackPressed() }; step(500)
+      vm.addToLibrary(photos.take(6)); soak(120); vm.message = null; r.runOnUiThread { vm.wantPage = Page.LIBRARY }; soak(250); vm.message = null
+      val had = vm.libraryPhotos.size; r.runOnUiThread { vm.removeFromLibrary(listOf(vm.libraryPhotos.first())) }
+      var k = 0; while (k++ < 200 && vm.libraryPhotos.size == had) { step(16); Thread.sleep(5) }
+      println("\nMOVES $n gone after ${k * 16} ms"); shots("$n close", 6, 48, 0.1f, 0.6f) }
+    board("moves" + (l[0]?.name ?: "plain"), 4, 18) }
+  /** The dock menus and the moves at their edges: More effects off, 3DS, sideways (suffix Wide); a picture that takes long; Next tapped fast. */
+  fun edgeMenu() { inLook(IntroStyle.GBP, 6); r.runOnUiThread { vm.pickExtraFx(false) }; step(200); now("Menu"); peeks("effects off", 2, 32); back()
+    if (tag.isEmpty()) { now(photos[0].title); repeat(80) { Thread.sleep(10); step(16) }; now("Next"); Thread.sleep(700); peeks("off, next", 2, 48); back(); step(400) }
+    if (tag.isEmpty()) hit(vm.save!!.photos.first { !it.empty && !it.deleted }.title, last = false, long = true); got += "off, bar" to front(); r.runOnUiThread { act.onBackPressedDispatcher.onBackPressed() }; peeks("off, gone", 1, 32); r.runOnUiThread { vm.pickExtraFx(true) }
+    inLook(IntroStyle.CTR, 6); now("Menu"); peeks("3DS", 3, 90); step(600); got += "3DS open" to front(); back(); board("edgeMenu", 3, 6) }
+  /** Back with the menu open, on another page than the first: it closes the menu and stays on the page. */
+  fun menuBack() { for (t in listOf(null, IntroStyle.GBC, IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)) { if (t == null) start("gbMode" to false) else inLook(t, 6)
+      r.runOnUiThread { vm.wantPage = Page.FRAMES }; step(2500); now("Menu"); step(900); fun there() = r.onAllNodes(hasText("Back up cartridge", ignoreCase = true, substring = true)).fetchSemanticsNodes().any { val b = it.boundsInRoot; b.width > 0f && b.center.x in 0f..act.window.decorView.width.toFloat() }
+      val was = there(); back(); step(600); got += (t?.name ?: "plain") to front(); println("\nBACK ${t ?: "plain"}: menu $was -> ${there()}, page ${vm.shownPage}") }
+    board("menuBack", 3, 5) }
+  /** Every page with nothing on it yet, no save open. */
+  private fun empties(vararg l: IntroStyle?) { val c = RuntimeEnvironment.getApplication(); for (t in l) {
+      c.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+      if (t == null) start("nosave" to true, "gbMode" to false) else start("nosave" to true, "gbMode" to true, "intro" to t.name, "theme" to t.name); runCatching { hit("Later") }
+      for (p in listOf(Page.LIBRARY, Page.FRAMES, Page.STEREO, Page.SONGS)) { r.runOnUiThread { vm.wantPage = p }; step(2500); got += "${t?.name ?: "plain"} $p" to front() }
+      scen.close(); step(200) }
+    board("empties" + (l[0]?.name ?: "plain"), 4, 8) }
+  fun emptiesA() = empties(null, IntroStyle.DMG, IntroStyle.GBA)
+  fun emptiesB() = empties(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
+  /** A song moved down one place, then the first one deleted: the rows move over. */
+  fun songMoves() { for (t in listOf(IntroStyle.DMG, IntroStyle.SGB, IntroStyle.GBP)) { inLook(t, 6)
+      var sav = LsdjSave.empty(ByteArray(LsdjSave.SONG).also { for (m in listOf(0x1E78, 0x3E80, 0x7FF0)) { it[m] = 'r'.code.toByte(); it[m + 1] = 'b'.code.toByte() } })
+      listOf("FIRST", "SUNRISE", "BOSSFITE").forEachIndexed { i, n -> sav = sav.with(LsdjSave.SongFile(n, i, sav.working().song.copyOf().also { it[i] = 9 }))!!.first }
+      r.runOnUiThread { val f = File(RuntimeEnvironment.getApplication().cacheDir, "songs.sav"); f.writeBytes(sav.bytes); vm.openSongsFile(Uri.fromFile(f), sav.bytes); vm.wantPage = Page.SONGS }; step(2500); vm.message = null
+      fun names() = vm.lsdj!!.songs.map { it.name }
+      fun go(what: String, f: () -> Unit) { val was = names(); r.runOnUiThread { f() }; var k = 0; while (k++ < 200 && names() == was) { step(8); Thread.sleep(4) }
+        println("\nSONGS $t $what $was -> ${names()}"); for (n in 1..5) { step(48); got += "$t $what $n" to front() }; step(900); vm.message = null }
+      go("move") { vm.moveSong(0, 1) }; go("delete") { vm.deleteSong(0) } }
+    board("songMoves", 3, 10) }
+  /** The next 3D photo in the viewer (two made-up ones), then one that can't be read. */
+  private fun nextStereo(vararg l: IntroStyle) { val app = RuntimeEnvironment.getApplication()
+    fun eye(dx: Int, seed: Long, sky: Int) = Bitmap.createBitmap(400, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); val p = android.graphics.Paint(); val rnd = java.util.Random(seed); c.drawColor(sky)
+      repeat(150) { p.color = 0xFF000000.toInt() or rnd.nextInt(0xFFFFFF); val x = rnd.nextInt(400) + dx.toFloat(); val y = rnd.nextInt(240).toFloat(); c.drawRect(x, y, x + 20f, y + 20f, p) } }
+    fun png(b: Bitmap) = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    val files = (0..1).flatMap { k -> listOf("top" to 0, "top_right" to 6).map { (n, dx) -> File(app.cacheDir, "2026-01-02_10-20-3$k.400_$n.bmp").apply { writeBytes(png(eye(dx, 3L + k, if (k == 0) 0xFF88AACC.toInt() else 0xFFCC8855.toInt()))) } } }
+    for (t in l) { inLook(t, 6); r.runOnUiThread { vm.openShared(files.map { Uri.fromFile(it) }) }; repeat(30) { Thread.sleep(30); step(60) }
+      val all = vm.stereoFiles; r.runOnUiThread { vm.stereoOpen = null }; step(500); r.runOnUiThread { vm.stereoOpen = all.first() }; repeat(30) { Thread.sleep(30); step(30) }
+      println("\nSTEREO $t ${all.map { it.name }}"); got += "$t before" to front(); now(if (r.onAllNodes(hasContentDescription("Next") and hasClickAction() and isEnabled()).fetchSemanticsNodes().isEmpty()) "Previous" else "Next")
+      step(16); got += "$t waits" to front(); Thread.sleep(1200); for (n in 1..7) { step(40); got += "$t $n" to front() }; repeat(12) { Thread.sleep(20); step(60) }; got += "$t after" to front(); r.runOnUiThread { vm.stereoOpen = null }; step(500) }
+    board("nextStereo" + l[0].name, 4, 10) }
+  fun nextStereoA() = nextStereo(IntroStyle.SGB, IntroStyle.GBA)
+  fun nextStereoB() = nextStereo(IntroStyle.GBP, IntroStyle.CTR)
+  fun edgeNext() { inLook(IntroStyle.SGB, 6); now(photos[0].title); repeat(120) { Thread.sleep(15); step(16) }; now("Next"); Thread.sleep(3500); peeks("next", 6, 48); step(500)
+    println("\nNEXT ${vm.save!!.photos.size}"); repeat(3) { now("Next"); step(32) }; Thread.sleep(3500); peeks("fast", 5, 60); step(600); Thread.sleep(500); step(300); got += "settled" to front(); board("edgeNext", 3, 6) }
+  fun movesA() = moves(IntroStyle.DMG, IntroStyle.GBC)
+  fun movesB() = moves(IntroStyle.GBA, IntroStyle.SGB)
+  fun movesC() = moves(IntroStyle.GBP, IntroStyle.CTR, null)
   /** Super: the dock's wood, on the page and with its Menu open. */
   fun superWood() { inLook(IntroStyle.SGB, 6); fun low(n: String) { val f = front(); got += n to Bitmap.createBitmap(f, 0, f.height * 3 / 4, f.width, f.height / 4) }
     low("dock"); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1500); low("settings"); now("Menu"); step(900); got += "menu" to front(); board("superWood", 3, 3) }

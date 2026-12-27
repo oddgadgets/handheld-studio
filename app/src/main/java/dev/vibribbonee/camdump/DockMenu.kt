@@ -48,6 +48,7 @@ fun DockMenu(kind: IntroStyle, open: Boolean, actions: List<NavAction>, onClose:
         if (open) { shown = true; rise.animateTo(1f, if (kind == IntroStyle.GBP) tween(260) else if (kind == IntroStyle.CTR) spring(dampingRatio = 0.5f, stiffness = 520f) else spring(dampingRatio = 0.55f, stiffness = 500f)) }
         else { if (kind == IntroStyle.CTR) rise.animateTo(1.06f, tween(60)); rise.animateTo(0f, tween(if (kind == IntroStyle.CTR) 130 else 160)); shown = false }
     }
+    if (open) androidx.activity.compose.BackHandler { onClose() }
     if (!shown) return
     val player = kind == IntroStyle.GBP; val ctr = kind == IntroStyle.CTR
     val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()

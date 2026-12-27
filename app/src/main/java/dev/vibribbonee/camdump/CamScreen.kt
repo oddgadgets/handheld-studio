@@ -260,10 +260,10 @@ fun CamScreen(vm: CamViewModel) {
     } else Scaffold(
         bottomBar = {
             val save = vm.save
-            if (save != null && picked.isNotEmpty() && vm.live == null) {
+            if (save != null && vm.live == null) PickSlot(vm, picked) { now ->
                 val shown = vm.cartPhotos
-                val pickedLost = vm.lost.filter { it.index in picked }
-                val pickedPhotos = save.photos.filter { it.index in picked } + pickedLost
+                val pickedLost = vm.lost.filter { it.index in now }
+                val pickedPhotos = save.photos.filter { it.index in now } + pickedLost
                             // Selecting: the shared bar, plus the camera's own Recover / Delete.
                             val every = (shown.filter { it.slot >= 0 && !it.empty } + vm.lost).map { it.index }.toSet()
                             SelectionBar(vm, pickedPhotos, all = picked.containsAll(every), onAll = { picked = every },
@@ -389,7 +389,7 @@ fun CamScreen(vm: CamViewModel) {
                     // Holding works without the reader (Save, Share, Print, Keep); the cartridge's own actions say if they can't.
                     val canPick = p.slot >= 0 && !p.empty && vm.busy == null
                     GridThumb(vm, p, picked = p.index in picked, shove = { shove(centers[p.index]) }, onPlaced = { centers.place(p.index, it) },
-                        onLongClick = if (canPick) ({ vm.sfx(Sfx.CLICK); held.value = p.index; picked = picked + p.index }) else null) {
+                        onLongClick = if (canPick) ({ vm.sfx(Sfx.CLICK); held.value = p.index; picked = picked + p.index }) else null, moves = movesOver(vm)) {
                         when {
                             picked.isEmpty() -> { vm.sfx(Sfx.OPEN); viewing = p }
                             canPick -> { vm.sfx(Sfx.CLICK); picked = picked.toggled(p.index) }
@@ -401,7 +401,7 @@ fun CamScreen(vm: CamViewModel) {
                 // Written over since the last read: still here (with a "!") until they're kept, put back or time out.
                 if (!vm.partial) items(vm.lost, key = { "lost${it.index}" }) { p ->
                     GridThumb(vm, p, picked = p.index in picked, shove = { shove(centers[p.index]) }, onPlaced = { centers.place(p.index, it) },
-                        onLongClick = { vm.sfx(Sfx.CLICK); held.value = p.index; picked = picked + p.index }) {
+                        onLongClick = { vm.sfx(Sfx.CLICK); held.value = p.index; picked = picked + p.index }, moves = movesOver(vm)) {
                         if (picked.isEmpty()) { vm.sfx(Sfx.OPEN); viewing = p } else { vm.sfx(Sfx.CLICK); picked = picked.toggled(p.index) }
                     }
                 }
@@ -711,9 +711,9 @@ internal fun FontGlyph(c: String) {
 
 /** A small heading over a group of controls. */
 @Composable
-internal fun GroupLabel(text: String) {
+internal fun GroupLabel(text: String, moves: Modifier = Modifier) {
     // Area and setting names are all bold titles (the pixel font's real bold in GB mode).
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = moves.padding(top = 2.dp))
 }
 
 /** A pop-up's picture: as wide as it gets, but on a phone on its side only part of the height, so the controls show too. */
