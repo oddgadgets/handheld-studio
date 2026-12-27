@@ -53,6 +53,8 @@ abstract class AnimBase {
     File(app.cacheDir, "first.png").let { f -> f.outputStream().use { o -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, o) }; android.graphics.BitmapFactory.decodeFile(f.path); f.inputStream().use { android.graphics.BitmapFactory.decodeFileDescriptor(it.fd) } }
     val e = app.getSharedPreferences("settings", 0).edit()
     (listOf<Pair<String, Any>>("gbMode" to true, "gbSounds" to false, "gbGrid" to false, "introOn" to false, "intro" to "OFF", "plainIntro" to false, "backupEffect" to -2) + p).forEach { (k, v) -> when (v) { is Boolean -> e.putBoolean(k, v); is Int -> e.putInt(k, v); is String -> e.putString(k, v) } }; e.commit()
+    // The one before is closed: else its tiles are found and tapped first, and it keeps drawing.
+    if (::scen.isInitialized) runCatching { scen.close(); step(100) }
     scen = ActivityScenario.launch(MainActivity::class.java); scen.onActivity { act = it }
     vm = ViewModelProvider(act)[CamViewModel::class.java]; vm.introStartedAt = null;
     if (p.any { it.first == "nosave" }) { step(900); return }
@@ -928,6 +930,40 @@ abstract class AnimBase {
     for (t in listOf("OFF", "DMG", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "frame" to "FLASHGBX", "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
       r.runOnUiThread { vm.wantPage = Page.LIBRARY }; repeat(20) { Thread.sleep(50); step(80) }; if (t == "OFF") snap("library"); for (p in vm.libraryPhotos.filter { it.width == 331 || it.height == 300 }) { hit(p.title, last = p.width != 331); repeat(16) { Thread.sleep(50); step(80) }; snap("${p.width} $t"); back(); step(600) } }
     board("frameGrow", 2, 5) }
+  /** Buttons a screen reader has no name for, on what's in front. UNNAMED lines. */
+  fun unnamed(at: String) { r.onAllNodes(hasClickAction()).fetchSemanticsNodes(atLeastOneRootRequired = false).filter { n -> val c = n.config; val k = androidx.compose.ui.semantics.SemanticsProperties
+      c.getOrNull(k.ContentDescription).isNullOrEmpty() && c.getOrNull(k.Text).isNullOrEmpty() && c.getOrNull(k.EditableText) == null && c.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == null }
+    .forEach { println("\nUNNAMED $at: ${it.boundsInWindow} ${it.config.map { (k, _) -> k.name }}") }
+    r.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress)).fetchSemanticsNodes(atLeastOneRootRequired = false)
+      .filter { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).isNullOrEmpty() }.forEach { println("\nUNNAMED slider $at: ${it.boundsInWindow}") } }
+  private val SETTINGS get() = Class.forName("dev.vibribbonee.camdump.SettingsPage").enumConstants!!.map { (it as Enum<*>).name }.filter { it != "PRINTERS" }
+  /** Every page and the windows a photo opens, in each look, for [unnamed]. */
+  fun names() { fun rows(n: String, on: () -> Boolean, name: String) { val was = on(); hit(name, last = false); val a = on(); hit(name, last = false); println("\nROW $n $name: $was $a ${on()}") }
+    for (t in listOf(null, "DMG", "GBA", "SGB", "GBP", "CTR")) { val n = t ?: "plain"; start("gbMode" to (t != null), "intro" to (t ?: "OFF"), "theme" to (t ?: "DMG"), "keepAsked" to true); hit("Later"); println("\nNAMES $n")
+      for (p in Page.entries) { r.runOnUiThread { vm.wantPage = p }; step(1200); unnamed("$n ${p.name}") }
+      for (g in SETTINGS) { if (vm.settingsPage != g) { r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(500); r.runOnUiThread { vm.openSettings(g) } }; step(700); println("\nAT $n ${vm.settingsPage}"); unnamed("$n settings $g") }
+      r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(900); rows(n, { vm.liveSharpen }, "Sharpen")
+      // The words themselves, touched (not on the Camera page: it never sits still, and a touch waits for that).
+      r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(900); r.runOnUiThread { vm.openSettings("SOUND") }; step(900); snap("sound $n"); run { val was = vm.haptics
+        val n1 = r.onAllNodes(hasText("Haptics", ignoreCase = true)).fetchSemanticsNodes().firstOrNull(); val b1 = n1?.boundsInWindow
+        if (b1 == null) println("\nROW $n words: no Haptics here") else { val v = act.window.decorView; val t = android.os.SystemClock.uptimeMillis()
+          r.runOnUiThread { for (k in 0..1) v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + k * 40, k, b1.center.x, b1.center.y, 0)) }; step(600); println("\nROW $n words: $was ${vm.haptics}") } }
+      r.runOnUiThread { vm.addToLibrary(photos.take(4)); vm.wantPage = Page.ALBUM }; step(1500); rows(n, { vm.showDeleted }, "Show deleted photos"); hit(photos[0].title, last = false); repeat(10) { Thread.sleep(40); step(80) }; unnamed("$n viewer"); snap("viewer $n")
+      hit("Palette"); step(300); unnamed("$n palettes"); back(); hit("Close"); step(400) }
+    board("names", 2, 6) }
+  /** What the camera wrote down with a photo (owner, comment, traded), in the viewer, from a Japanese camera too. INFO lines say what was read and kept. */
+  fun photoInfo() { val app = RuntimeEnvironment.getApplication()
+    fun mark(b: ByteArray, s: Int, name: IntArray, comment: IntArray, copy: Int) { val o = 0x2000 + s * 0x1000 + 0xF00
+      for (at in listOf(0x55, 0x5C + 0x55)) "Magic".toByteArray().copyInto(b, o + at)
+      name.forEachIndexed { i, v -> b[o + 4 + i] = v.toByte() }; comment.forEachIndexed { i, v -> b[o + 0x15 + i] = v.toByte() }; b[o + 0x33] = copy.toByte() }
+    val long = IntArray(27) { if (it % 6 == 5) 0x87 else 0x88 + it % 26 }; val nine = IntArray(9) { 0x56 + it }
+    for (t in listOf(null, "DMG", "SGB", "GBP", "CTR")) { start("gbMode" to (t != null), "intro" to (t ?: "OFF"), "theme" to (t ?: "DMG")); hit("Later"); val n = t ?: "plain"
+      for (jp in if (t == null || t == "DMG") listOf(false, true) else listOf(false)) {
+        val f = File(app.cacheDir, "info$n$jp.sav"); f.writeBytes(save(5).also { b -> for (s in 0 until 5) if (jp) mark(b, s, intArrayOf(0x5E, 0x85), intArrayOf(0x03, 0x20, 0x1A, 0x13), 0) else mark(b, s, nine, long, s % 2) })
+        r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; step(1500); val p = photos.first(); println("\nINFO $n ${if (jp) "jp" else "world"}: ${photos.map { it.info?.line }}")
+        hit(p.title, last = false); repeat(12) { Thread.sleep(50); step(80) }; r.onAllNodes(hasText(p.info!!.line!!, ignoreCase = true)).fetchSemanticsNodes(false).ifEmpty { missed += "line"; emptyList() }; snap("viewer $n${if (jp) " jp" else ""}"); back()
+        vm.addToLibrary(photos); repeat(10) { Thread.sleep(50); step(100) }; println("\nINFO kept: ${vm.libraryPhotos.map { it.info?.line }}") } }
+    board("photoInfo", 2, 4) }
   /** Tags: from a selection and the viewer, the Library's chips, one that's gone. TAGS lines say what each step did. */
   fun tags() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     fun say(n: String) = println("\nTAGS $n: ${vm.tags.map { (t, k) -> "$t ${k.size}" }} only ${vm.only} shown ${vm.shownOf(vm.libraryPhotos).size} of ${vm.libraryPhotos.size} chips ${vm.filtersOf(vm.libraryPhotos)}")

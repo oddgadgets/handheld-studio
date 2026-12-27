@@ -1,5 +1,7 @@
 package dev.vibribbonee.camdump
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -137,7 +139,7 @@ internal fun SettingsScreen(
                 title = { BarTitle(vm, page?.title ?: Page.SETTINGS.label, mirror = page == null) },
                 // The main page has the menu like every other page; a back arrow only inside a settings page.
                 navigationIcon = {
-                    if (page != null && !LocalCtrLook.current) AppIconButton(onClick = { vm.openSettings(null) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    if (page != null && !LocalCtrLook.current) AppIconButton("Back", onClick = { vm.openSettings(null) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
                     else if (!vm.menuRight) NavButton(vm, onMenu)
                 },
                 actions = { if (page == null && vm.menuRight) NavButton(vm, onMenu) },
@@ -614,14 +616,16 @@ private fun Spot(vm: CamViewModel, key: String, content: @Composable () -> Unit)
 
 @Composable
 internal fun SettingRow(title: String, icon: ImageVector?, subtitle: String?, control: @Composable () -> Unit) {
+    val row = remember(title) { SwitchRow(title) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         // A small picture of what each setting does, so the rows don't all look alike.
         RowIcon(icon)
-        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+        // Tapping the words flips the switch too.
+        Column(Modifier.weight(1f).padding(end = 8.dp).pointerInput(row) { detectTapGestures { row.flip?.invoke() } }) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall)
         }
-        control()
+        androidx.compose.runtime.CompositionLocalProvider(LocalSwitchRow provides row, content = control)
     }
 }
 

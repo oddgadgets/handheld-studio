@@ -32,6 +32,8 @@ class CameraSave(val data: ByteArray) {
         val frameMs: Int = 0,
         /** A 3D photo (the 3D photos tab, or the SD card on the Cartridge page): shown from its file, not [pixels]. */
         val stereo: StereoFile? = null,
+        /** Whose camera took it, their comment… as far as the camera wrote it down. */
+        val info: PhotoInfo? = null,
     ) {
         /** An animation's frames (same size; [pixels] is the first). */
         val frames: List<ByteArray>? get() = parts?.takeIf { frameMs > 0 }?.map { it.pixels }
@@ -81,9 +83,13 @@ class CameraSave(val data: ByteArray) {
         val active = ordered.size
         ordered += deletedSlots
 
+        val infos = (0 until 30).map { slotOffset(it) + GbPicture.INFO_AT }.map { data.copyOfRange(it, it + GbPicture.INFO_BYTES) }
+        val japanese = PhotoInfo.japanese(infos.filter(GbPicture::infoLooksValid))
         photos = ordered.mapIndexed { position, slot ->
             val px = decode(0x2000 + slot * 0x1000, lastSeen = false)
-            Photo(position, slot, 128, 112, px, deleted = position >= active, empty = px.all { it.toInt() == 0 })
+            val empty = px.all { it.toInt() == 0 }; val thumb = slotOffset(slot) + GbPicture.PICTURE_BYTES
+            Photo(position, slot, 128, 112, px, deleted = position >= active, empty = empty,
+                info = if (empty) null else PhotoInfo.of(infos[slot], data.copyOfRange(thumb, thumb + GbPicture.THUMB_BYTES), japanese))
         }
         gameFace = decode(0x11FC, false).let { Photo(GAME_FACE, -1, 128, 112, it, false, it.all { p -> p.toInt() == 0 }) }
         lastSeen = decode(0, true).let { Photo(LAST_SEEN, -1, 128, 123, it, false, it.all { p -> p.toInt() == 0 }) }

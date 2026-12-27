@@ -168,7 +168,7 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                 when (mode) {
                     Merge.Mode.DOUBLE -> {
                         ChipRow { Merge.Blend.entries.forEach { b -> PxChip(blend == b, { vm.sfx(Sfx.CLICK); blend = b }, { Text(b.label) }) } }
-                        if (blend == Merge.Blend.AVERAGE) Level(mix) { mix = it }
+                        if (blend == Merge.Blend.AVERAGE) Level("Mix", mix) { mix = it }
                     }
                     Merge.Mode.HDR -> Text("Same shot, different exposures.", style = MaterialTheme.typography.bodySmall)
                     Merge.Mode.MONTAGE -> {

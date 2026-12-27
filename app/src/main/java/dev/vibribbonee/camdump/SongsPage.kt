@@ -289,14 +289,14 @@ private fun NowPlaying(vm: CamViewModel) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 @Composable fun act(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) =
-                    AppIconButton(onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = label }) { GbIcon(icon) }
+                    AppIconButton(label, onClick = onClick, enabled = enabled) { GbIcon(icon) }
                 act("Previous", Icons.Default.SkipPrevious) { vm.skipSong(-1) }
                 act("Stop", Icons.Default.Stop) { vm.sfx(Sfx.CLOSE); if (vm.recording) vm.toggleRecord(); vm.stopSong() }
                 act("Next", Icons.Default.SkipNext, vm.canSkip) { vm.skipSong(1) }
                 act(if (vm.recording) "Stop recording" else "Record", if (vm.recording) Icons.Default.StopCircle else Icons.Default.FiberManualRecord) { vm.toggleRecord() }
                 Text("Hum", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(start = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 Spacer(Modifier.width(8.dp))
-                PxSwitch(vm.songHum) { vm.toggleSongHum() }
+                androidx.compose.runtime.CompositionLocalProvider(LocalSwitchRow provides remember { SwitchRow("Hum") }) { PxSwitch(vm.songHum) { vm.toggleSongHum() } }
             }
         }
     }
@@ -316,7 +316,7 @@ internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Bool
                 if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             @Composable fun act(label: String, icon: ImageVector, onClick: () -> Unit) =
-                AppIconButton(onClick = onClick, modifier = Modifier.size(40.dp).semantics { contentDescription = "$label $name" }) { SmallIcon(icon) }
+                AppIconButton("$label $name", onClick = onClick, modifier = Modifier.size(40.dp)) { SmallIcon(icon) }
             // Add first, so Play and ⋮ line up down the page.
             add?.let { act(it.label, it.icon, it.onClick) }
             act(if (playing) "Stop" else "Play", if (playing) Icons.Default.Stop else Icons.Default.PlayArrow, onPlay)

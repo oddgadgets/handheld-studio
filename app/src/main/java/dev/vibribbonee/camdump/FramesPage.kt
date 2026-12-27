@@ -70,7 +70,7 @@ internal fun SavedPreview(vm: CamViewModel) {
     val bmp by produceState<ImageBitmap?>(null, photo, vm.lookKey) { value = withContext(Dispatchers.Default) { vm.exportBitmap(photo, 0).asImageBitmap() } }
     val tall = (LocalConfiguration.current.screenHeightDp * 0.3f).coerceIn(110f, 240f).dp
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        AppTextButton(shape = btnShape(), onClick = { step(-1) }, enabled = choices.size > 1) { Text("<", style = MaterialTheme.typography.titleLarge) }
+        AppTextButton(shape = btnShape(), onClick = { step(-1) }, enabled = choices.size > 1, modifier = Modifier.semantics { contentDescription = "Previous" }) { Text("<", style = MaterialTheme.typography.titleLarge) }
         Box(Modifier.weight(1f).height(tall), contentAlignment = Alignment.Center) {
             val b = bmp
             if (b == null) PxProgress(null)
@@ -78,7 +78,7 @@ internal fun SavedPreview(vm: CamViewModel) {
             else Image(b, "Preview of a saved picture. Tap for the next photo.", Modifier.fillMaxSize().noGrid().clickable(enabled = choices.size > 1) { step(1) },
                 contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium)
         }
-        AppTextButton(shape = btnShape(), onClick = { step(1) }, enabled = choices.size > 1) { Text(">", style = MaterialTheme.typography.titleLarge) }
+        AppTextButton(shape = btnShape(), onClick = { step(1) }, enabled = choices.size > 1, modifier = Modifier.semantics { contentDescription = "Next" }) { Text(">", style = MaterialTheme.typography.titleLarge) }
     }
 }
 
@@ -139,7 +139,7 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(shown?.name ?: frameName(vm), style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
                     @Composable fun act(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) =
-                        AppIconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = label }) { SmallIcon(icon) }
+                        AppIconButton(label, onClick = onClick) { SmallIcon(icon) }
                     if (shown != null) {
                         act("Edit ${shown.name}", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); editing = !editing }
                         if (vm.drawable(shown)) act("Draw on ${shown.name}", Icons.Default.Brush) { vm.drawBorder(shown) }
@@ -152,8 +152,7 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     AppTextField(name, { name = it.take(20); vm.renameKept(shown.id, name) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if (shown.id == vm.myFrame || shown.own) FrameImageControls(vm, shown)
                 }
-                if (shown?.player == true) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Stretch", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                if (shown?.player == true) SettingRow("Stretch", icon = null, subtitle = null) {
                     PxSwitch(vm.playerStretch, { vm.togglePlayerStretch() })
                 }
             }

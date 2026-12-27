@@ -155,7 +155,7 @@ fun NavButton(vm: CamViewModel, onClick: () -> Unit) {
             .onGloballyPositioned { vm.menuButton = it.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f)) }
             .graphicsLayer { translationY = -kotlin.math.round(knock.value * 3f) * cell }) { Text("MENU", color = gbBarInk()) }
     }
-    else AppIconButton(onClick = onClick) { Icon(Icons.Default.Menu, "Menu") }
+    else AppIconButton("Menu", onClick = onClick) { Icon(Icons.Default.Menu, null) }
 }
 
 @Composable

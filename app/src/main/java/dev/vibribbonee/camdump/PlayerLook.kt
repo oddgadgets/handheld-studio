@@ -207,10 +207,10 @@ object PlayerLook {
     }
 
     @androidx.compose.runtime.Composable
-    fun CubeSwitch(checked: Boolean, onChange: (Boolean) -> Unit) {
+    fun CubeSwitch(checked: Boolean, modifier: androidx.compose.ui.Modifier, onChange: (Boolean) -> Unit) {
         val p by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f,
             androidx.compose.animation.core.tween(380, easing = androidx.compose.animation.core.LinearEasing), label = "roll")
-        androidx.compose.foundation.Canvas(Modifier.size(50.dp, 24.dp)
+        androidx.compose.foundation.Canvas(modifier.size(50.dp, 24.dp)
             .toggleable(checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)) {
             // Seen from above: a 6 × 3 path of small squares and a cube over three of them, rolling over once to the
             // other end, lighting the squares it passes. Flat at rest.
@@ -475,10 +475,10 @@ object PlayerLook {
 
     /** A checkbox as a small glass box; ticked, a lime cube sits in it. */
     @androidx.compose.runtime.Composable
-    fun CubeCheck(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    fun CubeCheck(checked: Boolean, enabled: Boolean, modifier: androidx.compose.ui.Modifier, onChange: (Boolean) -> Unit) {
         val on by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f,
             androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f), label = "tick")
-        androidx.compose.foundation.Canvas(Modifier.padding(12.dp).size(22.dp).graphicsLayer { alpha = if (enabled) 1f else 0.4f }
+        androidx.compose.foundation.Canvas(modifier.padding(12.dp).size(22.dp).graphicsLayer { alpha = if (enabled) 1f else 0.4f }
             .toggleable(checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = onChange)) {
             val r = CornerRadius(3.dp.toPx()); val l = 1.dp.toPx()
             drawRoundRect(Brush.linearGradient(listOf(Color(0xFF2A4A9C).copy(alpha = 0.7f), Color(0xFF0A1440).copy(alpha = 0.8f)), Offset.Zero, Offset(size.width, size.height)), cornerRadius = r)

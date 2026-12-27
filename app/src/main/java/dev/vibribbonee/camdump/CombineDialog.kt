@@ -63,14 +63,13 @@ internal fun ConvertDialog(vm: CamViewModel, src: android.graphics.Bitmap) {
                     filterQuality = FilterQuality.Low)
                 Text("Pinch and drag to frame it.", style = MaterialTheme.typography.bodySmall)
                 // Colour: as three filter shots, like the camera's own colour photos (Colors to tweak, Put on cartridge as 3).
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Color", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                SettingRow("Color", icon = null, subtitle = null) {
                     PxSwitch(vm.convertColor, { vm.sfx(Sfx.CLICK); vm.convertColor = it })
                 }
                 LevelLabel("Brightness", vm.convertBrightness != GbPicture.DEFAULT_BRIGHTNESS) { vm.sfx(Sfx.CLICK); vm.convertBrightness = GbPicture.DEFAULT_BRIGHTNESS }
-                Level(vm.convertBrightness) { vm.convertBrightness = it }
+                Level("Brightness", vm.convertBrightness) { vm.convertBrightness = it }
                 LevelLabel("Contrast", vm.convertContrast != GbPicture.DEFAULT_CONTRAST) { vm.sfx(Sfx.CLICK); vm.convertContrast = GbPicture.DEFAULT_CONTRAST }
-                Level(vm.convertContrast) { vm.convertContrast = it }
+                Level("Contrast", vm.convertContrast) { vm.convertContrast = it }
                 Text("Goes to the library.",
                     style = MaterialTheme.typography.bodySmall)
             }
@@ -148,7 +147,7 @@ internal fun CombineDialog(vm: CamViewModel, job: Combine, onDismiss: () -> Unit
                                 Image(evenPixels(PhotoRenderer.render(p, vm.palette)).asImageBitmap(), p.title, Modifier.fillMaxSize(), filterQuality = FilterQuality.Low)
                             }
                             val ch = picks[i].ordinal
-                            Box(Modifier.padding(start = 8.dp).weight(1f)) { Level(levels[ch]) { v -> levels = levels.toMutableList().also { it[ch] = v } } }
+                            Box(Modifier.padding(start = 8.dp).weight(1f)) { Level("Strength, ${p.title}", levels[ch]) { v -> levels = levels.toMutableList().also { it[ch] = v } } }
                         }
                         // Four don't fit as equal ones in every look ("GREE"): those are as wide as their names.
                         val equal = photos.size <= 3

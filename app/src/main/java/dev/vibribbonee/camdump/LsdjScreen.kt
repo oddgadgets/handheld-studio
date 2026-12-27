@@ -135,11 +135,11 @@ fun LsdjDialog(vm: CamViewModel) {
         androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = bg, contentColor = ink) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIconButton(onClick = { leave() }, modifier = Modifier.semantics { contentDescription = "Close LSDj" }) { SmallIcon(Icons.Default.Close) }
+                AppIconButton("Close LSDj", onClick = { leave() }) { SmallIcon(Icons.Default.Close) }
                 Text(vm.machineSong?.name?.ifBlank { null } ?: "LSDj", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                AppIconButton(onClick = { vm.sfx(Sfx.CLICK); tuning = !tuning }, modifier = Modifier.semantics { contentDescription = "Screen and sound" }) { SmallIcon(Icons.Default.Tune, if (tuning) MaterialTheme.colorScheme.primary else ink) }
+                AppIconButton("Screen and sound", onClick = { vm.sfx(Sfx.CLICK); tuning = !tuning }) { SmallIcon(Icons.Default.Tune, if (tuning) MaterialTheme.colorScheme.primary else ink) }
                 if (vm.recording) Text("%d:%02d".format(vm.recordedSecs.toInt() / 60, vm.recordedSecs.toInt() % 60), style = MaterialTheme.typography.bodyMedium)
-                AppIconButton(onClick = { vm.toggleRecord() }, modifier = Modifier.semantics { contentDescription = if (vm.recording) "Stop recording" else "Record" }) {
+                AppIconButton(if (vm.recording) "Stop recording" else "Record", onClick = { vm.toggleRecord() }) {
                     SmallIcon(if (vm.recording) Icons.Default.StopCircle else Icons.Default.FiberManualRecord, if (vm.recording) MaterialTheme.colorScheme.error else ink)
                 }
             }

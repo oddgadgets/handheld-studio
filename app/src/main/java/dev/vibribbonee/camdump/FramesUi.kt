@@ -173,7 +173,7 @@ internal fun FrameImageControls(vm: CamViewModel, given: KeptFrame? = null) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Zoom ×${"%.1f".format(f.zoom)}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
-            AppSlider(f.zoom, { vm.placeMyFrame(f.copy(zoom = it)) }, valueRange = 1f..4f, modifier = Modifier.weight(1f))
+            AppSlider("Zoom", f.zoom, { vm.placeMyFrame(f.copy(zoom = it)) }, valueRange = 1f..4f, modifier = Modifier.weight(1f))
         }
         val far = -KeptFrames.MOVE..KeptFrames.MOVE
         Nudge("Left / right", f.x, far) { x -> vm.kept.firstOrNull { it.id == f.id }?.let { vm.placeMyFrame(it.copy(x = x)) } }

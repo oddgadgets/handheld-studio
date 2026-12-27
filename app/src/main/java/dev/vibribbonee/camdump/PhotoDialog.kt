@@ -179,9 +179,9 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                         AppTextButton(shape = btnShape(), onClick = { vm.toggleFavorite(listOf(p)) }, contentPadding = snug, modifier = slim.semantics { contentDescription = if (star) "Unfavorite" else "Favorite" }) {
                             GbIcon(if (star) Icons.Default.Star else Icons.Default.StarBorder, gap = false) } }
                     if (at >= 0 && around.size > 1) {
-                        AppTextButton(shape = btnShape(), enabled = at > 0, modifier = slim, contentPadding = snug, onClick = { go(-1) }) { Text("<") }
+                        AppTextButton(shape = btnShape(), enabled = at > 0, modifier = slim.semantics { contentDescription = "Previous" }, contentPadding = snug, onClick = { go(-1) }) { Text("<") }
                         Text("${at + 1} / ${around.size}", style = MaterialTheme.typography.bodySmall)
-                        AppTextButton(shape = btnShape(), enabled = at < around.size - 1, modifier = slim, contentPadding = snug, onClick = { go(1) }) { Text(">") }
+                        AppTextButton(shape = btnShape(), enabled = at < around.size - 1, modifier = slim.semantics { contentDescription = "Next" }, contentPadding = snug, onClick = { go(1) }) { Text(">") }
                     }
                     Spacer(Modifier.width(40.dp))
                 }
@@ -377,6 +377,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 // The saved file's real size.
                 b?.let { Text("${it.width} × ${it.height} px · ${frameLine(vm)}${l.label?.let { " · $it" } ?: ""}",
                     style = MaterialTheme.typography.bodySmall) }
+                p.info?.line?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
                 }
             }
@@ -417,7 +418,7 @@ internal fun MenuChip(label: String, icon: androidx.compose.ui.graphics.vector.I
 /** ✕ at the top right of a pop-up. */
 @Composable
 private fun CloseButton(onClick: () -> Unit) {
-    AppIconButton(onClick = onClick) { SmallIcon(Icons.Default.Close) }
+    AppIconButton("Close", onClick = onClick) { SmallIcon(Icons.Default.Close) }
 }
 
 @Composable
@@ -437,7 +438,7 @@ internal fun ColorDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> U
                     .forEach { (label, value, set) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(label, Modifier.width(20.dp))
-                            AppSlider(value, set, valueRange = 0f..255f, modifier = Modifier.weight(1f))
+                            AppSlider(when (label) { "R" -> "Red"; "G" -> "Green"; else -> "Blue" }, value, set, valueRange = 0f..255f, modifier = Modifier.weight(1f))
                         }
                     }
                 Text("Saved as your Custom palette.", style = MaterialTheme.typography.bodySmall)

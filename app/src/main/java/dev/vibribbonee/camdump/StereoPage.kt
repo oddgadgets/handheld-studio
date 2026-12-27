@@ -422,7 +422,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, pic: Modifier, on
             Text("Speed", style = MaterialTheme.typography.titleSmall)
             // Three steps to start from (owner), the slider for anything between.
             ChipRow { for ((l, ms) in WIGGLE_PRESETS) PxChip(vm.wiggleMs == ms, { vm.sfx(Sfx.CLICK); vm.setWiggle(ms) }, { Text(l) }) }
-            AppSlider(1f - (vm.wiggleMs - 40) / 360f, { vm.setWiggle((40 + (1f - it) * 360).toInt()) }, Modifier.fillMaxWidth())
+            AppSlider("Speed", 1f - (vm.wiggleMs - 40) / 360f, { vm.setWiggle((40 + (1f - it) * 360).toInt()) }, Modifier.fillMaxWidth())
         }
     }
     // Just taken: keep it or take it again (owner); what to do with it comes after.

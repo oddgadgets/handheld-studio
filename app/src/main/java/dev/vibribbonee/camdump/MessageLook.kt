@@ -68,7 +68,7 @@ fun ConsoleMessage(data: SnackbarData) {
         data.visuals.actionLabel?.let { label ->
             AppTextButton(shape = btnShape(), onClick = { data.performAction() }) { Text(label, color = if (player) Color(0xFFF0D030) else ink, fontWeight = FontWeight.Bold) }
         }
-        if (data.visuals.withDismissAction) AppIconButton(onClick = { data.dismiss() }) { SmallIcon(Icons.Default.Close, ink) }
+        if (data.visuals.withDismissAction) AppIconButton("Close", onClick = { data.dismiss() }) { SmallIcon(Icons.Default.Close, ink) }
     }
 }
 

@@ -765,7 +765,7 @@ private fun AppSnackbar(data: SnackbarData) {
             Text(label, color = if (LocalGbLook.current) MaterialTheme.colorScheme.inverseOnSurface else androidx.compose.material3.SnackbarDefaults.actionColor,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         } } },
-        dismissAction = if (data.visuals.withDismissAction) ({ AppIconButton(onClick = { data.dismiss() }) { SmallIcon(Icons.Default.Close) } }) else null,
+        dismissAction = if (data.visuals.withDismissAction) ({ AppIconButton("Close", onClick = { data.dismiss() }) { SmallIcon(Icons.Default.Close) } }) else null,
     ) { Text(data.visuals.message) }
 }
 

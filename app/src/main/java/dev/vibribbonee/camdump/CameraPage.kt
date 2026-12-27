@@ -128,16 +128,15 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
             if (held) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { GroupLabel(LiveCapture.exposureText(vm.liveExposure)) }
-                    for (up in listOf(false, true)) AppIconButton(onClick = { vm.sfx(Sfx.CLICK); vm.updateExposure(LiveCapture.finer(vm.liveExposure, up)) }, enabled = vm.liveExposure != if (up) LiveCapture.LONGEST else LiveCapture.SHORTEST,
-                        modifier = Modifier.semantics { contentDescription = if (up) "A bit lighter" else "A bit darker" }) { SmallIcon(if (up) Icons.Default.Add else Icons.Default.Remove) }
+                    for (up in listOf(false, true)) AppIconButton(if (up) "A bit lighter" else "A bit darker", onClick = { vm.sfx(Sfx.CLICK); vm.updateExposure(LiveCapture.finer(vm.liveExposure, up)) }, enabled = vm.liveExposure != if (up) LiveCapture.LONGEST else LiveCapture.SHORTEST) { SmallIcon(if (up) Icons.Default.Add else Icons.Default.Remove) }
                 }
-                Level(LiveCapture.levelOf(vm.liveExposure)) { if (it != LiveCapture.levelOf(vm.liveExposure)) vm.updateExposure(LiveCapture.ofLevel(it)) }
+                Level("Exposure", LiveCapture.levelOf(vm.liveExposure)) { if (it != LiveCapture.levelOf(vm.liveExposure)) vm.updateExposure(LiveCapture.ofLevel(it)) }
             } else {
             LevelLabel("Brightness ${vm.liveBrightness}", vm.liveBrightness != GbPicture.DEFAULT_BRIGHTNESS) { vm.sfx(Sfx.CLICK); vm.updateLiveBrightness(GbPicture.DEFAULT_BRIGHTNESS) }
-            Level(vm.liveBrightness) { vm.updateLiveBrightness(it) }
+            Level("Brightness", vm.liveBrightness) { vm.updateLiveBrightness(it) }
             }
             LevelLabel("Contrast ${vm.liveContrast}", vm.liveContrast != GbPicture.DEFAULT_CONTRAST) { vm.sfx(Sfx.CLICK); vm.updateLiveContrast(GbPicture.DEFAULT_CONTRAST) }
-            Level(vm.liveContrast) { vm.updateLiveContrast(it) }
+            Level("Contrast", vm.liveContrast) { vm.updateLiveContrast(it) }
             if (vm.phoneSource) SettingRow("Front camera", icon = Icons.Default.Cameraswitch, subtitle = null) {
                 PxSwitch(vm.phoneFront, { vm.flipPhone() })
             }
@@ -211,9 +210,9 @@ internal fun LevelLabel(text: String, moved: Boolean, onReset: () -> Unit) {
 }
 
 @Composable
-internal fun Level(value: Int, onChange: (Int) -> Unit) {
+internal fun Level(label: String, value: Int, onChange: (Int) -> Unit) {
     if (!LocalGbLook.current) {
-        AppSlider(value.toFloat(), { onChange(it.roundToInt()) }, valueRange = 1f..16f, steps = 14)
+        AppSlider(label, value.toFloat(), { onChange(it.roundToInt()) }, valueRange = 1f..16f, steps = 14)
         return
     }
     val on = MaterialTheme.colorScheme.primary
@@ -223,7 +222,7 @@ internal fun Level(value: Int, onChange: (Int) -> Unit) {
     // The gesture handlers live across recompositions; always call the latest onChange.
     val latest = androidx.compose.runtime.rememberUpdatedState(onChange)
     androidx.compose.foundation.Canvas(
-        Modifier.fillMaxWidth().height(28.dp).stepsSemantics(value, 16, onChange)
+        Modifier.fillMaxWidth().height(28.dp).stepsSemantics(label, value, 16, onChange)
             .pointerInput(Unit) { detectTapGestures { latest.value(pick(it.x, size.width.toFloat())) } }
             .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> latest.value(pick(change.position.x, size.width.toFloat())) } },
     ) {

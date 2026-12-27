@@ -355,7 +355,7 @@ fun CamViewModel.readRolls() = runOp("Reading Photo! rolls…", onFile = false) 
     val have = Library.load(ctx)
     for ((n, data) in rolls) for (p in CameraSave(data).photos.filter { !it.deleted && !it.empty }) {
         if (have.any { it.samePicture(p) }) continue
-        Library.add(ctx, CameraSave.Photo(p.index, -1, p.width, p.height, p.pixels, deleted = false, empty = false, label = "Roll $n"), System.currentTimeMillis() + new.size); new += p
+        Library.add(ctx, CameraSave.Photo(p.index, -1, p.width, p.height, p.pixels, deleted = false, empty = false, label = "Roll $n", info = p.info), System.currentTimeMillis() + new.size); new += p
     }
     val lib = Library.load(ctx)
     withContext(Dispatchers.Main) {

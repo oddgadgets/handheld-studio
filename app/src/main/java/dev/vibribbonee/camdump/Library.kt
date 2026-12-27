@@ -18,13 +18,13 @@ object Library {
     class Item(val id: Long, val savedAt: Long, val from: String, val width: Int, val height: Int, val pixels: ByteArray,
                val color: ColorCombine.Layers? = null, val binnedAt: Long? = null,
                /** An animation's frames or a merge's photos, and ms per frame (0 = a merge). */
-               val parts: List<CameraSave.Part>? = null, val frameMs: Int = 0) {
+               val parts: List<CameraSave.Part>? = null, val frameMs: Int = 0, val info: PhotoInfo? = null) {
         /** As a photo for the viewer, numbered after the camera's own. */
         fun photo(n: Int): CameraSave.Photo {
             val day = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(savedAt))
             // In the bin: crossed out like a deleted photo on the cartridge, until it's gone for good.
             return CameraSave.Photo(CameraSave.LIBRARY_BASE + n, -1, width, height, pixels, deleted = binnedAt != null, empty = false,
-                label = "$from · $day", stem = "GBCam-library-$id", color = color, binnedAt = binnedAt, parts = parts, frameMs = frameMs)
+                label = "$from · $day", stem = "GBCam-library-$id", color = color, binnedAt = binnedAt, parts = parts, frameMs = frameMs, info = info)
         }
         fun samePicture(p: CameraSave.Photo) = p.width == width && p.height == height && p.pixels.contentEquals(pixels)
     }
@@ -32,8 +32,9 @@ object Library {
     private const val MAGIC = "GBCL"
     /** 1: grey photos. 2: adds the colour layers (a count, then per layer: channel, strength, pixels).
      *  3: adds the parts of an animation or merge (a count, then ms per frame (0 = merge), each part's size and pixels).
-     *  4: after each part, its colour layers like in 2. */
-    private const val VERSION = 4
+     *  4: after each part, its colour layers like in 2.
+     *  5: ends with what the camera wrote down with it (owner, comment, how long it took, whether it was traded), empty if nothing. */
+    private const val VERSION = 5
     /** The largest side a kept picture can have (a long panorama). */
     const val MAX_SIDE = 8192
 
@@ -64,6 +65,8 @@ object Library {
             val f = item.parts.orEmpty()
             o.writeShort(f.size)
             if (f.isNotEmpty()) { o.writeShort(item.frameMs); f.forEach { o.writeShort(it.width); o.writeShort(it.height); o.write(pack(it.pixels)); o.color(it.color) } }
+            val about = item.info ?: PhotoInfo()
+            o.writeUTF(about.owner); o.writeUTF(about.comment); o.writeUTF(about.shot); o.writeBoolean(about.copy)
         }
     }.toByteArray()
 
@@ -89,7 +92,8 @@ object Library {
                     }
                 }
             }
-            Item(id, at, from, w, h, px, color, parts = parts, frameMs = ms)
+            val info = if (version >= 5) { val owner = i.readUTF(); val comment = i.readUTF(); val shot = i.readUTF(); PhotoInfo(owner, comment, i.readBoolean(), shot).orNull() } else null
+            Item(id, at, from, w, h, px, color, parts = parts, frameMs = ms, info = info)
         }
     }.getOrNull()
 
@@ -102,7 +106,7 @@ object Library {
         if (old.isNotEmpty()) { old.forEach { File(dir(ctx), "${it.key}.gbcl").delete() }; writeBin(ctx, keep.associate { it.key to it.value }) }
         val left = keep.associate { it.key to it.value }
         return dir(ctx).listFiles { f -> f.name.endsWith(".gbcl") }.orEmpty().mapNotNull { decode(it.readBytes()) }
-            .map { if (it.id in left) Item(it.id, it.savedAt, it.from, it.width, it.height, it.pixels, it.color, left[it.id], it.parts, it.frameMs) else it }
+            .map { if (it.id in left) Item(it.id, it.savedAt, it.from, it.width, it.height, it.pixels, it.color, left[it.id], it.parts, it.frameMs, it.info) else it }
             .sortedByDescending { it.savedAt }
     }
 
@@ -163,14 +167,14 @@ object Library {
     }
 
     fun add(ctx: Context, p: CameraSave.Photo, now: Long = System.currentTimeMillis()): Item {
-        val item = Item(now * 100 + (p.index % 100), now, p.title, p.width, p.height, p.pixels.copyOf())
+        val item = Item(now * 100 + (p.index % 100), now, p.title, p.width, p.height, p.pixels.copyOf(), info = p.info)
         File(dir(ctx), "${item.id}.gbcl").writeBytes(encode(item))
         return item
     }
 
     /** A new name for a kept photo (what it's listed and saved under); the rest stays as it was. */
     fun rename(ctx: Context, item: Item, name: String) {
-        val renamed = Item(item.id, item.savedAt, name, item.width, item.height, item.pixels, item.color, null, item.parts, item.frameMs)
+        val renamed = Item(item.id, item.savedAt, name, item.width, item.height, item.pixels, item.color, null, item.parts, item.frameMs, item.info)
         File(dir(ctx), "${item.id}.gbcl").writeBytes(encode(renamed))
     }
 

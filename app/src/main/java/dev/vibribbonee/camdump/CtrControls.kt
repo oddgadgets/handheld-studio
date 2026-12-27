@@ -134,8 +134,8 @@ object CtrControls {
 
     /** A switch as two pills, On and Off: the chosen one blue, the other white. No cursor round it (the owner: too noisy). */
     @Composable
-    fun Toggle(checked: Boolean, onChange: (Boolean) -> Unit) {
-        Row(Modifier.padding(start = 6.dp).semantics(mergeDescendants = true) {
+    fun Toggle(checked: Boolean, modifier: Modifier, onChange: (Boolean) -> Unit) {
+        Row(modifier.padding(start = 6.dp).semantics(mergeDescendants = true) {
             role = Role.Switch; toggleableState = androidx.compose.ui.state.ToggleableState(checked)
             onClick { onChange(!checked); true } }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(true to "On", false to "Off").forEach { (v, name) ->

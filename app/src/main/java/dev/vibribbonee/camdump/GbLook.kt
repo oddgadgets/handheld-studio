@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -151,23 +152,35 @@ fun Modifier.onHold(action: () -> Unit): Modifier = pointerInput(action) {
 }
 
 /** Lets TalkBack read and set a 1..[max] picker drawn as blocks, like a slider. */
-fun Modifier.stepsSemantics(value: Int, max: Int, onChange: (Int) -> Unit): Modifier = semantics(mergeDescendants = true) {
+fun Modifier.stepsSemantics(label: String, value: Int, max: Int, onChange: (Int) -> Unit): Modifier = semantics(mergeDescendants = true) {
+    contentDescription = label
     progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(value.toFloat(), 1f..max.toFloat(), max - 2)
     setProgress { v -> onChange(kotlin.math.round(v).toInt().coerceIn(1, max)); true }
+}
+
+/** The row a switch or checkbox is in: its words name it for a screen reader, and tapping them flips it ([flip], set by the switch). */
+class SwitchRow(val name: String) { var flip: (() -> Unit)? = null }
+val LocalSwitchRow = androidx.compose.runtime.compositionLocalOf<SwitchRow?> { null }
+@Composable private fun named(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit): Modifier {
+    val row = LocalSwitchRow.current ?: return Modifier
+    androidx.compose.runtime.SideEffect { row.flip = if (enabled) ({ onChange(!checked) }) else null }
+    androidx.compose.runtime.DisposableEffect(row) { onDispose { row.flip = null } }
+    return Modifier.semantics { contentDescription = row.name }
 }
 
 /** A switch; in the Game Boy look a square [ON]/[OFF] box. */
 @Composable fun PxSwitch(checked: Boolean, onChanged: (Boolean) -> Unit) {
     val click = LocalClick.current
     val onChange: (Boolean) -> Unit = { click(); onChanged(it) }
-    if (LocalPlayerLook.current) { PlayerLook.CubeSwitch(checked, onChange); return }
-    if (LocalCtrLook.current) { CtrControls.Toggle(checked, onChange); return }
-    if (!LocalGbLook.current) { Switch(checked, onChange); return }
+    val named = named(checked, true, onChange)
+    if (LocalPlayerLook.current) { PlayerLook.CubeSwitch(checked, named, onChange); return }
+    if (LocalCtrLook.current) { CtrControls.Toggle(checked, named, onChange); return }
+    if (!LocalGbLook.current) { Switch(checked, onChange, named); return }
     val c = MaterialTheme.colorScheme
     // It fills up from the left, in eight steps.
     val on by androidx.compose.animation.core.animateFloatAsState(if (checked) 1f else 0f, tween(if (LocalExtras.current) 130 else 0), label = "on")
     Box(
-        Modifier.border(2.dp, c.primary).background(c.surface).drawBehind { drawRect(c.primary, size = androidx.compose.ui.geometry.Size(size.width * kotlin.math.round(on * 8f) / 8f, size.height)) }
+        named.border(2.dp, c.primary).background(c.surface).drawBehind { drawRect(c.primary, size = androidx.compose.ui.geometry.Size(size.width * kotlin.math.round(on * 8f) / 8f, size.height)) }
             .toggleable(checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) { Text(if (checked) "ON " else "OFF", color = if (on >= 0.5f) c.onPrimary else c.primary) }
@@ -177,34 +190,35 @@ fun Modifier.stepsSemantics(value: Int, max: Int, onChange: (Int) -> Unit): Modi
 @Composable fun PxCheckbox(checked: Boolean, onChanged: (Boolean) -> Unit, enabled: Boolean = true) {
     val click = LocalClick.current
     val onChange: (Boolean) -> Unit = { click(); onChanged(it) }
-    if (LocalPlayerLook.current) { PlayerLook.CubeCheck(checked, enabled, onChange); return }
+    val named = named(checked, enabled, onChange)
+    if (LocalPlayerLook.current) { PlayerLook.CubeCheck(checked, enabled, named, onChange); return }
     // 3DS: no checkboxes on it, its settings are On / Off pills (owner).
-    if (LocalCtrLook.current) { CtrControls.Toggle(checked, { if (enabled) onChange(it) }); return }
-    if (!LocalGbLook.current) { Checkbox(checked, onChange, enabled = enabled); return }
+    if (LocalCtrLook.current) { CtrControls.Toggle(checked, named) { if (enabled) onChange(it) }; return }
+    if (!LocalGbLook.current) { Checkbox(checked, onChange, named, enabled = enabled); return }
     val c = MaterialTheme.colorScheme
     val ink = if (enabled) c.primary else c.primary.copy(alpha = 0.38f)
     // On the screen grid: an 11-cell box with a one-cell line and the pixel tick in the middle.
     val spec = LocalScreenGrid.current
     val cell = with(androidx.compose.ui.platform.LocalDensity.current) { (spec?.cellPx ?: 4).toDp() }
     Box(
-        Modifier.padding(12.dp).size(cell * 11 * (if (spec?.fine == true) 2 else 1)).border(cell, ink)
+        named.padding(12.dp).size(cell * 11 * (if (spec?.fine == true) 2 else 1)).border(cell, ink)
             .toggleable(checked, enabled = enabled, role = androidx.compose.ui.semantics.Role.Checkbox, onValueChange = onChange),
         contentAlignment = Alignment.Center,
     ) { if (checked) CheckMark(ink) }
 }
 
 /** A 1..[max] picker; in the Game Boy look a row of numbered squares instead of a smooth slider. */
-@Composable fun PxSteps(value: Int, max: Int, onChanged: (Int) -> Unit) {
+@Composable fun PxSteps(label: String, value: Int, max: Int, onChanged: (Int) -> Unit) {
     val click = LocalClick.current
     // The Player's slider clicks for itself on every step.
     val own = LocalPlayerLook.current
     val onChange: (Int) -> Unit = { if (it != value) { if (!own) click(); onChanged(it) } }
     if (!LocalGbLook.current) {
-        AppSlider(value.toFloat(), { onChange(it.toInt()) }, valueRange = 1f..max.toFloat(), steps = max - 2)
+        AppSlider(label, value.toFloat(), { onChange(it.toInt()) }, valueRange = 1f..max.toFloat(), steps = max - 2)
         return
     }
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().stepsSemantics(value, max, onChange), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().stepsSemantics(label, value, max, onChange), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (i in 1..max) {
             val on = i <= value
             Box(
@@ -445,12 +459,14 @@ val androidx.compose.material3.ColorScheme.hasRed get() = error != onSurface && 
  * (it has no checkboxes). Tapping the words toggles it too.
  */
 @Composable fun CheckRow(checked: Boolean, onChanged: (Boolean) -> Unit, label: String, enabled: Boolean = true) {
-    val text: @Composable () -> Unit = { Text(label, Modifier.clickable(enabled = enabled) { onChanged(!checked) },
+    val row = androidx.compose.runtime.remember(label) { SwitchRow(label) }
+    // The box carries the name; the words are only there to see and tap.
+    val text: @Composable () -> Unit = { Text(label, Modifier.clearAndSetSemantics { }.clickable(enabled = enabled) { row.flip?.invoke() },
         color = if (enabled) androidx.compose.ui.graphics.Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) }
-    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalSwitchRow provides row) { androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
         // The 3DS On / Off are buttons: room under them, or they touch the row below.
         if (LocalCtrLook.current) { androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false)) { text() }; androidx.compose.foundation.layout.Box(Modifier.padding(bottom = 6.dp)) { PxCheckbox(checked, onChanged, enabled) } }
-        else { androidx.compose.foundation.layout.Box(Modifier.semantics(mergeDescendants = true) { contentDescription = label }) { PxCheckbox(checked, onChanged, enabled) }; text() }
-    }
+        else { PxCheckbox(checked, onChanged, enabled); text() }
+    } }
 }
 

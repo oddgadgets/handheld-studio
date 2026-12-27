@@ -100,7 +100,7 @@ internal fun PrintDialog(vm: CamViewModel, photos: List<CameraSave.Photo>, onMan
                     }
                     Nudge("Copies", copies, 1..20) { vm.sfx(Sfx.CLICK); copies = it }
                     Text("Darkness", style = MaterialTheme.typography.titleSmall)
-                    PxSteps(vm.printDarkness, PrintJobs.DARKNESS_STEPS) { vm.updatePrintDarkness(it) }
+                    PxSteps("Darkness", vm.printDarkness, PrintJobs.DARKNESS_STEPS) { vm.updatePrintDarkness(it) }
                     // Smooth = the screen look in fine dots; Fill width = bigger pixels (Smooth: white sides cut); Grid = lines between pixels.
                     ChipRow {
                         PxChip(vm.printSmooth, { vm.updatePrintSmooth(!vm.printSmooth) }, { Text("Smooth") })
