@@ -540,7 +540,7 @@ private fun ExtrasSettings(vm: CamViewModel) {
         SettingRow("Show 3D", icon = Icons.Default.ViewInAr, subtitle = "3D camera and 3D photos") { PxSwitch(vm.stereoOn, { vm.turnStereo(!vm.stereoOn) }) }
         if (vm.stereoOn) SettingRow("Wiggle 3D tiles", icon = Icons.Default.ViewInAr, subtitle = "Both eyes in turn") { PxSwitch(vm.stereoWiggle, { vm.turnStereoWiggle(!vm.stereoWiggle) }) }
         if (vm.stereoOn) SettingRow("Play 3D video tiles", icon = Icons.Default.Videocam, subtitle = "A few moments of each") { PxSwitch(vm.stereoPlay, { vm.turnStereoPlay(!vm.stereoPlay) }) }
-        if (vm.stereoOn) SettingRow("Read from the SD card", icon = Icons.Default.SdCard, subtitle = "Newest first") {}
+        if (vm.stereoOn) SettingRow("Read from the 3DS card", icon = Icons.Default.SdCard, subtitle = "Newest first") {}
         if (vm.stereoOn) ChipRow { listOf(100 to "100", 500 to "500", 0 to "All").forEach { (n, l) -> PxChip(vm.cardLimit == n, { vm.pickCardLimit(n) }, { Text(l) }) } }
         if (counts != 0 to 0 || vm.stereoTree != null) wipeButton("3d")
     }
@@ -552,7 +552,7 @@ private fun ExtrasSettings(vm: CamViewModel) {
             text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (w == "songs") { Text(listOfNotNull(songs.takeIf { it > 0 }?.let { n(it, "song") + " kept in GBCam" }, "LSDj's game file").joinToString(" and ").replaceFirstChar { it.uppercase() } + ". This can't be undone.")
                     Text("Your cartridge and Download/GBCam stay.", style = MaterialTheme.typography.bodySmall) }
-                else { Text((if (counts.second > 0) n(counts.second, "opened photo") + " kept in GBCam" else "The link to the SD card") + ". This can't be undone.")
+                else { Text((if (counts.second > 0) n(counts.second, "opened photo") + " kept in GBCam" else "The link to the 3DS card") + ". This can't be undone.")
                     if (counts.first > 0) CheckRow(taken, { taken = it }, "Also " + (if (counts.first == 1) "the 3D photo I took" else "the ${counts.first} 3D photos I took"))
                     Text("The SD card stays as it is.", style = MaterialTheme.typography.bodySmall) }
             } },

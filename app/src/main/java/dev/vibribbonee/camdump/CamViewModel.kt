@@ -1404,6 +1404,19 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         // with "Show deleted photos", like deleted photos on the cartridge.
         library.mapIndexed { i, it -> it.photo(i) }.filter { !it.deleted || showDeleted }
     }
+    // ----- Photos off a New 3DS over Wi-Fi ([ConsoleShare]): its login stays on this phone, never in a backup -----
+    internal var wifiLogin by mutableStateOf(ConsoleShare.Login.decode(prefs.getString("wifiLogin", null)))
+    var wifiAuto by mutableStateOf(prefs.getBoolean("wifiAuto", true)); internal set
+    /** Its window; whether photos are coming in; how the last time went. */
+    var wifiOpen by mutableStateOf(false)
+    var wifiOn by mutableStateOf(false); internal set
+    internal var wifiSays by mutableStateOf<String?>(null)
+    internal var wifiRefused by mutableStateOf(false)
+    /** This visit is done: nothing more until the console was gone and is back. */
+    internal var wifiDone = false
+    internal var wifiJob: kotlinx.coroutines.Job? = null
+    internal var wifiWatch: kotlinx.coroutines.Job? = null
+
     // ----- Favorites: starred photos of the Library and its 3D photos, and a switch to see only those -----
     var favorites by mutableStateOf(prefs.getStringSet("favorites", null).orEmpty().toSet()); internal set
     var onlyFavorites by mutableStateOf(false)

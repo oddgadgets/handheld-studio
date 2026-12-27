@@ -205,10 +205,10 @@ fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
                 while (c.moveToNext() && seen < 8000) {
                     seen++
                     val id = c.getString(0); val name = c.getString(1) ?: continue
-                    if (c.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) { if (!name.startsWith(".") && depth < 4) dirs += id to Regex("^\\d{3}NIN\\d\\d$").matches(name.uppercase()); continue }
-                    val flat = ds && (name.endsWith(".jpg", ignoreCase = true) || name.endsWith(".jpeg", ignoreCase = true))
+                    if (c.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) { if (!name.startsWith(".") && depth < 4) dirs += id to DsFiles.folder(name); continue }
+                    val flat = ds && DsFiles.flat(name)
                     if (name.substringAfterLast('.', "").lowercase() in GAME_FILES) games += android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                    if (flat || name.endsWith(".mpo", ignoreCase = true) || ds && name.endsWith(".avi", ignoreCase = true)) out += StereoFile(name, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id), c.getLong(3), flat, if (c.isNull(4)) 0L else c.getLong(4))
+                    if (DsFiles.photo(name, ds)) out += StereoFile(name, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id), c.getLong(3), flat, if (c.isNull(4)) 0L else c.getLong(4))
                 }
             }
             dirs.forEach { (d, nin) -> walk(d, depth + 1, nin) }
@@ -217,11 +217,8 @@ fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
         // Out (or not allowed any more): nothing could be listed at all.
         reached = seen > 0 || runCatching { r.query(android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree)),
             arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { true } }.getOrNull() == true
-        // A 3DS also saves the left eye as a .JPG with the same name: that one isn't a photo of its own.
-        val pairs = out.filter { !it.flat }.map { it.name.substringBeforeLast('.').uppercase() }.toSet()
-        out.removeAll { it.flat && it.name.substringBeforeLast('.').uppercase() in pairs }
         cardGames = games
-        out.sortedWith(compareByDescending<StereoFile> { it.name.substringBeforeLast('.') }.thenByDescending { it.date })
+        DsFiles.alone(out) { it.name }.sortedWith(compareByDescending<StereoFile> { it.name.substringBeforeLast('.') }.thenByDescending { it.date })
     }
     ownStereoFiles = own
     // The card taken out: what was read stays, as a cartridge's photos do once read.
@@ -271,12 +268,11 @@ fun CamViewModel.copyToCard(files: List<StereoFile>, full: Boolean = false) = vi
         val root = android.provider.DocumentsContract.getTreeDocumentId(tree)
         // The card itself, or its DCIM if that's what was picked.
         val dcim = if (root.substringAfterLast('/').substringAfterLast(':').equals("DCIM", true)) root else dir(root, "DCIM")
-        val nin = Regex("^\\d{3}NIN\\d\\d$")
-        val folder = kids(dcim).filter { it.third && nin.matches(it.second.uppercase()) }.maxByOrNull { it.second }?.first ?: dir(dcim, "100NIN03")
+        val folder = kids(dcim).filter { it.third && DsFiles.folder(it.second) }.maxByOrNull { it.second }?.first ?: dir(dcim, "100NIN03")
         val num = Regex("^HNI_(\\d{4})\\.", RegexOption.IGNORE_CASE)
         var next = (kids(folder).mapNotNull { num.find(it.second)?.groupValues?.get(1)?.toInt() }.maxOrNull() ?: 0) + 1
         // What only the console itself writes is borrowed from a photo it took that's on the card.
-        val sample = kids(dcim).filter { it.third && nin.matches(it.second.uppercase()) }.asSequence()
+        val sample = kids(dcim).filter { it.third && DsFiles.folder(it.second) }.asSequence()
             .flatMap { d -> kids(d.first).filter { num.containsMatchIn(it.second) }.asSequence() }
             .mapNotNull { (id, _, _) -> runCatching { r.openInputStream(android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id))?.use { s ->
                 val head = ByteArray(65536); var n = 0; while (n < head.size) { val k = s.read(head, n, head.size - n); if (k < 0) break; n += k }

@@ -20,8 +20,8 @@ android {
         applicationId = "dev.vibribbonee.camdump"
         minSdk = 29
         targetSdk = 36
-        versionCode = 189
-        versionName = "0.4.60"
+        versionCode = 190
+        versionName = "0.4.61"
     }
 
     signingConfigs {
@@ -58,6 +58,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
     implementation("com.github.mik3y:usb-serial-for-android:3.9.0")
+    // The old Windows sharing (SMB 1) a New 3DS uses; its own servlet part isn't used.
+    implementation("jcifs:jcifs:1.3.17") { exclude(group = "javax.servlet") }
     implementation("androidx.camera:camera-camera2:1.5.1")
     implementation("androidx.camera:camera-lifecycle:1.5.1")
     testImplementation("junit:junit:4.13.2")

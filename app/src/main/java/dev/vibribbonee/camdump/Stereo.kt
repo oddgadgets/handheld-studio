@@ -451,12 +451,18 @@ object StereoTurn {
 internal object StereoKeep {
     /** [data] in [dir] as [name]; there already = that one; another photo with the name = "name (2)". */
     fun keep(dir: java.io.File, name: String, data: ByteArray): java.io.File {
-        dir.listFiles().orEmpty().firstOrNull { it.length() == data.size.toLong() && it.readBytes().contentEquals(data) }?.let { return it }
+        val part = java.io.File(dir, ".part"); part.writeBytes(data)
+        return keep(dir, name, part)
+    }
+    /** The same with what's in [part] (in the same folder), which goes: a long video needn't fit in memory. */
+    fun keep(dir: java.io.File, name: String, part: java.io.File): java.io.File {
+        dir.listFiles().orEmpty().firstOrNull { it != part && it.isFile && it.length() == part.length() && same(it, part) }?.let { part.delete(); return it }
         val stem = name.substringBeforeLast('.'); val ext = name.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
         var f = java.io.File(dir, name); var n = 2
         while (f.exists()) f = java.io.File(dir, "$stem (${n++})$ext")
-        val part = java.io.File(dir, ".part"); part.writeBytes(data)
         if (!part.renameTo(f)) throw java.io.IOException("Couldn't keep the photo.")
         return f
     }
+    private fun same(a: java.io.File, b: java.io.File): Boolean = a.inputStream().buffered(65536).use { x -> b.inputStream().buffered(65536).use { y ->
+        while (true) { val p = x.read(); if (p != y.read()) return@use false; if (p < 0) break }; true } }
 }

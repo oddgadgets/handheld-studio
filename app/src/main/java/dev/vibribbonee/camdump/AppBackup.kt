@@ -31,7 +31,7 @@ object AppBackup {
     /** Made again by itself (fonts), or only true at this moment (the song save that's open). */
     private fun skipped(path: String) = path.startsWith("fonts/") || path == "lsdj-open.sav" || path.startsWith("profile") || path.endsWith(".tmp")
     /** Folders this install was given: another one has to ask again. */
-    private val phoneOnly = setOf("stereoTree", "lsdjTree")
+    private val phoneOnly = setOf("stereoTree", "lsdjTree", "wifiLogin")
 
     private fun tree(dir: File) = dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).invariantSeparatorsPath to it }.filterNot { skipped(it.first) }.sortedBy { it.first }.toList()
     private fun songs(paths: Collection<String>) = paths.count { it.startsWith("songs/") }

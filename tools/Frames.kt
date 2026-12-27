@@ -784,6 +784,44 @@ abstract class AnimBase {
       hit("Add…"); r.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onLast().performTextInput("081820\n346856\n88c070\ne0f8d0"); step(500); snap("add $n"); hit("Add"); step(600); snap("added $n")
       println("\nPAL $n picked ${vm.palette.name} ${vm.palette.colors.map { "%06X".format(it) }}") }
     board("turnAndPalettes", 3, 4) }
+  /**
+   * Photos off a made-up New 3DS over Wi-Fi: wants an SMB 1 server on this computer (127.0.0.1:4450, share microSD =
+   * the folder `card` next to `out`, user player, password sesame), reached through a line that can be cut. WIFI lines say what each try did.
+   */
+  fun wifi() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    val nin = File(out, "../card/DCIM/100NIN03"); nin.listFiles()?.forEach { it.delete() }; nin.mkdirs()
+    fun eye(dx: Int, k: Int) = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); val rnd = java.util.Random(k * 7L); c.drawColor(0xFF000000.toInt() or rnd.nextInt(0xFFFFFF)); val p = android.graphics.Paint()
+      repeat(60) { p.color = 0xFF000000.toInt() or rnd.nextInt(0xFFFFFF); c.drawCircle(rnd.nextInt(640) + dx * (1 + it % 3f), rnd.nextInt(480).toFloat(), 10f + rnd.nextInt(50), p) } }
+    fun shot(k: Int) { File(nin, "HNI_%04d.MPO".format(k)).writeBytes(Stereo.mpo(jpeg(eye(0, k)), jpeg(eye(4, k)))); File(nin, "HNI_%04d.JPG".format(k)).writeBytes(jpeg(eye(0, k))) }
+    for (k in 1..5) shot(k); File(nin, "HNI_0009.JPG").writeBytes(jpeg(eye(0, 9))); File(nin, "notes.txt").writeText("x")
+    // The line to it: [left] bytes, then it breaks.
+    val left = java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE); val open = java.util.Collections.synchronizedList(ArrayList<java.net.Socket>()); val line = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
+    fun pipe(a: java.net.Socket, b: java.net.Socket) = kotlin.concurrent.thread(isDaemon = true) { runCatching { val buf = ByteArray(8192); while (true) { val n = a.getInputStream().read(buf); if (n < 0) break; if (left.addAndGet(-n.toLong()) < 0) break; b.getOutputStream().write(buf, 0, n) } }; runCatching { a.close() }; runCatching { b.close() } }
+    kotlin.concurrent.thread(isDaemon = true) { while (true) { val a = line.accept(); if (left.get() <= 0) { a.close(); continue }; val b = java.net.Socket("127.0.0.1", 4450); open += a; pipe(a, b); pipe(b, a) } }
+    ConsoleShare.ports = listOf(line.localPort)
+    val cm = app.getSystemService(android.net.ConnectivityManager::class.java); fun wifi(on: Boolean) { for (n in cm.allNetworks) { val c = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance(); if (on) Shadows.shadowOf(c).addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI); Shadows.shadowOf(cm).setNetworkCapabilities(n, c) } }
+    fun wait(most: Int = 300) { var n = 0; while (vm.wifiOn && n++ < most) { Thread.sleep(50); step(50) }; step(300) }
+    fun say(n: String) = println("\nWIFI $n: ${vm.wifiSays} | has ${vm.ownStereoFiles.map { it.name }.sorted()} | busy ${vm.busy} | hidden ${File(app.filesDir, "stereo").list()?.filter { it.startsWith(".") }}")
+    start("gbMode" to false, "intro" to "OFF"); hit("Later"); wifi(false); r.runOnUiThread { vm.wifiOpen = true }; step(600); snap("first")
+    r.runOnUiThread { vm.wifiConnect("127.0.0.1", "player", "wrong") }; step(200); say("no wifi"); wifi(true)
+    r.runOnUiThread { vm.wifiConnect("127.0.0.1", "player", "wrong") }; wait(); say("wrong password"); snap("refused")
+    // Breaks off in the third photo, then comes back.
+    left.set(400_000); r.runOnUiThread { vm.wifiConnect("127.0.0.1", "player", "sesame") }; wait(1200); say("line cut"); snap("cut")
+    left.set(0); r.runOnUiThread { vm.wifiGet(true) }; wait(1200); say("gone"); left.set(Long.MAX_VALUE)
+    r.runOnUiThread { vm.wifiGet(true) }; var m = 0; while (vm.progress == null && vm.wifiOn && m++ < 200) { Thread.sleep(10); step(10) }; snap("coming"); wait(); say("the rest"); snap("done")
+    r.runOnUiThread { vm.wifiGet(true) }; wait(); say("again")
+    // A new photo while it's open changes nothing; gone and back brings it, by itself. One removed here stays away.
+    File(app.filesDir, "stereo/HNI_0001.MPO").delete(); r.runOnUiThread { vm.scanStereo() }; repeat(10) { Thread.sleep(30); step(100) }; shot(6)
+    r.runOnUiThread { vm.wifiLook(true) }; repeat(20) { Thread.sleep(40); step(1000) }; wait(); say("same visit")
+    ConsoleShare.ports = listOf(1); repeat(20) { Thread.sleep(40); step(1000) }; ConsoleShare.ports = listOf(line.localPort); repeat(30) { Thread.sleep(60); step(1000) }; wait(); say("next visit")
+    // A long video, stopped halfway.
+    File(nin, "HNI_0010.AVI").outputStream().use { o -> val b = ByteArray(1 shl 20) { it.toByte() }; repeat(60) { o.write(b) } }
+    r.runOnUiThread { vm.wifiGet(true) }; m = 0; while (File(app.filesDir, "stereo/.wifi").length() < 3_000_000 && vm.wifiOn && m++ < 800) { Thread.sleep(10); step(10) }; snap("video"); r.runOnUiThread { vm.wifiStop() }; wait(); say("stopped"); File(nin, "HNI_0010.AVI").delete()
+    r.runOnUiThread { vm.wifiOpen = false }; step(600)
+    for (t in listOf(null, "DMG", "GBP", "CTR")) { start("gbMode" to (t != null), "intro" to (t ?: "OFF"), "theme" to (t ?: "DMG")); hit("Later"); r.runOnUiThread { vm.wantPage = Page.STEREO }; repeat(14) { Thread.sleep(40); step(100) }; snap("page ${t ?: "plain"}")
+      r.runOnUiThread { vm.wifiOpen = true }; step(700); snap("known ${t ?: "plain"}"); hit("Change 127.0.0.1…"); step(500); snap("login ${t ?: "plain"}"); r.runOnUiThread { vm.wifiOpen = false }; step(600) }
+    r.runOnUiThread { vm.wifiForget() }; step(200); println("\nWIFI forgotten ${vm.wifiLogin} seen ${File(app.filesDir, "wifi-seen.txt").exists()}")
+    board("wifi", 3, 6) }
   /** Favorites: stars on tiles, only those shown, the star in the viewer and in the bar while picking, in every look. */
   fun favorites() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     var three: List<CameraSave.Photo>? = null

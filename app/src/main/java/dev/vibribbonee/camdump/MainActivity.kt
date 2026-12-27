@@ -146,8 +146,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() { super.onStart(); CartService.onScreen = true }
-    override fun onStop() { CartService.onScreen = false; super.onStop() }
+    override fun onStart() { super.onStart(); CartService.onScreen = true; vm.wifiLook(true) }
+    override fun onStop() { CartService.onScreen = false; vm.wifiLook(false); super.onStop() }
 
     override fun onResume() {
         super.onResume()

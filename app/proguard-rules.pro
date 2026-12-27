@@ -1,1 +1,3 @@
 -keep class com.hoho.android.usbserial.** { *; }
+-keep class jcifs.** { *; }
+-dontwarn javax.servlet.**

@@ -156,10 +156,13 @@ fun AppIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: B
 @Composable
 fun AppTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, label: @Composable (() -> Unit)? = null, supportingText: @Composable (() -> Unit)? = null, placeholder: @Composable (() -> Unit)? = null,
                  singleLine: Boolean = true, keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions.Default,
-                 keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default) {
+                 keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default,
+                 /** A password: stars instead of what's typed. */
+                 secret: Boolean = false) {
     val c = androidx.compose.material3.MaterialTheme.colorScheme; val plain = androidx.compose.material3.OutlinedTextFieldDefaults.colors()
     val ctr = LocalCtrLook.current; val gb = LocalGbLook.current
     androidx.compose.material3.OutlinedTextField(value, onValueChange, modifier, label = label, supportingText = supportingText, placeholder = placeholder, singleLine = singleLine, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+        visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation('*') else androidx.compose.ui.text.input.VisualTransformation.None,
         shape = if (gb) androidx.compose.ui.graphics.RectangleShape else if (ctr) CtrLook.buttonShape else androidx.compose.material3.OutlinedTextFieldDefaults.shape,
         colors = if (gb) androidx.compose.material3.OutlinedTextFieldDefaults.colors(unfocusedBorderColor = c.primary, unfocusedLabelColor = c.primary)
             else if (ctr) androidx.compose.material3.OutlinedTextFieldDefaults.colors(unfocusedBorderColor = CtrLook.line, focusedBorderColor = CtrLook.accent, focusedLabelColor = CtrLook.accent, unfocusedLabelColor = CtrLook.soft,

@@ -246,7 +246,7 @@ suspend fun CamViewModel.stereoCounts(): Pair<Int, Int> = withContext(Dispatcher
 /** GBCam's copies of opened 3D photos go, and the SD card's permission; with [taken] also the 3D photos it took. The card itself is left alone. */
 fun CamViewModel.wipeStereo(taken: Boolean) = viewModelScope.launch {
     stereoTree?.let { t -> runCatching { ctx.contentResolver.releasePersistableUriPermission(t, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
-    stereoTree = null; stereoOpen = null
+    stereoTree = null; stereoOpen = null; wifiForget()
     val left = withContext(Dispatchers.IO) { stereoDir.deleteRecursively(); cardDir.deleteRecursively()
         if (taken) Storage.taken3d(ctx).count { runCatching { ctx.contentResolver.delete(it.uri, null, null) }.getOrDefault(0) == 0 } else Storage.taken3d(ctx).size }
     ownStereoFiles = emptyList(); cardStereo = emptyList(); sdOpen = false; prefs.edit().remove("stereoTree").apply()
