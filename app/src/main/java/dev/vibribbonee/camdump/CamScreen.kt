@@ -454,7 +454,8 @@ fun CamScreen(vm: CamViewModel) {
         LaunchedEffect(got) { if (got != null) { entering = true; viewing = got; waiting = null } }
         if (got == null && vm.live == null && vm.busy == null) LaunchedEffect(Unit) { waiting = null }
     }
-    val open = viewing
+    // As it is now: its name or comment may have changed while it's open.
+    val open = viewing?.let(vm::asNow)
     if (open != null || waiting != null) {
         // Swipes go through the photos in the order the album shows them.
         val around = when {

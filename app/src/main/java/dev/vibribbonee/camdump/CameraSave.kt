@@ -6,7 +6,8 @@ package dev.vibribbonee.camdump
  *
  * Pixel values are 0..3 (0 = lightest). Rendering to colors happens in [PhotoRenderer].
  */
-class CameraSave(val data: ByteArray) {
+/** [fromJapan]: read off a Japanese camera (its title says so; the save itself only does once something Japanese is in it). */
+class CameraSave(val data: ByteArray, fromJapan: Boolean = false) {
 
     class Photo(
         /** Album position 0..29, or GAME_FACE / LAST_SEEN. */
@@ -40,7 +41,7 @@ class CameraSave(val data: ByteArray) {
         /** Made from other photos by Merge… (double exposure, HDR, panorama). */
         val merged: Boolean get() = parts != null && frameMs == 0
         /** Frame [i] of an animation as a still photo. */
-        fun frame(i: Int) = Photo(index, slot, width, height, frames?.getOrNull(i) ?: pixels, deleted, empty, label, stem, parts?.getOrNull(i)?.color, binnedAt)
+        fun frame(i: Int) = Photo(index, slot, width, height, frames?.getOrNull(i) ?: pixels, deleted, empty, label, stem, parts?.getOrNull(i)?.color, binnedAt, info = info)
         /** Every frame as a still (one for a still photo). */
         val stills: List<Photo> get() = frames?.indices?.map(::frame) ?: listOf(this)
         val title: String get() = label ?: when (index) {
@@ -62,6 +63,8 @@ class CameraSave(val data: ByteArray) {
 
     /** Whether the camera's own marks are in it: the album's, or any photo's (another game's save has none). */
     val real: Boolean
+    /** Whether its texts are in the Japanese camera's alphabet. */
+    val japanese: Boolean
     val photos: List<Photo>
     val gameFace: Photo
     val lastSeen: Photo
@@ -87,7 +90,7 @@ class CameraSave(val data: ByteArray) {
 
         val infos = (0 until 30).map { slotOffset(it) + GbPicture.INFO_AT }.map { data.copyOfRange(it, it + GbPicture.INFO_BYTES) }
         real = hasMagic || infos.any(GbPicture::infoLooksValid)
-        val japanese = PhotoInfo.japanese(infos.filter(GbPicture::infoLooksValid))
+        japanese = fromJapan || PhotoInfo.japanese(infos.filter(GbPicture::infoLooksValid))
         photos = ordered.mapIndexed { position, slot ->
             val px = decode(0x2000 + slot * 0x1000, lastSeen = false)
             val empty = px.all { it.toInt() == 0 }; val thumb = slotOffset(slot) + GbPicture.PICTURE_BYTES
@@ -124,7 +127,7 @@ class CameraSave(val data: ByteArray) {
 
     /** A copy with [album] (a state block) in both places, as the camera keeps it. */
     fun withAlbum(album: ByteArray): CameraSave =
-        CameraSave(data.copyOf().also { album.copyInto(it, ALBUM_START); album.copyInto(it, 0x11D7) })
+        CameraSave(data.copyOf().also { album.copyInto(it, ALBUM_START); album.copyInto(it, 0x11D7) }, japanese)
 
     /** The album state block with the deleted photo in [slot] put back, as the newest photo at the end of the album. */
     fun albumWith(slot: Int): ByteArray {
@@ -138,7 +141,13 @@ class CameraSave(val data: ByteArray) {
 
     /** A copy with the picture and thumbnail of [slot] wiped (all white), its info block left as it was. */
     fun withSlotWiped(slot: Int): CameraSave =
-        CameraSave(data.copyOf().also { java.util.Arrays.fill(it, slotOffset(slot), slotOffset(slot) + SLOT_PICTURE_BYTES, 0) })
+        CameraSave(data.copyOf().also { java.util.Arrays.fill(it, slotOffset(slot), slotOffset(slot) + SLOT_PICTURE_BYTES, 0) }, japanese)
+
+    /** The info block of [slot], with its copy. */
+    fun infoBlock(slot: Int): ByteArray = (slotOffset(slot) + GbPicture.INFO_AT).let { data.copyOfRange(it, it + GbPicture.INFO_BYTES) }
+    /** A copy with [info] as the info block of [slot]. */
+    fun withInfo(slot: Int, info: ByteArray): CameraSave =
+        CameraSave(data.copyOf().also { info.copyInto(it, slotOffset(slot) + GbPicture.INFO_AT) }, japanese)
 
     /** 2bpp Game Boy tiles → one byte per pixel. */
     /** The unreleased Hello Kitty Pocket Camera: its own marks, and nothing after them up to the album (from Raphaël Boichot's notes). */

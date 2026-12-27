@@ -194,6 +194,10 @@ object Library {
         put(ctx, renamed)
     }
 
+    /** Another comment with a kept photo; "" for none. */
+    fun comment(ctx: Context, item: Item, text: String) =
+        put(ctx, Item(item.id, item.savedAt, item.from, item.width, item.height, item.pixels, item.color, null, item.parts, item.frameMs, (item.info ?: PhotoInfo()).with(text)))
+
     fun remove(ctx: Context, id: Long) { File(dir(ctx), "$id.gbcl").delete(); unbin(ctx, listOf(id)) }
 }
 

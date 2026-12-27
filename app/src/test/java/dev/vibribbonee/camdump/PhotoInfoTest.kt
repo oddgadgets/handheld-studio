@@ -60,4 +60,44 @@ class PhotoInfoTest {
         val old = Library.encode(Library.Item(1L, 2L, "x", p.width, p.height, p.pixels)).let { it.copyOf(it.size - 7) }.also { it[4] = 4 }
         assertNull(Library.decode(old)!!.info)
     }
+
+    /** A block with the camera's checksum on it, worked out by hand here. */
+    private fun signed(b: ByteArray) = b.also { d -> for (o in listOf(0, 0x5C)) { if (o > 0) d.copyInto(d, o, 0, 0x5C)
+        var s = 0x2F; var x = 0x15; for (i in 0 until 0x55) { s += d[i].toInt() and 0xFF; x = x xor (d[i].toInt() and 0xFF) }; d[o + 0x5A] = s.toByte(); d[o + 0x5B] = x.toByte() } }
+    @Test fun aCommentIsWrittenAsTheCameraDoes() {
+        val was = signed(block(ada, umi, about = 1).also { it[0x36] = 1; it[0x54] = 7; it[0x34] = 0x42 })
+        val new = PhotoInfo.withComment(was, "Hi you!", false)!!
+        assertEquals("By Ada · \"Hi you!\"", PhotoInfo.of(new, white, false)!!.line)
+        assertTrue(PhotoInfo.sound(new)); assertTrue(new.copyOf(0x5C).contentEquals(new.copyOfRange(0x5C, 0xB8)))
+        // Exactly the block the camera would have made, and nothing else touched.
+        assertTrue(new.contentEquals(signed(block(ada, hi, about = 1).also { it[0x36] = 1; it[0x54] = 7; it[0x34] = 0x42 })))
+        // The other rule from the notes: add the difference to the first byte, xor both values into the second.
+        var s = was[0x5A].toInt(); var x = was[0x5B].toInt()
+        for (i in 0 until 0x55) { s += new[i] - was[i]; x = x xor was[i].toInt() xor new[i].toInt() }
+        assertEquals(s.toByte(), new[0x5A]); assertEquals(x.toByte(), new[0x5B])
+        // Taken off again, and back to where it was.
+        assertEquals("By Ada", PhotoInfo.of(PhotoInfo.withComment(new, "", false)!!, white, false)!!.line)
+        assertTrue(PhotoInfo.withComment(PhotoInfo.withComment(new, "", false)!!, "Hi you!", false)!!.contentEquals(new))
+        // With another photo: no hotspots.
+        assertEquals(0, PhotoInfo.withComment(was, "", false, other = true)!![0x36].toInt())
+        // One the camera didn't write, or that doesn't add up, is left alone.
+        assertNull(PhotoInfo.withComment(block(ada), "Hi", false)); assertNull(PhotoInfo.withComment(ByteArray(GbPicture.INFO_BYTES), "Hi", false))
+    }
+    @Test fun onlyLettersTheCameraHas() {
+        assertEquals("Mum's 1st", PhotoInfo.fit("Mum\u2019s 1st \uD83D\uDE00", false).trim()); assertEquals("", PhotoInfo.fit("うみ", false)); assertEquals("うみ A", PhotoInfo.fit("うみ A", true))
+        assertEquals("うみé", PhotoInfo.fit("うみé", null)); assertEquals(27, PhotoInfo.fit("a".repeat(40), false).length)
+        val jp = PhotoInfo.withComment(signed(block(ken)), "うみ HI!", true)!!
+        assertEquals("By ケン · \"うみ HI!\"", PhotoInfo.of(jp, white, true)!!.line)
+    }
+    @Test fun capitalsOnAJapaneseCameraNeedItsTitle() {
+        val d = CameraSave.erasedImage(); val at = CameraSave.slotOffset(0); d[0x11D7] = 0; d[at] = 0x55
+        PhotoInfo.withComment(signed(block(intArrayOf())), "HI", true)!!.copyInto(d, at + GbPicture.INFO_AT)
+        assertEquals("\"HI\"", CameraSave(d, true).photos[0].info!!.line)
+        assertTrue(CameraSave(d, true).let { it.withAlbum(it.albumState) }.japanese)
+        assertFalse(CameraSave(d).japanese)
+        // Written into a save: only that photo's block changes.
+        val s = CameraSave(d, true); val w = s.withInfo(0, PhotoInfo.withComment(s.infoBlock(0), "うみ", true)!!)
+        assertEquals("\"うみ\"", w.photos[0].info!!.line)
+        assertTrue(w.data.indices.all { w.data[it] == d[it] || it - at in GbPicture.INFO_AT until GbPicture.PHOTO_BYTES })
+    }
 }

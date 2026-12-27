@@ -280,6 +280,6 @@ internal fun CamViewModel.updateLost(prev: CameraSave?, now: CameraSave) {
         (if (same) true else !it.deleted && key(it) !in libraryHashes) && seen.add(key(it)) }
     lostLeft = (older + fresh.map { it to lostReads }).mapIndexed { i, (p, n) ->
         CameraSave.Photo(CameraSave.LOST_BASE + i, -1, p.width, p.height, p.pixels, deleted = false, empty = false,
-            label = "Overwritten ${p.title.lowercase()}".takeIf { p.label == null } ?: p.label, stem = "Overwritten-${p.fileStem}") to n
+            label = "Overwritten ${p.title.lowercase()}".takeIf { p.label == null } ?: p.label, stem = "Overwritten-${p.fileStem}", info = p.info) to n
     }
 }

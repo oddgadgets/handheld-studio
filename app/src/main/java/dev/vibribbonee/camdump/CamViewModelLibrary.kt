@@ -17,6 +17,13 @@ import kotlinx.coroutines.withContext
 fun CamViewModel.toggleStayWrapped() { stayWrapped = !stayWrapped; prefs.edit().putBoolean("stayWrapped", stayWrapped).apply(); if (!stayWrapped && !onLibraryPage) arrivals.clear() }
 fun CamViewModel.inLibrary(p: CameraSave.Photo) = (p.inLibrary && !p.deleted) || library.any { it.binnedAt == null && it.samePicture(p) }
 
+/** [p] as it's kept now, when only what goes with it changed (its name, its comment); else [p] itself. */
+fun CamViewModel.asNow(p: CameraSave.Photo): CameraSave.Photo {
+    val now = if (p.stereo != null) null else if (p.inLibrary) libraryPhotos.firstOrNull { it.index == p.index && it.deleted == p.deleted }
+        else if (p.slot >= 0) save?.photos?.firstOrNull { it.slot == p.slot && it.index == p.index && it.deleted == p.deleted } else null
+    return now?.takeIf { (it.title != p.title || it.info?.line != p.info?.line) && it.pixels.contentEquals(p.pixels) } ?: p
+}
+
 /** Renames a library photo; blank keeps the old name. */
 fun CamViewModel.renameLibrary(p: CameraSave.Photo, name: String) = viewModelScope.launch {
     val item = libraryItem(p) ?: return@launch
@@ -24,6 +31,14 @@ fun CamViewModel.renameLibrary(p: CameraSave.Photo, name: String) = viewModelSco
     try {
         library = withContext(Dispatchers.IO) { Library.rename(ctx, item, n); Library.load(ctx) }
         sfx(Sfx.CLICK)
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
+}
+
+internal fun CamViewModel.commentLibrary(p: CameraSave.Photo, comment: String) = viewModelScope.launch {
+    val item = libraryItem(p) ?: return@launch
+    try {
+        library = withContext(Dispatchers.IO) { Library.comment(ctx, item, comment); Library.load(ctx) }
+        sfx(Sfx.SAVED)
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 

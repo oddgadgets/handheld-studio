@@ -147,7 +147,7 @@ fun CamViewModel.readCamera(auto: Boolean = false, dump: Boolean = false) = runO
         val firstSlots = { bank0: ByteArray -> CameraSave(bank0).photos.filter { !it.deleted }.sortedBy { it.index }.map { it.slot } }
         cam.readSave(onProgress(quiet = auto || loadEffect != LoadEffect.OFF || !gbMode), firstSlots) { buf, isRead ->
             if (order == null && isRead(CameraSave.ALBUM_END - 1)) {
-                order = CameraSave(buf.copyOf()).photos.filter { !it.deleted }
+                order = CameraSave(buf.copyOf(), cam.japanese).photos.filter { !it.deleted }
                 val r = LiveRead(order!!.size).also { lr = it }
                 ui.launch { live = r }
             }
@@ -155,9 +155,9 @@ fun CamViewModel.readCamera(auto: Boolean = false, dump: Boolean = false) = runO
             val r = lr!!
             val ready = o.filter { it.index !in r.photos && isRead(CameraSave.slotOffset(it.slot)) && isRead(CameraSave.slotOffset(it.slot) + PICTURE_BYTES - 1) }
             if (ready.isNotEmpty()) {
-                val snap = CameraSave(buf.copyOf())
+                val snap = CameraSave(buf.copyOf(), cam.japanese)
                 val got = ready.map { w -> snap.photos.first { it.index == w.index } }
-                val snapshot = if (r.photos.size + got.size == r.count) CameraSave(buf.copyOf()) else null
+                val snapshot = if (r.photos.size + got.size == r.count) CameraSave(buf.copyOf(), cam.japanese) else null
                 ui.launch {
                     got.forEach { r.add(it) }
                     if (snapshot != null) {
@@ -173,7 +173,7 @@ fun CamViewModel.readCamera(auto: Boolean = false, dump: Boolean = false) = runO
     } catch (e: Exception) {
         withContext(Dispatchers.Main) { live = null }; throw e
     }
-    val s = CameraSave(data)
+    val s = CameraSave(data, cam.japanese)
     // Let the last photos finish their entrance before the real album takes over.
     if (lr != null && !partial) settleIn()
     // An opened backup's photos were never on this read's cartridge: not "overwritten".
@@ -391,13 +391,39 @@ fun CamViewModel.recoverPhotos(list: List<CameraSave.Photo>) {
         }
         cam.writeAlbum(current.albumState)
         // After copying, the rest of the phone's copy is out of date, so read the camera again.
-        val after = if (copied) CameraSave(cam.readSave(onProgress())).also { progress = null } else current
+        val after = if (copied) CameraSave(cam.readSave(onProgress()), cam.japanese || shown.japanese).also { progress = null } else current
         saveSource = sourceLabel
         withContext(Dispatchers.Main) {
             hold(); save = after
             revive(after.photos.filter { it.slot in chosen && !it.deleted }.map { it.index }.toSet())
         }
         message = if (targets.size == 1) "${targets[0].title} is back on $cartName." else "${targets.size} photos are back on $cartName."
+    }
+}
+
+/** Whether [p] can get a comment: kept photos, and the camera's own whose info block checks out. */
+fun CamViewModel.canComment(p: CameraSave.Photo) = !p.deleted && !p.empty && p.stereo == null &&
+    (p.inLibrary || p.slot >= 0 && save?.let { PhotoInfo.sound(it.infoBlock(p.slot)) } == true)
+
+/** Writes [comment] with [p] ("" takes it off): in the library, or on the camera as the camera itself does. */
+fun CamViewModel.setComment(p: CameraSave.Photo, comment: String) {
+    if (p.inLibrary) { commentLibrary(p, PhotoInfo.fit(comment, null)); return }
+    val shown = save ?: return
+    if (p.slot < 0) return
+    runOp("Writing the comment…") { cam ->
+        cam.checkCamera()
+        checkAlbum(cam, shown)
+        checkPictures(cam, shown, listOf(p.slot))
+        val at = CameraSave.slotOffset(p.slot) + GbPicture.INFO_AT
+        val was = shown.infoBlock(p.slot)
+        if (!cam.readRange(at, GbPicture.INFO_BYTES).contentEquals(was)) throw changed()
+        val new = PhotoInfo.withComment(was, comment, shown.japanese || cam.japanese) ?: throw java.io.IOException("This photo can't have a comment.")
+        // One copy after the other: whatever happens in between, one of them is whole.
+        val half = new.size / 2
+        cam.writeRange(at, new.copyOf(half)); cam.writeRange(at + half, new.copyOfRange(half, new.size))
+        saveSource = sourceLabel
+        withContext(Dispatchers.Main) { save = shown.withInfo(p.slot, new) }
+        sfx(Sfx.SAVED)
     }
 }
 

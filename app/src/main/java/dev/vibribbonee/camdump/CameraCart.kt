@@ -8,6 +8,8 @@ import java.io.IOException
  */
 interface CartIo {
     fun checkCamera(): String
+    /** [checkCamera] found a Japanese camera (a backup doesn't say). */
+    val japanese: Boolean get() = false
     fun readSave(progress: CameraCart.Progress, firstSlots: ((ByteArray) -> List<Int>)? = null,
                  onData: ((ByteArray, (Int) -> Boolean) -> Unit)? = null): ByteArray
     fun writeSave(image: ByteArray, progress: CameraCart.Progress)
@@ -53,6 +55,8 @@ class CameraCart(private val cart: GbxCart) : CartIo {
 
     fun interface Progress { fun update(done: Int, total: Int) }
 
+    override var japanese = false; private set
+
     /** Hears each time [checkCamera] finds a camera cartridge in the reader. */
     var onCamera: (() -> Unit)? = null
 
@@ -79,7 +83,7 @@ class CameraCart(private val cart: GbxCart) : CartIo {
             throw NotACamera(title, SgbBorder.Header(header).let { it.valid && it.sgb }, type, GameSaves.size(type, header[0x149].toInt() and 0xFF))
         }
         onCamera?.invoke()
-        return header.copyOfRange(0x134, 0x144).toString(Charsets.US_ASCII).trimEnd('\u0000', ' ')
+        return header.copyOfRange(0x134, 0x144).toString(Charsets.US_ASCII).trimEnd('\u0000', ' ').also { japanese = it.startsWith("POCKETCAMERA") }
     }
 
     /** Reads the whole save. [onData] sees the buffer and how many bytes are in after each piece (same buffer: copy it). */

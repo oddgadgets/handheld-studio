@@ -15,6 +15,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -158,6 +159,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 if ((bmp != null || p.stereo != null) && !drawn) androidx.compose.runtime.SideEffect { drawn = true }
                 // What Save and Keep take a copy of.
                 androidx.compose.runtime.SideEffect { vm.shown = { bmp?.let { b -> onScreen[0]?.let { Shown(it, b) } } } }
+                var commenting by remember(p.index) { mutableStateOf(false) }
                 val at = around.indexOfFirst { it.index == p.index }
                 fun go(d: Int) { if (at >= 0) around.getOrNull(at + d)?.let { vm.sfx(Sfx.SWISH); next.go(d, if (p.stereo != null) next.stereo else bmp); onGo(it) } }
                 // As tall as the ✕ pinned beside it, which would cover the photo's corner.
@@ -358,6 +360,9 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                         GbIcon(Icons.Default.Brush); Text("Draw")
                     }
                     TagsButton(vm, p)
+                    if (vm.canComment(p)) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = p.inLibrary || vm.canEditCart, onClick = { vm.sfx(Sfx.OPEN); commenting = true }) {
+                        GbIcon(Icons.AutoMirrored.Default.Comment); Text("Comment")
+                    }
                     // The library keeps a copy on the phone, safe from erasing the camera.
                     if (p.inLibrary && !p.deleted) {
                         // An animation or merge: back into the photos it's made of.
@@ -378,6 +383,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { GbIcon(Icons.Default.Delete); Text("Delete") }
                     }
                 }
+                if (commenting) CommentDialog(p.info?.comment.orEmpty(), if (p.inLibrary) null else vm.save?.japanese == true, { commenting = false }) { vm.setComment(p, it) }
                 // The untouched picture, for archiving or other tools.
                 AppTextButton(shape = btnShape(), onClick = { vm.saveOriginal(p) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Text("Save original (${p.width} × ${p.height})", style = MaterialTheme.typography.bodySmall)
@@ -401,6 +407,17 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
         KeepOverlay(vm)
         }
     }
+}
+
+/** Types the comment that goes with a photo, in the letters the camera has ([japanese] null: either camera's). */
+@Composable
+private fun CommentDialog(now: String, japanese: Boolean?, onDismiss: () -> Unit, onWrite: (String) -> Unit) {
+    var text by remember { mutableStateOf(now) }; var no by remember { mutableStateOf(false) }
+    AppDialog(onDismissRequest = onDismiss, title = { Text("Comment") },
+        text = { AppTextField(text, { t -> PhotoInfo.fit(t, japanese).let { no = it.length < t.length && it.length < PhotoInfo.COMMENT_MAX; text = it } }, Modifier.fillMaxWidth(), singleLine = true,
+            supportingText = { Text(if (no) "The camera doesn't have that letter." else "${text.length} / ${PhotoInfo.COMMENT_MAX}") }) },
+        confirmButton = { AppButton(shape = btnShape(), enabled = text.trim() != now, onClick = { onWrite(text); onDismiss() }) { Text("Write") } },
+        dismissButton = { AppTextButton(shape = btnShape(), onClick = onDismiss) { Text("Cancel") } })
 }
 
 /** A chip that opens an ordinary drop-down menu of [items], the picked one ticked. */

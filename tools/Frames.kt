@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.setContent
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.getAllSemanticsNodes as nodesOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
@@ -1016,6 +1017,37 @@ abstract class AnimBase {
         hit(p.title, last = false); repeat(12) { Thread.sleep(50); step(80) }; r.onAllNodes(hasText(p.info!!.line!!, ignoreCase = true)).fetchSemanticsNodes(false).ifEmpty { missed += "line"; emptyList() }; snap("viewer $n${if (jp) " jp" else ""}"); back()
         vm.addToLibrary(photos); repeat(10) { Thread.sleep(50); step(100) }; println("\nINFO kept: ${vm.libraryPhotos.map { it.info?.line }}") } }
     board("photoInfo", 2, 4) }
+  /** A save whose photos have the camera's info blocks with checksums that add up: "Ada", hotspots on the first. */
+  private fun signedSave(n: Int) = save(n).also { b -> for (s in 0 until n) { val o = 0x2000 + s * 0x1000 + 0xF00; for (i in 0 until 0xB8) b[o + i] = 0
+    intArrayOf(0x56, 0x8B, 0x88).forEachIndexed { i, v -> b[o + 4 + i] = v.toByte() }; if (s == 0) b[o + 0x36] = 1; "Magic".toByteArray().copyInto(b, o + 0x55)
+    var sum = 0x2F; var x = 0x15; for (i in 0 until 0x55) { val v = b[o + i].toInt() and 0xFF; sum += v; x = x xor v }; b[o + 0x5A] = sum.toByte(); b[o + 0x5B] = x.toByte(); b.copyInto(b, o + 0x5C, o, o + 0x5C) } }
+  /** What's in the front window, without waiting for it to settle (a blinking cursor never does). */
+  private fun inFront(): List<androidx.compose.ui.semantics.SemanticsNode> { val l = ArrayList<androidx.compose.ui.semantics.SemanticsNode>()
+    fun walk(v: android.view.View) { if (v is androidx.compose.ui.node.RootForTest) l += v.semanticsOwner.nodesOf(true); if (v is android.view.ViewGroup) for (k in 0 until v.childCount) walk(v.getChildAt(k)) }
+    org.robolectric.shadows.ShadowDialog.getShownDialogs().last { it.isShowing }.window?.decorView?.let(::walk); return l }
+  /** The comment window: opens it, types each text (a picture of it called by its name), presses Write. */
+  private fun comment(vararg texts: Pair<String, String>) { now("Comment"); step(600); val a = androidx.compose.ui.semantics.SemanticsActions
+    for ((n, t) in texts) { r.runOnUiThread { inFront().last { a.SetText in it.config }.config[a.SetText].action!!(androidx.compose.ui.text.AnnotatedString(t)) }; step(300); got += n to front() }
+    r.runOnUiThread { inFront().last { n -> a.OnClick in n.config && n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.any { it.text.equals("Write", true) } == true }.config[a.OnClick].action!!() }; soak() }
+  private fun soak(n: Int = 40) = repeat(n) { Thread.sleep(15); step(60) }
+  /** Comments: written on a backup's photo, kept, changed in the library, put back on. COMMENT lines say what's in the file. */
+  fun comments() { val app = RuntimeEnvironment.getApplication(); val f = File(app.cacheDir, "c.sav"); f.writeBytes(signedSave(4)); val before = f.readBytes()
+    fun file(): CameraSave { return CameraSave(f.readBytes()) }
+    fun say(n: String) = println("\nCOMMENT $n: file ${file().photos.filter { !it.deleted }.map { it.info?.line }} sound ${(0 until 30).count { PhotoInfo.sound(file().infoBlock(it)) }} library ${vm.libraryPhotos.map { it.info?.line }} said ${vm.message}")
+    start("gbMode" to false, "intro" to "OFF"); hit("Later"); r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; soak(); say("start")
+    val p = photos.first(); hit(p.title, last = false); soak(20); comment("emoji" to "Hi \uD83D\uDE00", "window" to "Holiday, day 1!"); snap("written"); say("written")
+    val d = f.readBytes(); println("\nCOMMENT bytes changed: ${d.indices.filter { d[it] != before[it] }.map { "%X".format(it) }}")
+    now("Keep"); soak(); back(); soak(10); r.runOnUiThread { vm.addToLibrary(photos.drop(1).take(1)); vm.wantPage = Page.LIBRARY }; soak(); say("kept")
+    val l = vm.libraryPhotos.first { it.info?.comment?.isNotEmpty() == true }; hit(l.title, last = false); soak(20); comment("full" to "a".repeat(40), "sea" to "At the sea"); snap("library"); say("library")
+    back(); soak(10); r.runOnUiThread { vm.putOnCamera(vm.libraryPhotos) }; soak(60); say("put on"); println("\nCOMMENT hotspots ${file().photos.filter { !it.deleted }.map { file().infoBlock(it.slot)[0x36] }}")
+    board("comments", 2, 5) }
+  private fun commentLooks(vararg looks: IntroStyle) { val app = RuntimeEnvironment.getApplication()
+    for (t in looks) { inLook(t, 3); val f = File(app.cacheDir, "c$t.sav"); f.writeBytes(signedSave(4)); r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; soak(); val p = photos.first()
+      hit(p.title, last = false); soak(20); snap("$t photo")
+      // Along to the button, as a finger would swipe the row.
+      val row = inFront().filter { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) != null }.maxByOrNull { it.boundsInRoot.top }; r.runOnUiThread { row?.config?.get(androidx.compose.ui.semantics.SemanticsActions.ScrollBy)?.action?.invoke(4000f, 0f) }; step(1500); snap("$t button"); comment("$t window" to "Holiday, day 1!"); snap("$t after"); back(); step(500) } }
+  fun commentsA() { commentLooks(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA); board("commentsA", 2, 12) }
+  fun commentsB() { commentLooks(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR); board("commentsB", 2, 12) }
   /** Tags: from a selection and the viewer, the Library's chips, one that's gone. TAGS lines say what each step did. */
   fun tags() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     fun say(n: String) = println("\nTAGS $n: ${vm.tags.map { (t, k) -> "$t ${k.size}" }} only ${vm.only} shown ${vm.shownOf(vm.libraryPhotos).size} of ${vm.libraryPhotos.size} chips ${vm.filtersOf(vm.libraryPhotos)}")

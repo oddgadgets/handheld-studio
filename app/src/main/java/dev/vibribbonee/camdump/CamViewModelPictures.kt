@@ -93,7 +93,7 @@ fun CamViewModel.forCartridge(list: List<CameraSave.Photo>): List<CameraSave.Pho
     val layers = p.color ?: return@flatMap listOf(p)
     layers.layers.mapIndexedNotNull { ch, px -> px?.let {
         CameraSave.Photo(p.index, -1, layers.width, layers.height, it, deleted = false, empty = false,
-            label = ColorCombine.Channel.entries[ch].name.lowercase().replaceFirstChar { c -> c.uppercase() }, stem = p.fileStem + "-$ch")
+            label = ColorCombine.Channel.entries[ch].name.lowercase().replaceFirstChar { c -> c.uppercase() }, stem = p.fileStem + "-$ch", info = p.info)
     } }
 }
 
@@ -131,19 +131,17 @@ fun CamViewModel.putOnCamera(list: List<CameraSave.Photo>, back: Boolean = false
         onDone = { written.complete(it) }) { cam ->
         cam.checkCamera()
         checkAlbum(cam, shown)
-        val info = (0 until 30).map { CameraSave.slotOffset(it) + GbPicture.INFO_AT }
-            .map { shown.data.copyOfRange(it, it + GbPicture.INFO_BYTES) }.firstOrNull { GbPicture.infoLooksValid(it) }
-            ?: throw java.io.IOException("Take one picture on the Game Boy first.")
+        val info = infoOf(shown) ?: throw java.io.IOException("Take one picture on the Game Boy first.")
         val free = freeSlots(shown)
         if (free.size < pics.size) throw java.io.IOException(
             if (free.isEmpty()) "${cartName.replaceFirstChar { it.uppercase() }} is full: delete a photo first." else "Room for ${free.size} more on $cartName.")
         var current: CameraSave = shown
         pics.forEachIndexed { k, p ->
-            cam.writeRange(CameraSave.slotOffset(free[k]), GbPicture.slotPicture(p.pixels) + info)
+            cam.writeRange(CameraSave.slotOffset(free[k]), GbPicture.slotPicture(p.pixels) + infoFor(p, info, shown.japanese || cam.japanese))
             current = current.withAlbum(current.albumWith(free[k]))
         }
         cam.writeAlbum(current.albumState)
-        val after = CameraSave(cam.readSave(onProgress())).also { progress = null }
+        val after = CameraSave(cam.readSave(onProgress()), cam.japanese || shown.japanese).also { progress = null }
         saveSource = sourceLabel
         withContext(Dispatchers.Main) { save = after }
         val slots = free.take(pics.size).toSet()
@@ -170,7 +168,7 @@ fun CamViewModel.copyTo(list: List<CameraSave.Photo>, uri: Uri?) {
         val written = kotlinx.coroutines.CompletableDeferred<Boolean>()
         val started = runOp(if (pics.size == 1) "Copying it to the cartridge…" else "Copying ${pics.size} photos to the cartridge…", onFile = false, onDone = { written.complete(it) }) { cam ->
             cam.checkCamera()
-            val target = CameraSave(cam.readSave(onProgress())).also { progress = null }
+            val target = CameraSave(cam.readSave(onProgress()), cam.japanese).also { progress = null }
             val (out, slots) = withPhotos(target, pics, from)
             slots.forEach { cam.writeRange(CameraSave.slotOffset(it), out.data.copyOfRange(CameraSave.slotOffset(it), CameraSave.slotOffset(it) + GbPicture.PHOTO_BYTES)) }
             cam.writeAlbum(out.albumState)
@@ -194,16 +192,20 @@ fun CamViewModel.copyTo(list: List<CameraSave.Photo>, uri: Uri?) {
     }
 }
 /** A camera photo's info block (owner data, its own checksums), from [s]'s first valid one. */
-internal fun CamViewModel.infoOf(s: CameraSave?) = s?.let { (0 until 30).map { CameraSave.slotOffset(it) + GbPicture.INFO_AT }
-    .map { o -> it.data.copyOfRange(o, o + GbPicture.INFO_BYTES) }.firstOrNull { GbPicture.infoLooksValid(it) } }
+internal fun CamViewModel.infoOf(s: CameraSave?): ByteArray? { val l = (0 until 30).mapNotNull { s?.infoBlock(it) }.filter(GbPicture::infoLooksValid)
+    // The camera owner's own before a traded one, which has someone else's name.
+    return l.firstOrNull { PhotoInfo.sound(it) && !PhotoInfo.traded(it) } ?: l.firstOrNull(PhotoInfo::sound) ?: l.firstOrNull() }
+/** [info] (another photo's) for [p]: its own comment, or none, and no hotspots. */
+private fun infoFor(p: CameraSave.Photo, info: ByteArray, japanese: Boolean): ByteArray =
+    PhotoInfo.withComment(info, p.info?.comment.orEmpty(), japanese, other = true) ?: info
 /** [target] with [pics] in its free slots and on its album, and the slots used. */
 internal fun CamViewModel.withPhotos(target: CameraSave, pics: List<CameraSave.Photo>, from: CameraSave?): Pair<CameraSave, List<Int>> {
     val info = infoOf(target) ?: infoOf(from) ?: throw java.io.IOException("Take one picture on the Game Boy first.")
     val free = freeSlots(target)
     if (free.size < pics.size) throw java.io.IOException(if (free.isEmpty()) "That save is full: delete a photo first." else "Room for ${free.size} more there.")
-    val d = target.data.copyOf()
-    pics.forEachIndexed { k, p -> (GbPicture.slotPicture(p.pixels) + info).copyInto(d, CameraSave.slotOffset(free[k])) }
-    var cur = CameraSave(d)
+    val d = target.data.copyOf(); val japanese = target.japanese || infoOf(target) == null && from?.japanese == true
+    pics.forEachIndexed { k, p -> (GbPicture.slotPicture(p.pixels) + infoFor(p, info, japanese)).copyInto(d, CameraSave.slotOffset(free[k])) }
+    var cur = CameraSave(d, japanese)
     free.take(pics.size).forEach { cur = cur.withAlbum(cur.albumWith(it)) }
     return cur to free.take(pics.size)
 }
