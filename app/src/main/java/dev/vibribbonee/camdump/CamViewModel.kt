@@ -547,9 +547,6 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         ?: IntroStyle.DMG); private set
     /** The 3DS theme light or dark: as the phone, or picked. */
     var ctrDark by mutableStateOf(CtrDark.entries.firstOrNull { it.name == prefs.getString("ctrDark", null) } ?: CtrDark.AUTO); private set
-    /** The Player look's photo blocks with a closed glass front ([PlayerLook.closedFront]). */
-    var glassFront by mutableStateOf(prefs.getBoolean("glassFront", true).also { PlayerLook.closedFront = it }); private set
-    fun pickGlassFront(on: Boolean) { glassFront = on; PlayerLook.closedFront = on; prefs.edit().putBoolean("glassFront", on).apply(); sfx(Sfx.CLICK) }
     fun pickCtrDark(d: CtrDark) { ctrDark = d; prefs.edit().putString("ctrDark", d.name).apply(); sfx(Sfx.CLICK) }
     // ----- menu music (Player theme) -----
     /** The Player theme's menu music (off by default). */

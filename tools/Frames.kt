@@ -617,27 +617,11 @@ abstract class AnimBase {
       hit("Printers…"); Thread.sleep(400); step(600); r.runOnUiThread { vm.stopDiscovery() }; step(300); snap("before $look")
       hit("Remove"); step(500); snap("removed $look"); hit("Undo"); step(500); snap("undone $look"); scen.close(); step(200) }
     board("printerUndo", 3, 6) }
-  /** The Player look's photo cubes: with the old ring halfway back, and without. */
-  fun cubeRing() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
-    fun save(b: Bitmap, name: String) = java.io.FileOutputStream(File(out, name)).use { o -> b.compress(Bitmap.CompressFormat.PNG, 100, o) }
-    for ((closed, name) in listOf(false to "now", true to "closed")) { PlayerLook.closedFront = closed
-      start("gbMode" to true, "intro" to "GBP", "theme" to "GBP"); hit("Later"); step(1200); snap(name)
-      save(frame(), "cube-$name.png")
-      hit(photos[0].title, last = false, long = true); step(200)
-      File(out, "pick-$name").mkdirs(); repeat(40) { k -> step(48); save(frame(), "pick-$name/%03d.png".format(k)) }
-      scen.close(); step(200) }
-    PlayerLook.closedFront = false; board("cubeRing", 2, 1) }
   /** The print effect in each look, 100 ms apart. */
   fun printFx() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for (look in listOf("DMG", "GBC", "SGB", "GBA", "GBP", "CTR")) {
       start("gbMode" to true, "intro" to look, "theme" to look); hit("Later"); step(600)
       vm.previewPrint(); step(16); sheet("printFx-$look", 16, 100, 8, 4); scen.close(); step(200) } }
-  /** Settings → Glass front in the Player look, off and on, with the photo blocks after. */
-  fun glassSetting() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
-    start("gbMode" to true, "intro" to "GBP", "theme" to "GBP"); hit("Later"); step(600)
-    r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); hit("Look"); step(800); snap("setting off")
-    r.runOnUiThread { vm.pickGlassFront(true) }; step(600); snap("setting on"); r.runOnUiThread { vm.wantPage = Page.ALBUM }; step(1500); snap("blocks on")
-    r.runOnUiThread { vm.pickGlassFront(false) }; step(300); board("glassSetting", 3, 1) }
   /** Every page in every look, for the page-by-page sweep: one row per look. */
   fun tour() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for ((look, dark) in listOf("OFF" to false, "DMG" to false, "GBC" to false, "SGB" to false, "GBA" to false, "GBP" to false, "CTR" to false, "CTR" to true)) {
@@ -1892,16 +1876,16 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun introSGB() = introOf(IntroStyle.SGB)
   fun introGBP() = introOf(IntroStyle.GBP)
   fun introCTR() = introOf(IntroStyle.CTR)
-  /** Player's block up close: closed glass front and open; at rest in the grid, picked, and turned. */
+  /** Player's block up close: at rest in the grid, picked, and turned. */
   fun glassUp() { inLook(IntroStyle.GBP, 9)
-    for (closed in listOf(true, false)) { r.runOnUiThread { PlayerLook.closedFront = closed }; step(400); val f = frame(); val n = r.onAllNodes(hasContentDescription(photos[0].title)).onFirst().fetchSemanticsNode().boundsInRoot
-      got += (if (closed) "grid, glass front" else "grid, open") to Bitmap.createBitmap(f, 0, n.top.toInt() - 20, f.width, (n.height * 2.4f).toInt())
+    run { step(400); val f = frame(); val n = r.onAllNodes(hasContentDescription(photos[0].title)).onFirst().fetchSemanticsNode().boundsInRoot
+      got += "grid" to Bitmap.createBitmap(f, 0, n.top.toInt() - 20, f.width, (n.height * 2.4f).toInt())
       val pic = photos[1].let { ph -> Bitmap.createBitmap(ph.width, ph.height, Bitmap.Config.ARGB_8888).also { b -> for (y in 0 until ph.height) for (x in 0 until ph.width) b.setPixel(x, y, intArrayOf(0xFFF0E8C0.toInt(), 0xFFD8B860.toInt(), 0xFF785830.toInt(), 0xFF282020.toInt())[ph.pixels[y * ph.width + x].toInt() and 3]) } }
       val big = Bitmap.createBitmap(f.width, 380, Bitmap.Config.ARGB_8888); big.eraseColor(0xFF0A080C.toInt())
       androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(2.6f), androidx.compose.ui.unit.LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(big.asImageBitmap()), androidx.compose.ui.geometry.Size(big.width.toFloat(), 380f)) {
         val w = size.width / 4.6f; for ((k, a) in listOf(0f to 0f, 0.15f to 0.45f, -0.3f to -0.7f).withIndex()) drawGlassCube(pic.asImageBitmap(), 0, 0, pic.width, pic.height, androidx.compose.ui.geometry.Offset(size.width * (0.2f + 0.3f * k), 190f), w, w * 0.875f, a.first, a.second, 1f, tint = if (k == 2) androidx.compose.ui.graphics.Color(0xFFFF2030) else null) }
       got += "turned" to big }
-    r.runOnUiThread { PlayerLook.closedFront = true }; hit(photos[1].title, last = false, long = true); step(900); val f = frame(); val n = r.onAllNodes(hasContentDescription(photos[0].title)).onFirst().fetchSemanticsNode().boundsInRoot
+    hit(photos[1].title, last = false, long = true); step(900); val f = frame(); val n = r.onAllNodes(hasContentDescription(photos[0].title)).onFirst().fetchSemanticsNode().boundsInRoot
     got += "picked" to Bitmap.createBitmap(f, 0, n.top.toInt() - 60, f.width, (n.height * 2.4f).toInt()); step(500); got += "picked, a beat later" to Bitmap.createBitmap(frame(), 0, n.top.toInt() - 60, f.width, (n.height * 2.4f).toInt())
     board("glassUp", 1, 2) }
   /** One button up close in every look: at rest, held, let go. */
@@ -2004,14 +1988,12 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     board("scrollFx", 3, 10) }
   /** Presents close up: an empty place, the box, the print coming out with its frame. */
   fun presents() { inLook(IntroStyle.CTR, 9); val l = CamViewModel.LiveRead(6); r.runOnUiThread { vm.live = l; l.photos[0] = photos[0]; l.photos[4] = photos[4] }; peeks("Presents", 12, 95); board("presents", 2, 6) }
-  /** Player: the grid's blocks at rest, picked and with a glass front, then the same blocks as they lift off for Save, Send and Combine: one cube ([GlassShell]). */
+  /** Player: the grid's blocks at rest, then the same blocks as they lift off for Save, Send and Combine: one cube ([GlassShell]). */
   fun oneCube() { inLook(IntroStyle.GBP, 9); fun ph() = vm.save!!.photos.filter { !it.empty && !it.deleted }
     got += "grid" to front()
     r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playSave(SaveFx.Kind.PHOTO, ph().take(6)) } }; for (k in 0..4) { step(if (k == 0) 32 else 140); got += "save $k" to front() }; repeat(20) { step(200) }
     r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playSend(ph().take(4), move = true) } }; for (k in 0..2) { step(if (k == 0) 48 else 260); got += "send $k" to front() }; repeat(30) { step(200) }
     r.runOnUiThread { vm.previewCombine() }; step(500); for (k in 0..1) { step(300); got += "combine $k" to front() }; repeat(20) { step(200) }
-    r.runOnUiThread { PlayerLook.closedFront = true }; step(300); got += "glass front" to front()
-    r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playSave(SaveFx.Kind.PHOTO, ph().take(6)) } }; step(500); got += "glass front save" to front(); repeat(20) { step(200) }; r.runOnUiThread { PlayerLook.closedFront = false }
     hit("01", long = true); step(500); hit("05"); step(700); got += "picked" to front()
     board("oneCube", 2, 7) }
   /** The camera's tall frames off a ROM next to the output folder (never in the repo): on the Frames page, on a photo, in the strip. */

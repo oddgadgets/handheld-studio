@@ -113,8 +113,7 @@ internal class GlassShell(private val p: Array<Offset>, private val a: Float, pr
     /** How much it lies as in the grid, 1 to 0 as it turns: its back edges show over the picture only there. */
     private val rest: Float = 1f) {
     // [unit]: the shorter side of its front, which every line is a part of, so they grow and shrink with it.
-    private val line = maxOf(1f, unit * 0.0095f); private val slab = 0.06f
-    private val round = androidx.compose.ui.graphics.PathEffect.cornerPathEffect(unit * 0.028f)
+    private val line = maxOf(1f, unit * 0.0095f)
     // The blue's lightness carried over to the tint: deep blues give a deep tint, the pale edges go toward white.
     private fun g(c: Color): Color { if (tint == null) return c
         val l = (c.red + c.green + c.blue) / 1.35f; val k = l.coerceAtMost(1f); val pale = ((l - 1f) * 0.6f).coerceIn(0f, 1f)
@@ -145,23 +144,15 @@ internal class GlassShell(private val p: Array<Offset>, private val a: Float, pr
             alpha = (255 * color.alpha).toInt().coerceIn(0, 255); colorFilter = android.graphics.PorterDuffColorFilter(color.copy(alpha = 1f).toArgb(), android.graphics.PorterDuff.Mode.SRC_IN) })
     }
     /**
-     * **Glass front**, as the console's own save blocks are made (owner's console): a face has no lines or shine drawn on
-     * it, it mirrors one cloudy picture in the glass's colour and is clear where that's dark; its cut-off edge, facing
-     * another way, mirrors another part of it. Turning, the light slides over.
+     * The front, as the console's own save blocks are made (owner's console): a face has no lines or shine drawn on
+     * it, it mirrors one cloudy picture in the glass's colour and is clear where that's dark. Turning, the light slides over.
      */
-    private fun closed(d: DrawScope, a: Float) = with(d) {
+    private fun front(d: DrawScope, a: Float) = with(d) {
         val at = Offset(0.1f, 0.1f) - slide * 1.1f
         drawPath(front, mix(0xFF2050E0, 0xFF8CE0FF).copy(alpha = (0.05f + 0.09f * lit) * a))
         mirror(this, front, p[0], p[1], p[2], p[3], mix(0xFF6C9CFF, 0xFFD0F6FF).copy(alpha = (0.5f + 0.12f * lit) * a), at)
-        if (!fine) { drawPath(front, mix(0xFFA8C4FF, 0xFFE8FCFF).copy(alpha = 0.6f * a), style = Stroke(line)); return@with }
-        // The cut-off edge: each of its four sides leans another way.
-        val sy = 0.055f; val sx = sy * ((p[2] - p[0]).getDistance() / (p[1] - p[0]).getDistance().coerceAtLeast(1f)).coerceIn(0.2f, 5f)
-        fun on(x: Float, y: Float): Offset { val t = p[0] + (p[1] - p[0]) * x; val b = p[2] + (p[3] - p[2]) * x; return t + (b - t) * y }
-        val n = arrayOf(on(sx, sy), on(1f - sx, sy), on(sx, 1f - sy), on(1f - sx, 1f - sy))
-        for ((k, c) in listOf(intArrayOf(0, 1), intArrayOf(2, 3), intArrayOf(0, 2), intArrayOf(1, 3)).withIndex()) {
-            val f = quad(p[c[0]], p[c[1]], n[c[1]], n[c[0]]); val side = mix(EDGE[k], 0xFFC8F6FF)
-            drawPath(f, side.copy(alpha = (0.3f + 0.15f * lit) * a))
-            mirror(this, f, p[c[0]], p[c[1]], n[c[0]], n[c[1]], mix(0xFFC8DCFF, 0xFFF4FEFF).copy(alpha = 0.85f * a), at + Offset(0.35f * k, 0.5f + 0.2f * k), 0.6f) }
+        // One pane right to its edge, a hairline where the glass ends: strips along it read as a frame round the picture (owner).
+        drawPath(front, mix(0xFFA8C4FF, 0xFFE8FCFF).copy(alpha = (0.5f + 0.2f * lit) * a), style = Stroke(line))
     }
     private fun half(i: Int) = (p[i] + p[i + 4]) / 2f
     private val front = quad(p[0], p[1], p[3], p[2]); private val rear = quad(p[4], p[5], p[7], p[6])
@@ -174,14 +165,13 @@ internal class GlassShell(private val p: Array<Offset>, private val a: Float, pr
             drawPath(front, c, style = Stroke(k * line * 5f, join = androidx.compose.ui.graphics.StrokeJoin.Round)) }
         if (!backOn) drawPath(rear, Brush.linearGradient(listOf(mix(0xFF1C40F0, 0xFF7CD8FF).copy(alpha = (0.42f - 0.22f * lit) * a), mix(0xFF0A18A0, 0xFF3CA8E8).copy(alpha = (0.55f - 0.3f * lit) * a)), p[4], p[7]))
         for (w in walls) if (!w.on) drawPath(quad(half(w.i), half(w.j), p[w.j + 4], p[w.i + 4]), glass(w, false))
-        backEdges(this, 1f)
-        if (!frontOn) pane(this, 0.5f)
+        backEdges(this)
+        if (!frontOn) front(this, a * 0.5f)
     }
-    private fun backEdges(d: DrawScope, much: Float) = with(d) { if (much <= 0.01f) return@with
-        val edge = g(Color(0xFFA8C4FF)).copy(alpha = 0.5f * a * much)
+    private fun backEdges(d: DrawScope) = with(d) {
+        val edge = g(Color(0xFFA8C4FF)).copy(alpha = 0.5f * a)
         for (i in 0..3) drawLine(edge, half(i), p[i + 4], line)
-        // Closed, the back's outline goes: seen through a side it read as a line down its middle.
-        if (!PlayerLook.closedFront) drawPath(rear, edge, style = Stroke(line)) }
+    }
     /** The near halves of those sides, over the picture's edges; the edges; the sides turned to you; then the front. */
     fun over(d: DrawScope) = with(d) {
         if (a <= 0.01f) return@with
@@ -189,38 +179,15 @@ internal class GlassShell(private val p: Array<Offset>, private val a: Float, pr
         // Only the real edges: each corner from front to back, and round the back. (Each side is drawn in two halves,
         // round the picture; outlining the halves drew a ring halfway back that isn't an edge.)
         val edge = g(Color(0xFFA8C4FF))
-        // Behind a glass front they stop at the picture: past it they were loose dashes over it.
-        for (i in 0..3) drawLine(edge.copy(alpha = 0.7f * a), p[i], if (PlayerLook.closedFront) p[i] + (p[i + 4] - p[i]) * (0.5f - 0.3f * rest) else half(i), line)
-        if (!PlayerLook.closedFront) backEdges(this, rest)
+        // Lying as in the grid there are none: they were loose dashes in the corners.
+        if (rest < 1f) for (i in 0..3) drawLine(edge.copy(alpha = 0.7f * a * (1f - rest)), p[i], half(i), line)
         for (w in walls) if (w.on) { val f = quad(p[w.i], p[w.j], p[w.j + 4], p[w.i + 4]); drawPath(f, glass(w, true))
-            if (PlayerLook.closedFront) mirror(this, f, p[w.i], p[w.j], p[w.i + 4], p[w.j + 4], mix(0xFF9CBCFF, 0xFFE8FCFF).copy(alpha = 0.4f * a), Offset(0.3f * w.i + 0.15f * w.j, 0.4f) - slide, 0.6f)
-            drawPath(f, edge.copy(alpha = (if (PlayerLook.closedFront && fine) 0.35f else 0.7f) * a), style = Stroke(line)) }
+            mirror(this, f, p[w.i], p[w.j], p[w.i + 4], p[w.j + 4], mix(0xFF9CBCFF, 0xFFE8FCFF).copy(alpha = 0.4f * a), Offset(0.3f * w.i + 0.15f * w.j, 0.4f) - slide, 0.6f)
+            drawPath(f, edge.copy(alpha = (if (fine) 0.35f else 0.7f) * a), style = Stroke(line)) }
         if (backOn) drawPath(rear, Brush.linearGradient(listOf(mix(0xFF1C40F0, 0xFF7CD8FF).copy(alpha = 0.8f * a), mix(0xFF0A18A0, 0xFF3CA8E8).copy(alpha = 0.9f * a)), p[5], p[6]))
-        if (frontOn) pane(this, 1f)
-    }
-    /** The front: a faint pane with its thickness as a lighter band round its edge and a bright rim; or, with **Glass front**, as the console's ([closed]). */
-    private fun pane(d: DrawScope, much: Float) = with(d) {
-        val a = a * much; val shut = PlayerLook.closedFront
-        /** A spot on the front, 0..1 across and down. */
-        fun on(x: Float, y: Float): Offset { val t = p[0] + (p[1] - p[0]) * x; val b = p[2] + (p[3] - p[2]) * x; return t + (b - t) * y }
-        if (shut) { closed(this, a); return@with }
-        drawPath(front, g(Color(0xFF2848FF)).copy(alpha = 0.06f * a))
-        if (fine) {
-            val sy = slab; val sx = slab * ((p[2] - p[0]).getDistance() / (p[1] - p[0]).getDistance().coerceAtLeast(1f)).coerceIn(0.2f, 5f)
-            val inner = quad(on(sx, sy), on(1f - sx, sy), on(1f - sx, 1f - sy), on(sx, 1f - sy))
-            drawPath(Path().apply { fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd; addPath(front); addPath(inner) }, mix(0xFF8CB4FF, 0xFFC8F4FF).copy(alpha = 0.28f * a))
-            drawPath(inner, mix(0xFFB8D0FF, 0xFFE8FCFF).copy(alpha = 0.55f * a), style = Stroke(line))
-        }
-        drawPath(front, g(Color(0xFF4878FF)).copy(alpha = 0.45f * a), style = Stroke(line * 5f, pathEffect = round))
-        fun rim(c: List<Color>, w: Float, al: Float) = drawPath(front, Brush.linearGradient(c.map { it.copy(alpha = al) }, p[0], p[3]), style = Stroke(line * w, pathEffect = round))
-        rim(listOf(g(Color(0xFFD8E6FF)), g(Color(0xFF6C90FF)), g(Color(0xFF3058FF))), w = 2f, al = a)
-        // Picked: a light cyan rim and a faint cyan front, the picture still clear through it.
-        if (lit > 0.01f) { drawPath(front, Color(0xFF8CE0FF).copy(alpha = 0.06f * lit * a)); rim(listOf(Color(0xFFE8FCFF), Color(0xFF8CE0FF), Color(0xFF48A8E8)), w = 2.5f, al = lit * a) }
+        if (frontOn) front(this, a)
     }
 }
-
-/** The light round the glass's upper, lower, left and right cut-off edge. */
-private val EDGE = longArrayOf(0xFF8CB0FF, 0xFF1C3CE0, 0xFF5C84FF, 0xFF3860FF)
 
 /** What the Player's glass mirrors: soft bands and patches of light on dark, our own, made once. White, its light the see-through. */
 internal object Clouds {
