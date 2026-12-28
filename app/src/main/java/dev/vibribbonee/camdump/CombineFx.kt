@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -50,8 +51,10 @@ enum class CombineLook(val label: String) {
     /** Pixel looks only: they drop from above and bounce onto a pile, stars flying off at each hit. */
     PILE("Pile up"),
     /** Player only: the blocks slam together, burst into cubes, and those build the new picture ([Burst]). */
-    BURST("Burst");
-    companion object { fun shownIn(glass: Boolean, ctr: Boolean) = listOf(COLLIDE) + (if (glass) listOf(BURST, JOSTLE) else if (ctr) listOf(LAYERS) else listOf(PILE)) + listOf(STACK, SPIN, OFF) }
+    BURST("Burst"),
+    /** Pixel looks only: they meet in grey, and the colours wash over it from left to right, as over the name when a Game Boy Color starts. */
+    PAINT("Color in");
+    companion object { fun shownIn(glass: Boolean, ctr: Boolean) = listOf(COLLIDE) + (if (glass) listOf(BURST, JOSTLE) else if (ctr) listOf(LAYERS) else listOf(PILE, PAINT)) + listOf(STACK, SPIN, OFF) }
 }
 
 /**
@@ -119,6 +122,9 @@ private fun jostle(e: Float, i: Int): Triple<Float, Offset, Float> {
 }
 private const val LAYERS_MS = 1500f
 private const val PILE_STEP = 420f
+/** Color in: they've met, a breath in grey, then the wash. */
+private const val PAINT_MS = 1150f
+private const val PAINT_COLS = 16
 /** Pile up: a photo hits at this part of its fall, the rest is its bounce. */
 private const val PILE_HIT = 0.5f
 private const val SQUASH = 110f
@@ -131,6 +137,7 @@ private fun meetAt(look: CombineLook, n: Int) = when (look) {
     CombineLook.LAYERS -> GATHER + LAYERS_MS
     CombineLook.PILE -> GATHER + PILE_STEP * n + 120f
     CombineLook.BURST -> GATHER + Burst.MS
+    CombineLook.PAINT -> GATHER + PAINT_MS
     else -> GATHER
 }
 
@@ -154,6 +161,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
         evenPixels(if (c.mix == CombineMix.LIGHT) channelPicture(p, c.channels[i], gains?.getOrNull(c.channels[i]) ?: 1f) else PhotoRenderer.render(p, pal)).asImageBitmap()
     } }
     val merged = remember(c, pal) { if (c.mix == CombineMix.FLIP) pics else listOf(evenPixels(PhotoRenderer.render(c.result, pal)).asImageBitmap()) }
+    val grey = remember(merged) { if (c.look == CombineLook.PAINT) greyed(merged[0]) else merged[0] }
     val meet = meetAt(c.look, c.shots.size)
     // On the Library page: when the kept picture sets off for its spot.
     var homeFrom by remember(c) { mutableFloatStateOf(-1f) }
@@ -174,6 +182,8 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
                 cue(crash) { vm.sendHit(); vm.sfx(Sfx.EXPLODE); vm.thump = origin + Offset(area.width / 2f, area.height * MIDDLE) }
                 cue(crash + Burst.BLAST) { vm.sfx(Sfx.SWISH) }
                 for (k in 0 until rows - 1) cue(crash + Burst.rowIn(k, rows)) { vm.sendTick(0.3f + 0.6f * k / rows) } }
+            CombineLook.PAINT -> { cue(GATHER * HANG) { vm.sendSwell((GATHER * (1f - HANG)).toLong()) }; cue(GATHER * 0.8f) { vm.sfx(Sfx.SWISH) }; cue(GATHER) { vm.sendHit() }
+                for (k in 0 until PAINT_COLS step 2) cue(GATHER + PAINT_MS * paintAt(k)) { vm.sendTick(0.25f + 0.6f * k / PAINT_COLS) } }
             CombineLook.SPIN -> { var a = GATHER; var gap = 160f; while (a < meet) { val lv = (a - GATHER) / SPIN; cue(a) { vm.sendTick(0.3f + 0.7f * lv) }; a += gap; gap = (gap * 0.86f).coerceAtLeast(40f) } }
             else -> { cue(GATHER * HANG) { vm.sendSwell((GATHER * (1f - HANG)).toLong()) }; cue(GATHER * 0.8f) { vm.sfx(Sfx.SWISH) } }
         }
@@ -224,7 +234,9 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
             return target(i) + dir * Burst.out(e, if (join) 0f else 0.55f)
         }
         val crashed = t - GATHER - Burst.CRASH
-        if (c.look == CombineLook.BURST && crashed >= 0f) {
+        if (c.look == CombineLook.PAINT && t >= GATHER) {
+            if (t < meet + MERGE * 0.4f) { val s = Size(snap(whole.width), snap(whole.height)); drawPainted(grey, merged[0], Offset(snap(mid.x - s.width / 2f), snap(mid.y - s.height / 2f)), s, (t - GATHER) / PAINT_MS) }
+        } else if (c.look == CombineLook.BURST && crashed >= 0f) {
             if (t < meet + MERGE * 0.4f) drawBurst(crashed, pics, c.channels.let { ch -> List(n) { if (c.mix == CombineMix.LIGHT) SHOT_GLASS.getOrNull(ch.getOrElse(it) { 3 }) else null } },
                 List(n) { burstAt(it, Burst.CRASH) }, if (join) end(c.shots[0]) else Size(w, h), merged[0], Burst.grid(c.result.width, c.result.height), mid, whole)
         } else if (t < meet + MERGE * 0.4f) {
@@ -462,6 +474,19 @@ private fun DrawScope.drawMix(mix: CombineMix, channels: List<Int>, pics: List<I
     drawIntoCanvas { it.restore() }
 }
 
+/** Color in: when column [k] starts to change (0..1 of its time). */
+private fun paintAt(k: Int) = 0.16f + 0.52f * k / PAINT_COLS
+/** Four greys, by brightness: a colour picture before its colours. */
+private fun greyed(pic: ImageBitmap): ImageBitmap { val b = pic.asAndroidBitmap(); val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+    for (i in px.indices) { val c = px[i]; val l = ((c shr 16 and 255) * 77 + (c shr 8 and 255) * 150 + (c and 255) * 29) shr 8; val g = (l + 42) / 85 * 85; px[i] = 0xFF000000.toInt() or (g shl 16) or (g shl 8) or g }
+    return android.graphics.Bitmap.createBitmap(px, b.width, b.height, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap() }
+/** Color in at [p] (0..1): each column of tiles runs through the colours of the console's own start-up name, then has its real ones. */
+private fun DrawScope.drawPainted(grey: ImageBitmap, real: ImageBitmap, at: Offset, sz: Size, p: Float) {
+    for (k in 0 until PAINT_COLS) { val stage = ((p - paintAt(k)) / 0.075f).let { if (it < 0f) -1 else it.toInt() }
+        val sx = grey.width * k / PAINT_COLS; val sw = grey.width * (k + 1) / PAINT_COLS - sx; val x = (sz.width * k / PAINT_COLS).toInt(); val w = (sz.width * (k + 1) / PAINT_COLS).toInt() - x
+        drawImage(if (stage >= GBC_WAVE.size) real else grey, IntOffset(sx, 0), IntSize(sw, grey.height), IntOffset(at.x.toInt() + x, at.y.toInt()), IntSize(w, sz.height.toInt()), filterQuality = FilterQuality.Low,
+            colorFilter = GBC_WAVE.getOrNull(stage)?.let { androidx.compose.ui.graphics.ColorFilter.tint(it, BlendMode.Multiply) }) }
+}
 private fun DrawScope.drawPic(pic: ImageBitmap, at: Offset, sz: Size, blend: BlendMode = BlendMode.SrcOver, alpha: Float = 1f) {
     drawImage(pic, IntOffset.Zero, IntSize(pic.width, pic.height), IntOffset(at.x.toInt(), at.y.toInt()), IntSize(sz.width.toInt(), sz.height.toInt()),
         alpha = alpha, filterQuality = FilterQuality.Low, blendMode = blend)

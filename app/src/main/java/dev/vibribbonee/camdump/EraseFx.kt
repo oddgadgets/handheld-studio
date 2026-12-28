@@ -27,14 +27,24 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlin.math.floor
 
 /** Settings → Effects → Deleting forever (one photo, several, or the whole cartridge). Stored by ordinal: add at the end. */
-enum class EraseLook(val label: String) { EXPLODE("Explode"), WIPE("Wipe"), OFF("Off"), SHRED("Shredder");
-    companion object { val shown = listOf(EXPLODE, WIPE, SHRED, OFF) } }
+enum class EraseLook(val label: String) { EXPLODE("Explode"), WIPE("Wipe"), OFF("Off"), SHRED("Shredder"),
+    /** Pixel looks only: its memory goes wrong until a garbled block is all that's left ([Glitch.forGood]). */
+    GLITCH("Glitch");
+    companion object { fun shownIn(pixels: Boolean) = listOf(EXPLODE, WIPE, SHRED) + (if (pixels) listOf(GLITCH) else emptyList()) + OFF } }
 
 /** Settings → Effects → Deleting photos (they can still be recovered). [ms]: how long one takes. Stored by ordinal. */
 enum class DeleteLook(val label: String, val ms: Long) { STAMP("Stamp", EXPLODE_MS), SHRED("Shredder", 1150), FALL("Falls off", 750), EXPLODE("Explode", EXPLODE_MS), OFF("Off", 0),
     /** Squashed flat, then a cartoon puff of smoke and stars ([drawPoof]). Pixel looks only. */
-    POOF("Poof", 850);
-    companion object { fun shownIn(pixels: Boolean) = listOf(STAMP, SHRED, FALL, EXPLODE) + (if (pixels) listOf(POOF) else emptyList()) + OFF }
+    POOF("Poof", 850),
+    /** Pixel looks only: stretches of its tiles go wrong, and stay wrong while it's marked ([Glitch.marked]). */
+    CORRUPT("Corrupt", 950),
+    /** What [EraseLook.GLITCH] does; not offered here. */
+    GLITCH("Glitch", 1300),
+    /** Pixel looks only: its lines sway and come apart to both sides ([drawTorn]). */
+    TEAR("Tear", 850),
+    /** Advance and Super, which could turn and scale: [LoadEffect.ZOOM] the other way round. */
+    ZOOM("Zoom", 700);
+    companion object { fun shownIn(pixels: Boolean, turns: Boolean = true) = listOf(STAMP, SHRED, FALL, EXPLODE) + (if (pixels) listOf(CORRUPT, TEAR, POOF) + (if (turns) listOf(ZOOM) else emptyList()) else emptyList()) + OFF }
 }
 
 /** Settings → Effects → Recovering. Stored by ordinal. */

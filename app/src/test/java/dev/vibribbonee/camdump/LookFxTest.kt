@@ -39,9 +39,9 @@ class LookFxTest {
         assertTrue("$t load", f.load in LoadEffect.choicesFor(player, ctr, t.turns))
         assertTrue("$t send", f.send in SendLook.shownIn(player))
         assertTrue("$t combine", f.combine in CombineLook.shownIn(player, ctr))
-        assertTrue("$t delete", f.delete in DeleteLook.shownIn(!player && !ctr))
+        assertTrue("$t delete", f.delete in DeleteLook.shownIn(!player && !ctr, t.turns))
         assertTrue("$t save", f.save in SaveStyle.shownIn(player))
-        assertTrue("$t erase", f.erase in EraseLook.shown)
+        assertTrue("$t erase", f.erase in EraseLook.shownIn(!player && !ctr))
         assertTrue("$t plug", f.plug in PlugLook.shown)
         assertTrue("$t page", f.page in PageLook.shown)
     }
@@ -103,6 +103,18 @@ class LookFxTest {
         // Blended: darker, its letters still in the same ink.
         for (t in listOf(IntroStyle.GBA, IntroStyle.SGB)) of(t)!!.colors(face, ink, 1f).let { (f, i) -> assertEquals(ink, i); assertTrue(f.red in 0.5f..0.9f) }
         assertEquals(face to ink, of(IntroStyle.GBP)!!.colors(face, ink, 1f))
+    }
+
+    @Test fun aMarkedPhotoIsStillItselfAndAGoneOneIsnt() {
+        for (seed in 0 until 60) {
+            assertEquals((0 until Glitch.N).toList(), Glitch.tiles(seed, 0).toList())
+            val kept = Glitch.tiles(seed, Glitch.KEPT); val wrong = kept.indices.count { kept[it] != it }
+            assertTrue("$seed: $wrong wrong", wrong in 12..Glitch.N * 35 / 100)
+            // It ends as the mark it keeps; not staying, it ends empty.
+            assertEquals(kept.toList(), Glitch.marked(seed, 1f, true).toList()); assertTrue(Glitch.marked(seed, 1f, false).all { it == -1 })
+            for (b in 0..4) { val block = Glitch.block(seed, b); assertTrue(block.all { it in -1 until Glitch.N }); assertEquals(10 * 14 - 5 * 6, block.count { it >= 0 }); assertEquals("its top left is missing", -1, block[3]) }
+            assertTrue(Glitch.forGood(seed, 1f).all { it == -1 })
+        }
     }
 
     @Test fun nothingPickedFollowsTheLook() {

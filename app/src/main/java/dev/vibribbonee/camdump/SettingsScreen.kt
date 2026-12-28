@@ -322,9 +322,9 @@ internal fun SettingsScreen(
                             fun play(off: Boolean, show: () -> Unit) { vm.sfx(Sfx.CLICK); last = if (off) null else show; plays++ }
                             val at = CameraSave.ERASE_PREVIEW
                             Text("Deleting photos", style = MaterialTheme.typography.titleSmall)
-                            FxRow(vm, vm.deleteFx, DeleteLook.shownIn(!vm.playerLook && !vm.ctrLook), { it.label }) { vm.pickDeleteLook(it); play(vm.deleteLook == DeleteLook.OFF) { vm.previewDelete(at) } }
+                            FxRow(vm, vm.deleteFx, DeleteLook.shownIn(!vm.playerLook && !vm.ctrLook, vm.turnsLook), { it.label }) { vm.pickDeleteLook(it); play(vm.deleteLook == DeleteLook.OFF) { vm.previewDelete(at) } }
                             Text("Deleting forever", style = MaterialTheme.typography.titleSmall)
-                            FxRow(vm, vm.eraseFx, EraseLook.shown, { it.label }) { vm.pickEraseLook(it); play(vm.eraseLook == EraseLook.OFF) { vm.previewErase(at) } }
+                            FxRow(vm, vm.eraseFx, EraseLook.shownIn(!vm.playerLook && !vm.ctrLook), { it.label }) { vm.pickEraseLook(it); play(vm.eraseLook == EraseLook.OFF) { vm.previewErase(at) } }
                             Text("Recovering", style = MaterialTheme.typography.titleSmall)
                             FxRow(vm, vm.reviveFx, ReviveLook.entries, { it.label }) { vm.pickReviveLook(it); play(vm.reviveLook == ReviveLook.OFF) { vm.previewRevive(at) } }
                             if (last != null) {

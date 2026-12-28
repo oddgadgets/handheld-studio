@@ -1488,7 +1488,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var stamping by mutableStateOf(false)
 
     /** How photos go when they're deleted, and how they come back. */
-    internal val deleteFx = FxPick(prefs, "deleteLook", DeleteLook.entries, { it in DeleteLook.shownIn(!playerLook && !ctrLook) }) { lookFx.delete }
+    internal val deleteFx = FxPick(prefs, "deleteLook", DeleteLook.entries, { it in DeleteLook.shownIn(!playerLook && !ctrLook, turnsLook) }) { lookFx.delete }
     val deleteLook: DeleteLook get() = deleteFx.now
     internal val reviveFx = FxPick(prefs, "reviveLook", ReviveLook.entries) { lookFx.revive }
     val reviveLook: ReviveLook get() = reviveFx.now
@@ -1502,7 +1502,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var undoOffer: String? get() = offered; set(v) { offered = v; if (v != null) goneFrames = null }
 
     /** Settings → Effects → Erasing everything. */
-    internal val eraseFx = FxPick(prefs, "eraseLook", EraseLook.entries) { lookFx.erase }
+    internal val eraseFx = FxPick(prefs, "eraseLook", EraseLook.entries, { it in EraseLook.shownIn(!playerLook && !ctrLook) }) { lookFx.erase }
     val eraseLook: EraseLook get() = eraseFx.now
     var wiping by mutableStateOf<Wiping?>(null); internal set
     /** A recovered photo's index while its heavenly return plays on the grid. */

@@ -55,6 +55,8 @@ private fun settleAt(k: Int) = 0.3f + 0.62f * ((k * 29 + 7) % FlyIn.N) / FlyIn.N
 
 @Composable
 private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = false, out: DeleteLook = DeleteLook.STAMP, back: ReviveLook = ReviveLook.GLOW, stayInPlace: Boolean = false,
+                  /** Marked as deleted, its tiles are partly wrong ([Glitch]). */
+                  garbled: Boolean = false,
                   /** Not sent away or wiped: something to see here. */
                   there: Boolean = true,
                   /** Also on the other side: kept in the library (a cartridge photo), or on the cartridge (a library photo). */
@@ -248,6 +250,10 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         .shredded(if (out == DeleteLook.SHRED && !cubed) t else 0f, dark, light)
         .drawWithContent { drawContent(); if (out == DeleteLook.POOF) drawPoof(t, androidx.compose.ui.geometry.Rect(Offset.Zero, size)) }
         .graphicsLayer {
+            // Nothing of the picture is left: its frame and number go with it.
+            if (t >= 0.96f && (out == DeleteLook.CORRUPT && !stayInPlace || out == DeleteLook.GLITCH || out == DeleteLook.TEAR)) alpha = 0f
+            // Turning away into the distance, the way [LoadEffect.ZOOM] comes out of it.
+            if (out == DeleteLook.ZOOM && t > 0f) { val (z, a) = zoomIn(1f - t); scaleX = z; scaleY = z; rotationZ = -a; if (t >= 1f) alpha = 0f }
             if (out == DeleteLook.POOF && t > 0f) {
                 // Stretches up a little, is squashed flat, and is gone.
                 val k = (t / POOF_AT).coerceIn(0f, 1f); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
@@ -262,13 +268,17 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         // Player look: the photo sits in its glass block, no outline of its own.
         // 3DS: square, inside its print frame (CtrControls.print).
         .then(if (LocalPlayerLook.current) Modifier.clip(RoundedCornerShape(2.dp)) else if (LocalCtrLook.current) Modifier.clipToBounds()
-            else Modifier.clip(pxShape(6.dp)).border(1.dp, MaterialTheme.colorScheme.outline, pxShape(6.dp)))
+            else Modifier.clip(pxShape(6.dp)).border(1.dp, if (out == DeleteLook.GLITCH && t >= 0.28f) Color.Transparent else MaterialTheme.colorScheme.outline, pxShape(6.dp)))
         .combinedClickable(onLongClickLabel = onLongClick?.let { "Select" }, onLongClick = onLongClick, onClick = onClick)) {
         Image(
             bmp, p.title,
             modifier = Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(there && !broken && !LocalPlayerLook.current)
                 .drawWithContent {
-                    drawContent()
+                    val wrong = when { t > 0f && out == DeleteLook.CORRUPT -> Glitch.marked(p.index, t, stayInPlace); t > 0f && out == DeleteLook.GLITCH -> Glitch.forGood(p.index, t)
+                        p.deleted && garbled -> Glitch.tiles(p.index, Glitch.KEPT); else -> null }
+                    if (wrong != null) with(Glitch) { drawTiles(bmp, wrong) } else if (t > 0f && out == DeleteLook.TEAR) drawTorn(bmp, t) else drawContent()
+                    // Staying where it is: its mark blinks on.
+                    if (!p.deleted && t >= 0.6f && stayInPlace && out == DeleteLook.CORRUPT && (t < 0.68f || t >= 0.78f)) { drawRect(Color.Black.copy(alpha = DELETED_DIM)); pixelX(light, dark) }
                     // Deleted: darkened; in GB mode with a pixel X in the palette's lightest shade.
                     if (p.deleted) {
                         drawRect(Color.Black.copy(alpha = DELETED_DIM))
@@ -387,7 +397,7 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
     val elsewhere = if (p.stereo != null) !p.inLibrary && vm.stereoKept(p) else hash in if (p.inLibrary) vm.cartHashes else vm.libraryHashes
     // 3DS: each photo a print in a white frame; picked = the frame turns blue; animations on a strip of film.
     if (vm.ctrLook) Box(with(CtrControls) { Modifier.buildBounce() }) { CtrThumb(vm, p, boomAt, playful, elsewhere, shove, hop, cellPx, onPlaced, picked, onLongClick, tap, near, pics) }
-    else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, there = !away && !wiped, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
+    else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, there = !away && !wiped, garbled = playful && vm.deleteLook == DeleteLook.CORRUPT, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
         onPlaced = onPlaced, explodeDelay = 60L * boomAt.coerceIn(0, 10), reviving = playful && p.index in vm.reviving,
         picked = picked, onLongClick = onLongClick, onClick = tap, cubed = vm.playerLook, near = { near.value }, pictures = pics)
     }
@@ -451,8 +461,8 @@ private fun tinted(b: android.graphics.Bitmap, white: Float = 0f, invert: Boolea
  * thousands of draws a frame (Shuffle and Dissolve stuttered). [add] a piece of the picture and where it goes (pixels,
  * later ones on top), then [flush].
  */
-internal class TileSheet(img: ImageBitmap) {
-    private val paint = android.graphics.Paint().apply { isFilterBitmap = true; shader = android.graphics.BitmapShader(img.asAndroidBitmap(), android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP) }
+internal class TileSheet(img: ImageBitmap, smooth: Boolean = true) {
+    private val paint = android.graphics.Paint().apply { isFilterBitmap = smooth; shader = android.graphics.BitmapShader(img.asAndroidBitmap(), android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP) }
     private var to = FloatArray(8 * 224); private var from = FloatArray(8 * 224); private var corners = ShortArray(6 * 224); private var n = 0
     fun add(sx: Int, sy: Int, sw: Int, sh: Int, l: Int, t: Int, r: Int, b: Int) {
         if (n * 8 == to.size) { to = to.copyOf(to.size * 2); from = from.copyOf(from.size * 2); corners = corners.copyOf(corners.size * 2) }

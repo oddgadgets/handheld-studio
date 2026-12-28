@@ -219,12 +219,14 @@ internal suspend fun CamViewModel.animateOut(indices: Set<Int>, soft: Boolean, l
         if (l == DeleteLook.OFF) { sfx(Sfx.CLICK); then(); return@withContext }
         stamping = soft; outLook = l
         exploding = indices
-        sfx(when (l) { DeleteLook.STAMP -> Sfx.STAMP; DeleteLook.EXPLODE -> Sfx.EXPLODE; else -> Sfx.SWISH })
+        sfx(when (l) { DeleteLook.STAMP -> Sfx.STAMP; DeleteLook.EXPLODE -> Sfx.EXPLODE; DeleteLook.CORRUPT, DeleteLook.GLITCH -> Sfx.GLITCH; else -> Sfx.SWISH })
         val ms = l.ms + 60L * (indices.size - 1).coerceAtMost(10)
         if (l == DeleteLook.SHRED) { repeat((ms / 90).toInt()) { sendTick(0.5f + 0.2f * (it % 2)); kotlinx.coroutines.delay(90) }; kotlinx.coroutines.delay(ms % 90) }
         else if (l == DeleteLook.POOF) { val at = (l.ms * POOF_AT).toLong(); kotlinx.coroutines.delay(at); sfx(Sfx.POP); sendTick(0.8f); kotlinx.coroutines.delay(ms - at) }
+        // Uneven little buzzes, as it goes wrong.
+        else if (l == DeleteLook.CORRUPT || l == DeleteLook.GLITCH) { var left = ms; var k = 0; while (left > 0) { sendTick(0.35f + 0.2f * (k * 7 % 4)); val d = minOf(left, 60L + 45L * (k * 5 % 3)); kotlinx.coroutines.delay(d); left -= d; k++ } }
         else kotlinx.coroutines.delay(ms)
-        if (l == DeleteLook.FALL) sfx(Sfx.LAND)
+        if (l == DeleteLook.FALL || l == DeleteLook.CORRUPT) sfx(Sfx.LAND)
         then()
         exploding = emptySet()
     }
@@ -314,6 +316,7 @@ fun CamViewModel.pickEraseLook(l: EraseLook?) = eraseFx.set(l)
 internal suspend fun CamViewModel.eraseOut(indices: Set<Int>, then: suspend () -> Unit) = when {
     !gbMode || eraseLook == EraseLook.EXPLODE -> animateOut(indices, false, DeleteLook.EXPLODE, then)
     eraseLook == EraseLook.SHRED -> animateOut(indices, false, DeleteLook.SHRED, then)
+    eraseLook == EraseLook.GLITCH -> animateOut(indices, false, DeleteLook.GLITCH, then)
     eraseLook == EraseLook.OFF -> then()
     else -> withContext(Dispatchers.Main) {
         val w = Wiping(indices); wiping = w

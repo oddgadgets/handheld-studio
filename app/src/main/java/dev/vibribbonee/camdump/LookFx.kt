@@ -14,15 +14,15 @@ internal class LookFx(
     val save: SaveStyle, val delete: DeleteLook, val erase: EraseLook, val revive: ReviveLook, val page: PageLook, val hit: LibraryHit,
 ) {
     companion object {
-        /** Original: hardly moves. Tiles are put down one by one, things stamp, stack and step; nothing turns or grows. */
-        private val DMG = LookFx(LoadEffect.PIXELS, PlugLook.BLINK, SendLook.SHORT, BundleLook.HOP, CombineLook.STACK,
-            SaveStyle.FOLDER, DeleteLook.STAMP, EraseLook.WIPE, ReviveLook.DEVELOP, PageLook.SLIDE, LibraryHit.POOF)
-        /** Color: the same tiles with more life: lines of colour and sparkle. Still no turning or scaling: it couldn't. */
-        private val GBC = LookFx(LoadEffect.DISSOLVE, PlugLook.SPARKLES, SendLook.FULL, BundleLook.HOP, CombineLook.COLLIDE,
-            SaveStyle.BOOK, DeleteLook.SHRED, EraseLook.WIPE, ReviveLook.GLOW, PageLook.CURTAIN, LibraryHit.BOUNCE)
+        /** Original: hardly moves. Data comes in as bits and turns into tiles; deleted, the tiles go wrong; things stack and step; nothing turns or grows. */
+        private val DMG = LookFx(LoadEffect.BITS, PlugLook.BLINK, SendLook.SHORT, BundleLook.HOP, CombineLook.STACK,
+            SaveStyle.FOLDER, DeleteLook.CORRUPT, EraseLook.GLITCH, ReviveLook.DEVELOP, PageLook.SLIDE, LibraryHit.POOF)
+        /** Color: the same tiles with more life: lines of colour, each with its own scroll, and merges coloured in as its start-up name is. Still no turning or scaling: it couldn't. */
+        private val GBC = LookFx(LoadEffect.DISSOLVE, PlugLook.SPARKLES, SendLook.FULL, BundleLook.HOP, CombineLook.PAINT,
+            SaveStyle.BOOK, DeleteLook.TEAR, EraseLook.WIPE, ReviveLook.GLOW, PageLook.CURTAIN, LibraryHit.BOUNCE)
         /** Advance: sprites that turn and scale. */
         private val GBA = LookFx(LoadEffect.ZOOM, PlugLook.RING, SendLook.FULL, BundleLook.GULP, CombineLook.SPIN,
-            SaveStyle.BOOK, DeleteLook.EXPLODE, EraseLook.SHRED, ReviveLook.GLOW, PageLook.FADE, LibraryHit.BOUNCE)
+            SaveStyle.BOOK, DeleteLook.ZOOM, EraseLook.EXPLODE, ReviveLook.GLOW, PageLook.FADE, LibraryHit.BOUNCE)
         /** Super: always moving. A TV, the mosaic, a vacuum and a scoop for the photos; they bounce onto a pile and go in a puff of smoke. */
         private val SGB = LookFx(LoadEffect.MOSAIC, PlugLook.RING, SendLook.VACUUM, BundleLook.SCOOP, CombineLook.PILE,
             SaveStyle.FOLDER, DeleteLook.POOF, EraseLook.EXPLODE, ReviveLook.GLOW, PageLook.MOSAIC, LibraryHit.WIGGLE)

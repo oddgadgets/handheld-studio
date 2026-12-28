@@ -76,6 +76,7 @@ class Haptics(context: Context) {
         // The release after the charge-up: one big hit that rings out.
         // Click and clack, then nothing: like a real shutter.
         Sfx.SHUTTER -> VibrationEffect.createWaveform(longArrayOf(0, 12, 48, 16, 40), intArrayOf(0, 255, 0, 180, 0), -1)
+        Sfx.GLITCH -> VibrationEffect.createWaveform(longArrayOf(0, 25, 40, 12, 55, 35), intArrayOf(0, 200, 0, 120, 0, 255), -1)
         Sfx.DELETED -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
         // A gentle swell that rises and floats away.
         Sfx.HEAVENLY -> VibrationEffect.createWaveform(longArrayOf(0, 120, 120, 120, 200, 300), intArrayOf(0, 20, 45, 80, 50, 15), -1)

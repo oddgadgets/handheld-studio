@@ -1041,6 +1041,23 @@ abstract class AnimBase {
     val l = vm.libraryPhotos.first { it.info?.comment?.isNotEmpty() == true }; hit(l.title, last = false); soak(20); comment("full" to "a".repeat(40), "sea" to "At the sea"); snap("library"); say("library")
     back(); soak(10); r.runOnUiThread { vm.putOnCamera(vm.libraryPhotos) }; soak(60); say("put on"); println("\nCOMMENT hotspots ${file().photos.filter { !it.deleted }.map { file().infoBlock(it.slot)[0x36] }}")
     board("comments", 2, 5) }
+  /** Deleting in one look: marked (hidden, then with deleted photos shown), and for good; every [ms]. */
+  private fun leaving(t: IntroStyle, name: String) { inLook(t, 9)
+    fun tiles(n: String, k: Int, ms: Long) = repeat(k) { step(ms); val b = front(); got += "$n ${(it + 1) * ms}" to Bitmap.createBitmap(b, 0, b.height * 38 / 100, b.width, b.height * 34 / 100) }
+    r.runOnUiThread { vm.previewDelete(photos[4].index) }; tiles("${vm.deleteLook}", 9, 100); step(900)
+    r.runOnUiThread { vm.previewErase(photos[3].index, photos[4].index) }; tiles("for good", 9, 150); step(1200)
+    // Waits run twice as fast as drawing in the harness, so a play is cut halfway: the late frames are held by hand.
+    fun late(n: String, l: DeleteLook, vararg at: Long) { for (ms in at) { r.runOnUiThread { vm.outLook = l; vm.stamping = true; vm.exploding = setOf(photos[4].index) }; step(ms); val b = front(); got += "$n at $ms" to Bitmap.createBitmap(b, 0, b.height * 38 / 100, b.width, b.height * 34 / 100); r.runOnUiThread { vm.exploding = emptySet() }; step(500) } }
+    got.clear(); late("${vm.deleteLook}", vm.deleteLook, 450, 540, 620, 700, 780, 860, 930); if (t == IntroStyle.DMG) late("for good", DeleteLook.GLITCH, 700, 900, 1080, 1150)
+    val s = vm.save!!; r.runOnUiThread { vm.showDeleted = true }; step(300); late("shown", vm.deleteLook, 620, 700, 900)
+    r.runOnUiThread { vm.save = s.withAlbum(s.albumWithout(setOf(photos[1].slot, photos[4].slot))) }; step(600); val b = front(); got += "marked" to Bitmap.createBitmap(b, 0, b.height * 50 / 100, b.width, b.height * 34 / 100); board(name, 2, 6) }
+  fun leavesDMG() = leaving(IntroStyle.DMG, "leavesDMG")
+  fun leavesGBC() = leaving(IntroStyle.GBC, "leavesGBC")
+  fun leavesGBA() = leaving(IntroStyle.GBA, "leavesGBA")
+  /** Original's load, and the effects each look offers. */
+  fun ownFx() { for (t in listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)) { inLook(t, 9); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); r.runOnUiThread { vm.openSettings("EFFECTS") }; step(900); snap("$t"); toEnd(); snap("$t end") }; board("ownFx", 2, 6) }
+  /** Color's own merge: they meet in grey, the colours wash over. */
+  fun paintIn() { inLook(IntroStyle.GBC, 9); r.runOnUiThread { vm.previewCombine() }; peeks("${vm.combineLookNow}", 20, 130); board("paintIn", 3, 10) }
   /** Scrolls the longest page there is to its end. */
   private fun toEnd() { r.onAllNodes(androidx.compose.ui.test.hasScrollAction(), useUnmergedTree = true).fetchSemanticsNodes().maxByOrNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f }
     ?.let { n -> r.runOnUiThread { n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.ScrollBy)?.action?.invoke(0f, 20000f) } }; step(500) }

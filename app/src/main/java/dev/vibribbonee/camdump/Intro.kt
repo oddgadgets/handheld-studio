@@ -288,7 +288,7 @@ private fun Screen.dmg(name: Letters, sub: Letters, t: Long, c: Look) {
 }
 
 /** Each part of the Color name is yellow, red, magenta, green, then blue, 100 ms each. */
-private val GBC_WAVE = listOf(0xFFF8E800, 0xFFF00000, 0xFFF000F0, 0xFF00D800).map { Color(it) }
+internal val GBC_WAVE = listOf(0xFFF8E800, 0xFFF00000, 0xFFF000F0, 0xFF00D800).map { Color(it) }
 
 /**
  * Color: the name (where the 128×24 logo sits) is revealed from left to right over about half a second; each part
