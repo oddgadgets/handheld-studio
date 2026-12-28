@@ -173,8 +173,8 @@ class Updater private constructor(private val context: Context) {
          * Where releases are: the account's new name first, then its old one. After a rename GitHub hands out the
          * new name's download links, so both have to be accepted, by versions released before the rename too.
          */
-        internal val REPOS = listOf("oddgadgets/gbcam-android")
-        const val WEBSITE = "https://github.com/oddgadgets/gbcam-android"
+        internal val REPOS = listOf("oddgadgets/handheld-studio", "oddgadgets/gbcam-android")
+        const val WEBSITE = "https://github.com/oddgadgets/handheld-studio"
         const val PRIVACY = "$WEBSITE/blob/main/docs/privacy.md"
         private const val HALF_DAY = 12 * 3600_000L
 

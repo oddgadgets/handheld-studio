@@ -34,10 +34,11 @@ class UpdaterTest {
         assertNull(Updater.parse("""{"tag_name":"v0.3.0","assets":[]}"""))
     }
 
-    @Test fun takesReleasesUnderTheNewAccountNameToo() {
-        // After the account's rename GitHub links its downloads by the new name, even when asked by the old one.
-        assertEquals("0.3.0", Updater.parse(release("https://github.com/oddgadgets/gbcam-android/releases/download/v0.3.0/camdump-0.3.0.apk", "sha256:ab"))?.version)
-        assertNull(Updater.parse(release("https://github.com/oddgadgets/other-app/releases/download/v0.3.0/camdump-0.3.0.apk", "sha256:ab")))
-        assertEquals("oddgadgets/gbcam-android", Updater.REPOS.first())
+    @Test fun takesReleasesUnderTheOldAndNewRepoName() {
+        // After a rename GitHub links downloads by the new name, even when asked by the old one.
+        for (repo in listOf("oddgadgets/handheld-studio", "oddgadgets/gbcam-android"))
+            assertEquals("0.3.0", Updater.parse(release("https://github.com/$repo/releases/download/v0.3.0/app-release.apk", "sha256:ab"))?.version)
+        assertNull(Updater.parse(release("https://github.com/oddgadgets/other-app/releases/download/v0.3.0/app-release.apk", "sha256:ab")))
+        assertEquals("oddgadgets/handheld-studio", Updater.REPOS.first())
     }
 }
