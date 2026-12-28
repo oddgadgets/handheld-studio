@@ -188,6 +188,10 @@ object Library {
         return item
     }
 
+    /** A photo from another app's library, with the day it was taken there. [n]: its place among those coming in now. */
+    fun bring(ctx: Context, p: CameraSave.Photo, name: String, savedAt: Long, n: Int, now: Long): Item =
+        Item((now + n) * 100 + 94, savedAt, name, p.width, p.height, p.pixels, p.color, info = p.info).also { put(ctx, it) }
+
     /** A new name for a kept photo (what it's listed and saved under); the rest stays as it was. */
     fun rename(ctx: Context, item: Item, name: String) {
         val renamed = Item(item.id, item.savedAt, name, item.width, item.height, item.pixels, item.color, null, item.parts, item.frameMs, item.info)

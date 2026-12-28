@@ -1247,6 +1247,13 @@ Sent {} photos ×{} to the {}.|{} fotos ×{} enviadas a {}.|写真{1}枚 ×{2}�
 Set to the best for your printer: light grey {}, dark grey {}.|Lo mejor para tu impresora, puesto: gris claro {}, gris oscuro {}.|このプリンターに最適: 薄いグレー {}、濃いグレー {}。|Op het beste voor je printer gezet: lichtgrijs {}, donkergrijs {}.
 Best for your printer: light grey {}, dark grey {}.|Lo mejor para tu impresora: gris claro {}, gris oscuro {}.|このプリンターに最適: 薄いグレー {}、濃いグレー {}。|Het beste voor je printer: lichtgrijs {}, donkergrijs {}.
 For gb-printer-web|Para gb-printer-web|gb-printer-web用|Voor gb-printer-web
+Getting the photos…|Trayendo las fotos…|写真を読み込み中…|Foto's ophalen…
+That's not a file from gb-printer-web.|Ese archivo no es de gb-printer-web.|gb-printer-webのファイルではありません。|Dat is geen bestand van gb-printer-web.
+No photos in that file.|No hay fotos en ese archivo.|このファイルに写真はありません。|Geen foto's in dat bestand.
+1 photo is in the library.|1 foto está en la biblioteca.|写真1枚をライブラリに入れました。|1 foto staat in de bibliotheek.
+{#} photos are in the library.|{} fotos están en la biblioteca.|写真{}枚をライブラリに入れました。|{} foto's staan in de bibliotheek.
+1 photo couldn't be read.|1 foto no se pudo leer.|写真1枚は読み込めませんでした。|1 foto kon niet gelezen worden.
+{#} photos couldn't be read.|{} fotos no se pudieron leer.|写真{}枚は読み込めませんでした。|{} foto's konden niet gelezen worden.
 Too wide for gb-printer-web.|Demasiado ancha para gb-printer-web.|gb-printer-webには幅が広すぎます。|Te breed voor gb-printer-web.
 In Download/GBCam. Open it in gb-printer-web under Import.|En Download/GBCam. Ábrelo en gb-printer-web, en Import.|Download/GBCamに保存しました。gb-printer-webのImportで開けます。|In Download/GBCam. Open het in gb-printer-web bij Import.
 {} left out: too wide for it.|Sin incluir: {} (demasiado ancho).|{}は幅が広すぎるため入れていません。|Niet meegenomen: {} (te breed).

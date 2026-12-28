@@ -190,6 +190,7 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
             if (songsOn) wantPage = Page.SONGS
             addSongs(listOf(uri)); return@launch
         }
+        if (GbPrinterWeb.looksLike(data)) { bringPrinterWeb(data); return@launch }
         // An Advance game: only what it unlocks.
         if (Consoles.advance(data)) { if (IntroStyle.GBA in unlocked) message = "No borders or frames in that game."; unlock(IntroStyle.GBA); return@launch }
         // A game's file: its Super Game Boy borders and frames.
@@ -280,10 +281,11 @@ fun CamViewModel.exportBitmap(photo: CameraSave.Photo, turn: Int = turnOf(photo)
 
 /** Quarter turns clockwise [p] is saved, shared and shown with (**Rotate**); an animation's are its first picture's. Prints stay as they are. */
 fun CamViewModel.turnOf(p: CameraSave.Photo): Int = if (turns.isEmpty() || p.stereo != null) 0 else turns[p.stills[0].pixels.contentHashCode()] ?: 0
-fun CamViewModel.turnPhoto(p: CameraSave.Photo) {
-    val k = p.stills[0].pixels.contentHashCode(); val n = (turnOf(p) + 1) % 4
+fun CamViewModel.turnPhoto(p: CameraSave.Photo) { setTurn(p, (turnOf(p) + 1) % 4); sfx(Sfx.CLICK) }
+internal fun CamViewModel.setTurn(p: CameraSave.Photo, n: Int) {
+    val k = p.stills[0].pixels.contentHashCode()
     turns = if (n == 0) turns - k else turns + (k to n)
-    prefs.edit().putStringSet("turns", turns.map { (a, b) -> "$a:$b" }.toSet()).apply(); sfx(Sfx.CLICK)
+    prefs.edit().putStringSet("turns", turns.map { (a, b) -> "$a:$b" }.toSet()).apply()
 }
 
 /**
@@ -322,6 +324,32 @@ fun CamViewModel.saveForPrinterWeb(list: List<CameraSave.Photo>) {
     saveFile("In Download/GBCam. Open it in gb-printer-web under Import." + if (left > 0) " ${if (left == 1) "1 photo" else "$left photos"} left out: too wide for it." else "", SaveFx.Kind.PHOTO, fit, plain = true) {
         Storage.saveDownload(ctx, "GBCam-gb-printer-web-${Storage.stamp()}.json", "application/json") { o -> o.bufferedWriter().let { w -> GbPrinterWeb.write(pics, palette, w); w.flush() } }
     }
+}
+
+/** The photos in a file of gb-printer-web's Export, into the library: with their names, days, comments, tags, stars and turns. Ones already there are skipped. */
+private suspend fun CamViewModel.bringPrinterWeb(data: ByteArray) {
+    if (busy != null) return
+    busy = "Getting the photos…"
+    try {
+        val (pics, lost) = withContext(Dispatchers.Default) { GbPrinterWeb.read(String(data, Charsets.UTF_8)) } ?: throw java.io.IOException("That's not a file from gb-printer-web.")
+        val new = pics.filter { !inLibrary(it.photo) }.distinctBy { it.photo.pixels.contentHashCode() }
+        if (new.isEmpty()) { sfx(if (pics.isEmpty()) Sfx.ERROR else Sfx.CLICK); message = if (pics.isEmpty()) "No photos in that file." else "They're all in the library already."; return }
+        wantPage = Page.LIBRARY
+        val now = System.currentTimeMillis()
+        // Without a day of its own: today, in its order.
+        val (ids, items) = withContext(Dispatchers.IO) {
+            val made = new.mapIndexed { i, p -> Library.bring(ctx, p.photo, p.title.take(40).ifEmpty { "Photo ${i + 1}" }, p.at.takeIf { it > 0 } ?: (now - i), i, now).id }
+            made to Library.load(ctx) }
+        library = items
+        // Stars, tags and turns go by the photo as it's kept.
+        val kept = ids.mapIndexedNotNull { i, id -> items.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { new[i] to items[it].photo(it) } }
+        val stars = kept.filter { it.first.favorite }.map { favoriteKey(it.second) }
+        if (stars.isNotEmpty()) { favorites = favorites + stars; prefs.edit().putStringSet("favorites", favorites).apply() }
+        addTags(kept.flatMap { (p, k) -> p.tags.map { it to favoriteKey(k) } })
+        kept.forEach { (p, k) -> if (p.turn != 0) setTurn(k, p.turn) }
+        sfx(Sfx.SAVED)
+        message = (if (new.size == 1) "1 photo is in the library." else "${new.size} photos are in the library.") + if (lost == 0) "" else if (lost == 1) " 1 photo couldn't be read." else " $lost photos couldn't be read."
+    } finally { busy = null }
 }
 
 fun CamViewModel.askSaveAll(only: List<CameraSave.Photo>? = null) {

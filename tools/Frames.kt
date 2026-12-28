@@ -2279,6 +2279,14 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     fx("delete", listOf(250, 300), 1500) { vm.previewDelete(ph()[4].index) }
     r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); got += "$w settings" to front() }
     board("match$t", 3, 17) }
+  /** A file of gb-printer-web's Export, opened; and opened again. */
+  fun webIn() { start("gbMode" to true); hit("Later"); val s = photos.filter { !it.empty }.take(5)
+    val f = File(RuntimeEnvironment.getApplication().cacheDir, "web.json"); f.writeText(StringBuilder().also { o -> GbPrinterWeb.write(s.mapIndexed { i, p -> GbPrinterWeb.Pic(p, "Holiday ${i + 1}", 1_700_000_000_000 + i * 86_400_000L, if (i < 2) listOf("Cats") else emptyList(), i == 1, if (i == 2) 1 else 0) }, Palettes.builtIn[1], o) }.toString())
+    r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; repeat(6) { Thread.sleep(60); step(250); got += "in $it" to front() }; repeat(20) { Thread.sleep(40); step(150) }; snap("there")
+    println("WEBIN ${vm.library.map { it.from }} fav=${vm.favorites.size} tags=${vm.tags} turns=${vm.turns.size}")
+    r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; repeat(8) { Thread.sleep(40); step(100) }; snap("again"); board("webIn", 2, 8) }
+  /** Settings → Version & backup, to its end, in two looks. */
+  fun aboutPage() { for (t in listOf(IntroStyle.DMG, IntroStyle.CTR)) { inLook(t, 3); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); r.runOnUiThread { vm.openSettings("ABOUT") }; step(1000); snap("$t"); toEnd(); snap("$t end"); scen.close() }; board("aboutPage", 2, 4) }
   /** The truck, the printer and the save in every pixel look: each moves as its console could. */
   fun ownMoves() { for (t in listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA, IntroStyle.SGB)) { inLook(t, 9); val p = photos.take(1)
       later { vm.playSend(p, move = true, truck = true) }; peeks("$t truck", 6, 170); step(6500); vm.message = null

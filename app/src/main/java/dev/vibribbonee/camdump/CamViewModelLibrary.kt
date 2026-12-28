@@ -152,11 +152,19 @@ fun CamViewModel.filtersOf(photos: List<CameraSave.Photo>): List<String> { val k
 fun CamViewModel.tagsOf(p: CameraSave.Photo): List<String> = if (!p.inLibrary) emptyList() else favoriteKey(p).let { k -> tags.filter { k in it.value }.keys.sortedBy { it.lowercase() } }
 /** Puts [name] on [photos], or takes it off ([on] false). The same name in other letters is the same tag. */
 fun CamViewModel.tag(photos: List<CameraSave.Photo>, name: String, on: Boolean) {
-    val clean = name.replace(Regex("\\s+"), " ").trim().take(TAG_LENGTH).trim(); if (clean.isEmpty() || clean == FAVORITES) return
-    val t = tags.keys.firstOrNull { it.equals(clean, true) } ?: clean; val keys = photos.filter { it.inLibrary }.map { favoriteKey(it) }.toSet()
+    val t = tagNamed(name) ?: return; val keys = photos.filter { it.inLibrary }.map { favoriteKey(it) }.toSet()
     val now = if (on) tags[t].orEmpty() + keys else tags[t].orEmpty() - keys
     tags = if (now.isEmpty()) tags - t else tags + (t to now); if (now.isEmpty() && only == t) only = null
-    prefs.edit().putStringSet("tags", tags.flatMap { (n, k) -> k.map { "$n\n$it" } }.toSet()).apply(); sfx(if (on) Sfx.SAVED else Sfx.CLICK)
+    keepTags(); sfx(if (on) Sfx.SAVED else Sfx.CLICK)
+}
+/** The tag that's called this (in any letters), or the name for a new one; null when there's nothing left of it. */
+private fun CamViewModel.tagNamed(name: String): String? { val clean = name.replace(Regex("\\s+"), " ").trim().take(TAG_LENGTH).trim()
+    return if (clean.isEmpty() || clean == FAVORITES) null else tags.keys.firstOrNull { it.equals(clean, true) } ?: clean }
+private fun CamViewModel.keepTags() = prefs.edit().putStringSet("tags", tags.flatMap { (n, k) -> k.map { "$n\n$it" } }.toSet()).apply()
+/** Tags coming in with photos: name to [favoriteKey]. */
+internal fun CamViewModel.addTags(all: List<Pair<String, String>>) {
+    for ((name, key) in all) { val t = tagNamed(name) ?: continue; tags = tags + (t to tags[t].orEmpty() + key) }
+    if (all.isNotEmpty()) keepTags()
 }
 /** [photos] as the page shows them: only the favorites or one tag's ([CamViewModel.only]), all of them once there are none left. */
 fun CamViewModel.shownOf(photos: List<CameraSave.Photo>): List<CameraSave.Photo> { val o = only ?: return photos

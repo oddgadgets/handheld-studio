@@ -31,7 +31,7 @@ GBFlash and Joey Jr readers should work too, but nobody has tried them yet.
 - **Comments**: write or change the comment with a photo (27 letters, the camera's own alphabet), on the cartridge, in a backup or in the Library; Put on cartridge takes it along
 - **Photo details**: who took it, their comment, traded or not, as the Game Boy Camera wrote it down (Japanese cameras too), and the exposure time for Photo! and PXLR. Under the photo in the viewer
 - **Tags**: name your own (Holiday, Cats…) in the viewer or on a selection, and tap one in the Library to see only those. Save all and Share all then take just those
-- **For gb-printer-web** (Save all, or Save on a selection): the photos as one file its Import opens, with their comments, tags, colors and rotation; palettes and frames can still be changed there
+- **For gb-printer-web** (Save all, or Save on a selection): the photos as one file its Import opens, with their comments, tags, colors and rotation; palettes and frames can still be changed there. The other way round, **Open a backup…** takes a file of its Export: the photos go to the library with all of that
 - Settings → **Palettes** → **Share** sends a palette as text; **Add…** takes one from there, from Lospec or from gb-printer-web
 - Super Game Boy borders, the camera's 18 frames, its tall ones and Photo! frames: read them off your own cartridges, or open game files (Super Game Boy files too)
 - Game Boy Player borders from your own start-up disc image (.iso or .ciso), with the picture unstretched or stretched

@@ -5,11 +5,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.zip.Deflater
+import java.util.zip.Inflater
+import org.json.JSONObject
 
 /**
  * Photos as one file gb-printer-web's Import takes (its own .json, written from its code's description of it): the camera's pixels
  * as Game Boy tiles, so palettes and frames can still be changed there. Each picture's tiles are hex lines, deflated, under
- * their hash; `state` lists the pictures and the palette they're shown in.
+ * their hash; `state` lists the pictures and the palette they're shown in. [read] takes such a file (its Export) back in.
  */
 object GbPrinterWeb {
     class Pic(val photo: CameraSave.Photo, val title: String, val at: Long, val tags: List<String> = emptyList(), val favorite: Boolean = false, val turn: Int = 0)
@@ -54,6 +56,72 @@ object GbPrinterWeb {
         out.append("\"state\":{\"images\":[").append(images.joinToString(",\n")).append("],\n\"palettes\":[{\"shortName\":${quote(short)},\"name\":${quote(palette.name)},\"palette\":[")
             .append(palette.colors.joinToString(",") { "\"#%06x\"".format(Locale.US, it) }).append("],\"origin\":\"GBCam\",\"isPredefined\":false}],\"lastUpdateUTC\":${now / 1000}}}")
     }
+
+    /** Whether [data] could be such a file: only then is it worth reading as text. */
+    fun looksLike(data: ByteArray): Boolean {
+        if ((data.firstOrNull { it > 32 } ?: return false) != '{'.code.toByte()) return false
+        val key = "\"images\"".toByteArray()
+        return (0..data.size - key.size).any { i -> data[i] == key[0] && key.indices.all { data[i + it] == key[it] } }
+    }
+
+    /** The pictures in a file of its Export, in its order, and how many couldn't be read (their tiles aren't in the file). Null when it's another file. */
+    fun read(text: String): Pair<List<Pic>, Int>? {
+        val all = runCatching { JSONObject(text) }.getOrNull() ?: return null
+        val images = all.optJSONObject("state")?.optJSONArray("images") ?: return null
+        val out = ArrayList<Pic>(); var lost = 0
+        for (i in 0 until images.length()) {
+            val o = images.optJSONObject(i) ?: continue
+            val pic = runCatching { pic(all, o, out.size) }.getOrNull()
+            if (pic == null) lost++ else out += pic
+        }
+        return out to lost
+    }
+
+    private fun pic(all: JSONObject, o: JSONObject, n: Int): Pic? {
+        val hashes = o.optJSONObject("hashes"); val meta = o.optJSONObject("meta")
+        val framed = !o.isNull("frame") && o.optString("frame").isNotEmpty()
+        val color: ColorCombine.Layers?; val px: ByteArray; val w: Int; val h: Int
+        if (hashes == null) {
+            val t = tiles(all, o.getString("hash")) ?: return null
+            val c = if (framed || bare(t)) middle(t) else null
+            color = null; px = c ?: t; w = if (c != null) 128 else W; h = px.size / w
+        } else {
+            val t = "rgbn".map { ch -> hashes.optString("$ch").ifEmpty { null }?.let { tiles(all, it) } }; val on = t.filterNotNull()
+            if (on.isEmpty() || on.any { it.size != on[0].size }) return null
+            val cut = on[0].size == W * H && (framed || on.all(::bare)); w = if (cut) 128 else W
+            val layers = t.map { l -> l?.let { if (cut) middle(it) else it } }; h = layers.firstNotNullOf { it }.size / w
+            val p = o.optJSONObject("palette")
+            val gains = FloatArray(4) { k -> p?.optJSONArray("rgbn"[k].toString())?.let { a -> (0 until a.length()).maxOfOrNull { a.optInt(it) } }?.let { it / 255f } ?: 1f }
+            val mix = when (p?.optString("blend")) { "screen" -> ColorCombine.Mix.SCREEN; "overlay" -> ColorCombine.Mix.OVERLAY; "softlight" -> ColorCombine.Mix.SOFT; else -> ColorCombine.Mix.MULTIPLY }
+            // One or two colours only: a grey photo of the first.
+            color = ColorCombine.Layers(w, h, layers, gains, mix).takeIf { it.complete }; px = color?.grey() ?: layers.firstNotNullOf { it }
+        }
+        val tags = o.optJSONArray("tags")?.let { a -> List(a.length()) { a.optString(it) } }.orEmpty()
+        val info = meta?.let { PhotoInfo(it.optString("userName"), it.optString("comment"), it.optBoolean("isCopy")).orNull() }
+        return Pic(CameraSave.Photo(n, -1, w, h, px, deleted = false, empty = false, color = color, info = info), o.optString("title").trim(), time(o.optString("created")),
+            tags.filter { !it.startsWith("__") }, FAVORITE in tags, o.optInt("rotation") and 3)
+    }
+    private fun time(s: String) = listOf("yyyy-MM-dd HH:mm:ss:SSS", "yyyy-MM-dd HH:mm:ss").firstNotNullOfOrNull { f -> runCatching { SimpleDateFormat(f, Locale.US).parse(s)?.time }.getOrNull() } ?: 0L
+
+    /** The tiles kept under [hash] as pixels, 160 wide. */
+    private fun tiles(all: JSONObject, hash: String): ByteArray? {
+        val s = all.optString(hash).ifEmpty { return null }
+        val text = if (s.length > 32 && s.take(32).all { it in '0'..'9' || it in 'A'..'F' || it in 'a'..'f' }) s else unpack(s)
+        val lines = text.split('\n').map { it.filterNot(Char::isWhitespace) }.filter { it.length == 32 }
+        if (lines.size < 20 || lines.size > 20 * 64) return null
+        val b = ByteArray(lines.size / 20 * 320) { (Character.digit(lines[it / 16][it % 16 * 2], 16) shl 4 or Character.digit(lines[it / 16][it % 16 * 2 + 1], 16)).toByte() }
+        return GbPicture.decodeTiles(b, 0, W, lines.size / 20 * 8)
+    }
+    private fun unpack(s: String): String {
+        val inf = Inflater(); val o = java.io.ByteArrayOutputStream(); val b = ByteArray(8192)
+        try { inf.setInput(s.toByteArray(Charsets.ISO_8859_1))
+            while (!inf.finished() && o.size() < 1 shl 20) { val k = inf.inflate(b); if (k == 0 && (inf.needsInput() || inf.needsDictionary())) break; o.write(b, 0, k) } } finally { inf.end() }
+        return String(o.toByteArray(), Charsets.US_ASCII)
+    }
+    /** Nothing round the photo but one shade: no frame was printed with it. */
+    private fun bare(px: ByteArray) = px.size == W * H && px.indices.all { i -> val x = i % W; val y = i / W; x in 16 until 144 && y in 16 until 128 || px[i] == px[0] }
+    /** The camera's own part of a whole picture. */
+    private fun middle(px: ByteArray): ByteArray? = if (px.size != W * H) null else ByteArray(128 * 112) { px[(16 + it / 128) * W + 16 + it % 128] }
 
     /** One line of hex a tile, the photo in the middle of a 160 × 144 picture (taller when it is), black around it where a frame goes. */
     internal fun lines(px: ByteArray, w: Int, h: Int): List<String> {
