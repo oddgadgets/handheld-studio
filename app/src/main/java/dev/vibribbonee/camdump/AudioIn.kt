@@ -23,6 +23,24 @@ object AudioIn {
         }
         return decode(ctx, uri, seconds)
     }
+    /** The microphone, as plain as the phone gives it, while [going] and at most [seconds]; [onTime] hears how long it's been. */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun record(ctx: Context, seconds: Int, going: () -> Boolean, onTime: (Float) -> Unit): Sound {
+        val rate = 44100; val block = rate / 10
+        // Without the phone's own noise and volume control where there's a choice: voice recognition is the next plainest.
+        val plain = ctx.getSystemService(android.media.AudioManager::class.java)?.getProperty(android.media.AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
+        val mic = android.media.AudioRecord(if (plain) android.media.MediaRecorder.AudioSource.UNPROCESSED else android.media.MediaRecorder.AudioSource.VOICE_RECOGNITION, rate,
+            AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(android.media.AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), block * 8))
+        try {
+            if (mic.state != android.media.AudioRecord.STATE_INITIALIZED) throw IOException("Can't use the microphone.")
+            mic.startRecording(); if (mic.recordingState != android.media.AudioRecord.RECORDSTATE_RECORDING) throw IOException("Can't use the microphone.")
+            val all = ShortArray(rate * seconds); var n = 0
+            while (going() && n < all.size) { val k = mic.read(all, n, minOf(block, all.size - n)); if (k <= 0) throw IOException("Can't use the microphone."); n += k; onTime(n / rate.toFloat()) }
+            return Sound(tapsOff(all, n, rate), rate)
+        } finally { runCatching { mic.stop() }; mic.release() }
+    }
+    /** [n] recorded values without the taps on Record and Stop, which the microphone hears too. */
+    internal fun tapsOff(all: ShortArray, n: Int, rate: Int): FloatArray { val from = minOf(rate / 5, n); val to = maxOf(from, n - rate / 10); return FloatArray(to - from) { all[from + it] / 32768f } }
     /** 30 s of the biggest kind there is (96 kHz, stereo, 32 bits). */
     private const val MOST = 24 shl 20
 

@@ -11,7 +11,7 @@ import java.io.File
 import java.io.IOException
 
 class ConsoleFtpTest {
-    /** On 127.0.0.1 only: on all addresses (`ServerSocket(0)`) a call sometimes never arrives here on a Mac (about one run in 150; none in 9,000 like this). */
+    /** On 127.0.0.1 only: on all addresses (`ServerSocket(0)`) a call sometimes never arrives here on a Mac (it stalled within 154 runs; 1,185 in a row were fine like this). */
     private fun listen() = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
     /** A small FTP server that answers as ftpd does (200 to CWD, 430 to a wrong login, 230 to USER when it has none): [root] is the card, [login] what it asks for, [facts] = it knows MLSD, [cut] = files stop halfway. */
     private inner class Server(val root: File, val login: String? = null, val facts: Boolean = true, val cut: Boolean = false) : AutoCloseable {

@@ -299,6 +299,17 @@ abstract class AnimBase {
       r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1000); got += "library" to front()
       r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); got += "settings" to front()
       for (p in listOf("LOOK", "EFFECTS", "CARTRIDGE", "ABOUT")) { r.runOnUiThread { vm.openSettings(p) }; step(900); got += p to front() }; scen.close() }; board("words-$code-${looks[0]}", 3, 7) }
+  /** Kits: recording a sample (a made-up microphone), said no to first. */
+  fun kitsMic() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("songsUnlocked", true).commit()
+    File(app.filesDir, "lsdj.gb").writeBytes(File(out, "../lsdj.gb").readBytes()); var at = 0; org.robolectric.shadows.ShadowAudioRecord.setSourceProvider { object : org.robolectric.shadows.ShadowAudioRecord.AudioRecordSource {
+      override fun readInShortArray(a: ShortArray, off: Int, n: Int, block: Boolean): Int { Thread.sleep(100); for (i in 0 until n) { a[off + i] = if (at in 22050..44100) (kotlin.math.sin(at * 0.06) * 8000).toInt().toShort() else 0; at++ }; return n } } }
+    for ((l, code) in listOf("plain" to "en", "DMG" to "nl", "CTR" to "es")) { Shadows.shadowOf(app).denyPermissions(android.Manifest.permission.RECORD_AUDIO)
+      start("language" to code, "gbMode" to (l != "plain"), "theme" to (if (l == "plain") "DMG" else l)); hit("Later"); r.runOnUiThread { vm.wantPage = Page.SONGS }; step(900); hit("Kits"); repeat(20) { Thread.sleep(50); step(50) }; r.runOnUiThread { vm.newKit() }; repeat(12) { Thread.sleep(50); step(50) }
+      hit("Record"); step(500); got += "$l asked" to front(); println("MIC $l asked: ${vm.kitsSay} on ${vm.micOn}"); Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+      at = 0; hit("Record"); repeat(14) { Thread.sleep(90); step(20) }; got += "recording" to front(); println("MIC $l while: ${vm.kitsBusy}"); hit("Stop"); repeat(16) { Thread.sleep(60); step(60) }; got += "made" to front()
+      println("MIC $l made: ${vm.kits!![vm.kitOpen!!].samples.map { it.name + " " + it.steps.size }} says ${vm.kitsSay} busy ${vm.kitsBusy}")
+      hit("Record"); repeat(4) { Thread.sleep(90); step(20) }; back(); repeat(6) { Thread.sleep(60); step(60) }; println("MIC $l left: on ${vm.micOn} busy ${vm.kitsBusy} open ${vm.kitOpen} samples ${vm.kits!!.last { !it.empty }.samples.size}"); scen.close() }
+    board("kitsMic", 3, 3) }
   /** A full time-lapse: opened, edited, in the slide show and saved without filling the memory. */
   fun lapseLong() { fun used(what: String) { System.gc(); val rt = Runtime.getRuntime(); println("LONG $what ${(rt.totalMemory() - rt.freeMemory()) / 1048576} MB at ${System.currentTimeMillis() % 1000000}") }
     val all = (0 until LAPSE_MAX).map { k -> CameraSave.Photo(99, -1, 128, 112, ByteArray(128 * 112) { i -> ((i % 128 * 3 + i / 128 * 2 + k * 5) / 40 + (i * 7 + i / 128) % 3 / 2 and 3).toByte() }, deleted = false, empty = false, label = "x") }

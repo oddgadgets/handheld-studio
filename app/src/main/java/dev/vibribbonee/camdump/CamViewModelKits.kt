@@ -19,7 +19,7 @@ fun CamViewModel.openKits() = viewModelScope.launch {
     val rom = lsdjRom() ?: run { kitsAfter = true; message = "Pick your LSDj game file first."; lsdjRomWanted = true; return@launch }
     sfx(Sfx.OPEN); kitsBefore = emptyList(); kitsSay = null; kitOpen = null; showKits(rom)
 }
-fun CamViewModel.closeKits() { sfx(Sfx.CLOSE); stopSample(); kits = null; kitOpen = null; kitsBefore = emptyList() }
+fun CamViewModel.closeKits() { sfx(Sfx.CLOSE); dropMic(); stopSample(); kits = null; kitOpen = null; kitsBefore = emptyList() }
 
 private suspend fun CamViewModel.showKits(rom: ByteArray) {
     // Which songs play which: the ones open now (cartridge or backup) and the kept ones.
@@ -58,23 +58,51 @@ fun CamViewModel.newKit() { val k = kits?.firstOrNull { it.empty } ?: run { sfx(
 
 /** Sound files as samples at the end of a kit, as many as fit. */
 fun CamViewModel.addSamples(slot: Int, uris: List<Uri>, half: Boolean) {
-    if (uris.isEmpty()) return
+    if (uris.isNotEmpty()) addSounds(slot, half, Sfx.SAVED, uris.map { u -> suspend { withContext(Dispatchers.IO) { val file = fileName(u) ?: "sample"; file to try { AudioIn.read(ctx, u) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } } } })
+}
+/** [from]: each a name and its sound, null when it can't be read. */
+private fun CamViewModel.addSounds(slot: Int, half: Boolean, sound: Sfx?, from: List<suspend () -> Pair<String, AudioIn.Sound?>>) {
     kitsBusy = "Making samples…"
-    changeRom(Sfx.SAVED) { rom ->
+    changeRom(sound) { rom ->
         var k = LsdjKits.read(rom)[slot]; var cut = 0; var left = 0; val bad = ArrayList<String>(); var quiet = 0
-        for (u in uris) {
+        for (get in from) {
             if (k.full) { left++; continue }
-            val file = withContext(Dispatchers.IO) { fileName(u) } ?: "sample"
-            val s = try { withContext(Dispatchers.IO) { AudioIn.read(ctx, u) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { bad += file; continue }
+            val (file, s) = get(); if (s == null) { bad += file; continue }
             val m = LsdjKits.make(s.pcm, s.rate, half, k.free) ?: run { quiet++; continue }
             if (m.cut) cut++
             k = k.plus(LsdjKits.Sample(LsdjKits.nameFor(file, k.samples.map { it.name }), m.steps))
         }
-        val says = listOfNotNull(if (bad.isNotEmpty()) (if (bad.size == 1) "Can't read ${bad[0]}." else "Can't read ${bad.size} of them.") else null, if (quiet > 0) "Nothing to hear in ${if (uris.size == 1) "it" else "$quiet of them"}." else null,
+        val says = listOfNotNull(if (bad.isNotEmpty()) (if (bad.size == 1) "Can't read ${bad[0]}." else "Can't read ${bad.size} of them.") else null, if (quiet > 0) "Nothing to hear in ${if (from.size == 1) "it" else "$quiet of them"}." else null,
             if (cut > 0) "The last one was cut to fit." else null, if (left > 0) "The kit is full: $left left out." else null).joinToString(" ").ifEmpty { null }
         (if (k.samples.size == LsdjKits.read(rom)[slot].samples.size) rom else LsdjKits.write(rom, k)) to says
     }
 }
+
+/** At most this many seconds: silence before and after comes off, and a whole kit holds under three (six at half speed). */
+private const val MIC_SECONDS = 10
+/**
+ * Records with the phone's microphone until [stopMic], then puts it at the end of kit [slot] and plays it. Nothing of the app's own
+ * sounds or shakes meanwhile: the microphone would hear it.
+ */
+fun CamViewModel.recordSample(slot: Int, half: Boolean) {
+    if (micJob?.isActive == true || kitsJob?.isActive == true) return
+    stopSample(); stopSong(); val music = musicWanted
+    micOn = true; kitsSay = null; kitsBusy = "Recording…"
+    micJob = viewModelScope.launch {
+        try {
+            if (music) { kitsBusy = "One moment…"; kotlinx.coroutines.delay(1800); if (!micOn) return@launch }   // its music fades out first
+            val me = coroutineContext[kotlinx.coroutines.Job]!!
+            val s = withContext(Dispatchers.IO) { AudioIn.record(ctx, MIC_SECONDS, { micOn && me.isActive }) { t -> kitsBusy = "Recording… ${"%.1f".format(Words.locale, t)} s" } }
+            micOn = false; val had = kits?.getOrNull(slot)?.samples?.size ?: return@launch
+            addSounds(slot, half, null, listOf(suspend { "REC" to s })); kitsJob?.join()
+            kits?.getOrNull(slot)?.samples?.takeIf { it.size > had && kitOpen == slot }?.let { playSample(it.last(), half) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) { sfx(Sfx.ERROR); kitsSay = why(e) } finally { micOn = false; if (kitsJob?.isActive != true) kitsBusy = null }
+    }
+}
+fun CamViewModel.stopMic() { micOn = false }
+/** Left meanwhile: nothing is kept. */
+internal fun CamViewModel.dropMic() { if (micOn) { micOn = false; micJob?.cancel() } }
 
 /** Another version of LSDj ([uri], a game file or a .zip with one), with the kits, fonts and palettes of the one here. */
 fun CamViewModel.moveLsdj(uri: Uri) {

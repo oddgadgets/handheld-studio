@@ -408,6 +408,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var kitsBefore by mutableStateOf<List<Pair<ByteArray, String>>>(emptyList()); internal set
     var kitsChanged by mutableStateOf(prefs.getString("lsdjKits", "") != ""); internal set
     internal var kitsAfter = false; internal var kitsJob: kotlinx.coroutines.Job? = null; internal var sampleTrack: android.media.AudioTrack? = null
+    /** A sample being recorded with the phone's microphone ([recordSample]). */
+    var micOn by mutableStateOf(false); internal set
+    internal var micJob: kotlinx.coroutines.Job? = null
     internal var romHeld: Pair<List<Uri>, ByteArray>? = null
 
     /** The kept LSDj's title ("LSDj-v9.4.2"), or null when there's none. */
@@ -618,7 +621,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         } + drums)
     }
     private val musicTheme get() = theme == IntroStyle.GBP || theme == IntroStyle.CTR
-    private val musicWanted get() = menuMusic && sounds && musicTheme && CartService.onScreen && lsdjMachine == null &&
+    internal val musicWanted get() = menuMusic && sounds && musicTheme && CartService.onScreen && lsdjMachine == null &&
         android.os.SystemClock.uptimeMillis() - lsdjAt > MUSIC_BACK_MS
     init {
         // One loop: renders the music the first time it's wanted, fades out quickly when it isn't, back in slowly.
@@ -628,7 +631,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             val chunk = MenuMusic.RATE / 10 * 2; val buf = ShortArray(chunk)
             try {
                 while (isActive) {
-                    if (playingSong != null || recording || audioProgress != null) lsdjTouched()
+                    if (playingSong != null || recording || micOn || audioProgress != null) lsdjTouched()
                     val want = musicWanted
                     if (!want && gain <= 0.0) ctr.reset()
                     if (!want && gain <= 0.0) { if (track?.playState == android.media.AudioTrack.PLAYSTATE_PLAYING) track.pause(); kotlinx.coroutines.delay(250); continue }

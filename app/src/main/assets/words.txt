@@ -634,7 +634,7 @@ Put on SD card|Poner en la tarjeta SD|SDカードへ書き込む|Op SD-kaart zet
 Share|Compartir|共有|Delen
 1 sample|1 muestra|サンプル1個|1 sample
 {#} samples|{} muestras|サンプル{}個|{} samples
-Add samples…|Añadir muestras…|サンプルを追加…|Samples toevoegen…
+Add samples…|Añadir muestras…|サンプルを追加…|Toevoegen…
 Rename|Cambiar nombre|名前を変更|Naam wijzigen
 Delete kit|Eliminar kit|キットを削除|Kit verwijderen
 Normal|Normal|普通|Normaal
@@ -1254,3 +1254,8 @@ Start time-lapse|Empezar time-lapse|タイムラプス開始|Start timelapse
 Finish ({#})|Terminar ({})|終了 ({})|Afronden ({})
 Time-lapse of {} pictures, in the library.|Time-lapse de {} fotos, en la biblioteca.|{}枚のタイムラプスをライブラリに保存しました。|Timelapse van {} foto's staat in de bibliotheek.
 {#} s|{} s|{}秒|{} s
+Can't use the microphone.|No se puede usar el micrófono.|マイクを使えません。|Kan de microfoon niet gebruiken.
+Recording…|Grabando…|録音中…|Opnemen…
+One moment…|Un momento…|お待ちください…|Een moment…
+Recording… {} s|Grabando… {} s|録音中… {}秒|Opnemen… {} s
+Needs microphone permission.|Necesita permiso de micrófono.|マイクの許可が必要です。|Heeft toestemming voor de microfoon nodig.

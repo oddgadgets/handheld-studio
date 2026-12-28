@@ -15,8 +15,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.SdCard
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -43,17 +45,21 @@ internal fun KitsWindow(vm: CamViewModel) {
     val kit = vm.kitOpen?.let { kits.getOrNull(it) }
     val add = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { u -> vm.kitOpen?.let { vm.addSamples(it, u, half) } }
     val newer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.moveLsdj(u) }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (!ok) { vm.sfx(Sfx.ERROR); vm.kitsSay = "Needs microphone permission." } else vm.kitOpen?.let { vm.recordSample(it, half) } }
+    fun record(slot: Int) = if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) vm.recordSample(slot, half) else askMic.launch(android.Manifest.permission.RECORD_AUDIO)
+    // Another app in front, or the screen off: the phone gives it silence then.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { vm.dropMic() }
     // Back in the list at the kit just looked at: a new one is at the end.
     val list = androidx.compose.foundation.lazy.rememberLazyListState(); var last by remember { mutableStateOf<Int?>(null) }
     androidx.compose.runtime.LaunchedEffect(vm.kitOpen) { val o = vm.kitOpen; if (o != null) last = o else last?.let { l -> kits.filter { !it.empty }.indexOfFirst { it.slot == l }.takeIf { it > 0 }?.let { list.scrollToItem(it - 1) } } }
-    fun back() { if (vm.kitOpen != null) { vm.sfx(Sfx.CLOSE); vm.stopSample(); vm.kitsSay = null; vm.kitOpen = null } else vm.closeKits() }
+    fun back() { if (vm.kitOpen != null) { vm.sfx(Sfx.CLOSE); vm.dropMic(); vm.stopSample(); vm.kitsSay = null; vm.kitOpen = null } else vm.closeKits() }
     fun secs(steps: Int) = "%.2f s".format(Words.locale, steps / (LsdjKits.RATE / if (half) 2f else 1f))
     val idle = vm.kitsBusy == null
     AppDialog(onDismissRequest = ::back, title = { Text(if (kit != null) kit.name.ifBlank { "Kit" } else "Sample kits") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (kit == null) {
                 ChipRow {
-                    AppTonalButton(shape = btnShape(), enabled = idle, onClick = { vm.newKit() }) { GbIcon(Icons.Default.Add); Text("New kit") }
+                    AppTonalButton(shape = btnShape(), border = pxBorder(), enabled = idle, onClick = { vm.newKit() }) { GbIcon(Icons.Default.Add); Text("New kit") }
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); newer.launch(arrayOf("*/*")) }) { GbIcon(Icons.Default.VideogameAsset); Text("Newer LSDj…") }
                     if (vm.kitsChanged && vm.cardRoms.isNotEmpty()) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); vm.lsdjToCard() }) { GbIcon(Icons.Default.SdCard); Text("Put on SD card") }
                     if (vm.kitsChanged) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); scope.launch { vm.shareLsdj()?.let { shareUris(context, arrayListOf(it), "application/octet-stream") } } }) { GbIcon(Icons.Default.Share); Text("Share") }
@@ -68,7 +74,9 @@ internal fun KitsWindow(vm: CamViewModel) {
                 } }
             } else {
                 ChipRow {
-                    AppTonalButton(shape = btnShape(), enabled = idle && !kit.full, onClick = { vm.sfx(Sfx.CLICK); add.launch(arrayOf("audio/*", "video/*", "application/ogg")) }) { GbIcon(Icons.Default.Add); Text("Add samples…") }
+                    AppTonalButton(shape = btnShape(), border = pxBorder(), enabled = idle && !kit.full, onClick = { vm.sfx(Sfx.CLICK); add.launch(arrayOf("audio/*", "video/*", "application/ogg")) }) { GbIcon(Icons.Default.Add); Text("Add samples…") }
+                    if (vm.micOn) AppTonalButton(shape = btnShape(), border = pxBorder(), onClick = { vm.stopMic() }) { GbIcon(Icons.Default.Stop); Text("Stop") }
+                    else AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle && !kit.full, onClick = { record(kit.slot) }) { GbIcon(Icons.Default.Mic); Text("Record") }
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); naming = Triple(kit.name, LsdjKits.NAME) { n -> vm.changeKit(kit.named(n)) } }) { GbIcon(Icons.Default.Edit); Text("Rename") }
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.stopSample(); vm.emptyKit(kit.slot) }) { GbIcon(Icons.Default.Delete); Text("Delete kit") }
                 }
