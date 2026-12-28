@@ -157,6 +157,16 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
     private var hpDiffL = 0.0; private var hpDiffR = 0.0
 
     private var out = ShortArray(rate * 2 * 4); var samplesMade = 0; private set
+    /** The first Game Boy's buzz from its power ([GbHum]), when wanted: it follows the screen, the processor and the sound. */
+    var hum: GbHum? = null
+    private var humDots = 0; private var loud = 0.0
+    /** The loudest sample since the last [drain], leaving out the hum (to tell when a song has gone quiet). */
+    var peak = 0; private set
+    /** Where the screen is now and how much of the time since the last call the processor ran ([MiniGb] after each catch-up). */
+    fun screenAt(line: Int, dot: Int, on: Boolean, busy: Double) {
+        val h = hum ?: return
+        h.busy = busy; h.advance(humDots.toDouble()); humDots = 0; h.from(line, dot, on)
+    }
 
     /** Each channel by itself too ([drainApart]): its share of the mix, through a capacitor of its own, so the four add up to it. */
     var apart = false
@@ -192,13 +202,14 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
     }
 
     /** Takes the stereo samples made so far (L, R, L, R…). */
-    fun drain(): ShortArray { val res = out.copyOf(samplesMade * 2); samplesMade = 0; return res }
+    fun drain(): ShortArray { val res = out.copyOf(samplesMade * 2); samplesMade = 0; peak = 0; return res }
 
     /** One processor M-cycle (SameBoy's timers_run step and the GB_apu_run after it). */
     fun mCycle(fast: Boolean) {
         doubleSpeed = fast
         setDiv((divCounter + 4) and 0xFFFF)
         apuCycles += if (fast) 1 else 2
+        if (hum != null) humDots += if (fast) 2 else 4
         sampleCycles += (rate.toLong() shl (if (fast) 0 else 1)) shl 1
         if (pendingEnvelopeTick) delayedEnvelopeTick()
         run(false)
@@ -309,6 +320,8 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
         if (sampleFraction < (1L shl 28)) sampleFraction = 0 else sampleFraction -= 1L shl 28
 
         var fl = 0; var fr = 0
+        val h = hum; var v = 0.0
+        if (h != null) { h.advance(humDots.toDouble()); humDots = 0; v = h.sample(loud) }
         // Before the Color the last DAC going off disconnects the mixer: the capacitor holds its charge.
         if (cgb || enabledDacs != 0) {
             fl = (outL - hpDiffL.toInt().toShort()).toShort().toInt(); fr = (outR - hpDiffR.toInt().toShort()).toShort().toInt()
@@ -317,8 +330,17 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
         }
         if (samplesMade * 2 + 2 > out.size) out = out.copyOf(out.size * 2)
         if (apart) keepApart(cgb || enabledDacs != 0)
-        out[samplesMade * 2] = (fl * GAIN).toInt().coerceIn(-32767, 32767).toShort()
-        out[samplesMade * 2 + 1] = (fr * GAIN).toInt().coerceIn(-32767, 32767).toShort()
+        var sl = (fl * GAIN).toInt().coerceIn(-32767, 32767); var sr = (fr * GAIN).toInt().coerceIn(-32767, 32767)
+        peak = maxOf(peak, abs(sl), abs(sr))
+        if (h == null) { out[samplesMade * 2] = sl.toShort(); out[samplesMade * 2 + 1] = sr.toShort() }
+        else {
+            // The dips ride on the sound: the louder it plays, the more of the buzz comes with it (none on silence).
+            sl = (sl * (1 + GbHum.DAC * v)).toInt(); sr = (sr * (1 + GbHum.DAC * v)).toInt()
+            // The amplifier pulls with the sound; then what gets in after the volume, whatever it's set to, and its hiss.
+            loud = ((abs(sl) + abs(sr)) / 65534.0).coerceAtMost(1.0)
+            val plain = ((GbHum.PLAIN * v + GbHum.HISS * h.hiss()) * 32767).toInt()
+            out[samplesMade * 2] = (sl + plain).coerceIn(-32767, 32767).toShort(); out[samplesMade * 2 + 1] = (sr + plain).coerceIn(-32767, 32767).toShort()
+        }
         samplesMade++
     }
 

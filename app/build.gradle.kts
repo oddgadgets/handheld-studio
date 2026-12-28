@@ -20,8 +20,8 @@ android {
         applicationId = "dev.vibribbonee.camdump"
         minSdk = 29
         targetSdk = 36
-        versionCode = 230
-        versionName = "0.5.1"
+        versionCode = 231
+        versionName = "0.5.2"
         // The app updates itself from GitHub; in the Play build only Play does (see the play build type).
         buildConfigField("boolean", "SELF_UPDATE", "true")
     }

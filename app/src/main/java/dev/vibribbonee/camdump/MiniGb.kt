@@ -211,7 +211,18 @@ class MiniGb(private val bankCount: Int, private val type: Int, private val supe
     private fun lcdMode() = if (io[0x40] and 0x80 == 0) 0 else if (line >= 144) 1 else if (dot < 80) 2 else if (dot < 252) 3 else 0
     private var unheard = 0
     /** The sound chip steps once per processor M-cycle (4 of [div]'s ticks), with the divider, as SameBoy's timers drive it. */
-    private fun hear() { val a = apu ?: return; while (unheard >= 4) { unheard -= 4; a.mCycle(fast) } }
+    private fun hear() {
+        val a = apu ?: return
+        val n = unheard
+        while (unheard >= 4) { unheard -= 4; a.mCycle(fast) }
+        // For the hum ([GbHum]): where the screen is now (less the few ticks still to hear) and how much the processor slept.
+        if (a.hum != null && n > 0) {
+            val lag = if (fast) unheard shr 1 else unheard
+            a.screenAt(line, maxOf(0, dot - lag), io[0x40] and 0x80 != 0, 1.0 - asleep.coerceAtMost(n).toDouble() / n)
+        }
+        asleep = 0
+    }
+    private var asleep = 0
     /** How long nothing can happen while the processor sleeps: to the next change of the screen, timer or serial line. */
     private fun quiet(): Int {
         var n = if (io[0x40] and 0x80 == 0) 64 else ((if (dot < 80) 80 else if (dot < 252) 252 else 456) - dot) * (if (fast) 2 else 1)
@@ -223,8 +234,8 @@ class MiniGb(private val bankCount: Int, private val type: Int, private val supe
     private fun tick(cpu: Int) {
         val cycles = if (fast) cpu shr 1 else cpu
         clock += cycles
-        // The sound chip catches up a line at a time, or as soon as it's touched.
-        if (apu != null) { unheard += cpu; if (unheard >= 456) hear() }
+        // The sound chip catches up a line at a time (once the screen has moved on: the hum follows it), or as soon as it's touched.
+        if (apu != null) { unheard += cpu; if (halted) asleep += cpu }
         val was = div; div = (div + cpu) and 0xFFFF
         if (io[7] and 4 != 0) {
             val shift = when (io[7] and 3) { 0 -> 10; 1 -> 4; 2 -> 6; else -> 8 }
@@ -232,15 +243,16 @@ class MiniGb(private val bankCount: Int, private val type: Int, private val supe
             while (n-- > 0) { if (io[5] == 0xFF) { io[5] = io[6]; iff = iff or 4 } else io[5]++ }
         }
         if (serial > 0) { serial -= cpu; if (serial <= 0) { io[1] = 0xFF; io[2] = io[2] and 0x7F; iff = iff or 8 } }
-        if (io[0x40] and 0x80 == 0) { statLine = false; return }
+        if (io[0x40] and 0x80 == 0) { statLine = false; if (unheard >= 456) hear(); return }
         val from = dot; dot += cycles
         // Drawn as the line's picture part ends, before its interrupt: what a game changes then is for the next line.
-        if (from < 252 && dot >= 252 && line < 144) { if (draws) { if (color) drawColorLine(line) else drawLine(line) }; if (copyLeft > 0) copyPart() }
+        if (from < 252 && dot >= 252 && line < 144) { if (draws) { if (color) { drawColorLine(line); apu?.hum?.rowColors(line, colors) } else { drawLine(line); apu?.hum?.row(line, screen) } }; if (copyLeft > 0) copyPart() }
         if (dot >= 456) {
             dot -= 456; line++
             if (line == 144) { iff = iff or 1; winLine = 0; onFrame() }
             if (line > 153) line = 0
         }
+        if (unheard >= 456) hear()
         val s = io[0x41]; val m = lcdMode()
         val on = (s and 0x40 != 0 && line == io[0x45]) || (s and 0x20 != 0 && m == 2) || (s and 0x10 != 0 && m == 1) || (s and 0x08 != 0 && m == 0)
         if (on && !statLine) iff = iff or 2

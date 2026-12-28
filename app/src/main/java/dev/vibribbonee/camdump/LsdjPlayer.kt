@@ -82,7 +82,7 @@ class LsdjPlayer(private val banks: Int, private val type: Int, /** Runs as a Ga
      */
     fun stream(save: ByteArray, maxSeconds: Int = 600, quiet: Double = 3.0, cancel: () -> Boolean = { false }, hum: () -> Boolean = { false },
                /** Each channel by itself too, just before the mix of that stretch. */ apart: ((List<ShortArray>) -> Unit)? = null, /** Hears the notes. */ notes: SongMidi? = null, onChunk: (ShortArray, Double) -> Unit) {
-        val buzz = Hum(rate)
+        val buzz = GbHum(rate)
         val gb = boot(save, cancel = cancel, apart = apart != null)
         if (cancel()) return
         gb.apu!!.drain()
@@ -94,39 +94,16 @@ class LsdjPlayer(private val banks: Int, private val type: Int, /** Runs as a Ga
         gb.held = START; go(0.12); gb.held = 0; go(0.12)
         val chunk = 0.25; var played = false; var silent = 0.0; var t = now()
         while (t < maxSeconds && !cancel()) {
+            // The hum follows the screen, so LSDj draws while it's on.
+            if (hum()) { gb.apu!!.hum = buzz; gb.draws = true } else gb.apu!!.hum = null
             if (!go(chunk)) break
             apart?.invoke(gb.apu!!.drainApart())
+            // Quiet or not leaving out the hum.
+            val peak = gb.apu!!.peak
             val pcm = gb.apu!!.drain()
-            val peak = pcm.maxOfOrNull { kotlin.math.abs(it.toInt()) } ?: 0
             if (peak > 300) { played = true; silent = 0.0 } else if (played) silent += chunk
-            if (hum()) buzz.add(pcm)
             t += chunk; onChunk(pcm, t)
             if (played && silent >= quiet || !played && t >= NOTHING_S) break
-        }
-    }
-
-    /**
-     * What a real Game Boy adds under its sound: the screen's buzz (a raspy 59.7 Hz with its overtones, from the LCD
-     * drawing each frame) and a little hiss. Loud notes pull current through the same power rail, so the buzz swells
-     * with how loud the music is (following it fast up, slower down) and the sound sags a touch. Quiet; our own model
-     * of it, not a recording.
-     */
-    class Hum(private val rate: Int) {
-        private var t = 0.0; private var lp = 0.0; private var hp = 0.0; private val rnd = java.util.Random(3)
-        private var load = 0.0
-        private val up = 1 - kotlin.math.exp(-1.0 / (rate * 0.004)); private val down = 1 - kotlin.math.exp(-1.0 / (rate * 0.15))
-        fun add(pcm: ShortArray) {
-            for (i in 0 until pcm.size / 2) {
-                val level = kotlin.math.abs(pcm[2 * i] + pcm[2 * i + 1]) / 65534.0
-                load += (level - load) * (if (level > load) up else down)
-                t += 59.73 / rate; if (t >= 1) t -= 1
-                // A short pulse each frame, softened: the buzz; then the hiss.
-                val pulse = if (t < 0.06) 1.0 else if (t < 0.12) -0.5 else 0.0
-                lp += (pulse - lp) * 0.25; val b = lp - hp; hp += (lp - hp) * 0.01
-                val swell = 0.6 + 2.4 * load.coerceAtMost(0.6); val sag = 1 - 0.04 * load
-                val x = (b * 0.022 * swell + (rnd.nextDouble() * 2 - 1) * 0.0025) * 32767
-                for (k in 0..1) pcm[2 * i + k] = (pcm[2 * i + k] * sag + x).coerceIn(-32767.0, 32767.0).toInt().toShort()
-            }
         }
     }
 

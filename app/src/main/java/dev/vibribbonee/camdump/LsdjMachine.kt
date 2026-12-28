@@ -67,16 +67,16 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
         track.setBufferSizeInFrames(wait)
         var late = 0
         this.track = track
-        val buzz = LsdjPlayer.Hum(rate)
+        val buzz = GbHum(rate)
         try {
             track.play()
             while (running) {
                 gb.held = pad.frame()
+                gb.apu!!.hum = if (hum()) buzz else null
                 // One screen's worth (70224 clocks) at a time.
                 val end = gb.clock + 70224
                 while (gb.clock < end) { if (gb.stuck) { failed = true; running = false; break }; gb.step() }
                 val pcm = gb.apu!!.drain()
-                if (hum()) buzz.add(pcm)
                 onAudio(pcm)
                 track.write(pcm, 0, pcm.size)
                 val n = track.underrunCount
