@@ -447,13 +447,15 @@ internal fun SettingsScreen(
                             }
                         }
                         Text("Credits", style = MaterialTheme.typography.titleSmall)
-                        Text("Based on FlashGBX by Lesserkuma (GPL-3.0). Brother printing follows brother_ql and ptouch.",
-                            style = MaterialTheme.typography.bodySmall)
+                        Text("Based on FlashGBX by Lesserkuma, with work by many others.", style = MaterialTheme.typography.bodySmall)
                         Text("Not affiliated with Nintendo, insideGadgets or Lesserkuma.", style = MaterialTheme.typography.bodySmall)
                         val links = androidx.compose.ui.platform.LocalUriHandler.current
-                        AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { links.openUri("https://github.com/vibribbonee/gbcam-android") }) {
-                            Text("Source code and license")
+                        var credits by remember { mutableStateOf(false) }
+                        ChipRow {
+                            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.OPEN); credits = true }) { Text("Everyone and licenses") }
+                            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { links.openUri(Updater.WEBSITE) }) { Text("Source code") }
                         }
+                        if (credits) CreditsDialog(vm) { vm.sfx(Sfx.CLOSE); credits = false }
                     }
                     SettingsPage.CARTRIDGE -> {
                         Group(vm, "Reading", Icons.Default.Download) {

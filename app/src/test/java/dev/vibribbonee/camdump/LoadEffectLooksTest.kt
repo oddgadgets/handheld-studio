@@ -23,7 +23,7 @@ class LoadEffectLooksTest {
 
     @Test fun threeDsHasNoPixelTricks() {
         val ctr = LoadEffect.choicesFor(false, true)
-        for (e in listOf(LoadEffect.PIXELS, LoadEffect.TETRIS, LoadEffect.MOSAIC, LoadEffect.SCANLINE, LoadEffect.PRINTER, LoadEffect.BITS, LoadEffect.FADE)) assertFalse("$e", e in ctr)
+        for (e in listOf(LoadEffect.PIXELS, LoadEffect.ROWS, LoadEffect.MOSAIC, LoadEffect.SCANLINE, LoadEffect.PRINTER, LoadEffect.BITS, LoadEffect.FADE)) assertFalse("$e", e in ctr)
         assertTrue(LoadEffect.SMOOTH in ctr)
     }
 

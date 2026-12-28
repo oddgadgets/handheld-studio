@@ -447,7 +447,7 @@ internal const val WAVE_SPEED_DP = 2200f
 
 /**
  * One album slot while the camera is being read: an empty frame until the photo has come off the cart, then the
- * chosen entrance. Pixels lays the tiles down in the order the data arrived, Tetris drops the tile rows onto a
+ * chosen entrance. Pixels lays the tiles down in the order the data arrived, Rows drop drops the tile rows onto a
  * stack from the bottom up, Shuffle slides scattered tiles home, Pop springs the whole photo in.
  */
 /** [b] washed toward white by [white] (0..1), or with its colours turned over: the load-in's Fade and Pop for a picture that isn't four shades. */
@@ -510,7 +510,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
             p == null || effect == LoadEffect.PARCEL -> PlayerLook.BlockPart(alpha = 0f, photo = false, slot = 1f)
             effect.flies -> { val nth = IntArray(FlyIn.N); FlyIn.order(index, effect == LoadEffect.BITS).forEachIndexed { k, b -> nth[b] = k }
                 PlayerLook.BlockPart(cells = { v >= FlyIn.land(nth[it]) }, photo = false, slot = 1f - v) }
-            effect == LoadEffect.TETRIS -> PlayerLook.BlockPart(from = 1f - (0 until 14).count { tetrisFall(v, it) >= 1f } / 14f, photo = false, slot = 1f - v)
+            effect == LoadEffect.ROWS -> PlayerLook.BlockPart(from = 1f - (0 until 14).count { rowFall(v, it) >= 1f } / 14f, photo = false, slot = 1f - v)
             effect == LoadEffect.SCANLINE -> PlayerLook.BlockPart(to = v, photo = false, slot = 1f - v)
             else -> PlayerLook.BlockPart(alpha = v * v, photo = false, slot = 1f - v) } }) })
         // The same outline as the finished album's photos, so nothing changes when the album takes over: in 3DS the
@@ -571,7 +571,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                         // A tick per tile row, climbing as the photo fills in.
                         LoadEffect.PIXELS -> { val row = (value * 14).toInt(); if (row != step && row < 14) { step = row; sound(null, row / 13f) } }
                         // A thunk each time a row lands.
-                        LoadEffect.TETRIS -> { val landed = (0 until 14).count { k -> tetrisFall(value, k) >= 1f }; if (landed != step && landed > 0) { step = landed; sound(Sfx.LAND, 0f) } }
+                        LoadEffect.ROWS -> { val landed = (0 until 14).count { k -> rowFall(value, k) >= 1f }; if (landed != step && landed > 0) { step = landed; sound(Sfx.LAND, 0f) } }
                         LoadEffect.SHUFFLE -> if (step < 0) { step = 0; sound(Sfx.SWISH, 0f) }
                         // A swish, a tick each half turn, slower and slower.
                         LoadEffect.ZOOM -> { val k = ((ZOOM_TURN - zoomIn(value).second) / 180f).toInt(); if (step < 0) { step = 0; sound(Sfx.SWISH, 0f) } else if (k != step) { step = k; sound(null, k / 3f) } }
@@ -618,7 +618,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                 val cw = size.width / 16f; val ch = size.height / 14f
                 val px = size.width / 128f; val py = size.height / 112f
                 fun tile(tx: Int, ty: Int, xf: Float, yf: Float) {
-                    // Moving tiles step a whole photo pixel at a time, like Game Boy sprites (Shuffle, Tetris).
+                    // Moving tiles step a whole photo pixel at a time, like Game Boy sprites (Shuffle, Rows drop).
                     val x = kotlin.math.round(xf / px) * px; val y = kotlin.math.round(yf / py) * py
                     sheet.add(tx * 24, ty * 24, 24, 24, x.roundToInt(), y.roundToInt(), (x + cw).roundToInt(), (y + ch).roundToInt())
                 }
@@ -633,9 +633,9 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                         }
                         if (shown < 224) drawRect(Color.White, Offset(shown % 16 * cw, shown / 16 * ch), Size(cw, ch))
                     }
-                    LoadEffect.TETRIS -> {
+                    LoadEffect.ROWS -> {
                         for (k in 0 until 14) {
-                            val f = tetrisFall(v, k)
+                            val f = rowFall(v, k)
                             if (f <= 0f) continue
                             val row = 13 - k
                             val y = row * ch - (1f - f * f) * (row * ch + ch)
@@ -809,7 +809,7 @@ private val SPIRAL_ORDER: IntArray = run {
 private fun printerBand(v: Float) = (v * 7f).toInt().coerceIn(0, 7)
 
 /** How far row [k] (0 = bottom row) has fallen at [v]: rows drop one after another and land, bottom first. */
-private fun tetrisFall(v: Float, k: Int): Float {
+private fun rowFall(v: Float, k: Int): Float {
     val fall = 0.22f
     return ((v - k * (1f - fall) / 13f) / fall).coerceIn(0f, 1f)
 }

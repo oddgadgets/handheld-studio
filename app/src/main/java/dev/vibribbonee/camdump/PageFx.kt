@@ -34,7 +34,7 @@ import kotlin.math.sqrt
 enum class PageLook(val label: String, val ms: Float) { SLIDE("Slide", 260f), WIPE("Wipe", 340f), IRIS("Iris", 460f), OFF("Off", 0f),
     /** The Super Nintendo's: the screen breaks into growing blocks (its mosaic register) as it dims to black in 16 steps, then the new one sharpens out of them. */
     MOSAIC("Mosaic", 620f),
-    /** A palette fade to white and back: 4 steps on Game Boy and Color (one shade at a time), 16 on Advance (its brightness blend). */
+    /** A fade to the page's paper and back: 4 steps on Game Boy and Color (one shade at a time), 16 on Advance (its brightness blend). */
     FADE("Fade", 440f),
     /** Color: the page's lines are pulled apart like a curtain, each with a coloured edge (a scroll and a palette per line, as its games did). */
     CURTAIN("Curtain", 520f);
@@ -106,7 +106,8 @@ fun PageTurnOverlay(vm: CamViewModel, layer: GraphicsLayer) {
         val end = vm.dockTop?.coerceIn(0f, size.height) ?: size.height
         clipRect(bottom = end) { inset(0f, 0f, 0f, size.height - end) {
             if (turn.preview && !blank) drawRect(light)
-            drawTurn(turn, if (blank) null else pic, light, ink, cell, t, if (turn.preview) null else fresh)
+            // A fade goes through the page's own paper: the photos' palette was a flash of its colour.
+            drawTurn(turn, if (blank) null else pic, if (turn.look == PageLook.FADE) paper else light, ink, cell, t, if (turn.preview) null else fresh)
         } }
     })
 }

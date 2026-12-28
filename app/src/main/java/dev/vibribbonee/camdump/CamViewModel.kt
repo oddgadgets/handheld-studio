@@ -35,7 +35,7 @@ const val APP_NAME = "GBCam Manager"
 /** How photos appear while the camera is read. */
 /** How a photo appears while it's read. Stored by position, so new ones go at the end. */
 enum class LoadEffect(val label: String) {
-    PIXELS("Pixels"), TETRIS("Tetris"), SHUFFLE("Shuffle"), OFF("Pop"),
+    PIXELS("Pixels"), ROWS("Rows drop"), SHUFFLE("Shuffle"), OFF("Pop"),
     PRINTER("Printer"), MOSAIC("Mosaic"), DISSOLVE("Dissolve"), FADE("Fade"), SCANLINE("Scanline"),
     /** A plain fade, always used outside GB mode (not offered as a choice). */
     SMOOTH("Fade in"),
@@ -63,7 +63,7 @@ enum class LoadEffect(val label: String) {
     fun fits(player: Boolean, ctr: Boolean, turns: Boolean = true) = when { this == ZOOM -> turns && !player && !ctr; ctr -> this in CTR_FIT; player -> this in PLAYER_FIT; else -> this != SMOOTH && this != PRESENT }
     companion object {
         private val CTR_FIT = setOf(PRESENT, PARCEL, FLY, SMOOTH, OFF, BLINDS, SHUFFLE, RANDOM_PHOTO, RANDOM_READ)
-        private val PLAYER_FIT = setOf(PARCEL, FLY, TETRIS, SHUFFLE, SCANLINE, FADE, OFF, BLINDS, RANDOM_PHOTO, RANDOM_READ)
+        private val PLAYER_FIT = setOf(PARCEL, FLY, ROWS, SHUFFLE, SCANLINE, FADE, OFF, BLINDS, RANDOM_PHOTO, RANDOM_READ)
         /** What Settings offers in a look: [choices] that fit it (the 3DS gets the smooth fade in place of the stepped one). */
         fun choicesFor(player: Boolean, ctr: Boolean, turns: Boolean = true) = (choices + SMOOTH).filter { it.fits(player, ctr, turns) }
         /** The effects random modes pick from in a look. */

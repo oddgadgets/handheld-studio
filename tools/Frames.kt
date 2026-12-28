@@ -290,7 +290,10 @@ abstract class AnimBase {
     val o = Bitmap.createBitmap(cols * (w + 10), hs.sum(), Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(o); c.drawColor(0xFF606060.toInt()); val t = Paint().apply { color = -1; textSize = 20f }; var y = 0f
     got.chunked(cols).forEachIndexed { ri, row -> row.forEachIndexed { i, (n, b) -> c.drawText(n, i * (w + 10f) + 4, y + 21, t); c.drawBitmap(Bitmap.createScaledBitmap(b, b.width / k, b.height / k, true), i * (w + 10f), y + 28, null) }; y += hs[ri] }
     File(out, "$name$tag.png").outputStream().use { o.compress(Bitmap.CompressFormat.PNG, 100, it) }; if (missed.isNotEmpty()) File(out, "$name$tag-missed.txt").writeText(missed.joinToString()) }
-  fun toPage(p: String) { hit("MENU", last = false); step(500); pick(p) }
+  fun toPage(p: String) { if (vm.docked) { r.runOnUiThread { vm.wantPage = Page.entries.first { it.label.equals(p, true) } }; step(900) } else { hit("MENU", last = false); step(500); pick(p) } }
+  /** Advance's fade to another page, light and dark: through the page's own paper. */
+  fun advFade() { for (night in listOf("+notnight", "+night")) { org.robolectric.RuntimeEnvironment.setQualifiers(night); start("theme" to "GBA", "introOn" to false); step(400); hit("Later"); hit("MENU", last = false); step(900); got += "menu" to front()
+      r.runOnUiThread { vm.wantPage = Page.LIBRARY }; peeks(night, 6, 80); step(700); got += "after" to front(); scen.close() }; board("advFade", 2, 8) }
   /** The menu's own item [p], not a button on the page with the same name: the menu is at the right edge. */
   fun pick(p: String) { try { val all = r.onAllNodes(hasText(p, ignoreCase = true) and hasClickAction()); val n = all.fetchSemanticsNodes(); val k = n.indices.maxByOrNull { n[it].boundsInRoot.left } ?: error("none"); all[k].performClick(); step(700) } catch (e: Throwable) { missed += p } }
   /** The same app sounds in each console's voice (Game Boy, Advance, Player), as one WAV each. */
@@ -1460,6 +1463,10 @@ abstract class AnimBase {
   /** Settings → Backup of GBCam, and what a backup asks before it's put back. */
   private fun backupIn(vararg p: Pair<String, Any>) { start(*p); hit("Later"); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(900); r.runOnUiThread { vm.openSettings("ABOUT") }; step(900); snap("page")
     vm.restoreAsk = android.net.Uri.parse("file:///none") to AppBackup.About(1_790_000_000_000, 312, 8, 3, 1); step(900); snap("ask"); vm.restoreAsk = null; step(700) }
+  /** Whose work it builds on, and a licence. */
+  fun credits() { backupIn("gbMode" to false); toEnd(); got += "page" to front(); hit("Everyone and licenses"); step(500); got += "plain" to front(); hit("MIT", last = true); step(400); got += "MIT" to front(); back(); step(300); got += "back" to front(); back(); step(400); got += "closed" to front()
+    for (t in listOf(IntroStyle.DMG, IntroStyle.GBP, IntroStyle.CTR)) { inLook(t, 0); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(900); r.runOnUiThread { vm.openSettings("ABOUT") }; step(900); toEnd(); hit("Everyone and licenses"); step(500); got += "$t" to front() }
+    board("credits", 2, 8) }
   fun backupAll() { backupIn("gbMode" to false); val three = photos.filter { !it.empty }.take(3); for (t in listOf(IntroStyle.DMG, IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)) { inLook(t, 0); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(900); r.runOnUiThread { vm.openSettings("ABOUT") }; step(900); snap("$t page")
       vm.restoreAsk = android.net.Uri.parse("file:///none") to AppBackup.About(1_790_000_000_000, 312, 8, 3, 1); step(900); snap("$t ask"); vm.restoreAsk = null; step(700) }
     // For real: kept, thrown away, put back.
@@ -2149,7 +2156,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun blockBuilds() { inLook(IntroStyle.GBP, 9)
     r.runOnUiThread { vm.pickEraseLook(EraseLook.WIPE); vm.previewErase(*vm.save!!.photos.filter { !it.empty }.map { it.index }.toIntArray()) }; peeks("Wipe", 6, 200); step(2500); vm.message = null
     // One photo at a time, held until it's in, as a read does.
-    for (e in listOf(LoadEffect.FLY, LoadEffect.TETRIS, LoadEffect.SCANLINE, LoadEffect.SHUFFLE)) { r.runOnUiThread { vm.pickLoadEffect(e); vm.live = null }; step(200)
+    for (e in listOf(LoadEffect.FLY, LoadEffect.ROWS, LoadEffect.SCANLINE, LoadEffect.SHUFFLE)) { r.runOnUiThread { vm.pickLoadEffect(e); vm.live = null }; step(200)
       val l = CamViewModel.LiveRead(6); r.runOnUiThread { vm.live = l; l.photos[0] = photos[0]; l.photos[4] = photos[4] }; peeks(e.label, 6, if (e == LoadEffect.FLY) 200 else 110) }
     r.runOnUiThread { vm.live = null }; step(300)
     board("blockBuilds", 2, 6) }
@@ -2307,7 +2314,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   /** Every load-in halfway, on one photo: to compare before and after a change to how they're drawn. */
   fun loadMid() { inLook(IntroStyle.GBA, 9); r.mainClock.autoAdvance = false; val p = vm.save!!.photos.first { !it.empty }
     val e0 = androidx.compose.runtime.mutableStateOf(LoadEffect.PIXELS);  r.runOnUiThread { act.setContentView(androidx.compose.ui.platform.ComposeView(act).apply { setContent { androidx.compose.runtime.key(e0.value) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier) { LiveThumb(0, p, vm.palette, e0.value, { _, _ -> }) } } } }) }
-    for (x in listOf(LoadEffect.PIXELS, LoadEffect.SHUFFLE, LoadEffect.TETRIS, LoadEffect.DISSOLVE, LoadEffect.SPIRAL, LoadEffect.FLY)) { r.runOnUiThread { e0.value = x }; step(64); step(320); got += x.name to frame().let { Bitmap.createBitmap(it, 0, 0, it.width, it.width) } }
+    for (x in listOf(LoadEffect.PIXELS, LoadEffect.SHUFFLE, LoadEffect.ROWS, LoadEffect.DISSOLVE, LoadEffect.SPIRAL, LoadEffect.FLY)) { r.runOnUiThread { e0.value = x }; step(64); step(320); got += x.name to frame().let { Bitmap.createBitmap(it, 0, 0, it.width, it.width) } }
     board("loadMid", 2, 3) }
   /** Super: every page turn, caught four times; the bar at the bottom must stay whole. */
   fun superTurn() { inLook(IntroStyle.SGB, 9); r.runOnUiThread { if (!vm.gbGrid) vm.toggleGbGrid(); vm.wantPage = Page.ALBUM }; repeat(16) { Thread.sleep(40); step(100) }
