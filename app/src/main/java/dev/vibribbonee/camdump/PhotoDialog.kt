@@ -132,11 +132,12 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 }
             }.then(if (vm.playerLook) with(PlayerLook) { Modifier.panel(6.dp) } else Modifier)
             .pointerInput(Unit) { detectTapGestures { } }.textBox().screenGrid()) { Box(Modifier.onGloballyPositioned { inner = it }) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // The top row is level with the ✕ pinned beside it.
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val framedShape = vm.framedSize.let { (w, h) -> w / h.toFloat() }
                 if (photo == null) {
                     // Opened before it was read: an empty screen until it comes off the cart.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(waitingTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(40.dp))
                     }
@@ -163,12 +164,12 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 val at = around.indexOfFirst { it.index == p.index }
                 fun go(d: Int) { if (at >= 0) around.getOrNull(at + d)?.let { vm.sfx(Sfx.SWISH); next.go(d, if (p.stereo != null) next.stereo else bmp); onGo(it) } }
                 // As tall as the ✕ pinned beside it, which would cover the photo's corner.
-                Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     // Library photos can be renamed: tap the name.
                     var renaming by remember(p.index) { mutableStateOf(false) }
                     var name by remember(p.index) { mutableStateOf(p.title) }
                     val canRename = p.inLibrary && !p.deleted && p.stereo == null
-                    Text(name + if (p.deleted) " (deleted)" else "", style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    Text(name + if (p.deleted) " (deleted)" else "", own = canRename && name.none { it.isDigit() }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).then(if (canRename) Modifier.clickable { renaming = true } else Modifier))
                     if (renaming) {
                         var text by remember { mutableStateOf(p.title.substringBefore(" · ")) }
@@ -182,12 +183,14 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     // Narrow, so the name stays on one line (the 3DS buttons have a width of their own).
                     val slim = if (LocalCtrLook.current) Modifier else Modifier.width(40.dp); val snug = PaddingValues(0.dp)
                     if (p.inLibrary && !p.deleted) { val star = vm.isFavorite(p)
-                        AppTextButton(shape = btnShape(), onClick = { vm.toggleFavorite(listOf(p)) }, contentPadding = snug, modifier = slim.semantics { contentDescription = if (star) "Unfavorite" else "Favorite" }) {
+                        AppTextButton(shape = btnShape(), onClick = { vm.toggleFavorite(listOf(p)) }, contentPadding = snug, modifier = slim.semantics { contentDescription = tr(if (star) "Unfavorite" else "Favorite") }) {
                             Box(Modifier.starPop(star, p.index)) { GbIcon(if (star) Icons.Default.Star else Icons.Default.StarBorder, gap = false) } } }
                     if (at >= 0 && around.size > 1) {
-                        AppTextButton(shape = btnShape(), enabled = at > 0, modifier = slim.semantics { contentDescription = "Previous" }, contentPadding = snug, onClick = { go(-1) }) { Text("<") }
-                        Text("${at + 1} / ${around.size}", style = MaterialTheme.typography.bodySmall)
-                        AppTextButton(shape = btnShape(), enabled = at < around.size - 1, modifier = slim.semantics { contentDescription = "Next" }, contentPadding = snug, onClick = { go(1) }) { Text(">") }
+                        AppTextButton(shape = btnShape(), enabled = at > 0, modifier = slim.semantics { contentDescription = tr("Previous") }, contentPadding = snug, onClick = { go(-1) }) { Text("<") }
+                        // The width of the longest one, so < and > stay put while going through them.
+                        Text("${at + 1} / ${around.size}", style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 4.dp).widthIn(min = if (around.size > 9) 48.dp else 32.dp))
+                        AppTextButton(shape = btnShape(), enabled = at < around.size - 1, modifier = slim.semantics { contentDescription = tr("Next") }, contentPadding = snug, onClick = { go(1) }) { Text(">") }
                     }
                     Spacer(Modifier.width(40.dp))
                 }
@@ -228,7 +231,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     else if (playIn) LiveThumb(p.index, p, vm.palette, vm.effectFor(p.index), vm::loadSound)
                     // The bare photo until it's drawn with its border and screen look.
                     else Image(remember(p, vm.palette) { evenPixels(PhotoRenderer.render(p, vm.palette)).asImageBitmap() }, null, Modifier.fillMaxSize(), filterQuality = FilterQuality.Low)
-                } else ZoomImage(b, "${p.title}. Pinch or double-tap to zoom, swipe for the next photo.", Modifier.turnsOver(b, vm.turnOf(p), whose).then(atPic.nextPhoto(vm, next, there = whose == p.index).pictureSize(b.width.toFloat() / b.height)), key = p,
+                } else ZoomImage(b, tr("${p.title}. Pinch or double-tap to zoom, swipe for the next photo."), Modifier.turnsOver(b, vm.turnOf(p), whose).then(atPic.nextPhoto(vm, next, there = whose == p.index).pictureSize(b.width.toFloat() / b.height)), key = p,
                     onSwipe = { d -> go(d) }, over = { if (p.frames == null) WipedOff(vm, b, whose, CardDefaults.cardColors().containerColor, vm.turnOf(p)) })
                 // Quick controls in two groups: changes show in the picture right away.
                 val l = vm.lcd
@@ -434,7 +437,7 @@ internal fun MenuChip(label: String, icon: androidx.compose.ui.graphics.vector.I
                 if (i == selected) LaunchedEffect(Unit) { withFrameNanos { }; here.bringIntoView() }
                 DropdownMenuItem(text = { Text(t) }, onClick = { open = false; onPick(i) }, modifier = Modifier.bringIntoViewRequester(here),
                     leadingIcon = leading?.let { f -> { f(i) } },
-                    trailingIcon = if (i == selected) ({ Icon(Icons.Default.Check, "Picked") }) else null)
+                    trailingIcon = if (i == selected) ({ Icon(Icons.Default.Check, tr("Picked")) }) else null)
             }
         }
     }

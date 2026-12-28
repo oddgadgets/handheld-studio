@@ -11,7 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarData
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -62,7 +61,7 @@ fun ConsoleMessage(data: SnackbarData) {
         BoxWithConstraints(Modifier.weight(1f).padding(vertical = 8.dp)) {
             val base = MaterialTheme.typography.bodyLarge.copy(color = ink)
             // Player: spread the letters out so one line fills the bar (as far as half a letter apart).
-            val style = if (player) spread(data.visuals.message, base, constraints.maxWidth.toFloat()) else base
+            val style = if (player) spread(tr(data.visuals.message), base, constraints.maxWidth.toFloat()) else base
             Text(data.visuals.message, style = style)
         }
         data.visuals.actionLabel?.let { label ->

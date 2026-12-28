@@ -1,0 +1,172 @@
+"name"\s*:\s*"([^"]*)"
+(\d+(?:\.\d+)?)\s*mm(?:\s*[x×]\s*(\d+(?:\.\d+)?)\s*mm)?
+(deleted)
+, fonts and palettes.
+, in
+. Fonts and palettes stay the new one's.
+. This can't be undone.
+: light grey {}, dark grey {}.
+ABCDEFGHIJKLMNOPQRSTUVWXYZ_',.abcdefghijklmnopqrstuvwxyz☎☻☺_0123456789/:~"@
+ABCDEFGHIJKLMNOPQRSTUVWXYZ_',.ÁÂÀÄÉÊÈËÍÏÓÖÚÜÑ-&!? abcdefghijklmnopqrstuvwxyz•~☎ áâàäéêèëíïóöúüñçß☺☹☻0123456789/:~"@
+ABCDEFGHIJKLMNOPQRSTUVWXYZÁÂÀÄÉÊÈËÍÏÓÖÚÜÑ',.-abcdefghijklmnopqrstuvwxyzáâàäéêèëíïóöúüñçß!?0123456789
+AYY4 (Polyducks)
+Also
+Best for your printer
+Brother PT-E550W
+Brother QL-710W
+Cursor
+Demichrome
+Download/GBCam
+EXIF too big
+English
+Epson TM-T70II
+Español
+Exif{}{}
+FTP: can't read
+FTP: no {}
+FlashGBX
+GBC Blue
+GBC Gold
+GBC Navy
+GBC Yellow
+GBCam
+GBCam Camera
+GBCam Manager
+GBCam palette
+GBCam palette "([^"]*)"
+GBCam palette "{}":
+GBCam {}
+GBCam-animation-{}
+GBCam-animation.gif
+GBCam-backup-{}.zip
+GBCam-library-{}
+GBCam:cart
+GBCamSlowReads
+GBCamUsb
+GBCamera-backup-{}
+GBCamera-{}
+GBxCart RW
+Game Boy
+Game Boy Color (JPN)
+Game Boy Color (USA Gold)
+Game Boy Color (USA/EUR)
+Game Boy Color: blue
+Game Boy Color: dark blue
+Game Boy Color: inverted
+Game Boy Color: sepia
+Game Boy Color: yellow
+Game Boy Light (backlight)
+Game Boy Player
+Game Boy Pocket
+GameFace
+Gold
+Homebrew
+Ice Cream
+Ice Cream GB (Kerrie Lake)
+Installing: {} {}
+JPEG Exif Ver 2.2
+Joey
+Kirokaze
+Kirokaze Gameboy (Kirokaze)
+LSDj-{}.sav
+LastSeen
+Magic
+Mine
+Mini
+Mini v1.0
+Mist
+Mist GB (Kerrie Lake)
+Movies
+Moving all
+New 3DS
+Nintendo
+Nintendo 3DS
+Nostalgia
+Nostalgia (WildLeoKnight)
+Now {}, with your {} kits
+Off the card, in the bin for
+Original Game Boy
+Originals
+Overwritten-{}
+Photo
+Photo %02d
+Photo!
+Photo! {}
+Photos.zip
+Pocket Camera
+Putting
+RX {} ({}B, waited {}/{} ms)
+Read %d bytes in %d ms (fast reads %s), CRC32 %08X
+Read {} photo from the cartridge.{}
+Read {} photos from the cartridge.{}
+Reading photos
+Reads of {} bytes lost data ({}); using {} for the rest of this read
+Recording %d:%02d
+Regular
+Rustic
+Rustic GB (Kerrie Lake)
+S-Video
+SD card in: listed={} busy={} after {} ms
+Saves
+Sent {} photos{} to the {}.
+Sepia
+Set to the best for your printer
+Super GAMEBOY
+Super GAMEBOY2
+Super Game Boy
+Super Game Boy 2
+Timed out: got {} of {} bytes
+Unexpected reply 0x%02X
+Updater
+User-Agent
+Version 1.0
+WAVEfmt
+Writing
+Yaz0
+another app
+another checksum
+changed since
+could not
+frame or border
+from the SD card?
+isn't a Game Boy Camera
+kept in GBCam
+longer than announced
+microSD Management
+no room
+not found
+opened photo
+the 3D photo I took
+the {} 3D photos I took
+v.%02X · %d bl.
+yyyy MMM d HH:mm
+yyyy:MM:dd HH:mm:ss
+{} before
+{} kits.gb
+{} moved to the library, cartridge free.{}
+{} off the card, in the bin for
+{} px
+{} saved
+{} selected ·
+{} {} · firmware R{}+{}{}
+{} {}.lsdsng
+{} × {} px ·
+{} × {} px · {}{}
+{}-bold
+{}-original-{}
+{}-wiggle.gif
+{}.gbcl
+{}.gif
+{}.lsdsng
+{}.pcm
+{}.png
+{}.sav
+{}.tmp
+{}.ttf
+{}/releases/download/
+{}_cross.{}
+{}_parallel.{}
+{}mm
+{}mm x {}mm
+"{}" isn't a Game Boy Camera (cartridge type 0x%02X).
+Nederlands

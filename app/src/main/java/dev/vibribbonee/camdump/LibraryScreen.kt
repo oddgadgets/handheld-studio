@@ -162,8 +162,8 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
             days.forEach { (day, list) ->
                 item(span = { GridItemSpan(maxLineSpan) }, key = "day-$day") {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(dayLabel(day), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        Text("${list.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // How many, right behind the day: loose beside Save it could be anything's.
+                        Text("${tr(dayLabel(day))} · ${list.size}", style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
                         AppTextButton(shape = btnShape(), enabled = vm.busy == null && list.any { !it.deleted }, onClick = {
                             if (three) vm.saveStereoFiles(list.filter { !it.deleted }) else vm.askSaveAll(list.filter { !it.deleted }) }) {
                             GbIcon(Icons.Default.Download); Text("Save")
@@ -213,7 +213,7 @@ private fun dayLabel(day: Long): String {
     return when (d) {
         today -> "Today"
         today.minusDays(1) -> "Yesterday"
-        else -> d.format(java.time.format.DateTimeFormatter.ofPattern(if (d.year == today.year) "EEE d MMM" else "d MMM yyyy"))
+        else -> d.format(java.time.format.DateTimeFormatter.ofPattern(tr(if (d.year == today.year) "EEE d MMM" else "d MMM yyyy"), Words.locale))
     }
 }
 
@@ -237,7 +237,7 @@ internal fun SaveAllDialog(vm: CamViewModel, list: List<CameraSave.Photo>, onCha
                         value = withContext(kotlinx.coroutines.Dispatchers.Default) { vm.exportBitmap(ph) }
                     }
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        bmp?.let { Image(it.asImageBitmap(), ph.title, contentScale = ContentScale.Inside, filterQuality = FilterQuality.Low) }
+                        bmp?.let { Image(it.asImageBitmap(), tr(ph.title), contentScale = ContentScale.Inside, filterQuality = FilterQuality.Low) }
                     }
                 }
                 val b by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, p, vm.lookKey) {

@@ -65,7 +65,7 @@ class LiveCapture(private val cart: GbxCart) : AutoCloseable {
         /** The exposures the camera uses, in steps of 16 clocks (15 µs): 0.24 ms to 1 s. */
         const val SHORTEST = 0x10; const val LONGEST = 0xFFFF
         fun exposureMs(e: Int) = e * 16 / 1048.576
-        fun exposureText(e: Int) = exposureMs(e).let { if (it < 10) "%.2f ms".format(it) else if (it < 100) "%.1f ms".format(it) else "%.0f ms".format(it) }
+        fun exposureText(e: Int) = exposureMs(e).let { if (it < 10) "%.2f ms".format(Words.locale, it) else if (it < 100) "%.1f ms".format(Words.locale, it) else "%.0f ms".format(Words.locale, it) }
         /** A sixth of a stop up or down; in the brightest light the sensor's smallest step. */
         fun finer(e: Int, up: Boolean): Int = (e * Math.pow(2.0, if (up) 1 / 6.0 else -1 / 6.0)).let { if (up) maxOf(e + 1, Math.round(it).toInt()) else minOf(e - 1, Math.round(it).toInt()) }.coerceIn(SHORTEST, LONGEST)
         /** The whole range on a 1..16 slider, and back. */

@@ -138,7 +138,7 @@ private fun Modifier.metal(gold: Boolean, enabled: Boolean, red: Boolean = false
 /** Every slider goes through here: a cube rolling over a path of squares in the Player look ([PlayerLook.CubeSlider]), Material's otherwise. */
 @Composable
 fun AppSlider(label: String, value: Float, onValueChange: (Float) -> Unit, modifier: Modifier = Modifier, valueRange: ClosedFloatingPointRange<Float> = 0f..1f, steps: Int = 0) {
-    @Suppress("NAME_SHADOWING") val modifier = modifier.semantics { contentDescription = label }
+    @Suppress("NAME_SHADOWING") val modifier = modifier.semantics { contentDescription = tr(label) }
     // The Player's is drawn by hand: told to a screen reader here, as the others tell it themselves.
     if (LocalPlayerLook.current) PlayerLook.CubeSlider(value, onValueChange, valueRange, steps, modifier.semantics {
         progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(value, valueRange, steps)
@@ -153,7 +153,7 @@ fun AppSlider(label: String, value: Float, onValueChange: (Float) -> Unit, modif
 /** Every button that's only an icon: a small pill on the 3DS, metal on the Player, on the Game Boys the bare pixels, which move a cell when pressed. */
 @Composable
 fun AppIconButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
-    @Suppress("NAME_SHADOWING") val modifier = modifier.semantics { contentDescription = label }
+    @Suppress("NAME_SHADOWING") val modifier = modifier.semantics { contentDescription = tr(label) }
     val player = LocalPlayerLook.current; val ctr = LocalCtrLook.current
     if (!player && !ctr && !LocalGbLook.current) { androidx.compose.material3.IconButton(onClick, modifier, enabled, content = content); return }
     val ink = if (player) Color.White else if (ctr) CtrLook.ink else androidx.compose.material3.LocalContentColor.current

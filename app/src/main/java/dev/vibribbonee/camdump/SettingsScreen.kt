@@ -190,7 +190,7 @@ internal fun SettingsScreen(
                                     Modifier.padding(end = 6.dp).size(32.dp).clip(pxShape(6.dp))
                                         .background(Color(0xFF000000 or c.toLong()))
                                         .border(1.dp, MaterialTheme.colorScheme.outline, pxShape(6.dp))
-                                        .clickable(onClickLabel = "Change color ${slot + 1}") { onEditColor(slot) }.semantics { contentDescription = "Color ${slot + 1}" },
+                                        .clickable(onClickLabel = tr("Change color ${slot + 1}")) { onEditColor(slot) }.semantics { contentDescription = tr("Color ${slot + 1}") },
                                 )
                             }
                         }
@@ -235,6 +235,10 @@ internal fun SettingsScreen(
                                     PxChip(vm.cameraFont == null, { vm.pickCameraFont(null) }, label = { Text("Theme") }, modifier = Modifier.chosen(vm.cameraFont == null))
                                     vm.cameraFonts.forEach { (n, _) -> PxChip(vm.cameraFont == n, { vm.pickCameraFont(n) }, label = { Text(n) }, modifier = Modifier.chosen(vm.cameraFont == n)) }
                                 }
+                            }
+                            Column {
+                                SettingRow("Language", icon = Icons.Default.Language, subtitle = null) {}
+                                ChipRow { Language.entries.forEach { l -> PxChip(vm.language == l, { vm.pickLanguage(l) }, label = { Text(l.label) }, modifier = Modifier.chosen(vm.language == l)) } }
                             }
                             // Super and Player have their menu along the bottom: no side to pick.
                             if (!vm.docked) SettingRow("Menu on the right", icon = Icons.Default.Menu, subtitle = null) { PxSwitch(vm.menuRight, { vm.toggleMenuSide() }) }

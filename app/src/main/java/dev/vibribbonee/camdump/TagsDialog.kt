@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sell
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +34,7 @@ internal fun TagsDialog(vm: CamViewModel, photos: List<CameraSave.Photo>, onDone
     fun done() { add(); vm.sfx(Sfx.CLOSE); onDone() }
     AppDialog(onDismissRequest = ::done, title = { Text(if (photos.size == 1) "Tags" else "Tags for ${photos.size} photos") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (known.isNotEmpty()) ChipRow { known.forEach { t -> val on = photos.all { t in vm.tagsOf(it) }; PxChip(on, { vm.tag(photos, t, !on) }, { Text(t) }) } }
+            if (known.isNotEmpty()) ChipRow { known.forEach { t -> val on = photos.all { t in vm.tagsOf(it) }; PxChip(on, { vm.tag(photos, t, !on) }, { Text(t, own = true) }) } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppTextField(name, { name = it.take(TAG_LENGTH) }, Modifier.weight(1f), label = { Text("New tag") }, singleLine = true)
                 AppTonalButton(shape = btnShape(), border = pxBorder(), enabled = name.isNotBlank(), onClick = ::add) { Text("Add") }

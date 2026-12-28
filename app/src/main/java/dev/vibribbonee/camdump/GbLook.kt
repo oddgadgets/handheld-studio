@@ -156,7 +156,7 @@ fun Modifier.onHold(action: () -> Unit): Modifier = pointerInput(action) {
 
 /** Lets TalkBack read and set a 1..[max] picker drawn as blocks, like a slider. */
 fun Modifier.stepsSemantics(label: String, value: Int, max: Int, onChange: (Int) -> Unit): Modifier = semantics(mergeDescendants = true) {
-    contentDescription = label
+    contentDescription = tr(label)
     progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(value.toFloat(), 1f..max.toFloat(), max - 2)
     setProgress { v -> onChange(kotlin.math.round(v).toInt().coerceIn(1, max)); true }
 }
@@ -168,7 +168,7 @@ val LocalSwitchRow = androidx.compose.runtime.compositionLocalOf<SwitchRow?> { n
     val row = LocalSwitchRow.current ?: return Modifier
     androidx.compose.runtime.SideEffect { row.flip = if (enabled) ({ onChange(!checked) }) else null }
     androidx.compose.runtime.DisposableEffect(row) { onDispose { row.flip = null } }
-    return Modifier.semantics { contentDescription = row.name }
+    return Modifier.semantics { contentDescription = tr(row.name) }
 }
 
 /** A switch; in the Game Boy look a square [ON]/[OFF] box. */

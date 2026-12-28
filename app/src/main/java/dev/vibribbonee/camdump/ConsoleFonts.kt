@@ -8,7 +8,8 @@ import java.io.DataOutputStream
 import java.io.File
 
 /** A bitmap glyph: [w]×[h] pixels row by row from the top; [adv] = how far the next one starts, in pixels. */
-class PxGlyph(val w: Int, val h: Int, val px: BooleanArray, val adv: Int) {
+/** [up] = how many of its rows stand above the font's top (a mark on a capital). */
+class PxGlyph(val w: Int, val h: Int, val px: BooleanArray, val adv: Int, val up: Int = 0) {
     operator fun get(x: Int, y: Int) = x in 0 until w && y in 0 until h && px[y * w + x]
 }
 
@@ -24,14 +25,14 @@ class PxGlyph(val w: Int, val h: Int, val px: BooleanArray, val adv: Int) {
  */
 object ConsoleFonts {
     /** Bump when a drawing changes, so built fonts are made again. */
-    private const val VERSION = 7
+    private const val VERSION = 9
 
     /** The glyphs of [kind]'s font, [bold] or not. Game Boy's own is the res font; this builds it the same way. */
     fun glyphs(kind: IntroStyle, bold: Boolean): Map<Int, PxGlyph> {
         val base = withSmall(PixelFont.glyphs.filterKeys { it <= 0xFFFF }).mapValues { (_, b) -> PxGlyph(PixelFont.W, PixelFont.H, b, PixelFont.ADVANCE) }
         // Rounded corners must not turn one letter into another (D into O, B into 8): those keep their square corners.
         val round = if (kind == IntroStyle.GBC || kind == IntroStyle.GBP) distinct(base, ::rounded) else base
-        return base.mapValues { (cp, b) -> var g = b
+        return marked(base.mapValues { (cp, b) -> var g = b
         when (kind) {
             IntroStyle.GBC -> g = round.getValue(cp)
             IntroStyle.GBA -> g = proportional(g)
@@ -43,7 +44,14 @@ object ConsoleFonts {
         // Advance too keeps whole, crisp font pixels (Scale2x at half size read as smooth type on a phone); its
         // sharper screen shows in its finer lines and outlines instead.
         g
-    } }
+    }, bold) }
+
+    /** É and its like: the plain letter as [styled], with its mark above it. */
+    private fun marked(styled: Map<Int, PxGlyph>, bold: Boolean): Map<Int, PxGlyph> = styled + (PixelFont.ACUTE.chunked(2).map { it to true } + PixelFont.DOTS.chunked(2).map { it to false }).flatMap { (two, acute) ->
+        val g = styled.getValue(two[1].code); val mid = (g.w - (if (bold) 1 else 0)) / 2
+        val ink = if (acute) setOf(mid + 1 to 0, mid to 1) else setOf(mid - 1 to 1, mid + 1 to 1)
+        val m = PxGlyph(g.w, g.h + 3, BooleanArray(g.w * (g.h + 3)) { i -> val x = i % g.w; val y = i / g.w; if (y >= 3) g[x, y - 3] else (x to y) in ink || (bold && (x - 1 to y) in ink) }, g.adv, up = 3)
+        listOf(two[0].code to m, two[0].lowercaseChar().code to m) }
 
     /** [style] on each glyph, except where that would make it the same as a different glyph (styled or not): that one stays as it was. */
     internal fun distinct(base: Map<Int, PxGlyph>, style: (PxGlyph) -> PxGlyph): Map<Int, PxGlyph> {
@@ -325,7 +333,7 @@ object PixelTtf {
             else if (g != null && cp != 0x20) for (r in 0 until g.h) {
                 var c = 0
                 while (c < g.w) {
-                    if (g[c, r]) { val s = c; while (c < g.w && g[c, r]) c++; val y1 = (top - r) * u; cs += intArrayOf(s * u, y1 - u, c * u, y1) } else c++
+                    if (g[c, r]) { val s = c; while (c < g.w && g[c, r]) c++; val y1 = (top + g.up - r) * u; cs += intArrayOf(s * u, y1 - u, c * u, y1) } else c++
                 }
             }
             val adv = (if (cp == null) maxOf(3, em / 2) else if (cp == 0x20) space else g!!.adv) * u

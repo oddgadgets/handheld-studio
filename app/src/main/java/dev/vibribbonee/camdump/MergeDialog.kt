@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -131,7 +130,7 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                 ScrollRow(gap = 6.dp) {
                     photos.forEachIndexed { i, p ->
                         val thumb = remember(p, vm.palette) { evenPixels(PhotoRenderer.render(p, vm.palette)).asImageBitmap() }
-                        Image(thumb, p.title, Modifier.heightIn(max = 56.dp).aspectRatio(p.width.toFloat() / p.height).noGrid()
+                        Image(thumb, tr(p.title), Modifier.heightIn(max = 56.dp).aspectRatio(p.width.toFloat() / p.height).noGrid()
                             .border(if (i == chosen) 3.dp else 0.dp, if (i == chosen) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
                             .clickable { vm.sfx(Sfx.CLICK); chosen = i }, filterQuality = FilterQuality.Low)
                     }
@@ -140,7 +139,7 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                     fun move(d: Int) { vm.sfx(Sfx.CLICK); fun <T> List<T>.moved() = toMutableList().also { l -> val x = l.removeAt(chosen); l.add(chosen + d, x) }
                         line.shifts = line.shifts.moved(); photos = photos.moved(); chosen += d }
                     @Composable fun small(text: String, what: String, on: Boolean, act: () -> Unit) = AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = on, onClick = act,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp), modifier = Modifier.width(48.dp).semantics { contentDescription = what }) { Text(text) }
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp), modifier = Modifier.width(48.dp).semantics { contentDescription = tr(what) }) { Text(text) }
                     small("<", "Move left", chosen > 0) { move(-1) }
                     small(">", "Move right", chosen < photos.size - 1) { move(1) }
                     small("✕", "Take out", photos.size > 2) { vm.sfx(Sfx.CLOSE); photos = photos.filterIndexed { k, _ -> k != chosen }; chosen = chosen.coerceAtMost(photos.size - 1) }
@@ -154,7 +153,7 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                         items(choices.size) { i ->
                             val p = choices[i]
                             val thumb = remember(p, vm.palette) { evenPixels(PhotoRenderer.render(p, vm.palette)).asImageBitmap() }
-                            Image(thumb, "Add ${p.title}", Modifier.heightIn(max = 49.dp).aspectRatio(p.width.toFloat() / p.height).noGrid()
+                            Image(thumb, tr("Add ${p.title}"), Modifier.heightIn(max = 49.dp).aspectRatio(p.width.toFloat() / p.height).noGrid()
                                 .clickable { vm.sfx(Sfx.POP); photos = photos + p; frame = 0 }, filterQuality = FilterQuality.Low)
                         }
                     }

@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -172,7 +171,7 @@ internal fun FrameImageControls(vm: CamViewModel, given: KeptFrame? = null) {
             if (f.around) PxChip(f.tiled, { vm.sfx(Sfx.CLICK); vm.placeMyFrame(f.copy(tiled = !f.tiled, x = 0, y = 0)) }, { Text("Repeat") })
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Zoom ×${"%.1f".format(f.zoom)}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
+            Text("Zoom ×${"%.1f".format(Words.locale, f.zoom)}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(120.dp))
             AppSlider("Zoom", f.zoom, { vm.placeMyFrame(f.copy(zoom = it)) }, valueRange = 1f..4f, modifier = Modifier.weight(1f))
         }
         val far = -KeptFrames.MOVE..KeptFrames.MOVE

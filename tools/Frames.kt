@@ -106,11 +106,11 @@ abstract class AnimBase {
   fun flip() { libPage(3); vm.keepAnimation(vm.libraryPhotos, 250); step(200); sheet("flip", 24, 90) }
   fun away() { start(); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(600); vm.addToLibrary(photos.take(3)); step(50); sheet("away", 24, 60) }
   /** Every page and the main dialogs, one picture each. */
-  fun go(p: String) { r.onAllNodes(hasText("MENU") and hasClickAction()).onFirst().performClick(); step(900); r.onAllNodes(hasText(p, ignoreCase = true) and hasClickAction()).onLast().performClick(); step(900) }
+  fun go(p: String) { r.onAllNodes(hasText("MENU") and hasClickAction()).onFirst().performClick(); step(900); r.onAllNodes(hasText(tr(p), ignoreCase = true) and hasClickAction()).onLast().performClick(); step(900) }
   fun shots(gb: Boolean) { start("gbMode" to gb, "phoneCamera" to true)
     val all = mutableListOf<Bitmap>(); fun snap() { step(400); all += frame() }
     fun menu(p: String) { (if (gb) r.onAllNodes(hasText("MENU") and hasClickAction()) else r.onAllNodes(hasContentDescription("Menu"))).onFirst().performClick(); step(1200); if (p == "Library") snap()
-      r.onAllNodes(hasText(p, ignoreCase = true) and hasClickAction()).onLast().performClick(); step(1200) }
+      r.onAllNodes(hasText(tr(p), ignoreCase = true) and hasClickAction()).onLast().performClick(); step(1200) }
     snap(); menu("Library"); snap(); menu("Camera"); snap(); menu("Settings"); snap()
     for (n in listOf("Look", "Effects", "Cartridge", "Printers", "Library", "About")) runCatching { r.onAllNodes(hasText(n, ignoreCase = true, substring = true) and hasClickAction()).onLast().performClick(); snap(); r.runOnUiThread { act.onBackPressedDispatcher.onBackPressed() }; step(600) }
     val k = 3; val w = all[0].width / k; val h = all[0].height / k; val cols = 6
@@ -281,10 +281,10 @@ abstract class AnimBase {
   fun front(): Bitmap { val d = org.robolectric.shadows.ShadowDialog.getShownDialogs().lastOrNull { it.isShowing }?.window?.decorView; return if (d == null || d.width == 0) frame()
     else Bitmap.createBitmap(d.width, d.height, Bitmap.Config.ARGB_8888).also { b -> android.graphics.Canvas(b).let { it.drawColor(0xFF808080.toInt()); d.draw(it) } } }
   fun snap(name: String) { Thread.sleep(250); step(500); got += name to front() }
-  fun hit(t: String, last: Boolean = true, long: Boolean = false) { try { val n = r.onAllNodes((hasText(t, ignoreCase = true) or hasContentDescription(t, ignoreCase = true)) and hasClickAction()).let { if (last) it.onLast() else it.onFirst() }
+  fun hit(t: String, last: Boolean = true, long: Boolean = false) { try { val n = r.onAllNodes((hasText(tr(t), ignoreCase = true) or hasContentDescription(tr(t), ignoreCase = true)) and hasClickAction()).let { if (last) it.onLast() else it.onFirst() }
       n.performSemanticsAction(if (long) androidx.compose.ui.semantics.SemanticsActions.OnLongClick else androidx.compose.ui.semantics.SemanticsActions.OnClick); step(900) } catch (e: Throwable) { missed += t } }
   /** [hit] without the wait after it, to see what it starts. */
-  fun now(t: String) { r.onAllNodes((hasText(t, ignoreCase = true) or hasContentDescription(t, ignoreCase = true)) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+  fun now(t: String) { r.onAllNodes((hasText(tr(t), ignoreCase = true) or hasContentDescription(tr(t), ignoreCase = true)) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
   fun back() { val d = org.robolectric.shadows.ShadowDialog.getShownDialogs().lastOrNull { it.isShowing }; r.runOnUiThread { if (d is androidx.activity.ComponentDialog) d.onBackPressedDispatcher.onBackPressed() else act.onBackPressedDispatcher.onBackPressed() }; step(700) }
   fun board(name: String, k: Int, cols: Int) { val w = got.maxOf { it.second.width } / k; val hs = got.chunked(cols).map { row -> row.maxOf { it.second.height } / k + 30 }
     val o = Bitmap.createBitmap(cols * (w + 10), hs.sum(), Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(o); c.drawColor(0xFF606060.toInt()); val t = Paint().apply { color = -1; textSize = 20f }; var y = 0f
@@ -294,8 +294,36 @@ abstract class AnimBase {
   /** Advance's fade to another page, light and dark: through the page's own paper. */
   fun advFade() { for (night in listOf("+notnight", "+night")) { org.robolectric.RuntimeEnvironment.setQualifiers(night); start("theme" to "GBA", "introOn" to false); step(400); hit("Later"); hit("MENU", last = false); step(900); got += "menu" to front()
       r.runOnUiThread { vm.wantPage = Page.LIBRARY }; peeks(night, 6, 80); step(700); got += "after" to front(); scen.close() }; board("advFade", 2, 8) }
+  /** The main pages in another language, in [looks] ("plain" = no Retro mode). */
+  private fun inWords(code: String, vararg looks: String) { for (l in looks) { start("language" to code, "gbMode" to (l != "plain"), "theme" to (if (l == "plain") "DMG" else l)); step(400); hit("Later"); got += "$l read" to front()
+      r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1000); got += "library" to front()
+      r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); got += "settings" to front()
+      for (p in listOf("LOOK", "EFFECTS", "CARTRIDGE", "ABOUT")) { r.runOnUiThread { vm.openSettings(p) }; step(900); got += p to front() }; scen.close() }; board("words-$code-${looks[0]}", 3, 7) }
+  /** The windows, in another language: a photo, its merge, print and frame choices, the 3D and Songs pages. */
+  private fun windowsIn(code: String, look: String) { start("language" to code, "gbMode" to (look != "plain"), "theme" to (if (look == "plain") "DMG" else look)); step(400); hit("Later")
+    now("Photo 02"); step(1300); got += "photo" to front(); hit("Edit"); got += "edit" to front(); back(); step(500); hit("Print…"); step(500); got += "print" to front(); back(); step(400); back(); step(600)
+    hit("Photo 01", long = true); hit("Photo 02"); got += "picked" to front(); hit("Merge…"); step(900); got += "merge" to front(); back(); step(500); back(); step(400)
+    for (p in listOf(Page.FRAMES, Page.CAMERA, Page.SONGS, Page.STEREO)) { r.runOnUiThread { vm.wantPage = p }; step(1200); got += p.name to front() }
+    r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1000); for (p in listOf("SOUND", "PICTURES", "EXTRAS")) { r.runOnUiThread { vm.openSettings(p) }; step(900); got += p to front() }; scen.close(); board("win-$code", 3, 6) }
+  /** And: printing, drawing, editing, messages, the rest of Effects. */
+  private fun moreIn(code: String, look: String) { start("language" to code, "gbMode" to true, "theme" to look); step(400); hit("Later")
+    for (b in listOf("Print", "Draw")) { now("Photo 02"); step(1300); hit(b); step(600); got += b to front(); back(); step(500); back(); step(600) }
+    for (m in listOf("Read 9 photos from the cartridge. Saved its 3 frames too.", "Couldn't reach GitHub. Try again later.")) { r.runOnUiThread { vm.message = m }; step(900); got += "message" to front(); step(5000) }
+    scen.close(); board("more-$code", 3, 5) }
+  fun moreEs() = moreIn("es", "SGB"); fun moreJa() = moreIn("ja", "GBP")
+  /** Every number on a photo, close up: tiles on the cartridge, in the library and its bin, and the viewer's top. */
+  private fun numbersIn(vararg looks: String) { fun cut(b: Bitmap, y: Float, h: Float) = Bitmap.createBitmap(b, 0, (b.height * y).toInt(), b.width, (b.height * h).toInt())
+    for (l in looks) { start("gbMode" to (l != "plain"), "theme" to (if (l == "plain") "DMG" else l)); step(400); hit("Later"); got += l to cut(front(), 0.38f, 0.34f)
+      now("Photo 02"); step(1300); got += "viewer" to cut(front(), 0f, 0.34f); back(); step(600)
+      later { vm.keepShots(vm.save!!.photos.filter { !it.deleted }.take(5)) }; step(4500); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1500)
+      later { vm.removeFromLibrary(vm.libraryPhotos.take(2)) }; step(3500); hit("Show deleted photos"); step(900); got += "library" to cut(front(), 0.3f, 0.34f); scen.close() }; board("numbers-${looks[0]}", 1, 3) }
+  fun numA() = numbersIn("plain", "DMG", "GBA"); fun numB() = numbersIn("SGB", "GBP", "CTR")
+  fun winEs() = windowsIn("es", "DMG"); fun winJa() = windowsIn("ja", "CTR")
+  fun nlA() = inWords("nl", "plain", "DMG", "SGB"); fun nlB() = inWords("nl", "GBA", "GBP", "CTR"); fun winNl() = windowsIn("nl", "DMG"); fun moreNl() = moreIn("nl", "SGB")
+  fun esA() = inWords("es", "plain", "DMG", "SGB"); fun esB() = inWords("es", "GBA", "GBP", "CTR")
+  fun jaA() = inWords("ja", "plain", "DMG", "SGB"); fun jaB() = inWords("ja", "GBA", "GBP", "CTR")
   /** The menu's own item [p], not a button on the page with the same name: the menu is at the right edge. */
-  fun pick(p: String) { try { val all = r.onAllNodes(hasText(p, ignoreCase = true) and hasClickAction()); val n = all.fetchSemanticsNodes(); val k = n.indices.maxByOrNull { n[it].boundsInRoot.left } ?: error("none"); all[k].performClick(); step(700) } catch (e: Throwable) { missed += p } }
+  fun pick(p: String) { try { val all = r.onAllNodes(hasText(tr(p), ignoreCase = true) and hasClickAction()); val n = all.fetchSemanticsNodes(); val k = n.indices.maxByOrNull { n[it].boundsInRoot.left } ?: error("none"); all[k].performClick(); step(700) } catch (e: Throwable) { missed += p } }
   /** The same app sounds in each console's voice (Game Boy, Advance, Player), as one WAV each. */
   fun eraSounds() { for (e in listOf(IntroStyle.DMG, IntroStyle.GBA, IntroStyle.GBP)) { val fx = SoundFx().also { it.era = e }
       val gap = ShortArray(22050 / 4); val pcm = listOf(Sfx.CLICK, Sfx.OPEN, Sfx.CLOSE, Sfx.POP, Sfx.SAVED, Sfx.SHUTTER, Sfx.DELETED, Sfx.PRINT, Sfx.HEAVENLY).flatMap { fx.synth(it).toList() + gap.toList() }

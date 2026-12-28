@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -76,7 +75,7 @@ fun DockMenu(kind: IntroStyle, open: Boolean, actions: List<NavAction>, onClose:
             .verticalScroll(rememberScrollState())
             .padding(8.dp)) {
             val ink = if (player) Color.White else MaterialTheme.colorScheme.onSurface
-            val clock = if (player) menuClock(open, actions.size) else null
+            val clock = if (player) menuClock(open, actions.size, UiSfx.tick) else null
             actions.forEachIndexed { k, a ->
                 CompositionLocalProvider(LocalContentColor provides if (a.enabled) ink else ink.copy(alpha = 0.38f)) {
                     Row(Modifier.fillMaxWidth().clickable(enabled = a.enabled) { onClose(); a.onClick() }.padding(horizontal = 12.dp, vertical = 12.dp),

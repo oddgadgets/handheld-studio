@@ -47,7 +47,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -311,12 +310,12 @@ internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Bool
     Column(moves) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Tapped: what it can do, the same as ⋮.
-            Column(Modifier.weight(1f).clickable(onClickLabel = "Actions") { vm.sfx(Sfx.CLICK); open = true }.padding(vertical = 4.dp)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f).clickable(onClickLabel = tr("Actions")) { vm.sfx(Sfx.CLICK); open = true }.padding(vertical = 4.dp)) {
+                Text(name, own = name != "(no name)", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             @Composable fun act(label: String, icon: ImageVector, onClick: () -> Unit) =
-                AppIconButton("$label $name", onClick = onClick, modifier = Modifier.size(40.dp)) { SmallIcon(icon) }
+                AppIconButton("${tr(label)} $name", onClick = onClick, modifier = Modifier.size(40.dp)) { SmallIcon(icon) }
             // Add first, so Play and ⋮ line up down the page.
             add?.let { act(it.label, it.icon, it.onClick) }
             act(if (playing) "Stop" else "Play", if (playing) Icons.Default.Stop else Icons.Default.PlayArrow, onPlay)
@@ -325,7 +324,7 @@ internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Bool
                 AppMenu(open, { open = false }) {
                     more.forEach { a ->
                         androidx.compose.material3.DropdownMenuItem(text = { Text(a.label) }, leadingIcon = { SmallIcon(a.icon) },
-                            onClick = { open = false; a.onClick() }, modifier = Modifier.semantics { contentDescription = "${a.label} $name" })
+                            onClick = { open = false; a.onClick() }, modifier = Modifier.semantics { contentDescription = tr("${a.label} $name") })
                     }
                 }
             }

@@ -47,7 +47,7 @@ internal fun ConvertDialog(vm: CamViewModel, src: android.graphics.Bitmap) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Pinch and drag move the picture under the frame: dragging right shows more of its left side.
-                Image(bmp, "Your picture as a Game Boy Camera photo. Pinch to zoom, drag to move it.",
+                Image(bmp, tr("Your picture as a Game Boy Camera photo. Pinch to zoom, drag to move it."),
                     Modifier.onGloballyPositioned { c -> vm.convertAt = androidx.compose.ui.geometry.Rect(c.positionOnScreen(), androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat())) }
                         .pictureSize(128f / 112f).noGrid().pointerInput(src) {
                         detectTransformGestures { _, pan, zoom, _ ->
@@ -63,7 +63,7 @@ internal fun ConvertDialog(vm: CamViewModel, src: android.graphics.Bitmap) {
                     filterQuality = FilterQuality.Low)
                 Text("Pinch and drag to frame it.", style = MaterialTheme.typography.bodySmall)
                 // Colour: as three filter shots, like the camera's own colour photos (Colors to tweak, Put on cartridge as 3).
-                SettingRow("Color", icon = null, subtitle = null) {
+                SettingRow("Color photo", icon = null, subtitle = null) {
                     PxSwitch(vm.convertColor, { vm.sfx(Sfx.CLICK); vm.convertColor = it })
                 }
                 LevelLabel("Brightness", vm.convertBrightness != GbPicture.DEFAULT_BRIGHTNESS) { vm.sfx(Sfx.CLICK); vm.convertBrightness = GbPicture.DEFAULT_BRIGHTNESS }
@@ -132,7 +132,7 @@ internal fun CombineDialog(vm: CamViewModel, job: Combine, onDismiss: () -> Unit
                 Box(Modifier.pictureSize(w.toFloat() / h).noGrid().background(Color.Black)
                     .dragsLineUp(vm, line, w),
                     contentAlignment = Alignment.Center) {
-                    if (color != null) Image(evenPixels(color).asImageBitmap(), "The colour picture", Modifier.fillMaxSize(), filterQuality = FilterQuality.Low)
+                    if (color != null) Image(evenPixels(color).asImageBitmap(), tr("The colour picture"), Modifier.fillMaxSize(), filterQuality = FilterQuality.Low)
                     else Text("Pick red, green and blue.", color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(16.dp))
                 }
                 LineUpControls(vm, line, photos, picks.map { if (it == ColorCombine.Channel.LIGHT) "Light" else it.label }, picks.indexOf(ColorCombine.Channel.GREEN).coerceAtLeast(0))

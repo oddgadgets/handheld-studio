@@ -34,7 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,15 +70,15 @@ internal fun SavedPreview(vm: CamViewModel) {
     val bmp by produceState<ImageBitmap?>(null, photo, vm.lookKey) { value = withContext(Dispatchers.Default) { vm.exportBitmap(photo, 0).asImageBitmap() } }
     val tall = (LocalConfiguration.current.screenHeightDp * 0.3f).coerceIn(110f, 240f).dp
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        AppTextButton(shape = btnShape(), onClick = { step(-1) }, enabled = choices.size > 1, modifier = Modifier.semantics { contentDescription = "Previous" }) { Text("<", style = MaterialTheme.typography.titleLarge) }
+        AppTextButton(shape = btnShape(), onClick = { step(-1) }, enabled = choices.size > 1, modifier = Modifier.semantics { contentDescription = tr("Previous") }) { Text("<", style = MaterialTheme.typography.titleLarge) }
         Box(Modifier.weight(1f).height(tall), contentAlignment = Alignment.Center) {
             val b = bmp
             if (b == null) PxProgress(null)
             // Smooth only when shrinking a big save.
-            else Image(b, "Preview of a saved picture. Tap for the next photo.", Modifier.fillMaxSize().noGrid().clickable(enabled = choices.size > 1) { step(1) },
+            else Image(b, tr("Preview of a saved picture. Tap for the next photo."), Modifier.fillMaxSize().noGrid().clickable(enabled = choices.size > 1) { step(1) },
                 contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium)
         }
-        AppTextButton(shape = btnShape(), onClick = { step(1) }, enabled = choices.size > 1, modifier = Modifier.semantics { contentDescription = "Next" }) { Text(">", style = MaterialTheme.typography.titleLarge) }
+        AppTextButton(shape = btnShape(), onClick = { step(1) }, enabled = choices.size > 1, modifier = Modifier.semantics { contentDescription = tr("Next") }) { Text(">", style = MaterialTheme.typography.titleLarge) }
     }
 }
 

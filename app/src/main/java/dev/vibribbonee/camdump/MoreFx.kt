@@ -284,7 +284,7 @@ internal fun EmptyEnvelope(vm: CamViewModel) {
     // As big on the phone in every look: Advance's pixels are half the size, so it takes twice as many.
     val k = if (LocalScreenGrid.current?.fine == true) 2f else 1f
     val wide = with(LocalDensity.current) { (70 * k * cell).toDp() }; val high = with(LocalDensity.current) { (56 * k * cell).toDp() }
-    Canvas(Modifier.size(wide, high).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClickLabel = "Again") { n++ }) {
+    Canvas(Modifier.size(wide, high).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClickLabel = tr("Again")) { n++ }) {
         fun snap(v: Float) = fxSnap(v, cell)
         val w = snap(32 * k * cell); val h = snap(22 * k * cell); val at = Offset(snap((size.width - w) / 2f), snap(size.height) - h - cell)
         val f = t.value

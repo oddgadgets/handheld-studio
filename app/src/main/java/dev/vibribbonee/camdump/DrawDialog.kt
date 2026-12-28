@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -111,7 +110,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()).opensUp(vm).padding(vertical = 1.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (sheets.size > 1) ChipRow { sheets.forEachIndexed { i, s -> PxChip(at == i, { vm.sfx(Sfx.CLICK); at = i }, { Text(s.job.size) }) } }
                 val edge = MaterialTheme.colorScheme.outline
-                Image(bmp, "Drawing", Modifier.fillMaxWidth().pictureSize(w / h.toFloat()).noGrid()
+                Image(bmp, tr("Drawing"), Modifier.fillMaxWidth().pictureSize(w / h.toFloat()).noGrid()
                     // A line just outside it: a border as light as the window would have no edge.
                     .drawBehind { drawRect(edge, Offset(-1.dp.toPx(), -1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 2.dp.toPx(), size.height + 2.dp.toPx())) }
                     .onGloballyPositioned { vm.drawAt = it.boundsInRoot() }
@@ -171,7 +170,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     val papers = remember(vm.pages, w, h) { listOf(ByteArray(w * h)) + if (w == CartAlbum.W && h == CartAlbum.H) vm.pages else emptyList() }
                     papers.forEachIndexed { i, page ->
                         val thumb = remember(page, pal) { evenPixels(PhotoRenderer.render(CameraSave.Photo(97, -1, w, h, page, deleted = false, empty = false), pal)).asImageBitmap() }
-                        Image(thumb, if (i == 0) "Blank" else "Page $i", Modifier.height(56.dp).aspectRatio(w / h.toFloat()).noGrid().border(1.dp, MaterialTheme.colorScheme.primary)
+                        Image(thumb, tr(if (i == 0) "Blank" else "Page $i"), Modifier.height(56.dp).aspectRatio(w / h.toFloat()).noGrid().border(1.dp, MaterialTheme.colorScheme.primary)
                             .clickable { vm.sfx(Sfx.SWISH); push(); val l = sheet.now.laid
                                 sheet.now = Drawn(l.fold(page.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale) }, page, l) }, filterQuality = FilterQuality.Low)
                     }
@@ -181,7 +180,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     (0..3).forEach { s ->
                         Box(Modifier.size(40.dp, 28.dp).background(Color(pal.argb(s))).noGrid()
                             .border(if (shade == s) 3.dp else 1.dp, MaterialTheme.colorScheme.primary)
-                            .clickable { vm.sfx(Sfx.CLICK); shade = s }.semantics { if (shade == s) contentDescription = "Picked" }, contentAlignment = Alignment.Center) {
+                            .clickable { vm.sfx(Sfx.CLICK); shade = s }.semantics { if (shade == s) contentDescription = tr("Picked") }, contentAlignment = Alignment.Center) {
                             if (shade == s) CheckMark(Color(pal.argb(if (Color(pal.argb(s)).luminance() > 0.45f) 3 else 0))) }
                     }
                     if (sheet.now.laid.isNotEmpty() && (tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT)) Text("Drag to move.", style = MaterialTheme.typography.bodySmall, maxLines = 1)
@@ -212,7 +211,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                             evenPixels(android.graphics.Bitmap.createBitmap(IntArray(s.w * s.h) { k -> s.px[k].let { if (it < 0) 0 else pal.argb(it) } }, s.w, s.h, android.graphics.Bitmap.Config.ARGB_8888)).asImageBitmap()
                         }
                         Box(Modifier.size(48.dp).border(if (picked == i) 3.dp else 1.dp, MaterialTheme.colorScheme.primary).clickable { vm.sfx(Sfx.CLICK); picked = i }, contentAlignment = Alignment.Center) {
-                            Image(thumb, "Stamp ${i + 1}", Modifier.fillMaxWidth().aspectRatio(s.w / s.h.toFloat()).noGrid(), filterQuality = FilterQuality.Low)
+                            Image(thumb, tr("Stamp ${i + 1}"), Modifier.fillMaxWidth().aspectRatio(s.w / s.h.toFloat()).noGrid(), filterQuality = FilterQuality.Low)
                         }
                     }
                 } }
@@ -229,7 +228,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
 private fun LetterGlyph(c: String, g: PxGlyph) {
     val ink = androidx.compose.material3.LocalContentColor.current; val cell = LocalScreenGrid.current?.cellPx ?: 4
     val d = androidx.compose.ui.platform.LocalDensity.current
-    androidx.compose.foundation.Canvas(Modifier.size(with(d) { (g.w * cell).toDp() }, with(d) { (g.h * cell).toDp() }).semantics { contentDescription = c }) {
+    androidx.compose.foundation.Canvas(Modifier.size(with(d) { (g.w * cell).toDp() }, with(d) { (g.h * cell).toDp() }).semantics { contentDescription = tr(c) }) {
         for (y in 0 until g.h) for (x in 0 until g.w) if (g[x, y]) drawRect(ink, Offset(x * cell.toFloat(), y * cell.toFloat()), androidx.compose.ui.geometry.Size(cell.toFloat(), cell.toFloat()))
     }
 }

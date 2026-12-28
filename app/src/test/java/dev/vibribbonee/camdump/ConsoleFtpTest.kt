@@ -13,7 +13,8 @@ import java.io.IOException
 class ConsoleFtpTest {
     /** A small FTP server that answers as ftpd does (200 to CWD, 430 to a wrong login, 230 to USER when it has none): [root] is the card, [login] what it asks for, [facts] = it knows MLSD, [cut] = files stop halfway. */
     private class Server(val root: File, val login: String? = null, val facts: Boolean = true, val cut: Boolean = false) : AutoCloseable {
-        private val main = java.net.ServerSocket(0); val port = main.localPort
+        // This machine only: on all addresses, another program may hold the same port on 127.0.0.1 and get the call.
+        private val main = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")); val port = main.localPort
         init { Thread { runCatching { while (true) { val s = main.accept(); Thread { runCatching { serve(s) } }.apply { isDaemon = true }.start() } } }.apply { isDaemon = true }.start() }
         private fun serve(s: java.net.Socket) = s.use { val inp = s.getInputStream().bufferedReader(); var at = "/"; var data: java.net.ServerSocket? = null; var user = ""
             fun say(l: String) { s.getOutputStream().write("$l\r\n".toByteArray()); s.getOutputStream().flush() }

@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Words.load(this, vm.language.code)
         enableEdgeToEdge()
         ContextCompat.registerReceiver(
             this, usbEvents,

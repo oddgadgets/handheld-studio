@@ -96,7 +96,7 @@ internal fun PrintDialog(vm: CamViewModel, photos: List<CameraSave.Photo>, onMan
                     val b = preview
                     Box(Modifier.fillMaxWidth().background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline).padding(8.dp), contentAlignment = Alignment.Center) {
                         if (b == null) Box(Modifier.fillMaxWidth(0.6f).height(40.dp), contentAlignment = Alignment.Center) { PxProgress(null) }
-                        else ZoomImage(b, "Print preview. Pinch or double-tap to zoom.", Modifier.fillMaxWidth().aspectRatio(b.width.toFloat() / b.height))
+                        else ZoomImage(b, tr("Print preview. Pinch or double-tap to zoom."), Modifier.fillMaxWidth().aspectRatio(b.width.toFloat() / b.height))
                     }
                     Nudge("Copies", copies, 1..20) { vm.sfx(Sfx.CLICK); copies = it }
                     Text("Darkness", style = MaterialTheme.typography.titleSmall)

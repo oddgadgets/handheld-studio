@@ -62,10 +62,10 @@ class CartService : Service() {
 
         private fun channels(ctx: Context) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CH_PROGRESS, "Working with the cartridge", NotificationManager.IMPORTANCE_LOW)
-                .apply { description = "While GBCam reads or writes the cartridge." })
-            nm.createNotificationChannel(NotificationChannel(CH_DONE, "Camera jobs done", NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = "When a read or Move all finishes while GBCam isn't on screen." })
+            nm.createNotificationChannel(NotificationChannel(CH_PROGRESS, tr("Working with the cartridge"), NotificationManager.IMPORTANCE_LOW)
+                .apply { description = tr("While GBCam reads or writes the cartridge.") })
+            nm.createNotificationChannel(NotificationChannel(CH_DONE, tr("Camera jobs done"), NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { description = tr("When a read or Move all finishes while GBCam isn't on screen.") })
         }
 
         private fun open(ctx: Context) = PendingIntent.getActivity(ctx, 0,
@@ -74,7 +74,7 @@ class CartService : Service() {
         private fun progress(ctx: Context, label: String, p: Float?): Notification {
             channels(ctx)
             return Notification.Builder(ctx, CH_PROGRESS)
-                .setSmallIcon(R.drawable.ic_stat_cam).setContentTitle(label).setOngoing(true).setOnlyAlertOnce(true)
+                .setSmallIcon(R.drawable.ic_stat_cam).setContentTitle(tr(label)).setOngoing(true).setOnlyAlertOnce(true)
                 .setContentIntent(open(ctx)).setCategory(Notification.CATEGORY_PROGRESS)
                 .apply { if (p == null) setProgress(0, 0, true) else setProgress(100, (p * 100).toInt(), false) }
                 .build()
@@ -114,7 +114,7 @@ class CartService : Service() {
             if (done == null || onScreen || !canNotify(ctx)) return
             channels(ctx)
             val n = Notification.Builder(ctx, CH_DONE).setSmallIcon(R.drawable.ic_stat_cam).setContentTitle(APP_NAME)
-                .setContentText(done).setStyle(Notification.BigTextStyle().bigText(done))
+                .setContentText(tr(done)).setStyle(Notification.BigTextStyle().bigText(tr(done)))
                 .setContentIntent(open(ctx)).setAutoCancel(true).build()
             try { ctx.getSystemService(NotificationManager::class.java).notify(ID_DONE, n) } catch (_: Exception) {}
         }

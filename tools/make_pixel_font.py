@@ -35,11 +35,16 @@ def contours(rows):
                 s = c
                 while c < len(row) and row[c] == "#": c += 1
                 x0, x1 = s * U, c * U
-                y1 = (7 - r) * U; y0 = y1 - U
+                y1 = (len(rows) - r) * U; y0 = y1 - U
                 out.append([(x0, y0), (x0, y1), (x1, y1), (x1, y0)])  # clockwise
             else:
                 c += 1
     return out
+
+# É and its like: the whole capital with its mark above it (ConsoleFonts.marked does the same).
+for marks, top in (("ACUTE", ["...#.", "..#..", "....."]), ("DOTS", [".....", ".#.#.", "....."])):
+    two = re.search(r'%s = "(.+)"' % marks, src).group(1)
+    for k in range(0, len(two), 2): glyphs[two[k]] = top + glyphs[two[k + 1]]
 
 order = [".notdef", " "] + sorted(k for k in glyphs)
 cps = {}  # codepoint -> glyph index

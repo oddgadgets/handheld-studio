@@ -405,7 +405,7 @@ internal fun BlockEmpty(vm: CamViewModel) {
         while (true) { kotlinx.coroutines.delay(14000); go(1); kotlinx.coroutines.delay(1600); go(0) }
     }
     androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(200.dp, 160.dp)
-        .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClickLabel = "Again") { if (m.value >= 1f) taps++ }) {
+        .clickable(androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClickLabel = tr("Again")) { if (m.value >= 1f) taps++ }) {
         val b = minOf(size.width / 13f, size.height / 11f); val mid = Offset(size.width / 2f, size.height / 2f)
         val a = if (from < 0) null else shapes[from]; val z = shapes[to]
         val n = maxOf(a?.size ?: 0, z.size); val f = m.value

@@ -706,7 +706,7 @@ internal fun FontGlyph(c: String) {
     val w = PixelFont.width(c, 1).coerceAtLeast(1)
     val cell = LocalScreenGrid.current?.unit ?: 5
     val d = androidx.compose.ui.platform.LocalDensity.current
-    androidx.compose.foundation.Canvas(Modifier.size(with(d) { (w * cell).toDp() }, with(d) { (7 * cell).toDp() }).semantics { contentDescription = c }) {
+    androidx.compose.foundation.Canvas(Modifier.size(with(d) { (w * cell).toDp() }, with(d) { (7 * cell).toDp() }).semantics { contentDescription = tr(c) }) {
         val p = size.height / 7f
         PixelFont.draw(c, 0, 0, 1) { x, y -> drawRect(ink, Offset(x * p, y * p), androidx.compose.ui.geometry.Size(p, p)) }
     }

@@ -496,6 +496,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** The Player look's CRT (its own setting: the Game Boy looks' grid stays as it is). */
     var tvScreen by mutableStateOf(TvScreen.entries.getOrNull(prefs.getInt("tvScreen", TvScreen.PHOSPHOR.ordinal)) ?: TvScreen.PHOSPHOR); private set
     fun pickTvScreen(s: TvScreen) { tvScreen = s; prefs.edit().putInt("tvScreen", s.ordinal).apply(); sfx(Sfx.CLICK) }
+    /** The app's language ([Language]); the phone's unless another is picked. */
+    var language by mutableStateOf(Language.entries.firstOrNull { it.code == prefs.getString("language", "") } ?: Language.PHONE); private set
+    fun pickLanguage(l: Language) { language = l; prefs.edit().putString("language", l.code).apply(); Words.load(ctx, l.code); sfx(Sfx.CLICK) }
     fun toggleGbGrid() { gbGrid = !gbGrid; prefs.edit().putBoolean("gbGrid", gbGrid).apply(); sfx(Sfx.CLICK) }
     internal val fx = SoundFx().also { it.gbChannels = prefs.getBoolean("gbChannels", false) }
     /** One sound per Game Boy channel, a new one cutting off the last (see [SoundFx.gbChannels]). */
@@ -793,8 +796,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     /** A mosaic or a fade, heard step by step as it's drawn, in the theme's own voice. */
-    fun turnSound(turn: PageTurn) { if (sounds) fx.turn(turn.look == PageLook.MOSAIC, turn.steps, turn.look.ms.toInt()) }
-    init { UiSfx.play = { sfx(it) } }
+    fun turnSound(turn: PageTurn) { if (sounds) fx.turn(turn.look == PageLook.MOSAIC, turn.steps, turn.look.ms.toInt()); if (haptics) buzz.swell(turn.look.ms.toLong()) }
+    init { UiSfx.play = { sfx(it) }; UiSfx.tick = { sendTick(it) } }
     /** Every sound asked for, sounds on or not (tools/Frames.kt listens). */
     @androidx.annotation.VisibleForTesting var heard: ((Sfx) -> Unit)? = null
     // ----- sending photos between the cartridge and the library -----

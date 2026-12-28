@@ -171,7 +171,7 @@ private fun PrinterCalibrate(vm: CamViewModel, p: SavedPrinter, tone: PrintJobs.
         value = withContext(Dispatchers.Default) { dotsBitmap(vm.printPreview(vm.effectPhoto, p.media, vm.printTone(p)), ThermalProfile.of(p.model)) }
     }
     preview?.let { Box(Modifier.fillMaxWidth().background(Color.White).border(1.dp, MaterialTheme.colorScheme.outline).padding(6.dp), contentAlignment = Alignment.Center) {
-        ZoomImage(it, "Print preview. Pinch or double-tap to zoom.", Modifier.fillMaxWidth(0.7f).aspectRatio(it.width.toFloat() / it.height)) } }
+        ZoomImage(it, tr("Print preview. Pinch or double-tap to zoom."), Modifier.fillMaxWidth(0.7f).aspectRatio(it.width.toFloat() / it.height)) } }
     // More is darker.
     val light = PrintJobs.nudgeOf(tone.light); val dark = PrintJobs.nudgeOf(tone.dark)
     Nudge("Light grey", light, -PrintJobs.NUDGES..PrintJobs.NUDGES) { vm.sfx(Sfx.CLICK); vm.setPrintTone(p, tone.copy(light = PrintJobs.nudged(it))) }
@@ -199,7 +199,7 @@ private fun PrinterCalibrate(vm: CamViewModel, p: SavedPrinter, tone: PrintJobs.
         }
         if (vm.readingStrip) PxProgress(null)
         vm.stripSeen?.takeIf { it.of == p.id && it.scales == strip }?.let { seen ->
-            Image(seen.picture, "Your strip", Modifier.fillMaxWidth().aspectRatio(seen.picture.width.toFloat() / seen.picture.height).noGrid(), filterQuality = FilterQuality.Low)
+            Image(seen.picture, tr("Your strip"), Modifier.fillMaxWidth().aspectRatio(seen.picture.width.toFloat() / seen.picture.height).noGrid(), filterQuality = FilterQuality.Low)
             val l = seen.best.light; val d = seen.best.dark; val set = l == light && d == dark
             when (seen.best.off) {
                 1 -> Text("Too light, even at its darkest. Try Slow or other paper.", style = MaterialTheme.typography.bodyMedium)

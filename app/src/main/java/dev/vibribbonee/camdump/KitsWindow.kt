@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VideogameAsset
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +47,7 @@ internal fun KitsWindow(vm: CamViewModel) {
     val list = androidx.compose.foundation.lazy.rememberLazyListState(); var last by remember { mutableStateOf<Int?>(null) }
     androidx.compose.runtime.LaunchedEffect(vm.kitOpen) { val o = vm.kitOpen; if (o != null) last = o else last?.let { l -> kits.filter { !it.empty }.indexOfFirst { it.slot == l }.takeIf { it > 0 }?.let { list.scrollToItem(it - 1) } } }
     fun back() { if (vm.kitOpen != null) { vm.sfx(Sfx.CLOSE); vm.stopSample(); vm.kitsSay = null; vm.kitOpen = null } else vm.closeKits() }
-    fun secs(steps: Int) = "%.2f s".format(steps / (LsdjKits.RATE / if (half) 2f else 1f))
+    fun secs(steps: Int) = "%.2f s".format(Words.locale, steps / (LsdjKits.RATE / if (half) 2f else 1f))
     val idle = vm.kitsBusy == null
     AppDialog(onDismissRequest = ::back, title = { Text(if (kit != null) kit.name.ifBlank { "Kit" } else "Sample kits") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

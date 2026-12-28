@@ -85,7 +85,7 @@ fun PageTurnOverlay(vm: CamViewModel, layer: GraphicsLayer) {
             // The new page draws once under the picture first.
             withFrameNanos { }
             if (turn.cube || turn.look.both) { withFrameNanos { }; fresh = kotlinx.coroutines.withTimeoutOrNull(300) { runCatching { layer.toImageBitmap().soft() }.getOrNull() } }
-            if (turn.cube) { val start = withFrameNanos { it }; while (t < 1f) t = ((withFrameNanos { it } - start) / 1e6f / CUBE_MS).coerceAtMost(1f) }
+            if (turn.cube) { val start = withFrameNanos { it }; while (t < 1f) t = ((withFrameNanos { it } - start) / 1e6f / CUBE_MS).coerceAtMost(1f); vm.sendTick(0.4f) }
             else play()
             if (turn.preview) { blank = true; t = 0f; play() }
         } finally {

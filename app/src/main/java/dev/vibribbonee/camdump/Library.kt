@@ -28,7 +28,7 @@ object Library {
                val parts: List<CameraSave.Part>? = null, val frameMs: Int = 0, val info: PhotoInfo? = null) {
         /** As a photo for the viewer, numbered after the camera's own. */
         fun photo(n: Int): CameraSave.Photo {
-            val day = SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(savedAt))
+            val day = SimpleDateFormat(tr("d MMM"), Words.locale).format(Date(savedAt))
             // In the bin: crossed out like a deleted photo on the cartridge, until it's gone for good.
             return CameraSave.Photo(CameraSave.LIBRARY_BASE + n, -1, width, height, pixels, deleted = binnedAt != null, empty = false,
                 label = "$from · $day", stem = "GBCam-library-$id", color = color, binnedAt = binnedAt, parts = parts, frameMs = frameMs, info = info)
@@ -157,7 +157,7 @@ object Library {
 
     /** A colour picture: kept with its layers, [Item.pixels] its grey version. Same [id] replaces it. */
     fun addColor(ctx: Context, layers: ColorCombine.Layers, id: Long? = null, now: Long = System.currentTimeMillis(), savedAt: Long = now): Item {
-        val item = Item(id ?: (now * 100 + 97), savedAt, "Color", layers.width, layers.height, layers.grey(), layers)
+        val item = Item(id ?: (now * 100 + 97), savedAt, "Color photo", layers.width, layers.height, layers.grey(), layers)
         put(ctx, item)
         return item
     }

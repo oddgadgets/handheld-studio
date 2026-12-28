@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -67,7 +66,7 @@ fun ConsoleDock(kind: IntroStyle, page: Page, onGo: (Page) -> Unit, placed: (Pag
 }
 
 private fun Modifier.tap(label: String, picked: Boolean, onClick: () -> Unit) = this
-    .semantics { contentDescription = label; selected = picked }
+    .semantics { contentDescription = tr(label); selected = picked }
     .clickable(null, null, role = Role.Tab, onClick = onClick)
 
 /** The Super dock's own 11 × 11 drawings, one cell per pixel. */

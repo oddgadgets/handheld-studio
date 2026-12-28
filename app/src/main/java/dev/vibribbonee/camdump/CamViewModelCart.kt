@@ -219,7 +219,7 @@ internal suspend fun CamViewModel.animateOut(indices: Set<Int>, soft: Boolean, l
         if (l == DeleteLook.OFF) { sfx(Sfx.CLICK); then(); return@withContext }
         stamping = soft; outLook = l
         exploding = indices
-        sfx(when (l) { DeleteLook.STAMP -> Sfx.STAMP; DeleteLook.EXPLODE -> Sfx.EXPLODE; DeleteLook.CORRUPT -> Sfx.GLITCH; DeleteLook.GLITCH -> Sfx.DYING; else -> Sfx.SWISH })
+        sfx(when (l) { DeleteLook.STAMP -> Sfx.STAMP; DeleteLook.EXPLODE -> Sfx.EXPLODE; DeleteLook.CORRUPT -> Sfx.GLITCH; DeleteLook.GLITCH -> Sfx.DYING; DeleteLook.TEAR -> Sfx.CLICK; else -> Sfx.SWISH })
         val ms = l.ms + 60L * (indices.size - 1).coerceAtMost(10)
         if (l == DeleteLook.SHRED) { repeat((ms / 90).toInt()) { sendTick(0.5f + 0.2f * (it % 2)); kotlinx.coroutines.delay(90) }; kotlinx.coroutines.delay(ms % 90) }
         else if (l == DeleteLook.POOF) { val at = (l.ms * POOF_AT).toLong(); kotlinx.coroutines.delay(at); sfx(Sfx.POP); sendTick(0.8f); kotlinx.coroutines.delay(ms - at) }
@@ -229,6 +229,11 @@ internal suspend fun CamViewModel.animateOut(indices: Set<Int>, soft: Boolean, l
             Glitch.TWITCHES.forEachIndexed { k, q -> to(q); sendTick(0.9f - 0.14f * k) }; to(1f); kotlinx.coroutines.delay(ms - l.ms + 50) }
         // Uneven little buzzes, as it goes wrong.
         else if (l == DeleteLook.CORRUPT) { var left = ms; var k = 0; while (left > 0) { sendTick(0.35f + 0.2f * (k * 7 % 4)); val d = minOf(left, 60L + 45L * (k * 5 % 3)); kotlinx.coroutines.delay(d); left -= d; k++ } }
+        else if (l == DeleteLook.TEAR || l == DeleteLook.ZOOM) { var at = 0L; var ripped = l != DeleteLook.TEAR
+            for ((f, level) in deleteTicks(l)) { val to = (f * l.ms).toLong(); kotlinx.coroutines.delay(to - at); at = to
+                if (!ripped && f >= TORN_AT) { ripped = true; sfx(Sfx.SWISH) } else sendTick(level) }
+            // Too small to see: gone with a pop.
+            kotlinx.coroutines.delay(l.ms - at); if (l == DeleteLook.ZOOM) sfx(Sfx.POP); kotlinx.coroutines.delay(ms - l.ms) }
         else kotlinx.coroutines.delay(ms)
         if (l == DeleteLook.FALL || l == DeleteLook.CORRUPT) sfx(Sfx.LAND)
         then()
@@ -351,8 +356,9 @@ internal suspend fun CamViewModel.revive(indices: Set<Int>) = withContext(Dispat
     val l = if (gbMode) reviveLook else ReviveLook.GLOW
     if (l == ReviveLook.OFF) { sfx(Sfx.CLICK); return@withContext }
     reviving = indices
-    sfx(if (l == ReviveLook.GLOW) Sfx.HEAVENLY else Sfx.SAVED)
-    kotlinx.coroutines.delay(l.ms)
+    // Developing: it comes up tick by tick, and the chime is for the finished picture.
+    if (l == ReviveLook.GLOW) { sfx(Sfx.HEAVENLY); kotlinx.coroutines.delay(l.ms) }
+    else { sfx(Sfx.CLICK); repeat(8) { kotlinx.coroutines.delay(l.ms / 8); sendTick(0.1f + 0.08f * it) }; sfx(Sfx.SAVED) }
     reviving = emptySet()
 }
 

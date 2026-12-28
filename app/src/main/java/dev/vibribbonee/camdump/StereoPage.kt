@@ -68,7 +68,6 @@ import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -370,7 +369,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
                     else -> listOf(at(p.x, p.y))
                 }
             }
-            Image(shown, "3D photo", Modifier.fillMaxSize().noGrid()
+            Image(shown, tr("3D photo"), Modifier.fillMaxSize().noGrid()
                 .pointerInput(c.first.width, pair, lay) {
                     // Tap what should stay still: back to the whole picture's place.
                     detectTapGestures { o ->

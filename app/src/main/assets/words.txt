@@ -1,0 +1,1233 @@
+# English|Spanish|Japanese|Dutch. {} = a value, {#} = a number, {1} {2} = which one when their order changes. Read by Words.kt; WordsTest checks every text in the code is here.
+That backup is damaged. Nothing changed.|Esa copia está dañada. No ha cambiado nada.|バックアップが壊れています。何も変更していません。|Die back-up is beschadigd. Er is niets veranderd.
+Can't open that file.|No se puede abrir ese archivo.|そのファイルは開けません。|Dat bestand gaat niet open.
+Scoop|Pala|すくう|Scheppen
+Gulp|Engullir|パクッ|Opslokken
+Hop in|Saltar dentro|飛びこむ|Instappen
+Undo|Deshacer|元に戻す|Ongedaan maken
+Not a camera. {} save.|No es una cámara. Datos de {}.|カメラではありません。セーブ {}。|Geen camera. Save van {}.
+Not a camera.|No es una cámara.|カメラではありません。|Geen camera.
+Get the border|Coger el borde|ボーダーを取り出す|Rand eruit halen
+Put a backup on it…|Ponerle una copia…|バックアップを書き込む…|Back-up erop zetten…
+Back up save|Copiar los datos|セーブをバックアップ|Back-up van save
+Close|Cerrar|閉じる|Sluiten
+Write over {}'s save?|¿Sobrescribir los datos de {}?|{}のセーブを上書きしますか?|Save van {} overschrijven?
+The save on it is copied first.|Antes se copian los datos que tiene.|先に今のセーブをコピーします。|De save die erop staat wordt eerst gekopieerd.
+Write|Escribir|書き込む|Schrijven
+Cancel|Cancelar|キャンセル|Annuleren
+Open a backup…|Abrir copia…|バックアップ…|Back-up openen…
+Back up cartridge|Copiar el cartucho|カートリッジをバックアップ|Back-up van cassette
+Print all photos…|Imprimir todas las fotos…|全部印刷…|Alle foto's printen…
+Copy all to the library|Copiar todo a la biblioteca|全部ライブラリへコピー|Alles naar bibliotheek kopiëren
+Move all to the library|Mover todo a la biblioteca|全部ライブラリへ移動|Alles naar bibliotheek verplaatsen
+Close SD card|Cerrar la tarjeta SD|SDカードを閉じる|SD-kaart sluiten
+Open SD card…|Abrir la tarjeta SD…|SDカードを開く…|SD-kaart openen…
+3DS over Wi-Fi…|3DS por Wi-Fi…|Wi-Fiで3DS…|3DS via wifi…
+Keep|Conservar|取り込む|Bewaren
+Copy to backup…|Copiar a una copia…|バックアップへコピー…|Naar back-up kopiëren…
+Copy to cartridge|Copiar al cartucho|カートリッジへコピー|Naar cassette kopiëren
+Put back|Devolver|戻す|Terugzetten
+Remove|Quitar|取り除く|Weghalen
+Recover|Recuperar|復元|Herstellen
+Recover {}|Recuperar {}|{}枚を復元|{} herstellen
+Delete forever|Eliminar para siempre|完全に削除|Definitief verwijderen
+Delete {} forever|Eliminar {} para siempre|{}枚を完全に削除|{} definitief verwijderen
+Delete|Eliminar|削除|Verwijderen
+Delete {}|Eliminar {}|{}を削除|{} verwijderen
+{#} selected|{} seleccionadas|{}件選択中|{} gekozen
+{} of {} photos in…|{} de {} fotos leídas…|写真 {}/{}枚…|{} van {} foto's in…
+{#} of 30 photos|{} de 30 fotos|写真 {}/30枚|{} van 30 foto's
+reading the rest…|leyendo el resto…|残りを読み込み中…|de rest wordt gelezen…
+HDR set|Serie HDR|HDRセット|HDR-reeks
+Save backup|Guardar copia|バックアップを保存|Back-up opslaan
+No photos on the cartridge.|No hay fotos en el cartucho.|カートリッジに写真がありません。|Geen foto's op de cassette.
+Game Face|Game Face|ゲームフェイス|Game Face
+Last Seen Image|Última vista|最後の画像|Laatste beeld
+Photo {#}|Foto {}|写真 {}|Foto {}
+Save a backup to Download/GBCam first|Guardar antes una copia en Download/GBCam|先にDownload/GBCamへバックアップ|Eerst een back-up in Download/GBCam opslaan
+Unlike the cartridge, the SD card doesn't mark them as deleted: they're gone at once. Undo only works right after.|A diferencia del cartucho, la tarjeta SD no las marca como eliminadas: desaparecen al momento. Deshacer solo funciona justo después.|カートリッジと違い、SDカードからはすぐに消えます。元に戻せるのは直後だけです。|Anders dan op de cassette zijn ze op de SD-kaart meteen echt weg. Ongedaan maken kan alleen direct erna.
+Off the card now. GBCam keeps them in the bin to recover.|Salen ya de la tarjeta. GBCam las guarda en la papelera.|カードから消えます。GBCamのゴミ箱から復元できます。|Van de kaart af. GBCam houdt ze in de prullenbak, dus je kunt ze nog terughalen.
+Off the card now. GBCam keeps them for {} to recover.|Salen ya de la tarjeta. GBCam las guarda {} por si las quieres recuperar.|カードから消えます。GBCamで{}は復元できます。|Van de kaart af. GBCam bewaart ze nog {}, zodat je ze kunt terughalen.
+Delete {} photos|Eliminar {} fotos|写真{}枚を削除|{} foto's verwijderen
+Delete {} photos?|¿Eliminar {} fotos?|写真{}枚を削除しますか?|{} foto's verwijderen?
+Delete {} from the SD card?|¿Eliminar {} de la tarjeta SD?|SDカードから{}を削除しますか?|{} van de SD-kaart verwijderen?
+Delete {} photos from the SD card?|¿Eliminar {} fotos de la tarjeta SD?|SDカードから写真{}枚を削除しますか?|{} foto's van de SD-kaart verwijderen?
+You can undo it right after.|Podrás deshacerlo justo después.|直後なら元に戻せます。|Direct erna kun je het nog ongedaan maken.
+Removed from the cartridge.|Se quita del cartucho.|カートリッジから消えます。|Gaat van de cassette af.
+Erase all save data?|¿Borrar todos los datos?|セーブデータを全部消しますか?|Alle savegegevens wissen?
+Photos, Game Face, settings, scores.|Fotos, Game Face, ajustes y puntuaciones.|写真、ゲームフェイス、設定、スコア。|Foto's, Game Face, instellingen, scores.
+Erase everything|Borrar todo|全部消す|Alles wissen
+Put it on the cartridge?|¿Ponerla en el cartucho?|カートリッジに書き込みますか?|Op de cassette zetten?
+Put {} photos on the cartridge?|¿Poner {} fotos en el cartucho?|写真{}枚をカートリッジに書き込みますか?|{} foto's op de cassette zetten?
+Colors go on as their filter shots.|Las de color van como sus tomas con filtro.|カラーはフィルター写真として入ります。|Kleurenfoto's gaan erop als losse filteropnames.
+Goes into a free spot.|Va a un hueco libre.|空いている場所に入ります。|Komt op een vrije plek.
+They go into free spots.|Van a huecos libres.|空いている場所に入ります。|Ze komen op vrije plekken.
+One deleted photo is written over for good.|Una foto eliminada se sobrescribe para siempre.|削除済みの写真1枚が完全に上書きされます。|Eén verwijderde foto wordt voorgoed overschreven.
+{} deleted photos are written over for good.|{} fotos eliminadas se sobrescriben para siempre.|削除済みの写真{}枚が完全に上書きされます。|{} verwijderde foto's worden voorgoed overschreven.
+Put on cartridge|Poner en el cartucho|カートリッジへ書き込む|Op cassette zetten
+Delete {} forever?|¿Eliminar {} para siempre?|{}を完全に削除しますか?|{} definitief verwijderen?
+Delete {} photos forever?|¿Eliminar {} fotos para siempre?|写真{}枚を完全に削除しますか?|{} foto's definitief verwijderen?
+Can't be recovered after this.|Después no se puede recuperar.|もう復元できません。|Terughalen kan hierna niet meer.
+Restore this backup?|¿Restaurar esta copia?|このバックアップを復元しますか?|Deze back-up terugzetten?
+Replaces what's on the cartridge. The current save is backed up first.|Sustituye lo que hay en el cartucho. Antes se hace una copia.|カートリッジの中身を置き換えます。先に今のセーブをバックアップします。|Vervangt wat er op de cassette staat. Van de huidige save wordt eerst een back-up gemaakt.
+Put the camera cartridge in|Mete el cartucho de la cámara|カメラのカートリッジを入れてください|Stop de cameracassette erin
+GBxCart RW connected|GBxCart RW conectado|GBxCart RW 接続中|GBxCart RW verbonden
+A backup is open|Hay una copia abierta|バックアップを開いています|Er is een back-up open
+Plug in a GBxCart RW with the cartridge|Conecta un GBxCart RW con el cartucho|カートリッジ入りのGBxCart RWをつなぐ|Sluit een GBxCart RW met de cassette aan
+SD card|SD|SDカード|SD-kaart
+Read cartridge|Leer cartucho|カートリッジを読む|Cassette lezen
+New version {}|Nueva versión {}|新しいバージョン {}|Nieuwe versie {}
+Update|Actualizar|更新|Bijwerken
+Later|Luego|あとで|Later
+From {}|Del {}|{}のもの|Van {}
+What's here now stays.|Lo que hay ahora se queda.|今あるものはそのまま残ります。|Wat hier nu staat, blijft.
+Its settings too|También sus ajustes|設定も戻す|Ook de instellingen
+Restore|Restaurar|復元|Terugzetten
+Make it 3D?|¿Hacerla en 3D?|3Dにしますか?|Er 3D van maken?
+Where are the two pictures?|¿Dónde están las dos imágenes?|2枚の画像の並び方は?|Waar staan de twee foto's?
+Make it 3D|Hacer en 3D|3Dにする|3D van maken
+Pixels|Píxeles|ピクセル|Pixels
+Rows drop|Caen filas|行が落ちる|Vallende rijen
+Shuffle|Mezclar|シャッフル|Schudden
+Pop|Aparecer|ポップ|Opduiken
+Printer|Impresora|プリンター|Printer
+Mosaic|Mosaico|モザイク|Mozaïek
+Dissolve|Disolver|ディゾルブ|Oplossen
+Fade|Fundido|フェード|Vervagen
+Scanline|Línea a línea|走査線|Beeldlijn
+Fade in|Fundido de entrada|フェードイン|Invagen
+Spiral|Espiral|らせん|Spiraal
+Blinds|Persiana|ブラインド|Jaloezie
+Random per photo|Al azar por foto|写真ごとにランダム|Willekeurig per foto
+Random per read|Al azar por lectura|読み込みごとにランダム|Willekeurig per keer
+Fly in|Llegar volando|飛んでくる|Aanvliegen
+Package|Paquete|小包|Pakketje
+Data bits|Bits de datos|データビット|Databits
+Presents|Regalos|プレゼント|Cadeautjes
+Zoom|Zoom|ズーム|Zoom
+Red filter|Filtro rojo|赤フィルター|Rood filter
+Green filter|Filtro verde|緑フィルター|Groen filter
+Blue filter|Filtro azul|青フィルター|Blauw filter
+No filter|Sin filtro|フィルターなし|Geen filter
+Game|Juego|ゲーム|Spel
+Game {#}|Juego {}|ゲーム {}|Spel {}
+LSDj was closed. Your work is in Download/GBCam/LSDj.|LSDj se cerró. Tu trabajo está en Download/GBCam/LSDj.|LSDjが閉じました。作業はDownload/GBCam/LSDjにあります。|LSDj is afgesloten. Je werk staat in Download/GBCam/LSDj.
+Retro mode is on. Switch it off here.|El modo retro está activado. Desactívalo aquí.|レトロモードがオンです。ここでオフにできます。|Retromodus staat aan. Uitzetten kan hier.
+New: {} intro and theme.|Nuevo: intro y tema {}.|新登場: {}のイントロとテーマ。|Nieuw: intro en thema van {}.
+It's in the library.|Está en la biblioteca.|ライブラリにあります。|Het staat in de bibliotheek.
+Faces|Caras|顔|Gezichten
+Pictures|Imágenes|画像|Plaatjes
+Symbols|Símbolos|記号|Symbolen
+Small|Pequeña|小|Klein
+Japanese|Japonés|日本語|Japans
+Kanji|Kanji|漢字|Kanji
+Sample|Muestra|サンプル|Sample
+Animation|Animación|アニメーション|Animatie
+Frame {#}|Marco {}|フレーム {}|Kader {}
+Split into photos.|Separada en fotos.|写真に分けました。|In losse foto's gesplitst.
+Saved the animation to Pictures/GBCam.|Animación guardada en Pictures/GBCam.|アニメーションをPictures/GBCamに保存しました。|Animatie opgeslagen in Pictures/GBCam.
+Too big for this phone. Pick a smaller size.|Demasiado grande para este teléfono. Elige un tamaño menor.|このスマホには大きすぎます。小さいサイズを選んでください。|Te groot voor deze telefoon. Kies een kleiner formaat.
+Backup, edited|Copia, editada|バックアップ (編集済み)|Back-up, bewerkt
+Read from cartridge|Leído del cartucho|カートリッジから読み込み|Van cassette gelezen
+the backup|la copia|バックアップ|de back-up
+The backup|La copia|バックアップ|De back-up
+the cartridge|el cartucho|カートリッジ|de cassette
+The cartridge|El cartucho|カートリッジ|De cassette
+that backup|esa copia|そのバックアップ|die back-up
+Frame|Marco|フレーム|Kader
+Print|Imprimir|印刷|Printen
+the file|el archivo|ファイル|het bestand
+Opened from file|Abierto de un archivo|ファイルから|Uit bestand geopend
+Backup saved to {}.|Copia guardada en {}.|バックアップを{}に保存しました。|Back-up opgeslagen in {}.
+The reader came loose. Plug it in and try again.|El lector se ha soltado. Conéctalo e inténtalo de nuevo.|リーダーが外れました。つなぎ直してもう一度どうぞ。|De lezer schoot los. Sluit hem aan en probeer het nog eens.
+Done: {}.|Hecho: {}.|完了: {}。|Klaar: {}.
+Moving all: reading photos…|Moviendo todo: leyendo fotos…|全部移動: 写真を読み込み中…|Alles verplaatsen: foto's lezen…
+Reading photos…|Leyendo fotos…|写真を読み込み中…|Foto's lezen…
+Photos are in. Reading the rest…|Fotos leídas. Leyendo el resto…|写真は完了。残りを読み込み中…|De foto's zijn binnen. Nu de rest nog…
+Saved its {} frames too.|También se guardaron sus {} marcos.|フレーム{}個も保存しました。|De {} losse beeldjes zijn ook opgeslagen.
+Read {} photo from the cartridge.|{} foto leída del cartucho.|カートリッジから写真{}枚を読み込みました。|{} foto van de cassette gelezen.
+Read {} photos from the cartridge.|{} fotos leídas del cartucho.|カートリッジから写真{}枚を読み込みました。|{} foto's van de cassette gelezen.
+Moving all: keeping {} photos…|Moviendo todo: conservando {} fotos…|全部移動: 写真{}枚を取り込み中…|Alles verplaatsen: {} foto's bewaren…
+Couldn't keep them all, cartridge not changed.|No se pudieron conservar todas; el cartucho no ha cambiado.|全部は取り込めませんでした。カートリッジはそのままです。|Niet alles kon worden bewaard. De cassette is niet veranderd.
+{} moved to the library, cartridge free.|{} en la biblioteca, cartucho libre.|{}枚をライブラリへ移動。カートリッジは空です。|{} verplaatst naar de bibliotheek, cassette leeg.
+The cartridge changed. Read it again first.|El cartucho ha cambiado. Léelo antes otra vez.|カートリッジが変わりました。先に読み直してください。|De cassette is veranderd. Lees hem eerst opnieuw.
+Deleting {}…|Eliminando {}…|{}を削除中…|{} verwijderen…
+Deleting {} photos…|Eliminando {} fotos…|写真{}枚を削除中…|{} foto's verwijderen…
+{} deleted from {}.|{}: se eliminó de {}.|{2}から{1}を削除しました。|{} verwijderd van {}.
+{} photos deleted from {}.|{} fotos eliminadas de {}.|{2}から写真{1}枚を削除しました。|{} foto's verwijderd van {}.
+Putting them back…|Devolviéndolas…|戻しています…|Terugzetten…
+Back on {}.|De vuelta en {}.|{}に戻しました。|Weer terug op {}.
+Erasing save data…|Borrando los datos…|セーブデータを消去中…|Savegegevens wissen…
+Erased. Backup in Download/GBCam.|Borrado. Copia en Download/GBCam.|消去しました。バックアップはDownload/GBCamです。|Gewist. Back-up in Download/GBCam.
+Save data erased.|Datos borrados.|セーブデータを消去しました。|Savegegevens gewist.
+Recovering {}…|Recuperando {}…|{}を復元中…|{} herstellen…
+Recovering {} photos…|Recuperando {} fotos…|写真{}枚を復元中…|{} foto's herstellen…
+{} is full: delete a photo first.|No queda sitio en {}: elimina antes una foto.|{}がいっぱいです。先に写真を削除してください。|{} is vol: verwijder eerst een foto.
+{} is back on {}.|{} vuelve a estar en {}.|{1}を{2}に戻しました。|{} staat weer op {}.
+{} photos are back on {}.|{} fotos vuelven a estar en {}.|写真{1}枚を{2}に戻しました。|{} foto's staan weer op {}.
+Writing the comment…|Escribiendo el comentario…|コメントを書き込み中…|Opmerking schrijven…
+This photo can't have a comment.|Esta foto no puede llevar comentario.|この写真にはコメントを付けられません。|Bij deze foto kan geen opmerking.
+Deleting {} for good…|Eliminando {} para siempre…|{}を完全に削除中…|{} definitief verwijderen…
+Deleting {} photos for good…|Eliminando {} fotos para siempre…|写真{}枚を完全に削除中…|{} foto's definitief verwijderen…
+{} is gone for good.|{} se ha eliminado para siempre.|{}を完全に削除しました。|{} is voorgoed weg.
+{} photos are gone for good.|{} fotos eliminadas para siempre.|写真{}枚を完全に削除しました。|{} foto's zijn voorgoed weg.
+That's not a Game Boy Camera backup.|No es una copia de Game Boy Camera.|ポケットカメラのバックアップではありません。|Dat is geen back-up van een Game Boy Camera.
+Writing save…|Escribiendo los datos…|セーブを書き込み中…|Save schrijven…
+Save written. Old one backed up.|Datos escritos. Copia de los anteriores hecha.|セーブを書き込みました。前のものはバックアップ済みです。|Save geschreven. Van de oude is een back-up gemaakt.
+Couldn't find borders in that Super Game Boy.|No se encontraron bordes en ese Super Game Boy.|そのスーパーゲームボーイにボーダーが見つかりません。|Geen randen gevonden in die Super Game Boy.
+Player {#}|Player {}|プレーヤー {}|Speler {}
+Couldn't find Game Boy Player borders on that disc.|No se encontraron bordes de Game Boy Player en ese disco.|そのディスクにゲームボーイプレーヤーのボーダーが見つかりません。|Geen Game Boy Player-randen gevonden op die disc.
+That file is too big.|Ese archivo es demasiado grande.|ファイルが大きすぎます。|Dat bestand is te groot.
+Getting borders… {} of {}|Cogiendo bordes… {} de {}|ボーダーを取り出し中… {} / {}|Randen ophalen… {} van {}
+No borders or frames in those files.|No hay bordes ni marcos en esos archivos.|そのファイルにボーダーやフレームはありません。|Geen randen of kaders in die bestanden.
+Making a 3DS video…|Creando un vídeo de 3DS…|3DSの動画を作成中…|3DS-video maken…
+Making a 3D photo…|Creando una foto 3D…|3D写真を作成中…|3D-foto maken…
+Couldn't make it 3D.|No se pudo hacer en 3D.|3Dにできませんでした。|Er kon geen 3D van worden gemaakt.
+Getting the borders…|Cogiendo los bordes…|ボーダーを取り出し中…|Randen ophalen…
+No borders or frames in that game.|No hay bordes ni marcos en ese juego.|そのゲームにボーダーやフレームはありません。|Geen randen of kaders in dat spel.
+Getting the border…|Cogiendo el borde…|ボーダーを取り出し中…|Rand ophalen…
+Backing up GBCam…|Haciendo copia de GBCam…|GBCamをバックアップ中…|Back-up van GBCam maken…
+Backup saved to Download/GBCam.|Copia guardada en Download/GBCam.|バックアップをDownload/GBCamに保存しました。|Back-up opgeslagen in Download/GBCam.
+Wait until it's done, then try again.|Espera a que termine e inténtalo de nuevo.|終わるまで待ってから、もう一度どうぞ。|Wacht tot het klaar is en probeer het dan nog eens.
+Putting everything back…|Restaurando todo…|全部元に戻しています…|Alles terugzetten…
+Saved {} to Pictures/GBCam.|{}: guardado en Pictures/GBCam.|{}をPictures/GBCamに保存しました。|{} opgeslagen in Pictures/GBCam.
+Saved to Pictures/GBCam/Originals.|Guardada en Pictures/GBCam/Originals.|Pictures/GBCam/Originalsに保存しました。|Opgeslagen in Pictures/GBCam/Originals.
+There are no photos to save.|No hay fotos que guardar.|保存する写真がありません。|Er zijn geen foto's om op te slaan.
+Saving photos…|Guardando fotos…|写真を保存中…|Foto's opslaan…
+All of them were saved already.|Ya estaban todas guardadas.|全部保存済みです。|Ze waren allemaal al opgeslagen.
+Saved {} new photos to Pictures/GBCam/{} ({} already saved).|{} fotos nuevas guardadas en Pictures/GBCam/{} ({} ya lo estaban).|新しい写真{}枚をPictures/GBCam/{}に保存しました ({}枚は保存済み)。|{} nieuwe foto's opgeslagen in Pictures/GBCam/{} ({} stonden er al).
+Saved {} photos to Pictures/GBCam/{}.|{} fotos guardadas en Pictures/GBCam/{}.|写真{}枚をPictures/GBCam/{}に保存しました。|{} foto's opgeslagen in Pictures/GBCam/{}.
+Not enough memory to save that.|No hay memoria para guardar eso.|メモリ不足で保存できません。|Te weinig geheugen om dat op te slaan.
+Not enough memory to share that.|No hay memoria para compartir eso.|メモリ不足で共有できません。|Te weinig geheugen om dat te delen.
+Plug in the reader first.|Conecta antes el lector.|先にリーダーをつないでください。|Sluit eerst de lezer aan.
+Copying the save…|Copiando los datos…|セーブをコピー中…|Save kopiëren…
+Saved to Download/GBCam/Saves.|Guardado en Download/GBCam/Saves.|Download/GBCam/Savesに保存しました。|Opgeslagen in Download/GBCam/Saves.
+Couldn't open that file.|No se pudo abrir ese archivo.|ファイルを開けませんでした。|Dat bestand ging niet open.
+Writing the save…|Escribiendo los datos…|セーブを書き込み中…|Save schrijven…
+Written. The old save is in Download/GBCam/Saves.|Escrito. Los datos anteriores están en Download/GBCam/Saves.|書き込みました。前のセーブはDownload/GBCam/Savesです。|Geschreven. De oude save staat in Download/GBCam/Saves.
+{} has no Super Game Boy border.|{} no tiene borde de Super Game Boy.|{}にスーパーゲームボーイのボーダーはありません。|{} heeft geen Super Game Boy-rand.
+Couldn't find frames in {}.|No se encontraron marcos en {}.|{}にフレームが見つかりません。|Geen kaders gevonden in {}.
+You already have these.|Ya los tienes.|もう持っています。|Deze heb je al.
+{} had none.|{} no tenía.|{}にはありませんでした。|{}: niets gevonden.
+My palette {#}|Mi paleta {}|マイパレット {}|Mijn palet {}
+My palette|Mi paleta|マイパレット|Mijn palet
+Mine {#}|Mía {}|マイ {}|Eigen {}
+You have it: {}.|Ya la tienes: {}.|もうあります: {}。|Die heb je al: {}.
+Camera {#}|Cámara {}|カメラ {}|Camera {}
+My border|Mi borde|マイボーダー|Mijn rand
+Reading Photo! rolls…|Leyendo carretes de Photo!…|Photo!のロールを読み込み中…|Photo!-rolletjes lezen…
+Roll {#}|Carrete {}|ロール {}|Rolletje {}
+No Photo! rolls on this cart.|No hay carretes de Photo! en este cartucho.|このカートリッジにPhoto!のロールはありません。|Geen Photo!-rolletjes op deze cassette.
+{} roll, {} new photo in the library.|{} carrete, {} foto nueva en la biblioteca.|ロール{}本、新しい写真{}枚をライブラリへ。|{} rolletje, {} nieuwe foto in de bibliotheek.
+{} roll, {} new photos in the library.|{} carrete, {} fotos nuevas en la biblioteca.|ロール{}本、新しい写真{}枚をライブラリへ。|{} rolletje, {} nieuwe foto's in de bibliotheek.
+{} rolls, {} new photo in the library.|{} carretes, {} foto nueva en la biblioteca.|ロール{}本、新しい写真{}枚をライブラリへ。|{} rolletjes, {} nieuwe foto in de bibliotheek.
+{} rolls, {} new photos in the library.|{} carretes, {} fotos nuevas en la biblioteca.|ロール{}本、新しい写真{}枚をライブラリへ。|{} rolletjes, {} nieuwe foto's in de bibliotheek.
+Updated.|Actualizado.|更新しました。|Bijgewerkt.
+There are no photos to share.|No hay fotos que compartir.|共有する写真がありません。|Er zijn geen foto's om te delen.
+Preparing photos…|Preparando fotos…|写真を準備中…|Foto's klaarzetten…
+Pick your LSDj game file first.|Elige antes tu archivo de LSDj.|先にLSDjのゲームファイルを選んでください。|Kies eerst je LSDj-spelbestand.
+(no name)|(sin nombre)|(名前なし)|(geen naam)
+That's too big.|Es demasiado grande.|大きすぎます。|Dat is te groot.
+No room for another kit.|No cabe otro kit.|キットをこれ以上追加できません。|Geen plek voor nog een kit.
+Making samples…|Creando muestras…|サンプルを作成中…|Samples maken…
+Can't read {}.|No se puede leer {}.|{}を読めません。|{} is niet te lezen.
+Can't read {} of them.|No se pueden leer {}.|{}個を読めません。|{} ervan zijn niet te lezen.
+{#} of them|{} de ellos|そのうち{}個|{} ervan
+Nothing to hear in {}.|No se oye nada en {}.|{}には音がありません。|Er valt niets te horen in {}.
+The last one was cut to fit.|El último se cortó para que cupiera.|最後のものは入るように切りました。|De laatste is ingekort zodat hij past.
+The kit is full: {} left out.|El kit está lleno: {} fuera.|キットがいっぱいです: {}個は入りませんでした。|De kit is vol: {} paste niet meer.
+Moving your kits…|Moviendo tus kits…|キットを移動中…|Je kits overzetten…
+That isn't LSDj.|Eso no es LSDj.|LSDjではありません。|Dat is geen LSDj.
+In Download/GBCam/LSDj.|En Download/GBCam/LSDj.|Download/GBCam/LSDjにあります。|In Download/GBCam/LSDj.
+Writing to the SD card…|Escribiendo en la tarjeta SD…|SDカードに書き込み中…|Naar de SD-kaart schrijven…
+On the SD card, next to the other one.|En la tarjeta SD, junto al otro.|SDカードの、元のファイルの隣にあります。|Op de SD-kaart, naast de andere.
+Couldn't write it. Is there room on the SD card?|No se pudo escribir. ¿Hay sitio en la tarjeta SD?|書き込めませんでした。SDカードに空きはありますか?|Schrijven lukte niet. Is er plek op de SD-kaart?
+Back in the library.|De vuelta en la biblioteca.|ライブラリに戻しました。|Weer in de bibliotheek.
+{} photos back in the library.|{} fotos de vuelta en la biblioteca.|写真{}枚をライブラリに戻しました。|{} foto's weer in de bibliotheek.
+It's already in the library.|Ya está en la biblioteca.|もうライブラリにあります。|Die staat al in de bibliotheek.
+They're all in the library already.|Ya están todas en la biblioteca.|全部ライブラリにあります。|Ze staan allemaal al in de bibliotheek.
+Kept {} in the library.|{}: conservada en la biblioteca.|{}をライブラリに取り込みました。|{} bewaard in de bibliotheek.
+Kept {} photos in the library.|{} fotos conservadas en la biblioteca.|写真{}枚をライブラリに取り込みました。|{} foto's bewaard in de bibliotheek.
+Gone for good.|Eliminado para siempre.|完全に削除しました。|Voorgoed weg.
+In the bin.|En la papelera.|ゴミ箱に入れました。|In de prullenbak.
+{} photos in the bin.|{} fotos en la papelera.|写真{}枚をゴミ箱に入れました。|{} foto's in de prullenbak.
+In the bin for {}.|En la papelera durante {}.|{}はゴミ箱に残ります。|Nog {} in de prullenbak.
+{} photos in the bin for {}.|{} fotos en la papelera durante {}.|写真{}枚をゴミ箱へ。{}残ります。|{} foto's nog {} in de prullenbak.
+Border|Borde|ボーダー|Rand
+My frame|Mi marco|マイフレーム|Mijn kader
+Couldn't start the stream.|No se pudo iniciar la emisión.|配信を始められませんでした。|De stream startte niet.
+Phone camera|Cámara del teléfono|スマホのカメラ|Telefooncamera
+Live View|Vista en vivo|ライブビュー|Live View
+Taken. It's in the library.|Hecha. Está en la biblioteca.|撮りました。ライブラリにあります。|Gelukt! De foto staat in de bibliotheek.
+That file isn't a picture GBCam can open.|GBCam no puede abrir ese archivo como imagen.|GBCamで開ける画像ではありません。|Dat bestand is geen afbeelding die GBCam kan openen.
+No space left on the phone.|No queda espacio en el teléfono.|スマホの空き容量がありません。|De telefoon is vol.
+That didn't work.|No ha funcionado.|うまくいきませんでした。|Dat lukte niet.
+Your picture|Tu imagen|あなたの画像|Je afbeelding
+Read the cartridge first.|Lee antes el cartucho.|先にカートリッジを読んでください。|Lees eerst de cassette.
+Only 128 × 112 photos fit on {}.|Solo caben fotos de 128 × 112 en {}.|{}に入るのは128 × 112の写真だけです。|Alleen foto's van 128 × 112 passen op {}.
+Room for {} more on {}.|Caben {} más en {}.|{2}にはあと{1}枚入ります。|Er is plek voor nog {} op {}.
+Putting it on {}…|Poniéndola en {}…|{}に書き込み中…|Op {} zetten…
+Putting {} photos on {}…|Poniendo {} fotos en {}…|{2}に写真{1}枚を書き込み中…|{} foto's op {} zetten…
+Take one picture on the Game Boy first.|Haz antes una foto con el Game Boy.|先にゲームボーイで1枚撮ってください。|Maak eerst één foto op de Game Boy.
+It's on {} now.|Ya está en {}.|{}に入りました。|Staat nu op {}.
+{} photos are on {} now.|{} fotos ya están en {}.|{2}に写真{1}枚が入りました。|{} foto's staan nu op {}.
+Only 128 × 112 photos fit on a cartridge.|En un cartucho solo caben fotos de 128 × 112.|カートリッジに入るのは128 × 112の写真だけです。|Alleen foto's van 128 × 112 passen op een cassette.
+Copying it to the cartridge…|Copiándola al cartucho…|カートリッジへコピー中…|Naar de cassette kopiëren…
+Copying {} photos to the cartridge…|Copiando {} fotos al cartucho…|写真{}枚をカートリッジへコピー中…|{} foto's naar de cassette kopiëren…
+That's the backup that's open.|Es la copia que está abierta.|今開いているバックアップです。|Dat is de back-up die al open is.
+That save is full: delete a photo first.|Esos datos están llenos: elimina antes una foto.|そのセーブはいっぱいです。先に写真を削除してください。|Die save is vol: verwijder eerst een foto.
+Room for {} more there.|Ahí caben {} más.|あと{}枚入ります。|Daar is plek voor nog {}.
+This phone has no light to turn on.|Este teléfono no tiene linterna.|このスマホにはライトがありません。|Deze telefoon heeft geen lampje.
+No pictures in that file.|No hay imágenes en ese archivo.|そのファイルに画像はありません。|Geen afbeeldingen in dat bestand.
+Printing…|Imprimiendo…|印刷中…|Printen…
+Sent {} to the {}.|{}: enviada a {}.|{1}を{2}に送りました。|{} naar de {} gestuurd.
+Sent {} photos to the {}.|{} fotos enviadas a {}.|写真{1}枚を{2}に送りました。|{} foto's naar de {} gestuurd.
+The {} didn't answer.|{} no responde.|{}が応答しません。|De {} reageerde niet.
+Couldn't reach the {}. Is it on, and on this Wi-Fi?|No se encuentra {}. ¿Está encendida y en esta Wi-Fi?|{}につながりません。電源と同じWi-Fiを確認してください。|De {} is niet bereikbaar. Staat hij aan, en op dezelfde wifi?
+Too far away. Fill the photo with the strip.|Demasiado lejos. Llena la foto con la tira.|遠すぎます。テスト紙を画面いっぱいに撮ってください。|Te ver weg. Zorg dat de strook de foto vult.
+Couldn't find the strip. Get all four corners in the photo.|No se encuentra la tira. Que salgan las cuatro esquinas.|テスト紙が見つかりません。四隅が全部入るように撮ってください。|Geen strook gevonden. Zorg dat alle vier de hoeken op de foto staan.
+That photo is too big.|Esa foto es demasiado grande.|写真が大きすぎます。|Die foto is te groot.
+There are no photos to print.|No hay fotos que imprimir.|印刷する写真がありません。|Er zijn geen foto's om te printen.
+Couldn't keep a copy, so it stays on the card.|No se pudo hacer una copia; se queda en la tarjeta.|コピーできなかったので、カードに残します。|Een kopie bewaren lukte niet, dus hij blijft op de kaart.
+Couldn't keep a copy of {}, so they stay on the card.|No se pudo hacer copia de {}; se quedan en la tarjeta.|{}枚をコピーできなかったので、カードに残します。|Een kopie van {} bewaren lukte niet, dus ze blijven op de kaart.
+Deleted from the SD card.|Eliminado de la tarjeta SD.|SDカードから削除しました。|Van de SD-kaart verwijderd.
+{} deleted from the SD card.|{} eliminadas de la tarjeta SD.|SDカードから{}枚を削除しました。|{} van de SD-kaart verwijderd.
+Off the card, in the bin.|Fuera de la tarjeta, en la papelera.|カードからゴミ箱へ移しました。|Van de kaart af, in de prullenbak.
+{} off the card, in the bin.|{} fuera de la tarjeta, en la papelera.|{}枚をカードからゴミ箱へ移しました。|{} van de kaart af, in de prullenbak.
+Couldn't put it back. Is the SD card in, with room on it?|No se pudo devolver. ¿Está la tarjeta SD puesta y con sitio?|戻せませんでした。SDカードは入っていて、空きはありますか?|Terugzetten lukte niet. Zit de SD-kaart erin, met genoeg ruimte?
+Couldn't put them back. Is the SD card in, with room on it?|No se pudieron devolver. ¿Está la tarjeta SD puesta y con sitio?|戻せませんでした。SDカードは入っていて、空きはありますか?|Ze terugzetten lukte niet. Zit de SD-kaart erin, met genoeg ruimte?
+Couldn't put {} back. Is there room on the SD card?|No se pudieron devolver {}. ¿Hay sitio en la tarjeta SD?|{}枚を戻せませんでした。SDカードに空きはありますか?|{} terugzetten lukte niet. Is er plek op de SD-kaart?
+They're in Download/GBCam/3D.|Están en Download/GBCam/3D.|Download/GBCam/3Dにあります。|Ze staan in Download/GBCam/3D.
+Couldn't save {}.|No se pudo guardar {}.|{}を保存できませんでした。|{} opslaan lukte niet.
+In Download/GBCam/3D.|En Download/GBCam/3D.|Download/GBCam/3Dにあります。|In Download/GBCam/3D.
+Couldn't read those files.|No se pudieron leer esos archivos.|ファイルを読めませんでした。|Die bestanden zijn niet te lezen.
+Couldn't read {}.|No se pudo leer {}.|{}を読めませんでした。|{} lezen lukte niet.
+Reading the SD card…|Leyendo la tarjeta SD…|SDカードを読み込み中…|SD-kaart lezen…
+Saved {} to Pictures/GBCam/3D.|{}: guardado en Pictures/GBCam/3D.|{}をPictures/GBCam/3Dに保存しました。|{} opgeslagen in Pictures/GBCam/3D.
+No LSDj saves there.|Ahí no hay datos de LSDj.|LSDjのセーブはありません。|Geen LSDj-saves gevonden.
+Couldn't open it. Is the card still in?|No se pudo abrir. ¿Sigue puesta la tarjeta?|開けませんでした。カードは入っていますか?|Openen lukte niet. Zit de kaart er nog in?
+Draw|Dibujar|描く|Tekenen
+Keep in library|Conservar en la biblioteca|ライブラリに取り込む|In bibliotheek bewaren
+Draw a border|Dibujar un borde|ボーダーを描く|Rand tekenen
+Wide|Ancho|広い|Breed
+Thin|Estrecho|細い|Smal
+Draw on {}|Dibujar en {}|{}に描く|Op {} tekenen
+Drawn border|Borde dibujado|描いたボーダー|Getekende rand
+Border kept.|Borde conservado.|ボーダーを取り込みました。|Rand bewaard.
+They're already in the library.|Ya están en la biblioteca.|もうライブラリにあります。|Ze staan al in de bibliotheek.
+{} pictures in the library.|{} imágenes en la biblioteca.|ライブラリに画像{}枚。|{} afbeeldingen in de bibliotheek.
+Drawing|Dibujo|イラスト|Tekening
+Overwritten {}|Sobrescrita {}|上書き前 {}|Overschreven {}
+LSDj unlocked Songs.|LSDj ha desbloqueado Canciones.|LSDjでソングが使えるようになりました。|LSDj heeft Nummers vrijgespeeld.
+Songs is back on.|Canciones vuelve a estar activado.|ソングをオンに戻しました。|Nummers staat weer aan.
+Songs' data is deleted.|Datos de Canciones eliminados.|ソングのデータを削除しました。|De gegevens van Nummers zijn verwijderd.
+That's LSDj. Songs is off in Settings → Extras.|Es LSDj. Canciones está desactivado en Ajustes → Extras.|LSDjです。ソングは設定 → その他でオフになっています。|Dat is LSDj. Nummers staat uit bij Instellingen → Extra's.
+That's LSDj. Open its game file (.gb) here to see its songs.|Es LSDj. Abre aquí su archivo (.gb) para ver sus canciones.|LSDjです。ゲームファイル (.gb) を開くと曲が見えます。|Dat is LSDj. Open hier het spelbestand (.gb) om de nummers te zien.
+Reading songs…|Leyendo canciones…|曲を読み込み中…|Nummers lezen…
+No songs on "{}" yet. Save one on the Game Boy first.|Aún no hay canciones en "{}". Guarda antes una en el Game Boy.|「{}」に曲がありません。先にゲームボーイで保存してください。|Nog geen nummers op "{}". Sla er eerst een op de Game Boy op.
+That isn't an LSDj save.|No son datos de LSDj.|LSDjのセーブではありません。|Dat is geen LSDj-save.
+Couldn't open it.|No se pudo abrir.|開けませんでした。|Openen lukte niet.
+That save is damaged. This is a repaired copy: back it up to keep it.|Los datos están dañados. Esta es una copia reparada: guárdala para no perderla.|セーブが壊れています。これは修復したコピーです。バックアップして残してください。|Die save is beschadigd. Dit is een herstelde kopie: maak een back-up om hem te houden.
+The songs on the cartridge changed. Read them again.|Las canciones del cartucho han cambiado. Léelas otra vez.|カートリッジの曲が変わりました。読み直してください。|De nummers op de cassette zijn veranderd. Lees ze opnieuw.
+That isn't an LSDj song.|No es una canción de LSDj.|LSDjの曲ではありません。|Dat is geen LSDj-nummer.
+No new songs in there.|Ahí no hay canciones nuevas.|新しい曲はありません。|Daar zitten geen nieuwe nummers in.
+Adding songs…|Añadiendo canciones…|曲を追加中…|Nummers toevoegen…
+Added {}.|{}: añadida.|{}を追加しました。|{} toegevoegd.
+Added {} song.|{} canción añadida.|{}曲を追加しました。|{} nummer toegevoegd.
+Added {} songs.|{} canciones añadidas.|{}曲を追加しました。|{} nummers toegevoegd.
+No room for {} more.|No caben {} más.|あと{}曲は入りません。|Geen plek voor nog {}.
+these songs|estas canciones|これらの曲|deze nummers
+No room for {}.|No hay sitio para {}.|{}は入りません。|Geen plek voor {}.
+Renaming…|Cambiando el nombre…|名前を変更中…|Naam wijzigen…
+Renamed to {}.|Ahora se llama {}.|名前を{}に変えました。|Heet nu {}.
+Moving…|Moviendo…|移動中…|Verplaatsen…
+Putting it back…|Devolviéndola…|戻しています…|Terugzetten…
+Deleted {}.|{}: eliminada.|{}を削除しました。|{} verwijderd.
+Saved {} to Download/GBCam/LSDj.|{}: guardada en Download/GBCam/LSDj.|{}をDownload/GBCam/LSDjに保存しました。|{} opgeslagen in Download/GBCam/LSDj.
+Saved {} songs to Download/GBCam/LSDj.|{} canciones guardadas en Download/GBCam/LSDj.|{}曲をDownload/GBCam/LSDjに保存しました。|{} nummers opgeslagen in Download/GBCam/LSDj.
+Backup saved to Download/GBCam/LSDj.|Copia guardada en Download/GBCam/LSDj.|バックアップをDownload/GBCam/LSDjに保存しました。|Back-up opgeslagen in Download/GBCam/LSDj.
+Already kept.|Ya estaba conservada.|もう取り込んであります。|Al bewaard.
+Kept {}.|{}: conservada.|{}を取り込みました。|{} bewaard.
+Kept {} songs.|{} canciones conservadas.|{}曲を取り込みました。|{} nummers bewaard.
+Setting up LSDj…|Preparando LSDj…|LSDjを準備中…|LSDj klaarzetten…
+No cartridge in. Saved a backup to Download/GBCam/LSDj.|No hay cartucho. Copia guardada en Download/GBCam/LSDj.|カートリッジがないので、Download/GBCam/LSDjにバックアップしました。|Geen cassette. Er staat een back-up in Download/GBCam/LSDj.
+Writing songs…|Escribiendo canciones…|曲を書き込み中…|Nummers schrijven…
+Put on the backup.|Puesta en la copia.|バックアップに書き込みました。|In de back-up gezet.
+Put on the cartridge.|Puesta en el cartucho.|カートリッジに書き込みました。|Op de cassette gezet.
+Couldn't delete {}. They're in Download/GBCam/3D.|No se pudieron eliminar {}. Están en Download/GBCam/3D.|{}枚を削除できませんでした。Download/GBCam/3Dにあります。|{} verwijderen lukte niet. Ze staan in Download/GBCam/3D.
+3D photos' data is deleted.|Datos de fotos 3D eliminados.|3D写真のデータを削除しました。|De gegevens van 3D-foto's zijn verwijderd.
+Open your LSDj game file to see its songs.|Abre tu archivo de LSDj para ver sus canciones.|LSDjのゲームファイルを開くと曲が見えます。|Open je LSDj-spelbestand om de nummers te zien.
+Slide the phone while it shoots.|Desliza el teléfono mientras dispara.|撮影中にスマホを横に動かしてください。|Schuif de telefoon opzij tijdens het fotograferen.
+No depth: slide the phone, don't turn it.|Sin profundidad: desliza el teléfono, no lo gires.|奥行きがありません。回さずに横へ動かしてください。|Geen diepte: schuif de telefoon, draai hem niet.
+Slide the phone a bit further.|Desliza el teléfono un poco más.|もう少し横へ動かしてください。|Schuif de telefoon iets verder.
+Keep the phone straight as it slides.|Mantén el teléfono recto al deslizarlo.|まっすぐ保って動かしてください。|Houd de telefoon recht tijdens het schuiven.
+LSDj added. The one with your kits is in Download/GBCam/LSDj.|LSDj añadido. El que tiene tus kits está en Download/GBCam/LSDj.|LSDjを追加しました。キット入りのものはDownload/GBCam/LSDjにあります。|LSDj toegevoegd. Die met jouw kits staat in Download/GBCam/LSDj.
+LSDj added.|LSDj añadido.|LSDjを追加しました。|LSDj toegevoegd.
+Pick your LSDj game file to play songs.|Elige tu archivo de LSDj para oír las canciones.|曲を再生するにはLSDjのゲームファイルを選んでください。|Kies je LSDj-spelbestand om nummers af te spelen.
+Couldn't play {}.|No se pudo reproducir {}.|{}を再生できませんでした。|{} afspelen lukte niet.
+{} makes no sound.|{} no suena.|{}は音が出ません。|{} maakt geen geluid.
+Couldn't make {}.|No se pudo crear {}.|{}を作れませんでした。|{} maken lukte niet.
+Saved {} channels of {} to Download/GBCam/LSDj.|{} canales de {} guardados en Download/GBCam/LSDj.|{2}の{1}チャンネルをDownload/GBCam/LSDjに保存しました。|{} kanalen van {} opgeslagen in Download/GBCam/LSDj.
+Couldn't make the recording.|No se pudo hacer la grabación.|録音できませんでした。|Opnemen lukte niet.
+No cartridge found|No hay cartucho|カートリッジなし|Geen cassette gevonden
+Can't read this cartridge|No se puede leer este cartucho|このカートリッジは読めません|Deze cassette is niet te lezen
+Flash cart with an SD card|Cartucho flash con tarjeta SD|SDカード付きフラッシュカート|Flashcart met SD-kaart
+Couldn't keep it.|No se pudo conservar.|取り込めませんでした。|Bewaren lukte niet.
+Couldn't delete it. Pick the SD card again to allow it.|No se pudo eliminar. Elige otra vez la tarjeta SD para permitirlo.|削除できませんでした。SDカードを選び直して許可してください。|Verwijderen lukte niet. Kies de SD-kaart opnieuw om het toe te staan.
+Couldn't delete {}. Pick the SD card again to allow it.|No se pudieron eliminar {}. Elige otra vez la tarjeta SD para permitirlo.|{}枚を削除できませんでした。SDカードを選び直して許可してください。|{} verwijderen lukte niet. Kies de SD-kaart opnieuw om het toe te staan.
+Couldn't open {}.|No se pudo abrir {}.|{}を開けませんでした。|{} openen lukte niet.
+Couldn't keep {}.|No se pudo conservar {}.|{}を取り込めませんでした。|{} bewaren lukte niet.
+Kept in 3D photos.|Conservada en Fotos 3D.|3D写真に取り込みました。|Bewaard bij 3D-foto's.
+{} kept in 3D photos.|{} conservadas en Fotos 3D.|{}枚を3D写真に取り込みました。|{} bewaard bij 3D-foto's.
+Pick the SD card first.|Elige antes la tarjeta SD.|先にSDカードを選んでください。|Kies eerst de SD-kaart.
+Already on the card.|Ya está en la tarjeta.|もうカードにあります。|Staat al op de kaart.
+Copying to the SD card…|Copiando a la tarjeta SD…|SDカードへコピー中…|Naar de SD-kaart kopiëren…
+Couldn't write to the card.|No se pudo escribir en la tarjeta.|カードに書き込めませんでした。|Naar de kaart schrijven lukte niet.
+On the SD card.|En la tarjeta SD.|SDカードに入れました。|Op de SD-kaart gezet.
+{} photos on the SD card.|{} fotos en la tarjeta SD.|写真{}枚をSDカードに入れました。|{} foto's op de SD-kaart gezet.
+Not a 3D video.|No es un vídeo 3D.|3D動画ではありません。|Geen 3D-video.
+Making the GIF…|Creando el GIF…|GIFを作成中…|Gif maken…
+Making the video…|Creando el vídeo…|動画を作成中…|Video maken…
+Couldn't make it.|No se pudo crear.|作れませんでした。|Maken lukte niet.
+Couldn't save it.|No se pudo guardar.|保存できませんでした。|Opslaan lukte niet.
+Not a 3D photo.|No es una foto 3D.|3D写真ではありません。|Geen 3D-foto.
+That video is too long.|Ese vídeo es demasiado largo.|動画が長すぎます。|Die video is te lang.
+Can't read it. Is the SD card still in?|No se puede leer. ¿Sigue puesta la tarjeta SD?|読めません。SDカードは入っていますか?|Lezen lukt niet. Zit de SD-kaart er nog in?
+This phone isn't on Wi-Fi.|Este teléfono no está en una Wi-Fi.|スマホがWi-Fiにつながっていません。|Deze telefoon zit niet op wifi.
+Looking for the 3DS…|Buscando la 3DS…|3DSを探しています…|De 3DS zoeken…
+1 new photo|1 foto nueva|新しい写真1枚|1 nieuwe foto
+{#} new photos|{} fotos nuevas|新しい写真{}枚|{} nieuwe foto's
+From the 3DS: {} of {}|De la 3DS: {} de {}|3DSから: {} / {}|Van de 3DS: {} van {}
+No photos on it.|No tiene fotos.|写真がありません。|Er staan geen foto's op.
+Nothing new.|Nada nuevo.|新しいものはありません。|Niets nieuws.
+Not found.|No encontrada.|見つかりません。|Niet gevonden.
+Stopped after {}.|Parado tras {}.|{}で止めました。|Gestopt na {}.
+Stopped.|Parado.|止めました。|Gestopt.
+It asks for the login set in ftpd.|Pide el usuario puesto en ftpd.|ftpdで設定したログインが必要です。|Hij vraagt om de inloggegevens die in ftpd zijn ingesteld.
+3DS over Wi-Fi|3DS por Wi-Fi|Wi-Fiで3DS|3DS via wifi
+The 3DS went away after {}. The rest comes next time.|La 3DS se desconectó tras {}. El resto vendrá la próxima vez.|{}で3DSが切れました。残りは次回取り込みます。|De 3DS viel weg na {}. De rest komt de volgende keer.
+Cut off.|Cortado.|途切れました。|Afgebroken.
+The 3DS went away. Try again.|La 3DS se desconectó. Inténtalo de nuevo.|3DSが切れました。もう一度どうぞ。|De 3DS viel weg. Probeer het nog eens.
+Can't find it. Is ftpd open?|No la encuentro. ¿Está abierto ftpd?|見つかりません。ftpdは開いていますか?|Niet gevonden. Staat ftpd open?
+Can't find it. Is microSD Management open?|No la encuentro. ¿Está abierta la gestión de la tarjeta microSD?|見つかりません。「パソコンでのmicroSDカード管理」は開いていますか?|Niet gevonden. Staat microSD-beheer open?
+No cartridge found. Reseat it.|No hay cartucho. Vuelve a meterlo.|カートリッジがありません。入れ直してください。|Geen cassette gevonden. Haal hem eruit en stop hem er opnieuw in.
+Backup|Copia|バックアップ|Back-up
+"{}" isn't a Game Boy Camera (cartridge type {}).|"{}" no es una Game Boy Camera (tipo de cartucho {}).|「{}」はポケットカメラではありません (種類 {})。|"{}" is geen Game Boy Camera (cassettetype {}).
+Flash cart with an SD card.|Cartucho flash con tarjeta SD.|SDカード付きフラッシュカートです。|Flashcart met SD-kaart.
+Open its card on the Songs page.|Abre su tarjeta en la página Canciones.|ソングのページでカードを開いてください。|Open de kaart op de pagina Nummers.
+The cartridge didn't take it. Clean the contacts and try again.|El cartucho no lo aceptó. Limpia los contactos e inténtalo de nuevo.|書き込めませんでした。端子をきれいにしてもう一度どうぞ。|De cassette nam het niet aan. Maak de contacten schoon en probeer het nog eens.
+Can't read this cartridge. Reseat it.|No se puede leer este cartucho. Vuelve a meterlo.|カートリッジを読めません。入れ直してください。|Deze cassette is niet te lezen. Haal hem eruit en stop hem er opnieuw in.
+"{}" has no save the reader can copy.|"{}" no tiene datos que el lector pueda copiar.|「{}」にコピーできるセーブはありません。|"{}" heeft geen save die de lezer kan kopiëren.
+"{}" has no save the reader can write.|"{}" no tiene datos que el lector pueda escribir.|「{}」に書き込めるセーブはありません。|"{}" heeft geen save die de lezer kan schrijven.
+That backup is {} KB; "{}" takes {} KB.|Esa copia ocupa {} KB; "{}" admite {} KB.|バックアップは{} KB、「{}」は{} KBです。|Die back-up is {} KB; "{}" gebruikt {} KB.
+"{}" isn't LSDj.|"{}" no es LSDj.|「{}」はLSDjではありません。|"{}" is geen LSDj.
+Needs camera permission.|Necesita permiso de cámara.|カメラの許可が必要です。|Heeft toestemming voor de camera nodig.
+Camera cart|Cartucho de cámara|カメラカートリッジ|Cameracassette
+Stop|Parar|停止|Stop
+Start|Iniciar|開始|Start
+Take picture|Hacer foto|撮る|Foto maken
+Exposure|Exposición|露出|Belichting
+Auto|Auto|自動|Auto
+Manual|Manual|手動|Handmatig
+A bit lighter|Un poco más clara|少し明るく|Iets lichter
+A bit darker|Un poco más oscura|少し暗く|Iets donkerder
+Brightness {#}|Brillo {}|明るさ {}|Helderheid {}
+Brightness|Brillo|明るさ|Helderheid
+Contrast {#}|Contraste {}|コントラスト {}|Contrast {}
+Contrast|Contraste|コントラスト|Contrast
+Front camera|Cámara frontal|前面カメラ|Frontcamera
+Unprocessed|Sin procesar|無加工|Onbewerkt
+Speed|Velocidad|速さ|Snelheid
+Color|Color|カラー|Color
+Color photo|Foto en color|カラー写真|Kleurenfoto
+Three shots: red, green, blue filter|Tres tomas: filtro rojo, verde y azul|3枚撮り: 赤、緑、青フィルター|Drie opnames: rood, groen en blauw filter
+Start over|Empezar de nuevo|最初から|Opnieuw beginnen
+Brightness shot|Toma de brillo|明るさ用の1枚|Helderheidsopname
+Stream|Emitir|配信|Streamen
+Use it as a camera on a computer|Úsala como cámara en un ordenador|パソコンのカメラとして使う|Gebruik hem als camera op een computer
+Sharpen|Enfocar|くっきり|Scherper
+Screen light|Luz de pantalla|画面ライト|Schermlicht
+Phone light|Linterna|スマホのライト|Telefoonlampje
+Pictures go to the library.|Las fotos van a la biblioteca.|写真はライブラリに入ります。|Foto's gaan naar de bibliotheek.
+Needs a GBxCart RW v1.4+ with firmware L16+. Pictures go to the library.|Necesita un GBxCart RW v1.4+ con firmware L16+. Las fotos van a la biblioteca.|GBxCart RW v1.4以降とファームウェアL16以降が必要です。写真はライブラリに入ります。|Werkt met een GBxCart RW v1.4+ met firmware L16+. Foto's gaan naar de bibliotheek.
+Reset|Restablecer|リセット|Beginwaarden
+What the camera sees|Lo que ve la cámara|カメラの映像|Wat de camera ziet
+Waking the camera…|Despertando la cámara…|カメラを起動中…|Camera wakker maken…
+Tap Start to look through the phone's camera.|Toca Iniciar para ver por la cámara del teléfono.|「開始」でスマホのカメラの映像が出ます。|Tik op Start om door de camera van de telefoon te kijken.
+Plug in the reader with the cartridge.|Conecta el lector con el cartucho.|カートリッジを入れたリーダーをつないでください。|Sluit de lezer met de cassette aan.
+Busy: {}|Ocupado: {}|作業中: {}|Bezig: {}
+Tap Start to look through the camera.|Toca Iniciar para ver por la cámara.|「開始」でカメラの映像が出ます。|Tik op Start om door de camera te kijken.
+{#} per second|{} por segundo|毎秒 {}|{} per seconde
+A Game Boy Camera save is 128 KiB, this file is {} bytes.|Los datos de Game Boy Camera ocupan 128 KiB; este archivo, {} bytes.|ポケットカメラのセーブは128 KiBですが、このファイルは{}バイトです。|Een save van de Game Boy Camera is 128 KiB, dit bestand is {} bytes.
+Working with the cartridge…|Trabajando con el cartucho…|カートリッジを処理中…|Bezig met de cassette…
+Working with the cartridge|Trabajando con el cartucho|カートリッジの処理|Bezig met de cassette
+While GBCam reads or writes the cartridge.|Mientras GBCam lee o escribe el cartucho.|GBCamがカートリッジを読み書きしている間。|Zolang GBCam de cassette leest of beschrijft.
+Camera jobs done|Trabajos terminados|完了のお知らせ|Cameraklussen klaar
+When a read or Move all finishes while GBCam isn't on screen.|Cuando termina una lectura o Mover todo y GBCam no está en pantalla.|GBCamを見ていない間に読み込みや移動が終わったとき。|Als het lezen of Alles verplaatsen klaar is terwijl GBCam niet in beeld is.
+Red|Rojo|赤|Rood
+Green|Verde|緑|Groen
+Blue|Azul|青|Blauw
+Multiply|Multiplicar|乗算|Vermenigvuldigen
+Screen|Pantalla|スクリーン|Bleken
+Overlay|Superponer|オーバーレイ|Bedekken
+Soft light|Luz suave|ソフトライト|Zwak licht
+The photos must be the same size.|Las fotos deben tener el mismo tamaño.|同じサイズの写真を選んでください。|De foto's moeten even groot zijn.
+Your picture as a Game Boy Camera photo. Pinch to zoom, drag to move it.|Tu imagen como foto de Game Boy Camera. Pellizca para ampliar, arrastra para moverla.|ポケットカメラ風の画像。つまんで拡大、ドラッグで移動。|Je afbeelding als Game Boy Camera-foto. Knijp om te zoomen, sleep om te schuiven.
+Pinch and drag to frame it.|Pellizca y arrastra para encuadrar.|つまんで拡大、ドラッグで位置を調整。|Knijp en sleep om uit te lijnen.
+Goes to the library.|Va a la biblioteca.|ライブラリに入ります。|Gaat naar de bibliotheek.
+Colors|Colores|色|Kleuren
+Combine colors|Combinar colores|色を合成|Kleuren combineren
+The colour picture|La imagen en color|カラー画像|De kleurenfoto
+Pick red, green and blue.|Elige rojo, verde y azul.|赤、緑、青を選んでください。|Kies rood, groen en blauw.
+Light|Claro|ライト|Licht
+Shot without a filter|Toma sin filtro|フィルターなしの写真|Opname zonder filter
+Strength|Intensidad|強さ|Sterkte
+Strength, {}|Intensidad, {}|強さ、{}|Sterkte, {}
+Keep the shots instead|Conservar las tomas sueltas|元の写真のまま取り込む|Losse opnames bewaren
+Split into photos|Separar en fotos|写真に分ける|In losse foto's splitsen
+Done|Listo|完了|Klaar
+Discard|Descartar|破棄|Weggooien
+Collide|Chocar|ぶつかる|Botsen
+Stack|Apilar|重ねる|Stapelen
+Spin in|Girar|回って集まる|Indraaien
+Off|No|オフ|Uit
+Jostle|Empujones|押し合い|Verdringen
+Layers|Capas|レイヤー|Lagen
+Pile up|Amontonar|積み上げる|Ophopen
+Burst|Estallido|はじける|Uiteenspatten
+Color in|Colorear|色ぬり|Inkleuren
+Menu|Menú|メニュー|Menu
+Handwritten|A mano|手書き|Handgeschreven
+Italic|Cursiva|斜体|Cursief
+Bold|Negrita|太字|Vet
+Original screen|Pantalla original|初代の画面|Original-scherm
+Original|Original|オリジナル|Original
+Pocket screen|Pantalla Pocket|ポケットの画面|Pocket-scherm
+Pocket|Pocket|ポケット|Pocket
+Light screen|Pantalla Light|ライトの画面|Light-scherm
+Color screen|Pantalla Color|カラーの画面|Color-scherm
+Advance screen|Pantalla Advance|アドバンスの画面|Advance-scherm
+Advance|Advance|アドバンス|Advance
+SP screen|Pantalla SP|SPの画面|SP-scherm
+Smooth pixels|Píxeles suaves|なめらかピクセル|Gladde pixels
+Smooth|Suave|なめらか|Glad
+Soft|Difusa|やわらか|Zacht
+Wrong user name or password.|Usuario o contraseña incorrectos.|ユーザー名かパスワードが違います。|Verkeerde gebruikersnaam of verkeerd wachtwoord.
+Not an FTP server.|No es un servidor FTP.|FTPサーバーではありません。|Geen FTP-server.
+Reading and writing cartridges, the save's layout, palettes, a frame|Leer y escribir cartuchos, formato de los datos, paletas, un marco|カートリッジの読み書き、セーブの構造、パレット、フレーム|Cassettes lezen en schrijven, de indeling van de save, paletten, een kader
+The sound chip that plays LSDj songs|El chip de sonido que toca las canciones de LSDj|LSDjの曲を鳴らす音源|De geluidschip die de LSDj-nummers speelt
+LSDj songs|Canciones de LSDj|LSDjの曲|LSDj-nummers
+LSDj sample kits|Kits de muestras de LSDj|LSDjのサンプルキット|LSDj-samplekits
+Talking to the reader|Hablar con el lector|リーダーとの通信|Praten met de lezer
+Brother label printers|Impresoras de etiquetas Brother|Brotherのラベルプリンター|Brother-labelprinters
+Brother tape printers|Impresoras de cinta Brother|Brotherのテーププリンター|Brother-tapeprinters
+A New 3DS over Wi-Fi|Una New 3DS por Wi-Fi|Wi-FiでのNew 3DS|Een New 3DS via wifi
+Names and comments in the save|Nombres y comentarios de los datos|セーブ内の名前とコメント|Namen en opmerkingen in de save
+Research on the camera's save|Investigación sobre los datos de la cámara|カメラのセーブの研究|Onderzoek naar de save van de camera
+The Game Boy screen look|El aspecto de la pantalla de Game Boy|ゲームボーイの画面の再現|Het Game Boy-schermeffect
+Smooth pixels (Scale2x)|Píxeles suaves (Scale2x)|なめらかピクセル (Scale2x)|Gladde pixels (Scale2x)
+The app's building blocks|Las piezas de la app|アプリの土台|De bouwstenen van de app
+Credits|Créditos|クレジット|Met dank aan
+Licenses|Licencias|ライセンス|Licenties
+Back|Atrás|戻る|Terug
+Component|Componentes|コンポーネント|Component
+Composite|Compuesto|コンポジット|Composiet
+Stripes|Rayas|ストライプ|Strepen
+Slots|Ranuras|スロット|Sleuven
+Dots|Puntos|ドット|Stippen
+On|Sí|オン|Aan
+Dark|Oscuro|ダーク|Donker
+Pen|Lápiz|ペン|Pen
+Fill|Rellenar|塗る|Vullen
+Stamp|Sello|スタンプ|Stempel
+Text|Texto|文字|Tekst
+Paper|Papel|紙|Papier
+Redo|Rehacer|やり直す|Opnieuw
+Line round photo|Línea en torno a la foto|写真のまわりの線|Lijn om de foto
+Mirror|Espejo|左右反転|Spiegelen
+Mirror down|Espejo vertical|上下反転|Ondersteboven spiegelen
+Blank|En blanco|白紙|Leeg
+Page {#}|Página {}|ページ {}|Pagina {}
+Picked|Elegido|選択中|Gekozen
+Drag to move.|Arrastra para mover.|ドラッグで移動。|Sleep om te verplaatsen.
+Outline|Contorno|ふち取り|Omlijning
+Stamp {#}|Sello {}|スタンプ {}|Stempel {}
+Explode|Explotar|爆発|Ontploffen
+Wipe|Barrido|ワイプ|Wegvegen
+Shredder|Trituradora|シュレッダー|Versnipperaar
+Glitch|Glitch|グリッチ|Glitch
+Falls off|Se cae|落ちる|Eraf vallen
+Poof|Puf|ボワン|Poef
+Corrupt|Corromper|データ化け|Corrupt
+Tear|Rasgar|ちぎれる|Scheuren
+Glow|Brillo|光る|Gloed
+Develop|Revelar|現像|Ontwikkelen
+Previous|Anterior|前へ|Vorige
+Preview of a saved picture. Tap for the next photo.|Vista previa de una imagen guardada. Toca para la siguiente.|保存画像のプレビュー。タップで次の写真。|Voorbeeld van een opgeslagen foto. Tik voor de volgende.
+Next|Siguiente|次へ|Volgende
+Super Game Boy borders|Bordes de Super Game Boy|スーパーゲームボーイのボーダー|Super Game Boy-randen
+Game Boy Player borders|Bordes de Game Boy Player|ゲームボーイプレーヤーのボーダー|Game Boy Player-randen
+Borders|Bordes|ボーダー|Randen
+no border|sin borde|ボーダーなし|geen rand
+Frames|Marcos|フレーム|Kaders
+Off a cartridge|De un cartucho|カートリッジから|Van een cassette
+My pictures|Mis imágenes|マイ画像|Mijn afbeeldingen
+Save|Guardar|保存|Opslaan
+Edit {}|Editar {}|{}を編集|{} bewerken
+Save {}|Guardar {}|{}を保存|{} opslaan
+Name|Nombre|名前|Naam
+Stretch|Estirar|引きのばす|Uitrekken
+Cartridge|Cartucho|カートリッジ|Cassette
+Game files…|Archivos de juegos…|ゲームファイル…|Spelbestanden…
+Picture…|Imagen…|画像…|Afbeelding…
+None|Ninguno|なし|Geen
+No frame|Sin marco|フレームなし|Geen kader
+As photo|Como la foto|写真と同じ|Als foto
+Own colors|Colores propios|元の色|Eigen kleuren
+Colors: {}|Colores: {}|色: {}|Kleuren: {}
+Player border|Borde de Player|プレーヤーのボーダー|Player-rand
+Repeat|Repetir|くり返し|Herhalen
+Zoom ×{#}|Zoom ×{}|ズーム ×{}|Zoom ×{}
+Left / right|Izquierda / derecha|左右|Links / rechts
+Up / down|Arriba / abajo|上下|Omhoog / omlaag
+ON|SÍ|オン|AAN
+OFF|NO|オフ|UIT
+Phosphor|Fósforo|蛍光体|Fosfor
+Scanlines|Líneas de barrido|走査線|Beeldlijnen
+Theme|Tema|テーマ|Thema
+Phone|Teléfono|スマホ|Telefoon
+At once|De una vez|一度に|In één keer
+Shot by shot|Toma a toma|1枚ずつ|Per opname
+Real filters|Filtros de verdad|本物のフィルター|Echte filters
+The Joey Jr didn't answer.|El Joey Jr no responde.|Joey Jrが応答しません。|De Joey Jr reageerde niet.
+The connected device didn't answer like a GBxCart RW.|El aparato conectado no responde como un GBxCart RW.|つないだ機器はGBxCart RWではないようです。|Het aangesloten apparaat reageerde niet als een GBxCart RW.
+Your GBxCart RW runs the original insideGadgets firmware. Update it once with FlashGBX on a computer (it installs the needed firmware), then try again.|Tu GBxCart RW lleva el firmware original de insideGadgets. Actualízalo una vez con FlashGBX en un ordenador e inténtalo de nuevo.|GBxCart RWがinsideGadgetsの元のファームウェアです。パソコンのFlashGBXで一度更新してから、もう一度どうぞ。|Op je GBxCart RW staat nog de originele firmware van insideGadgets. Werk hem één keer bij met FlashGBX op een computer (dat zet de juiste firmware erop) en probeer het dan nog eens.
+Firmware {} is too old. Update your GBxCart RW with FlashGBX on a computer, then try again.|El firmware {} es demasiado viejo. Actualiza tu GBxCart RW con FlashGBX en un ordenador e inténtalo de nuevo.|ファームウェア{}が古すぎます。パソコンのFlashGBXで更新してください。|Firmware {} is te oud. Werk je GBxCart RW bij met FlashGBX op een computer en probeer het dan nog eens.
+Couldn't read the cartridge. Clean the contacts.|No se pudo leer el cartucho. Limpia los contactos.|カートリッジを読めません。端子をきれいにしてください。|De cassette is niet te lezen. Maak de contacten schoon.
+The reader stopped answering. Plug it in again.|El lector ha dejado de responder. Conéctalo otra vez.|リーダーが応答しません。つなぎ直してください。|De lezer reageert niet meer. Sluit hem opnieuw aan.
+Again|Otra vez|もう一度|Nog eens
+Middle|Centro|中央|Midden
+Higher|Más arriba|少し上|Hoger
+Top|Arriba|上|Boven
+Super|Super|スーパー|Super
+Player|Player|プレーヤー|Player
+Kit|Kit|キット|Kit
+Kit {#}|Kit {}|キット {}|Kit {}
+Sample kits|Kits de muestras|サンプルキット|Samplekits
+New kit|Kit nuevo|新しいキット|Nieuwe kit
+Newer LSDj…|LSDj más nuevo…|新しいLSDj…|Nieuwere LSDj…
+Put on SD card|Poner en la tarjeta SD|SDカードへ書き込む|Op SD-kaart zetten
+Share|Compartir|共有|Delen
+1 sample|1 muestra|サンプル1個|1 sample
+{#} samples|{} muestras|サンプル{}個|{} samples
+Add samples…|Añadir muestras…|サンプルを追加…|Samples toevoegen…
+Rename|Cambiar nombre|名前を変更|Naam wijzigen
+Delete kit|Eliminar kit|キットを削除|Kit verwijderen
+Normal|Normal|普通|Normaal
+Half speed|Media velocidad|半分の速さ|Halve snelheid
+Twice the room. Set SPEED to 0.5X in LSDj too.|Cabe el doble. Pon también SPEED en 0.5X en LSDj.|2倍入ります。LSDjでもSPEEDを0.5Xにしてください。|Twee keer zoveel ruimte. Zet SPEED in LSDj ook op 0.5X.
+No samples yet.|Aún no hay muestras.|サンプルがありません。|Nog geen samples.
+CRT, {}|CRT, {}|CRT、{}|CRT, {}
+Instant|Al momento|すぐ|Meteen
+Never|Nunca|しない|Nooit
+7 days|7 días|7日|7 dagen
+30 days|30 días|30日|30 dagen
+{#} days|{} días|{}日間|{} dagen
+{#} h|{} h|{}時間|{} u
+To SD card|A la tarjeta SD|SDカードへ|Naar SD-kaart
+Delete forever…|Eliminar para siempre…|完全に削除…|Definitief verwijderen…
+Unfavorite|Quitar de favoritas|お気に入り解除|Geen favoriet meer
+Favorite|Favorita|お気に入り|Favoriet
+Tags…|Etiquetas…|タグ…|Labels…
+{#} in 3D|{} en 3D|3D {}枚|{} in 3D
+{#} in 2D|{} en 2D|2D {}枚|{} in 2D
+{#} in the bin|{} en la papelera|ゴミ箱に{}枚|{} in de prullenbak
+SD card (taken out)|Tarjeta SD (fuera)|SDカード (取り外し済み)|SD-kaart (niet in de telefoon)
+Nothing for GBCam on this card|Nada para GBCam en esta tarjeta|このカードにGBCam用のものはありません|Niets voor GBCam op deze kaart
+{} on this phone|{} en este teléfono|このスマホに{}|{} op deze telefoon
+1 photo on this phone|1 foto en este teléfono|このスマホに写真1枚|1 foto op deze telefoon
+{#} photos on this phone|{} fotos en este teléfono|このスマホに写真{}枚|{} foto's op deze telefoon
+Add a picture…|Añadir una imagen…|画像を追加…|Afbeelding toevoegen…
+From printer…|De la impresora…|プリンターから…|Van printer…
+Camera pictures…|Fotos de la cámara…|カメラの写真…|Camerafoto's…
+Nothing here yet.|Aún no hay nada.|まだ何もありません。|Hier is nog niets.
+Deselect|Deseleccionar|選択解除|Niets kiezen
+Select|Seleccionar|選択|Kiezen
+Earlier|Antes|それ以前|Eerder
+Today|Hoy|今日|Vandaag
+Yesterday|Ayer|昨日|Gisteren
+EEE d MMM|EEE d MMM|M月d日 (EEE)|EEE d MMM
+d MMM yyyy|d MMM yyyy|yyyy年M月d日|d MMM yyyy
+d MMM|d MMM|M月d日|d MMM
+Save 1 photo?|¿Guardar 1 foto?|写真1枚を保存しますか?|1 foto opslaan?
+Save {} photos?|¿Guardar {} fotos?|写真{}枚を保存しますか?|{} foto's opslaan?
+Change look|Cambiar aspecto|見た目を変える|Uiterlijk wijzigen
+Camera pictures|Fotos de la cámara|カメラの写真|Camerafoto's
+Keep {}|Conservar {}|{}枚を取り込む|{} bewaren
+Line up|Alinear|位置合わせ|Uitlijnen
+Drag the picture to move it.|Arrastra la imagen para moverla.|画像をドラッグして動かします。|Sleep de afbeelding om hem te verplaatsen.
+The Game Boy Camera isn't responding. Reseat it and try again.|La Game Boy Camera no responde. Vuelve a meterla e inténtalo de nuevo.|ポケットカメラが応答しません。入れ直してもう一度どうぞ。|De Game Boy Camera reageert niet. Haal hem eruit, stop hem er opnieuw in en probeer het nog eens.
+Live View needs a GBxCart RW v1.4 or newer, or a Mini, with firmware L16 or newer. Update it with FlashGBX on a computer, then try again.|La vista en vivo necesita un GBxCart RW v1.4 o posterior, o un Mini, con firmware L16 o posterior. Actualízalo con FlashGBX en un ordenador.|ライブビューにはGBxCart RW v1.4以降かMini、ファームウェアL16以降が必要です。パソコンのFlashGBXで更新してください。|Live View werkt met een GBxCart RW v1.4 of nieuwer, of een Mini, met firmware L16 of nieuwer. Werk hem bij met FlashGBX op een computer en probeer het dan nog eens.
+That's more than fits in a kit.|No cabe en un kit.|1つのキットに入りきりません。|Zoveel past er niet in een kit.
+That LSDj has no room for all your kits.|En ese LSDj no caben todos tus kits.|そのLSDjにキットが全部は入りません。|Die LSDj heeft geen plek voor al je kits.
+That song is too big.|Esa canción es demasiado grande.|曲が大きすぎます。|Dat nummer is te groot.
+Nothing in slot {}.|Nada en el hueco {}.|スロット{}は空です。|Plek {} is leeg.
+Close LSDj|Cerrar LSDj|LSDjを閉じる|LSDj afsluiten
+Screen and sound|Pantalla y sonido|画面と音|Beeld en geluid
+Stop recording|Parar la grabación|録音を止める|Opname stoppen
+Record|Grabar|録音|Opnemen
+Console:|Consola:|本体:|Console:
+Hum|Zumbido|ハム音|Brom
+Border: {}|Borde: {}|ボーダー: {}|Rand: {}
+LSDj stopped. Is it the right game file?|LSDj se ha parado. ¿Es el archivo correcto?|LSDjが止まりました。正しいゲームファイルですか?|LSDj is gestopt. Is het wel het juiste spelbestand?
+Keep your changes?|¿Conservar los cambios?|変更を取り込みますか?|Wijzigingen bewaren?
+Kept in GBCam.|Conservado en GBCam.|GBCamに取り込みます。|Bewaard in GBCam.
+Written to the backup.|Se escribe en la copia.|バックアップに書き込みます。|In de back-up gezet.
+Written to the cartridge.|Se escribe en el cartucho.|カートリッジに書き込みます。|Op de cassette gezet.
+Throw away|Descartar|捨てる|Weggooien
+No media|Sin papel|用紙なし|Geen papier
+Double exposure|Doble exposición|二重露光|Dubbele belichting
+Panorama|Panorama|パノラマ|Panorama
+Montage|Montaje|モンタージュ|Montage
+Contact sheet|Hoja de contactos|コンタクトシート|Contactvel
+Top / bottom|Arriba / abajo|上 / 下|Boven / onder
+Bottom|Abajo|下|Onder
+Left|Izquierda|左|Links
+Right|Derecha|右|Rechts
+Quarters|Cuartos|四分割|Kwarten
+Top left|Arriba izq.|左上|Linksboven
+Top right|Arriba der.|右上|Rechtsboven
+Bottom left|Abajo izq.|左下|Linksonder
+Bottom right|Abajo der.|右下|Rechtsonder
+Face|Cara|顔|Gezicht
+Eyes|Ojos|目|Ogen
+Nose|Nariz|鼻|Neus
+Mouth|Boca|口|Mond
+Darken|Oscurecer|暗く合成|Donkerder
+Lighten|Aclarar|明るく合成|Lichter
+Mix|Mezcla|ミックス|Mengen
+Checker|Cuadros|市松|Dambord
+Edit merge|Editar unión|結合を編集|Samenvoeging bewerken
+Merge {} photos|Unir {} fotos|写真{}枚を結合|{} foto's samenvoegen
+Move left|Mover a la izquierda|左へ移動|Naar links
+Move right|Mover a la derecha|右へ移動|Naar rechts
+Take out|Sacar|外す|Eruit halen
+Add…|Añadir…|追加…|Toevoegen…
+Add|Añadir|追加|Toevoegen
+No photos yet.|Aún no hay fotos.|写真がありません。|Nog geen foto's.
+Add {}|Añadir {}|{}枚を追加|{} toevoegen
+Same shot, different exposures.|La misma toma, distintas exposiciones.|同じ構図で露出違いの写真。|Zelfde beeld, andere belichting.
+Side by side|Lado a lado|横に並べる|Naast elkaar
+Stacked|Una sobre otra|縦に並べる|Onder elkaar
+Matching…|Encajando…|合わせています…|Passend maken…
+Auto match|Encajar solo|自動で合わせる|Automatisch
+No overlap|Sin solape|重なりなし|Geen overlap
+Drag a photo to move it.|Arrastra una foto para moverla.|写真をドラッグして動かします。|Sleep een foto om hem te verplaatsen.
+Overlap|Solape|重なり|Overlap
+At most {} photos.|Como mucho {} fotos.|最大{}枚です。|Hooguit {} foto's.
+Numbers|Números|番号|Nummering
+Across|Por fila|横の枚数|Per rij
+Slow|Lento|遅い|Langzaam
+Fast|Rápido|速い|Snel
+Export|Exportar|書き出す|Exporteren
+Photos on the cartridge|Fotos del cartucho|カートリッジの写真|Foto's op de cassette
+Library|Biblioteca|ライブラリ|Bibliotheek
+Photos kept on this phone|Fotos conservadas en este teléfono|スマホに取り込んだ写真|Foto's bewaard op deze telefoon
+Camera|Cámara|カメラ|Camera
+See what the camera sees|Mira lo que ve la cámara|カメラの映像を見る|Kijk door de camera
+What goes around your photos|Lo que rodea tus fotos|写真のまわりの飾り|Wat er om je foto's heen komt
+Songs|Canciones|ソング|Nummers
+3D photos|Fotos 3D|3D写真|3D-foto's
+From a 3DS or DSi|De una 3DS o DSi|3DSやDSiから|Van een 3DS of DSi
+Settings|Ajustes|設定|Instellingen
+Pictures, printing, app, cartridge|Imágenes, impresión, app, cartucho|画像、印刷、アプリ、カートリッジ|Foto's, printen, app, cassette
+MENU|MENÚ|メニュー|MENU
+Slide|Deslizar|スライド|Schuiven
+Iris|Iris|アイリス|Iris
+Curtain|Cortina|カーテン|Gordijn
+This phone's front camera couldn't start.|La cámara frontal no pudo iniciarse.|前面カメラを起動できませんでした。|De frontcamera van deze telefoon startte niet.
+The phone's camera couldn't start.|La cámara del teléfono no pudo iniciarse.|スマホのカメラを起動できませんでした。|De camera van de telefoon startte niet.
+Keep this photo?|¿Conservar esta foto?|この写真を取り込みますか?|Deze foto bewaren?
+Coming off the cart…|Saliendo del cartucho…|カートリッジから取り出し中…|Komt van de cassette…
+{} (deleted)|{} (eliminada)|{} (削除済み)|{} (verwijderd)
+Slide show|Pase de fotos|スライドショー|Diavoorstelling
+{}. Pinch or double-tap to zoom, swipe for the next photo.|{}. Pellizca o toca dos veces para ampliar, desliza para la siguiente.|{}。つまむかダブルタップで拡大、スワイプで次の写真。|{}. Knijp of dubbeltik om te zoomen, veeg voor de volgende foto.
+Picture|Imagen|画像|Afbeelding
+Palette|Paleta|パレット|Palet
+Colors…|Colores…|色…|Kleuren…
+Rotate|Girar|回転|Draaien
+Edit border|Editar borde|ボーダーを編集|Rand bewerken
+Size|Tamaño|サイズ|Formaat
+Border colors:|Colores del borde:|ボーダーの色:|Randkleuren:
+Frame colors:|Colores del marco:|フレームの色:|Kaderkleuren:
+Palette: {}|Paleta: {}|パレット: {}|Palet: {}
+Frame: {}|Marco: {}|フレーム: {}|Kader: {}
+Size: ×{#}|Tamaño: ×{}|サイズ: ×{}|Formaat: ×{}
+Screen look|Aspecto de pantalla|画面の見た目|Schermeffect
+Cable|Cable|ケーブル|Kabel
+Glass|Cristal|ガラス|Glas
+Cable: {}|Cable: {}|ケーブル: {}|Kabel: {}
+TV:|TV:|テレビ:|Tv:
+Glass: {}|Cristal: {}|ガラス: {}|Glas: {}
+Shadow:|Sombra:|影:|Schaduw:
+Bold grid|Rejilla marcada|太い格子|Grof raster
+Grain|Grano|ざらつき|Korrel
+Edge shade|Bordes oscuros|周辺の影|Donkere randen
+In the bin: gone in {} h.|En la papelera: se va en {} h.|ゴミ箱: あと{}時間で消えます。|In de prullenbak: over {} u weg.
+Deleted, but still there until new pictures are taken.|Eliminada, pero sigue ahí hasta que se hagan fotos nuevas.|削除済み。新しく撮るまでは残っています。|Verwijderd, maar nog aanwezig tot je nieuwe foto's maakt.
+Kept|Conservada|取り込み済み|Bewaard
+Comment|Comentario|コメント|Opmerking
+Edit|Editar|編集|Bewerken
+Save original ({} × {})|Guardar original ({} × {})|元の画像を保存 ({} × {})|Origineel opslaan ({} × {})
+The camera doesn't have that letter.|La cámara no tiene esa letra.|カメラにない文字です。|Die letter heeft de camera niet.
+Custom color|Color propio|カスタムカラー|Eigen kleur
+Saved as your Custom palette.|Guardada como tu paleta Propia.|カスタムパレットに保存しました。|Opgeslagen als je palet Eigen.
+Use|Usar|使う|Gebruiken
+Show deleted photos|Mostrar fotos eliminadas|削除済みの写真も表示|Verwijderde foto's tonen
+All|Todas|すべて|Alles
+Favorites|Favoritas|お気に入り|Favorieten
+Save all|Guardar todo|全部保存|Alles opslaan
+Share all|Compartir todo|全部共有|Alles delen
+Hold a photo to select.|Mantén pulsada una foto para seleccionar.|長押しで選択。|Houd een foto ingedrukt om te kiezen.
+Merge…|Unir…|結合…|Samenvoegen…
+Tap to add or remove.|Toca para añadir o quitar.|タップで追加・解除。|Tik om te kiezen of weg te laten.
+By {}|De {}|{}さん|Door {}
+Traded|Intercambiada|交換した写真|Geruild
+Grayscale|Escala de grises|グレースケール|Grijstinten
+Gray|Gris|グレー|Grijs
+Inverted|Invertida|反転|Omgekeerd
+Custom|Propia|カスタム|Eigen
+My frame image|Mi imagen de marco|マイフレーム画像|Mijn kaderafbeelding
+Solid|Liso|無地|Effen
+Grid|Rejilla|格子|Raster
+Deleted|Eliminada|削除済み|Verwijderd
+On the cartridge|En el cartucho|カートリッジ|Op de cassette
+In the library|En la biblioteca|ライブラリ|In de bibliotheek
+Video|Vídeo|動画|Video
+Merged|Unida|結合|Samengevoegd
+Sparkles|Chispas|キラキラ|Sterretjes
+Bump|Golpe|ドン|Stoot
+Ring|Anillo|リング|Ring
+Blink|Parpadeo|点滅|Knipperen
+Print {}|Imprimir {}|{}を印刷|{} printen
+Print {} photos|Imprimir {} fotos|写真{}枚を印刷|{} foto's printen
+No printer yet.|Aún no hay impresora.|プリンターがありません。|Nog geen printer.
+Find printers…|Buscar impresoras…|プリンターを探す…|Printers zoeken…
+Printers…|Impresoras…|プリンター…|Printers…
+Checking…|Comprobando…|確認中…|Controleren…
+Couldn't check|No se pudo comprobar|確認できません|Controleren lukte niet
+In the printer|En la impresora|セット中の用紙|In de printer
+Printer has {}|La impresora tiene {}|プリンターの用紙: {}|In de printer zit {}
+Printer has "{}"|La impresora tiene "{}"|プリンターの用紙:「{}」|In de printer zit "{}"
+Change|Cambiar|変更|Wijzigen
+Print preview. Pinch or double-tap to zoom.|Vista de impresión. Pellizca o toca dos veces para ampliar.|印刷プレビュー。つまむかダブルタップで拡大。|Printvoorbeeld. Knijp of dubbeltik om te zoomen.
+Copies|Copias|部数|Aantal
+Darkness|Oscuridad|濃さ|Donkerte
+Fill width|Llenar el ancho|幅いっぱい|Hele breedte
+No shadow|Sin sombra|影なし|Geen schaduw
+Soft shadow|Sombra suave|弱い影|Zachte schaduw
+Strong shadow|Sombra fuerte|強い影|Sterke schaduw
+From printer|De la impresora|プリンターから|Van printer
+Listening. Print from the Game Boy.|Escuchando. Imprime desde el Game Boy.|待機中。ゲームボーイから印刷してください。|Aan het luisteren. Print vanaf de Game Boy.
+A printer emulator on USB, at 115200 baud.|Un emulador de impresora por USB, a 115200 baudios.|USBのプリンターエミュレーター (115200ボー)。|Een printeremulator via USB, op 115200 baud.
+1 picture in the library.|1 imagen en la biblioteca.|ライブラリに画像1枚。|1 afbeelding in de bibliotheek.
+Open a log…|Abrir un registro…|ログを開く…|Log openen…
+Listen|Escuchar|受信する|Luisteren
+{#} mm roll|rollo de {} mm|{} mmロール|Rol van {} mm
+{}×{} mm labels|etiquetas de {}×{} mm|{}×{} mmラベル|Labels van {}×{} mm
+{#} mm tape|cinta de {} mm|{} mmテープ|Tape van {} mm
+80 mm paper|papel de 80 mm|80 mm用紙|Papier van 80 mm
+58 mm paper|papel de 58 mm|58 mm用紙|Papier van 58 mm
+Printers|Impresoras|プリンター|Printers
+Plugged in by USB|Conectada por USB|USB接続|Via USB aangesloten
+Unknown printer|Impresora desconocida|不明なプリンター|Onbekende printer
+On this Wi-Fi|En esta Wi-Fi|このWi-Fi|Op deze wifi
+Looking for printers…|Buscando impresoras…|プリンターを探しています…|Printers zoeken…
+None found.|No se encontró ninguna.|見つかりません。|Niets gevonden.
+No other printers.|No hay más impresoras.|ほかにプリンターはありません。|Geen andere printers.
+Look again|Buscar otra vez|もう一度探す|Opnieuw zoeken
+Add by address…|Añadir por dirección…|アドレスで追加…|Met adres toevoegen…
+Add by address|Añadir por dirección|アドレスで追加|Met adres toevoegen
+IP address|Dirección IP|IPアドレス|IP-adres
+Add printer|Añadir impresora|プリンターを追加|Printer toevoegen
+Tape|Cinta|テープ|Tape
+Calibration|Calibración|調整|Kalibratie
+Not calibrated|Sin calibrar|未調整|Niet gekalibreerd
+Calibrated|Calibrada|調整済み|Gekalibreerd
+Calibrate|Calibrar|調整する|Kalibreren
+Light grey|Gris claro|薄いグレー|Lichtgrijs
+Dark grey|Gris oscuro|濃いグレー|Donkergrijs
+Print test strip|Imprimir tira de prueba|テスト印刷|Teststrook printen
+Print again|Imprimir otra vez|もう一度印刷|Nog eens printen
+No camera app found.|No hay app de cámara.|カメラアプリがありません。|Geen camera-app gevonden.
+Let GBCam look at the strip, flat and with all four corners in the photo.|Deja que GBCam vea la tira: plana y con las cuatro esquinas en la foto.|テスト紙を平らに置き、四隅を入れて撮ってください。|Laat GBCam naar de strook kijken: plat, met alle vier de hoeken op de foto.
+Take photo|Hacer foto|撮影|Foto maken
+Open photo…|Abrir foto…|写真を開く…|Foto openen…
+Your strip|Tu tira|テスト紙|Jouw strook
+Too light, even at its darkest. Try Slow or other paper.|Demasiado clara, incluso al máximo. Prueba Lento u otro papel.|一番濃くても薄すぎます。「遅い」か別の紙をお試しください。|Te licht, zelfs op zijn donkerst. Probeer Langzaam of ander papier.
+Too dark, even at its lightest.|Demasiado oscura, incluso al mínimo.|一番薄くても濃すぎます。|Te donker, zelfs op zijn lichtst.
+Use these|Usar estos|これを使う|Deze gebruiken
+Or pick the row that looks right|O elige la fila que se vea bien|または、良く見える行を選ぶ|Of kies de rij die er goed uitziet
+Good|Bien|ちょうどいい|Goed
+Too light|Muy clara|薄すぎる|Te licht
+Too dark|Muy oscura|濃すぎる|Te donker
+None right? Print another strip:|¿Ninguna? Imprime otra tira:|合わない場合はもう1枚:|Geen enkele goed? Print nog een strook:
+Darker|Más oscura|濃く|Donkerder
+Lighter|Más clara|薄く|Lichter
+Folder|Carpeta|フォルダ|Map
+Drop|Soltar|落とす|Laten vallen
+Photo book|Álbum|アルバム|Fotoboek
+Memory card|Tarjeta de memoria|メモリーカード|Memory card
+Wiggle|Vaivén|ゆらゆら|Wiebelen
+Bounce|Rebote|バウンド|Stuiteren
+Full|Completo|フル|Volledig
+Short|Corto|短い|Kort
+Bits|Bits|ビット|Bits
+Vacuum|Aspiradora|掃除機|Stofzuiger
+Blocks|Bloques|ブロック|Blokken
+Add a palette|Añadir una paleta|パレットを追加|Palet toevoegen
+Paste its four colors, like #E0F8D0.|Pega sus cuatro colores, como #E0F8D0.|4色を貼り付けてください (例 #E0F8D0)。|Plak de vier kleuren, zoals #E0F8D0.
+Light and dark swapped|Claros y oscuros invertidos|明暗を反転|Licht en donker omgewisseld
+Look|Aspecto|見た目|Uiterlijk
+Theme, intro, menu|Tema, intro, menú|テーマ、イントロ、メニュー|Thema, intro, menu
+Sound & feel|Sonido y tacto|音と感触|Geluid en trillen
+Sounds and haptics|Sonidos y vibración|音と振動|Geluidjes en trillingen
+Effects|Efectos|エフェクト|Effecten
+What every action looks like|Cómo se ve cada acción|それぞれの動きの見え方|Hoe elke actie eruitziet
+Palettes|Paletas|パレット|Paletten
+Make your own colors|Crea tus colores|自分の色を作る|Maak je eigen kleuren
+Set up printers|Configurar impresoras|プリンターの設定|Printers instellen
+Reading and backups|Lectura y copias|読み込みとバックアップ|Lezen en back-ups
+Extras|Extras|その他|Extra's
+Phone camera, songs, 3D|Cámara del teléfono, canciones, 3D|スマホのカメラ、曲、3D|Telefooncamera, nummers, 3D
+Updates & backup|Versión y copia|更新とバックアップ|Updates en back-up
+Version, backup, credits|Versión, copia, créditos|バージョン、バックアップ、クレジット|Versie, back-up, met dank aan
+Colors of {}|Colores de {}|{}の色|Kleuren van {}
+Change color {}|Cambiar color {}|色{}を変更|Kleur {} wijzigen
+Color {#}|Color {}|色{}|Kleur {}
+Color set {}|Serie de color {}|カラーセット {}|Kleurenset {}
+Keep as my palette|Conservar como mi paleta|マイパレットに取り込む|Als eigen palet bewaren
+Remove {}|Quitar {}|{}を取り除く|{} weghalen
+Retro mode|Modo retro|レトロモード|Retromodus
+Dark mode|Modo oscuro|ダークモード|Donkere modus
+Screen grid|Rejilla de pantalla|画面の格子|Schermraster
+Font|Letra|フォント|Lettertype
+Camera fonts: experimental|Letras de la cámara: experimental|カメラのフォント: 実験的|Cameralettertypes: experimenteel
+Menu on the right|Menú a la derecha|メニューを右側に|Menu rechts
+Intro|Intro|イントロ|Intro
+Play|Reproducir|再生|Afspelen
+Height|Altura|高さ|Hoogte
+Intro in palette colors|Intro con los colores de la paleta|イントロをパレットの色で|Intro in paletkleuren
+Name in the intro|Nombre en la intro|イントロの名前|Naam in de intro
+Up to 16 letters|Hasta 16 letras|16文字まで|Hooguit 16 letters
+Small line below (optional)|Línea pequeña debajo (opcional)|下の小さな文字 (任意)|Klein regeltje eronder (hoeft niet)
+Sounds|Sonidos|効果音|Geluiden
+Menu music|Música del menú|メニューの音楽|Menumuziek
+Player and 3DS themes|Temas Player y 3DS|プレーヤーと3DSのテーマ|Player- en 3DS-thema
+Sounds in silent mode|Sonidos en modo silencio|マナーモードでも鳴らす|Geluid in stille modus
+Game Boy channels|Canales de Game Boy|ゲームボーイのチャンネル|Game Boy-kanalen
+Feel|Tacto|感触|Trillen
+Haptics|Vibración|振動|Trillingen
+Use {} for all|Usar {} en todo|全部{}にする|Overal {} gebruiken
+Plugging in|Al conectar|つないだとき|Aansluiten
+Photos appear while reading|Cómo llegan las fotos al leer|読み込み中の写真の出方|Foto's verschijnen tijdens het lezen
+Opening a backup|Al abrir una copia|バックアップを開くとき|Back-up openen
+Same|Igual|同じ|Hetzelfde
+{}. Tap the photo for another.|{}. Toca la foto para ver otro.|{}。写真をタップで別のものに。|{}. Tik op de foto voor een andere.
+Tap the photo to play it again.|Toca la foto para repetirlo.|写真をタップでもう一度。|Tik op de foto om het nog eens te zien.
+Deleting|Eliminar|削除|Verwijderen
+Deleting photos|Al eliminar fotos|写真を削除|Foto's verwijderen
+Deleting forever|Al eliminar para siempre|完全に削除|Definitief verwijderen
+Recovering|Al recuperar|復元|Herstellen
+Sending photos|Al enviar fotos|写真を送る|Foto's versturen
+Several at once|Varias a la vez|まとめて送る|Meerdere tegelijk
+Hops into the cartridge|Salta al cartucho|カートリッジへ飛びこむ|Springt in de cassette
+Move all|Mover todo|全部移動|Alles verplaatsen
+Truck|Camión|トラック|Vrachtwagen
+Same as sending|Igual que al enviar|送るときと同じ|Zelfde als versturen
+Truck sign|Letrero del camión|トラックの文字|Opschrift vrachtwagen
+Land on Library|Aterrizar en Biblioteca|ライブラリに着地|Landen op Bibliotheek
+How they land|Cómo aterrizan|着地のしかた|Hoe ze landen
+Stay wrapped|Quedan envueltas|包んだままにする|Ingepakt laten
+Until you open the Library|Hasta abrir la Biblioteca|ライブラリを開くまで|Tot je de Bibliotheek opent
+Combining colors|Al combinar colores|色の合成|Kleuren combineren
+Pages and photos|Páginas y fotos|ページと写真|Pagina's en foto's
+Switching pages|Al cambiar de página|ページの切り替え|Van pagina wisselen
+Taking a picture|Al hacer una foto|撮影|Foto maken
+Opening a photo|Al abrir una foto|写真を開く|Foto openen
+Grow|Crecer|広がる|Groeien
+Saving|Al guardar|保存|Opslaan
+Printing|Al imprimir|印刷|Printen
+Small touches|Detalles|小さな演出|Kleine extraatjes
+Sharing, film rolls, windows, switches, palettes|Compartir, carretes, ventanas, interruptores, paletas|共有、フィルム、窓、スイッチ、パレット|Delen, filmrolletjes, vensters, schakelaars, paletten
+More effects in Retro mode.|Más efectos en el modo retro.|レトロモードにはもっとあります。|Meer effecten in Retromodus.
+Updates|Actualizaciones|更新|Updates
+Look for updates|Buscar actualizaciones|更新を確認|Naar updates zoeken
+When GBCam opens|Al abrir GBCam|GBCamを開いたとき|Als GBCam opent
+Version|Versión|バージョン|Versie
+Check|Comprobar|確認|Zoeken
+Backup of GBCam|Copia de GBCam|GBCamのバックアップ|Back-up van GBCam
+Photos, borders, songs, 3D and settings in one file.|Fotos, bordes, canciones, 3D y ajustes en un archivo.|写真、ボーダー、曲、3D、設定を1つのファイルに。|Foto's, randen, nummers, 3D en instellingen in één bestand.
+Back up|Hacer copia|バックアップ|Back-up maken
+Restore…|Restaurar…|復元…|Terugzetten…
+Based on FlashGBX by Lesserkuma, with work by many others.|Basado en FlashGBX de Lesserkuma, con trabajo de muchos más.|LesserkumaのFlashGBXと、多くの人の成果をもとにしています。|Gebaseerd op FlashGBX van Lesserkuma, met werk van vele anderen.
+Not affiliated with Nintendo, insideGadgets or Lesserkuma.|Sin relación con Nintendo, insideGadgets ni Lesserkuma.|Nintendo、insideGadgets、Lesserkumaとは関係ありません。|Niet verbonden aan Nintendo, insideGadgets of Lesserkuma.
+Everyone and licenses|Todos y licencias|全員とライセンス|Iedereen en licenties
+Source code|Código fuente|ソースコード|Broncode
+Read when plugged in|Leer al conectar|つないだら読み込む|Lezen bij aansluiten
+Move all when plugged in|Mover todo al conectar|つないだら全部移動|Alles verplaatsen bij aansluiten
+Then frees the cartridge|Después libera el cartucho|そのあとカートリッジを空に|Maakt daarna de cassette leeg
+Color sets|Series de color|カラーセット|Kleurensets
+Find color sets|Buscar series de color|カラーセットを探す|Kleurensets zoeken
+Filter shots that go together|Tomas con filtro que van juntas|組になるフィルター写真|Filteropnames die bij elkaar horen
+Reader|Lector|リーダー|Lezer
+Fast reading|Lectura rápida|高速読み込み|Snel lezen
+Turn off if reads act up|Desactívala si la lectura falla|読み込みが不安定ならオフに|Zet uit als het lezen hapert
+Keeping photos|Conservar fotos|写真の保管|Foto's bewaren
+Overwritten photos|Fotos sobrescritas|上書きされた写真|Overschreven foto's
+1 read|1 lectura|1回分|1 keer lezen
+3 reads|3 lecturas|3回分|3 keer lezen
+Until closed|Hasta cerrar|閉じるまで|Tot sluiten
+Bin|Papelera|ゴミ箱|Prullenbak
+Removed photos are gone at once, no Undo.|Las fotos quitadas desaparecen al momento, sin Deshacer.|取り除くとすぐに消え、元に戻せません。|Weggehaalde foto's zijn meteen weg, zonder Ongedaan maken.
+Photo! rolls to the library|Carretes de Photo! a la biblioteca|Photo!のロールをライブラリへ|Photo!-rolletjes naar de bibliotheek
+Changes what's on the cartridge|Cambia lo que hay en el cartucho|カートリッジの中身を変更|Verandert wat op de cassette staat
+Each one asks first.|Todo se pregunta antes.|どれも先に確認します。|Elk vraagt het je eerst.
+Restore a backup…|Restaurar una copia…|バックアップを復元…|Back-up terugzetten…
+Erase all save data…|Borrar todos los datos…|セーブデータを全部消す…|Alle savegegevens wissen…
+Delete Songs' data…|Eliminar los datos de Canciones…|ソングのデータを削除…|Gegevens van Nummers verwijderen…
+Delete 3D photos' data…|Eliminar los datos de Fotos 3D…|3D写真のデータを削除…|Gegevens van 3D-foto's verwijderen…
+Phone features|Funciones del teléfono|スマホの機能|Telefoonfuncties
+Phone camera and pictures|Cámara e imágenes del teléfono|スマホのカメラと画像|Telefooncamera en afbeeldingen
+Show Songs|Mostrar Canciones|ソングを表示|Nummers tonen
+LSDj game file|Archivo de LSDj|LSDjのゲームファイル|LSDj-spelbestand
+To play songs|Para oír canciones|曲の再生用|Om nummers af te spelen
+Change…|Cambiar…|変更…|Wijzigen…
+Show 3D|Mostrar 3D|3Dを表示|3D tonen
+3D camera and 3D photos|Cámara 3D y fotos 3D|3Dカメラと3D写真|3D-camera en 3D-foto's
+Wiggle 3D tiles|Mover las miniaturas 3D|3Dサムネイルを動かす|3D-tegels wiebelen
+Both eyes in turn|Un ojo y luego el otro|左右の目を交互に|Om en om beide ogen
+Play 3D video tiles|Reproducir miniaturas de vídeo 3D|3D動画サムネイルを再生|3D-videotegels afspelen
+A few moments of each|Unos instantes de cada uno|それぞれ少しずつ|Een paar momenten van elk
+Read from the 3DS card|Leer de la tarjeta de la 3DS|3DSのカードから読む枚数|Van de 3DS-kaart lezen
+Newest first|Las más nuevas primero|新しい順|Nieuwste eerst
+Delete Songs' data?|¿Eliminar los datos de Canciones?|ソングのデータを削除しますか?|Gegevens van Nummers verwijderen?
+Delete 3D photos' data?|¿Eliminar los datos de Fotos 3D?|3D写真のデータを削除しますか?|Gegevens van 3D-foto's verwijderen?
+{} songs kept in GBCam|{} canciones conservadas en GBCam|GBCamに取り込んだ{}曲|{} nummers bewaard in GBCam
+{} song kept in GBCam|{} canción conservada en GBCam|GBCamに取り込んだ{}曲|{} nummer bewaard in GBCam
+LSDj's game file|El archivo de LSDj|LSDjのゲームファイル|Het spelbestand van LSDj
+This can't be undone.|No se puede deshacer.|元に戻せません。|Dit kan niet ongedaan worden gemaakt.
+Your cartridge and Download/GBCam stay.|Tu cartucho y Download/GBCam no cambian.|カートリッジとDownload/GBCamはそのままです。|Je cassette en Download/GBCam blijven zoals ze zijn.
+The link to the 3DS card|El enlace con la tarjeta de la 3DS|3DSのカードとのつながり|De koppeling met de 3DS-kaart
+The SD card stays as it is.|La tarjeta SD no cambia.|SDカードはそのままです。|De SD-kaart blijft zoals hij is.
+Photos|Fotos|写真|Foto's
+Open in LSDj|Abrir en LSDj|LSDjで開く|In LSDj openen
+Audio|Audio|オーディオ|Audio
+Keep in GBCam|Conservar en GBCam|GBCamに取り込む|In GBCam bewaren
+Put LSDj in the reader|Mete LSDj en el lector|LSDjをリーダーに入れてください|Stop LSDj in de lezer
+From the SD card|De la tarjeta SD|SDカードから|Van de SD-kaart
+A repaired copy|Una copia reparada|修復したコピー|Een herstelde kopie
+From a backup|De una copia|バックアップから|Uit een back-up
+From the cartridge|Del cartucho|カートリッジから|Van de cassette
+{} of {} blocks free|{} de {} bloques libres|空き {} / {} ブロック|{} van {} blokken vrij
+Read again|Leer otra vez|読み直す|Opnieuw lezen
+Add songs…|Añadir canciones…|曲を追加…|Nummers toevoegen…
+Keep all|Conservar todo|全部取り込む|Alles bewaren
+Kits|Kits|キット|Kits
+SD card…|Tarjeta SD…|SDカード…|SD-kaart…
+Other SD card…|Otra tarjeta SD…|別のSDカード…|Andere SD-kaart…
+On the SD card|En la tarjeta SD|SDカード内|Op de SD-kaart
+Open|Abrir|開く|Openen
+One song (working)|Una canción (en curso)|1曲 (作業中)|Eén nummer (in bewerking)
+Song file|Archivo de canción|曲ファイル|Nummerbestand
+Add to songs|Añadir a canciones|曲に追加|Aan nummers toevoegen
+Working on|En curso|作業中|Mee bezig
+Not saved yet|Sin guardar|未保存|Nog niet opgeslagen
+Saved songs|Canciones guardadas|保存した曲|Opgeslagen nummers
+None yet.|Aún ninguna.|まだありません。|Nog geen.
+Move up|Subir|上へ|Omhoog
+Move down|Bajar|下へ|Omlaag
+Deleted, still there|Eliminada, sigue ahí|削除済み (まだ残っています)|Verwijderd, nog aanwezig
+Damaged|Dañada|破損|Beschadigd
+Deleted or damaged|Eliminadas o dañadas|削除済みか破損|Verwijderd of beschadigd
+Damaged, {}% read|Dañada, {}% leído|破損、{}%読み込み|Beschadigd, {}% gelezen
+Kept in GBCam|Conservadas en GBCam|GBCamに取り込み済み|Bewaard in GBCam
+Recording {}|Grabando {}|録音中 {}|Opname {}
+Song|Canción|曲|Nummer
+{} as audio|{} como audio|{}を音声に|{} als audio
+this song|esta canción|この曲|dit nummer
+Remove {}?|¿Quitar {}?|{}を取り除きますか?|{} weghalen?
+From GBCam.|De GBCam.|GBCamから。|Uit GBCam.
+Delete {}?|¿Eliminar {}?|{}を削除しますか?|{} verwijderen?
+From the backup.|De la copia.|バックアップから。|Uit de back-up.
+From the cartridge.|Del cartucho.|カートリッジから。|Van de cassette.
+Making it…|Creando…|作成中…|Wordt gemaakt…
+Length|Duración|長さ|Lengte
+Once|Una vez|1回|Eén keer
+Sound|Sonido|音|Geluid
+Whole song|Canción entera|曲全体|Heel nummer
+Each channel|Cada canal|チャンネルごと|Elk kanaal
+Format|Formato|形式|Formaat
+Actions|Acciones|操作|Acties
+More|Más|その他|Meer
+Red / cyan|Rojo / cian|赤 / シアン|Rood / cyaan
+Red / blue|Rojo / azul|赤 / 青|Rood / blauw
+Red / green|Rojo / verde|赤 / 緑|Rood / groen
+Green / magenta|Verde / magenta|緑 / マゼンタ|Groen / magenta
+Amber / blue|Ámbar / azul|アンバー / 青|Amber / blauw
+For VR|Para VR|VR用|Voor VR
+TV side by side|TV lado a lado|テレビ サイドバイサイド|Tv naast elkaar
+TV top and bottom|TV arriba y abajo|テレビ トップアンドボトム|Tv onder elkaar
+3D glasses|Gafas 3D|3Dメガネ|3D-bril
+Cross-eyed|Ojos cruzados|交差法|Scheel kijken
+Parallel|Paralelo|平行法|Parallel kijken
+Couldn't keep the photo.|No se pudo conservar la foto.|写真を取り込めませんでした。|De foto bewaren lukte niet.
+Top and bottom|Arriba y abajo|上下|Onder elkaar
+Every other row|Filas alternas|1行おき|Om de rij
+Every other column|Columnas alternas|1列おき|Om de kolom
+Red / cyan (grey)|Rojo / cian (gris)|赤 / シアン (グレー)|Rood / cyaan (grijs)
+Put it on the SD card?|¿Ponerla en la tarjeta SD?|SDカードに書き込みますか?|Op de SD-kaart zetten?
+Put {} on the SD card?|¿Poner {} en la tarjeta SD?|{}枚をSDカードに書き込みますか?|{} op de SD-kaart zetten?
+3DS size opens quickly. Full size stays sharp when zoomed in.|El tamaño 3DS se abre rápido. El completo se ve nítido al ampliar.|3DSサイズは速く開き、フルサイズは拡大してもきれいです。|3DS-formaat opent snel. Volledig formaat blijft scherp als je inzoomt.
+3DS size|Tamaño 3DS|3DSサイズ|3DS-formaat
+Full size|Tamaño completo|フルサイズ|Volledig formaat
+Frames from 1 game|Marcos de 1 juego|1本のゲームのフレーム|Kaders uit 1 spel
+Frames from {} games|Marcos de {} juegos|{}本のゲームのフレーム|Kaders uit {} spellen
+Open files…|Abrir archivos…|ファイルを開く…|Bestanden openen…
+Opening…|Abriendo…|開いています…|Openen…
+Lining up…|Alineando…|位置を合わせ中…|Uitlijnen…
+Tap what should stay still.|Toca lo que deba quedarse quieto.|動かしたくない所をタップ。|Tik op wat stil moet blijven staan.
+Tap what should sit on the screen.|Toca lo que deba quedar en la pantalla.|画面の位置にしたい所をタップ。|Tik op wat op schermdiepte moet liggen.
+Pause|Pausa|一時停止|Pauze
+Set point|Fijar punto|基準点を設定|Punt kiezen
+Point|Punto|基準点|Punt
+Follow|Seguir|追いかける|Volgen
+Swap|Intercambiar|入れ替え|Omwisselen
+3DS depth|Profundidad de 3DS|3DSの奥行き|3DS-diepte
+Show as|Mostrar como|表示方法|Tonen als
+Retake|Repetir|撮り直す|Opnieuw maken
+Game Boy picture…|Imagen de Game Boy…|ゲームボーイの画像…|Game Boy-foto…
+Export as|Exportar como|書き出し形式|Exporteren als
+the wiggle|el vaivén|ゆらゆら画像|de wiebel
+Wiggle GIF|GIF con vaivén|ゆらゆらGIF|Wiebel-gif
+Hold still|Quieto|動かさないで|Houd stil
+Hold it level|Mantenlo recto|水平に持って|Houd hem recht
+Shoot, then slide right|Dispara y desliza a la derecha|撮ったら右へ動かす|Maak een foto en schuif naar rechts
+Shoot|Disparar|撮影|Foto
+Aim at something with detail|Apunta a algo con detalle|細かい模様のある物に向けて|Richt op iets met details
+Don't turn it, slide it|No lo gires, deslízalo|回さずに横へ|Niet draaien, schuiven
+Keep it level|Mantenlo recto|水平に保って|Houd hem recht
+Keep it at the same height|Mantén la misma altura|同じ高さで|Blijf op dezelfde hoogte
+Slower|Más despacio|もっとゆっくり|Langzamer
+Slide right →|A la derecha →|右へ →|Schuif naar rechts →
+Keep going →|Sigue →|そのまま →|Ga door →
+Got it!|¡Listo!|撮れました!|Gelukt!
+Couldn't create {}|No se pudo crear {}|{}を作れませんでした|{} maken lukte niet
+Couldn't write {}|No se pudo escribir {}|{}を書き込めませんでした|{} schrijven lukte niet
+Black|Negro|黒|Zwart
+Windows|Ventanas|窓|Ramen
+Cork|Corcho|コルク|Kurk
+Country|Campo|田舎|Platteland
+Cinema|Cine|映画館|Bioscoop
+Cats|Gatos|ねこ|Katten
+Desk|Escritorio|机|Bureau
+Stairs|Escaleras|階段|Trap
+Circuit board|Circuito|基板|Printplaat
+Jungle|Selva|ジャングル|Jungle
+Dolphins|Delfines|イルカ|Dolfijnen
+Temple|Templo|神殿|Tempel
+Gears|Engranajes|歯車|Tandwielen
+Palms|Palmeras|ヤシの木|Palmen
+Tags|Etiquetas|タグ|Labels
+Tags for {} photos|Etiquetas para {} fotos|写真{}枚のタグ|Labels voor {} foto's
+New tag|Etiqueta nueva|新しいタグ|Nieuw label
+Spin|Giro|回転|Draaien
+Could not look for a new version: {}|No se pudo buscar una versión nueva: {}|新しいバージョンを確認できません: {}|Zoeken naar een nieuwe versie lukte niet: {}
+Couldn't reach GitHub. Try again later.|No se pudo conectar con GitHub. Inténtalo más tarde.|GitHubにつながりません。あとでもう一度どうぞ。|GitHub is niet bereikbaar. Probeer het later nog eens.
+You have the newest version.|Tienes la última versión.|最新バージョンです。|Je hebt de nieuwste versie.
+Update failed|La actualización falló|更新できませんでした|Bijwerken mislukt
+The download wasn't right, so it wasn't installed.|La descarga no era correcta; no se ha instalado.|ダウンロードに問題があったため、インストールしていません。|De download klopte niet, dus er is niets geïnstalleerd.
+The download failed. Try again.|La descarga falló. Inténtalo de nuevo.|ダウンロードできませんでした。もう一度どうぞ。|Downloaden mislukt. Probeer het nog eens.
+Android refused it. Uninstall GBCam, then install the new version.|Android la ha rechazado. Desinstala GBCam e instala la versión nueva.|Androidに拒否されました。GBCamを削除してから新しい版を入れてください。|Android weigerde het. Verwijder GBCam en installeer dan de nieuwe versie.
+Not enough free space.|No hay espacio suficiente.|空き容量が足りません。|Te weinig vrije ruimte.
+Android couldn't install the update.|Android no pudo instalar la actualización.|Androidが更新をインストールできませんでした。|Android kon de update niet installeren.
+No cart reader found.|No se encontró ningún lector.|リーダーが見つかりません。|Geen cassettelezer gevonden.
+USB access declined.|Acceso USB rechazado.|USBの使用が許可されませんでした。|USB-toegang geweigerd.
+This USB device isn't supported.|Este aparato USB no es compatible.|このUSB機器には対応していません。|Dit USB-apparaat wordt niet ondersteund.
+Couldn't open the reader.|No se pudo abrir el lector.|リーダーを開けませんでした。|De lezer openen lukte niet.
+No printer adapter found.|No se encontró ningún adaptador de impresora.|プリンターアダプターが見つかりません。|Geen printeradapter gevonden.
+Couldn't open the adapter.|No se pudo abrir el adaptador.|アダプターを開けませんでした。|De adapter openen lukte niet.
+The printer isn't plugged in. Connect it by USB (a hub lets the GBxCart stay plugged in too).|La impresora no está conectada. Conéctala por USB (con un hub cabe también el GBxCart).|プリンターがつながっていません。USBでつないでください (ハブがあればGBxCartも同時に使えます)。|De printer is niet aangesloten. Verbind hem via USB (met een hub kan de GBxCart aangesloten blijven).
+USB access to the printer was declined.|Acceso USB a la impresora rechazado.|プリンターのUSB使用が許可されませんでした。|USB-toegang tot de printer is geweigerd.
+Couldn't open the printer over USB.|No se pudo abrir la impresora por USB.|USBでプリンターを開けませんでした。|De printer openen via USB lukte niet.
+This USB device has no printer connection.|Este aparato USB no es una impresora.|このUSB機器はプリンターではありません。|Dit USB-apparaat heeft geen printeraansluiting.
+The printer is busy (another app may be using it).|La impresora está ocupada (quizá la usa otra app).|プリンターが使用中です (別のアプリかもしれません)。|De printer is bezet (misschien door een andere app).
+The printer stopped taking data. Check paper or tape.|La impresora ha dejado de recibir datos. Mira el papel o la cinta.|プリンターが止まりました。用紙かテープを確認してください。|De printer neemt niets meer aan. Kijk het papier of de tape na.
+New 3DS|New 3DS|New 3DS|New 3DS
+Homebrew|Homebrew|Homebrew|Homebrew
+On the 3DS: open ftpd.|En la 3DS: abre ftpd.|3DSでftpdを開いてください。|Op de 3DS: open ftpd.
+It's found by itself.|Se encuentra sola.|自動で見つかります。|Hij wordt vanzelf gevonden.
+On the 3DS: System Settings → Data Management → microSD Management.|En la 3DS: Configuración de la consola → Gestión de datos → Gestión de la tarjeta microSD.|3DSで: 本体設定 → データ管理 → パソコンでのmicroSDカード管理。|Op de 3DS: Systeeminstellingen → Geheugenbeheer → microSD-beheer.
+Its name and login are set there.|Allí se ponen su nombre y su usuario.|名前とログインはそこで設定します。|Naam en inloggegevens stel je daar in.
+3DS name|Nombre de la 3DS|3DSの名前|Naam van de 3DS
+User name|Usuario|ユーザー名|Gebruikersnaam
+Password|Contraseña|パスワード|Wachtwoord
+Get new photos by itself|Traer fotos nuevas solo|新しい写真を自動で取り込む|Nieuwe foto's vanzelf ophalen
+Forget it|Olvidarla|登録を消す|Vergeten
+Get photos|Traer fotos|写真を取り込む|Foto's ophalen
+Language|Idioma|言語|Taal
+Phone's|Auto|自動|Van telefoon
+{} and {}|{} y {}|{}と{}|{} en {}
+{}, {} and {}|{}, {} y {}|{}、{}、{}|{}, {} en {}
+{}, {}, {} and {}|{}, {}, {} y {}|{}、{}、{}、{}|{}, {}, {} en {}
+1 photo|1 foto|写真1枚|1 foto
+{#} photos|{} fotos|写真{}枚|{} foto's
+1 song|1 canción|1曲|1 nummer
+{#} songs|{} canciones|{}曲|{} nummers
+1 frame|1 marco|フレーム1個|1 kader
+{#} frames|{} marcos|フレーム{}個|{} kaders
+1 border|1 borde|ボーダー1個|1 rand
+{#} borders|{} bordes|ボーダー{}個|{} randen
+1 frame or border|1 marco o borde|フレームかボーダー1個|1 kader of rand
+{#} frames and borders|{} marcos y bordes|フレームとボーダー{}個|{} kaders en randen
+1 3D photo|1 foto 3D|3D写真1枚|1 3D-foto
+{#} 3D photos|{} fotos 3D|3D写真{}枚|{} 3D-foto's
+1 file|1 archivo|ファイル1個|1 bestand
+{#} files|{} archivos|ファイル{}個|{} bestanden
+1 opened photo kept in GBCam|1 foto abierta conservada en GBCam|GBCamに取り込んだ写真1枚|1 geopende foto bewaard in GBCam
+{#} opened photos kept in GBCam|{} fotos abiertas conservadas en GBCam|GBCamに取り込んだ写真{}枚|{} geopende foto's bewaard in GBCam
+{#} min|{} min|{}分|{} min
+{} free|{} libres|残り {}|{} vrij
+No sound in that file.|Ese archivo no tiene sonido.|そのファイルに音はありません。|Geen geluid in dat bestand.
+{#} byte|{} byte|{}バイト|{} byte
+{#} bytes|{} bytes|{}バイト|{} bytes
+The reader came loose. Plug it in and write it again.|El lector se ha soltado. Conéctalo y escríbelo otra vez.|リーダーが外れました。つなぎ直して、もう一度書き込んでください。|De lezer schoot los. Sluit hem aan en schrijf het nog eens.
+Reading|Lectura|読み込み|Lezen
+All of it was here already.|Ya estaba todo aquí.|全部そろっていました。|Alles stond hier al.
+Put back {}.|{}: de vuelta.|{}を戻しました。|Teruggezet: {}.
+{} deleted.|{}: eliminado.|{}を削除しました。|{} verwijderd.
+Saved to Pictures/GBCam.|Guardado en Pictures/GBCam.|Pictures/GBCamに保存しました。|Opgeslagen in Pictures/GBCam.
+That frame is gone.|Ese marco ya no está.|そのフレームはもうありません。|Dat kader is er niet meer.
+{} saved.|{}: guardado.|{}を取り込みました。|{} opgeslagen.
+{} saved: {}.|{} de {2}: guardado.|{2}から{1}を取り込みました。|{} opgeslagen: {}.
+{} tall {}|{} alto {}|{} 縦長 {}|{} hoog, {}
+Now {}, with your {} kits, fonts and palettes.|Ahora {}, con tus {} kits, letras y paletas.|{}に変えました。キット{}個、フォント、パレットも移しました。|Nu {}, met je {} kits, lettertypes en paletten.
+Now {}, with your {} kits.|Ahora {}, con tus {} kits.|{}に変えました。キット{}個も移しました。|Nu {}, met je {} kits.
+Fonts and palettes stay the new one's.|Las letras y paletas son las nuevas.|フォントとパレットは新しいもののままです。|Lettertypes en paletten blijven die van de nieuwe.
+Nothing to hear in it.|No se oye nada.|音がありません。|Er valt niets in te horen.
+Off the card, in the bin for {}.|Fuera de la tarjeta, en la papelera durante {}.|カードからゴミ箱へ。{}残ります。|Van de kaart af, nog {} in de prullenbak.
+{} off the card, in the bin for {}.|{} fuera de la tarjeta, en la papelera durante {}.|{}枚をカードからゴミ箱へ。{}残ります。|{} van de kaart af, nog {} in de prullenbak.
+{} picture|Imagen de {}|{}の画像|Beeld van {}
+Saved to {}/GBCam/3D.|Guardado en {}/GBCam/3D.|{}/GBCam/3Dに保存しました。|Opgeslagen in {}/GBCam/3D.
+Song too long.|La canción es demasiado larga.|曲が長すぎます。|Nummer te lang.
+Song runs off its block.|La canción se sale de su bloque.|曲がブロックからはみ出しています。|Het nummer loopt buiten zijn blok.
+Song blocks go round in a circle.|Los bloques de la canción dan vueltas.|曲のブロックがループしています。|De blokken van het nummer lopen in een kringetje.
+Bad block {}.|Bloque {} dañado.|ブロック{}が壊れています。|Fout blok {}.
+Song is {} bytes, not {}.|La canción ocupa {} bytes, no {}.|曲が{}バイトです (本来は{})。|Het nummer is {} bytes, geen {}.
+{} removed.|{}: quitada.|{}を取り除きました。|{} weggehaald.
+Also the 3D photo I took|También la foto 3D que hice|撮った3D写真も|Ook mijn eigen 3D-foto
+Also the {} 3D photos I took|También las {} fotos 3D que hice|撮った3D写真{}枚も|Ook mijn {} eigen 3D-foto's
+Change {}…|Cambiar {}…|{}を変更…|{} wijzigen…
+Sent {} photos ×{} to the {}.|{} fotos ×{} enviadas a {}.|写真{1}枚 ×{2}を{3}に送りました。|{} foto's ×{} naar de {} gestuurd.
+Set to the best for your printer: light grey {}, dark grey {}.|Lo mejor para tu impresora, puesto: gris claro {}, gris oscuro {}.|このプリンターに最適: 薄いグレー {}、濃いグレー {}。|Op het beste voor je printer gezet: lichtgrijs {}, donkergrijs {}.
+Best for your printer: light grey {}, dark grey {}.|Lo mejor para tu impresora: gris claro {}, gris oscuro {}.|このプリンターに最適: 薄いグレー {}、濃いグレー {}。|Het beste voor je printer: lichtgrijs {}, donkergrijs {}.

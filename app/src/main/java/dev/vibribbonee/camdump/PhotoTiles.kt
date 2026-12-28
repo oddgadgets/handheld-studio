@@ -271,9 +271,9 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         // 3DS: square, inside its print frame (CtrControls.print).
         .then(if (LocalPlayerLook.current) Modifier.clip(RoundedCornerShape(2.dp)) else if (LocalCtrLook.current) Modifier.clipToBounds()
             else Modifier.clip(pxShape(6.dp)).border(1.dp, if (out == DeleteLook.GLITCH && t >= 0.8f) Color.Transparent else MaterialTheme.colorScheme.outline, pxShape(6.dp)))
-        .combinedClickable(onLongClickLabel = onLongClick?.let { "Select" }, onLongClick = onLongClick, onClick = onClick)) {
+        .combinedClickable(onLongClickLabel = onLongClick?.let { tr("Select") }, onLongClick = onLongClick, onClick = onClick)) {
         Image(
-            bmp, p.title,
+            bmp, tr(p.title),
             modifier = Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(there && !broken && !LocalPlayerLook.current)
                 .drawWithContent {
                     val wrong = when { t > 0f && out == DeleteLook.CORRUPT -> broke.show(Glitch.beat(t)) { Glitch.marked(it, p.index, t, stayInPlace) }; t > 0f && out == DeleteLook.GLITCH -> broke.show(Glitch.dying(t, p.index)) { Glitch.forGood(it, p.index, t, p.deleted && garbled) }
@@ -293,30 +293,26 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
             filterQuality = if (p.stereo != null) FilterQuality.Medium else FilterQuality.Low,
         )
         if (p.deleted && !gb && !cubed && !printed) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color(0x99000000), pxShape(10.dp)).padding(3.dp)) {
-            Icon(Icons.Default.Delete, "Deleted", Modifier.size(14.dp), tint = Color.White)
+            Icon(Icons.Default.Delete, tr("Deleted"), Modifier.size(14.dp), tint = Color.White)
         } else if (elsewhere && !p.deleted) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color(0x99000000)).padding(3.dp)) {
             // A cartridge photo already in the library shows the library's icon; a library photo on the cartridge, the cartridge's.
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
                 if (gb) GbIcon(if (p.inLibrary) Icons.Default.SdCard else Icons.Default.PhotoLibrary, gap = false)
                 else Icon(if (p.inLibrary) Icons.Default.SdCard else Icons.Default.PhotoLibrary,
-                    if (p.inLibrary) "On the cartridge" else "In the library", Modifier.size(14.dp), tint = Color.White)
+                    tr(if (p.inLibrary) "On the cartridge" else "In the library"), Modifier.size(14.dp), tint = Color.White)
             }
         }
         val star = Modifier.starPop(starred, p.index)
         if (starred && !p.deleted) Box(Modifier.align(Alignment.TopStart).padding(4.dp).then(star).background(Color(0x99000000)).padding(3.dp)) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
-                if (gb) GbIcon(Icons.Default.Star, gap = false) else Icon(Icons.Default.Star, "Favorite", Modifier.size(14.dp), tint = Color.White) }
+                if (gb) GbIcon(Icons.Default.Star, gap = false) else Icon(Icons.Default.Star, tr("Favorite"), Modifier.size(14.dp), tint = Color.White) }
         }
         // In the library's bin: the hours it has left, where cartridge photos show their number.
         val lost = p.index in CameraSave.LOST_BASE until CameraSave.LIBRARY_BASE
         if (lost) Text("!", color = Color.White, style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.align(Alignment.Center).background(Color(0x99000000)).padding(horizontal = 12.dp))
-        val label = if (lost || p.index == CameraSave.ERASE_PREVIEW || p.stereo != null && !p.inLibrary) null else if (!p.inLibrary) "%02d".format(p.index + 1) else p.binnedAt?.let { Library.hoursLeft(it) }?.let { "${it}h" }
-        if (label != null) Text(
-            label,
-            color = Color.White, style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.align(Alignment.BottomEnd).background(Color(0x99000000)).padding(horizontal = 4.dp),
-        )
+        val label = if (lost || p.index == CameraSave.ERASE_PREVIEW || p.stereo != null && !p.inLibrary) null else if (!p.inLibrary) "%02d".format(p.index + 1) else p.binnedAt?.let { Library.hoursLeft(it) }?.let { "$it h" }
+        if (label != null) TileNumber(label, Modifier.align(Alignment.BottomEnd))
     }
     // An animation (play mark), a merge (layers mark) or a 3D photo, in the corner like the colour mark.
     // Bottom left: the bottom right holds the number or the bin's hours.
@@ -324,8 +320,8 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
             // A 3D video: a film mark beside the 3D one.
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (p.stereo.video) { if (LocalGbLook.current) GbIcon(Icons.Default.Videocam, gap = false) else Icon(Icons.Default.Videocam, "Video", Modifier.size(14.dp), tint = Color.White) }
-                if (LocalGbLook.current) GbIcon(Icons.Default.ViewInAr, gap = false) else Icon(Icons.Default.ViewInAr, "3D", Modifier.size(14.dp), tint = Color.White)
+                if (p.stereo.video) { if (LocalGbLook.current) GbIcon(Icons.Default.Videocam, gap = false) else Icon(Icons.Default.Videocam, tr("Video"), Modifier.size(14.dp), tint = Color.White) }
+                if (LocalGbLook.current) GbIcon(Icons.Default.ViewInAr, gap = false) else Icon(Icons.Default.ViewInAr, tr("3D"), Modifier.size(14.dp), tint = Color.White)
             }
         }
     }
@@ -339,7 +335,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                 kind.startsWith("Panorama") -> Icons.Default.Panorama
                 else -> Icons.Default.Layers
             }
-            if (LocalGbLook.current) GbIcon(icon, gap = false) else Icon(icon, if (p.frameMs > 0) "Animation" else "Merged", Modifier.size(14.dp), tint = Color.White)
+            if (LocalGbLook.current) GbIcon(icon, gap = false) else Icon(icon, tr(if (p.frameMs > 0) "Animation" else "Merged"), Modifier.size(14.dp), tint = Color.White)
         }
     }
     // A colour picture: a little red-green-blue mark in the corner (whole grid cells in GB mode).
@@ -517,7 +513,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
         // same print frame, square (the owner saw rounded, frameless tiles until a read was done).
         .then(when { bare || cubed -> Modifier; ctr -> with(CtrControls) { Modifier.print(picked, film = false) { if (wrapped && !picked) 0f else 1f } }.then(if (effect == LoadEffect.PRESENT) Modifier else Modifier.clipToBounds())
             else -> Modifier.clip(pxShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, MaterialTheme.colorScheme.outline, pxShape(6.dp)) })
-        .then(if (onClick != null) Modifier.combinedClickable(onLongClickLabel = onLongClick?.let { "Select" }, onLongClick = onLongClick, onClick = onClick) else Modifier)
+        .then(if (onClick != null) Modifier.combinedClickable(onLongClickLabel = onLongClick?.let { tr("Select") }, onLongClick = onLongClick, onClick = onClick) else Modifier)
     ) {
         if (p != null) {
             // Every frame of every effect draws from ×3 pictures with smoothing, like the album: even pixels at any size.
@@ -755,8 +751,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
             }
         }
         // An album place's number; the card's 3D photos have none (as their finished tiles).
-        if (number && !wrapped) Text("%02d".format(index + 1), color = Color.White, style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.align(Alignment.BottomEnd).background(Color(0x99000000)).padding(horizontal = 4.dp))
+        if (number && !wrapped) TileNumber("%02d".format(index + 1), Modifier.align(Alignment.BottomEnd))
         if (picked) PickedMark(ring = !cubed && !ctr)
     }
 }
@@ -817,3 +812,13 @@ private fun rowFall(v: Float, k: Int): Float {
 /** Source rectangles on the ×3 even-pixel pictures ([evenPixels]) the load-in effects draw from. */
 private fun IntOffset.x3() = IntOffset(x * 3, y * 3)
 private fun IntSize.x3() = IntSize(width * 3, height * 3)
+
+/** A tile's number, or the hours it has left in the bin: a tag inside the corner, as far from the edge as the tile's other marks. */
+@Composable
+internal fun TileNumber(label: String, modifier: Modifier) {
+    val style = MaterialTheme.typography.labelSmall
+    Text(label, color = Color.White, maxLines = 1, softWrap = false,
+        style = style.copy(lineHeight = style.fontSize, lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)),
+        // The pixel font has its spacing right of and below each letter.
+        modifier = modifier.padding(4.dp).background(Color(0x99000000)).then(if (LocalGbLook.current) Modifier.padding(start = 4.dp, end = 3.dp, top = 4.dp, bottom = 2.dp) else Modifier.padding(horizontal = 4.dp, vertical = 2.dp)))
+}

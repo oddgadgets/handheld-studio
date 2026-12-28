@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -271,7 +270,7 @@ private fun CtrTile(icon: ImageVector, label: String, picked: Boolean, tint: Col
     val beat = ctrBeat()
     val src = remember { MutableInteractionSource() }; val down = CtrControls.sink(src)
     // Always 44 dp: growing, the cursor and the name bubble are drawn over the others, never pushing a tile aside.
-    Box(Modifier.size(44.dp).semantics { contentDescription = label; selected = picked }
+    Box(Modifier.size(44.dp).semantics { contentDescription = tr(label); selected = picked }
         .clickable(src, null, role = Role.Tab, onClick = onClick), contentAlignment = Alignment.BottomCenter) {
         Box(Modifier.size(44.dp).graphicsLayer { val z = (1f + 0.08f * grow) * (1f - 0.12f * down.value); scaleX = z; scaleY = z }
             .drawBehind {

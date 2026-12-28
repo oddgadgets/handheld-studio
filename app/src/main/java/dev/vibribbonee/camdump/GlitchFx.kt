@@ -111,7 +111,7 @@ internal object Glitch {
  * to both sides, a line of the intro's colours at each torn edge. [t] 0..1.
  */
 internal fun DrawScope.drawTorn(pic: androidx.compose.ui.graphics.ImageBitmap, t: Float) {
-    val lines = 56; val u = size.width / 128f; val sway = (t / 0.4f).coerceAtMost(1f); val q = ((t - 0.4f) / 0.6f).coerceIn(0f, 1f)
+    val lines = 56; val u = size.width / 128f; val sway = (t / TORN_AT).coerceAtMost(1f); val q = ((t - TORN_AT) / (1f - TORN_AT)).coerceIn(0f, 1f)
     fun off(k: Int) = ((sin(k * 0.32f + t * 26f) * 9f * sway * (1f - q) + (if (k % 2 == 0) -1f else 1f) * q * q * 134f).roundToInt() * u)
     fun y(k: Int) = (size.height * k / lines).roundToInt()
     val sheet = TileSheet(pic, smooth = false)

@@ -9,7 +9,7 @@ import kotlin.math.pow
 
 /** GBCam's own little chiptune sounds, made from square waves and noise the way the Game Boy's sound chip does. */
 /** Sounds for parts of the UI that don't hold the view model (set by it); same rules as `vm.sfx`. */
-object UiSfx { @Volatile var play: (Sfx) -> Unit = {} }
+object UiSfx { @Volatile var play: (Sfx) -> Unit = {}; @Volatile var tick: (Float) -> Unit = {} }
 
 enum class Sfx { POP, LAND, SWISH, CLICK, OPEN, CLOSE, SHUTTER, SAVED, DELETED, STAMP, EXPLODE, HEAVENLY, DETECTED, PRINT, WARNING, ERROR, BOOT_DMG, BOOT_GBC, BOOT_GBA, BOOT_SGB, BOOT_GBP, BOOT_CTR, GLITCH, DYING }
 

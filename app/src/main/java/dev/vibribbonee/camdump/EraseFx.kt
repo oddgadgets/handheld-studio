@@ -47,6 +47,15 @@ enum class DeleteLook(val label: String, val ms: Long) { STAMP("Stamp", EXPLODE_
     companion object { fun shownIn(pixels: Boolean, turns: Boolean = true) = listOf(STAMP, SHRED, FALL, EXPLODE) + (if (pixels) listOf(CORRUPT, TEAR, POOF) + (if (turns) listOf(ZOOM) else emptyList()) else emptyList()) + OFF }
 }
 
+/** When a [DeleteLook] ticks (0..1 of it, how strong), heard and felt: a tear's sway, harder until it rips at [TORN_AT], then thinning out; each quarter turn of a zoom. */
+internal fun deleteTicks(l: DeleteLook): List<Pair<Float, Float>> = when (l) {
+    DeleteLook.TEAR -> (0 until 4).map { TORN_AT * it / 4f to 0.15f + 0.15f * it } + (0..5).map { TORN_AT + (1f - TORN_AT) * it / 6f to 0.8f - 0.13f * it }
+    DeleteLook.ZOOM -> (1..99).map { it / 100f }.filter { (zoomIn(1f - it).second / 90f).toInt() != (zoomIn(1f - it + 0.01f).second / 90f).toInt() }.let { l2 -> l2.mapIndexed { k, t -> t to 0.8f - 0.5f * k / l2.size } }
+    else -> emptyList()
+}
+/** Where the torn photo comes apart ([drawTorn]). */
+internal const val TORN_AT = 0.4f
+
 /** Settings → Effects → Recovering. Stored by ordinal. */
 enum class ReviveLook(val label: String, val ms: Long) { GLOW("Glow", REVIVE_MS), DEVELOP("Develop", 900), OFF("Off", 0) }
 

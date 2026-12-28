@@ -43,7 +43,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -149,9 +148,9 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 // As fast as the real camera (slower in the dark), twice that, or as fast as the phone goes.
                 GroupLabel("Speed")
                 ChipRow { GbSpeed.entries.forEach { s -> PxChip(vm.phoneSpeed == s, { vm.pickPhoneSpeed(s) }, { Text(s.label) }) } }
-                GroupLabel("Color")
+                GroupLabel("Color photo")
                 ChipRow { ColorStyle.entries.forEach { s -> PxChip(vm.colorStyle == s, { vm.pickColorStyle(s) }, { Text(s.label) }) } }
-            } else SettingRow("Color", icon = Icons.Default.Palette, subtitle = "Three shots: red, green, blue filter") {
+            } else SettingRow("Color photo", icon = Icons.Default.Palette, subtitle = "Three shots: red, green, blue filter") {
                 PxSwitch(vm.liveColorMode, { vm.toggleLiveColor() })
             }
             if (vm.guided) {
@@ -263,7 +262,7 @@ private fun Viewfinder(vm: CamViewModel) {
                 if (color != null) evenPixels(android.graphics.Bitmap.createBitmap(color.argb(), GbPicture.W, GbPicture.H, android.graphics.Bitmap.Config.ARGB_8888)).asImageBitmap()
                 else evenPixels(PhotoRenderer.render(CameraSave.Photo(99, -1, GbPicture.W, GbPicture.H, frame, deleted = false, empty = false), vm.palette)).asImageBitmap()
             }
-            Image(bmp, "What the camera sees", Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.liveRunning) 1f else 0.5f },
+            Image(bmp, tr("What the camera sees"), Modifier.fillMaxSize().graphicsLayer { alpha = if (vm.liveRunning) 1f else 0.5f },
                 contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Low)
         }
         // Four steps, as many as it has shades; a flicker in between.
@@ -280,7 +279,7 @@ private fun Viewfinder(vm: CamViewModel) {
             color = Color(0xFF000000 or vm.palette.colors[0].toLong()), textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(24.dp),
         )
-        if (vm.liveRunning) Text("%.1f per second".format(vm.liveFps), color = Color.White, style = MaterialTheme.typography.labelSmall,
+        if (vm.liveRunning) Text("%.1f per second".format(Words.locale, vm.liveFps), color = Color.White, style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.BottomEnd).background(Color(0x99000000)).padding(horizontal = 4.dp))
         if (vm.guided) ShotBlocks(vm, Modifier.align(Alignment.TopStart).padding(6.dp))
         // GB mode: the shutter snaps shut and open again, in steps.

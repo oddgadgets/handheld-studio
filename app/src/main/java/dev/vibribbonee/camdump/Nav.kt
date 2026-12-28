@@ -58,7 +58,6 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -261,7 +260,7 @@ private fun GbNav(vm: CamViewModel, open: Boolean, onOpenChange: (Boolean) -> Un
     val density = LocalDensity.current
     val peekPx = remember(cell, labelStyle, vm.landPage) {
         with(density) { (16.dp + 18.dp + 6.dp + 10.dp).toPx() } + 7 * (cell ?: with(density) { 2.dp.toPx() }) +
-            measurer.measure(vm.landPage.label, labelStyle).size.width
+            measurer.measure(tr(vm.landPage.label), labelStyle).size.width
     }
     val scheme = LocalSuper.current?.menu ?: MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxSize().background(scheme.background)) {
