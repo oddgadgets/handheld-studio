@@ -37,6 +37,9 @@ class GbxCartTest {
         private var accessMode = 0
         private var ramBank = 0
         private var cartPower = 0
+        /** The camera's registers (bank 0x10), and what it took pictures at: exposure to clock ticks. */
+        private val registers = ByteArray(0x80)
+        val pictures = ArrayList<Pair<Int, Long>>()
         var chunkReads = 0
 
         private var baud = 0
@@ -125,12 +128,25 @@ class GbxCartTest {
                 chunkReads++
                 val chunk = ByteArray(transferSize) { i ->
                     val a = (address + i).toInt()
-                    if (accessMode == 3) ram[ramBank * 0x2000 + (a - 0xA000)] else if (a < 0x4000) rom[a] else rom[romBank * 0x4000 + (a - 0x4000)]
+                    if (accessMode == 3 && ramBank == 0x10) registers[(a - 0xA000) and 0x7F] else if (accessMode == 3) ram[ramBank * 0x2000 + (a - 0xA000)] else if (a < 0x4000) rom[a] else rom[romBank * 0x4000 + (a - 0x4000)]
                 }
                 address += transferSize
                 val sent = if (lossyReads > 0 && accessMode == 3) { lossyReads--; chunk.copyOf(transferSize - 5) } else chunk
                 sent.forEach { reply(it.toInt() and 0xFF) }
                 1
+            }
+            0xB3 -> if (b.size < 1 + transferSize) 0 else {
+                for (i in 0 until transferSize) { val a = (address + i).toInt() - 0xA000; if (ramBank == 0x10) registers[a and 0x7F] = b[1 + i] else ram[ramBank * 0x2000 + a] = b[1 + i] }
+                address += transferSize; reply(1); 1 + transferSize
+            }
+            0xAD -> if (b.size < 6) 0 else { reply(0, 0, 0, 0); 6 }
+            // The clock runs: a picture as dark as the exposure is short, where the camera keeps its last one.
+            0xA9 -> if (b.size < 6) 0 else {
+                if (registers[0].toInt() == 3) {
+                    val e = (u(registers, 2) shl 8) or u(registers, 3); pictures += e to int32(b, 1)
+                    java.util.Arrays.fill(ram, 0x100, 0x100 + GbPicture.PICTURE_BYTES, if (e < 0x1000) 0xFF.toByte() else 0); registers[0] = 0
+                }
+                reply(1); 6
             }
             else -> error("Fake reader got unknown command 0x%02X".format(u(b, 0)))
         }
@@ -225,6 +241,24 @@ class GbxCartTest {
             assertEquals("GAMEBOYCAMERA", CameraCart(cart).checkCamera())
         }
         assertTrue(reader.gotKl)
+    }
+
+    @Test fun anHdrSeriesTakesEachExposureAndLeavesAutoWhereItWas() {
+        val reader = FakeReader()
+        GbxCart(reader).use { cart ->
+            cart.open(); CameraCart(cart).checkCamera()
+            LiveCapture(cart).use { cam ->
+                cam.start(); cam.capture(); val was = cam.exposure; val seen = ArrayList<ByteArray>(); reader.pictures.clear()
+                val at = LiveCapture.around(0x1000, 3)
+                val shots = cam.series(at, GbPicture.DEFAULT_CONTRAST, true) { seen += it }
+                assertEquals(at, reader.pictures.map { it.first })
+                assertEquals(at.map { LiveCapture.clocksFor(it, true) }, reader.pictures.map { it.second })
+                // Short is dark, long is light, in that order; each is shown as it comes.
+                assertEquals(listOf(3, 0, 0), shots.map { it[0].toInt() }); assertEquals(shots, seen.toList())
+                assertEquals(was, cam.exposure)
+                cam.capture(); assertEquals(was, reader.pictures.last().first)
+            }
+        }
     }
 
     @Test fun photoRollsAreReadFromFlashRom() {

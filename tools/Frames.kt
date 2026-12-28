@@ -1057,6 +1057,15 @@ abstract class AnimBase {
       for (k in 0..3) { r.runOnUiThread { setter("setRgbShots").invoke(vm, List(k) { photos[it].pixels }) }; step(300); repeat(k + 1) { hit("A bit lighter") }; seen += vm.exposureNow; snap("$t shot ${k + 1}") }
       r.runOnUiThread { setter("setRgbShots").invoke(vm, emptyList<ByteArray>()) }; step(300); println("\nFILTERS $seen back to red ${vm.exposureNow} usual ${vm.liveExposure}"); r.runOnUiThread { vm.toggleLiveColor() }; step(300); println("\nFILTERS off ${vm.exposureNow}"); scen.close() }
     board("filterExposure", 2, 8) }
+  /** HDR shots on the Camera page: picked, being taken, taken (the camera is played by hand). HDRSHOTS lines say what was kept. */
+  fun hdrShots() { for (t in listOf("OFF", "DMG", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "lapseEvery" to 10, "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
+      r.runOnUiThread { vm.wantPage = Page.CAMERA; setter("setLiveFrame").invoke(vm, photos[1].pixels); setter("setLiveRunning").invoke(vm, true) }; step(1500); hit("5 shots"); println("\nHDRSHOTS $t lapse ${vm.lapseEvery} hdr ${vm.hdrShots} ${vm.hdrs}")
+      snap("$t picked"); val had = vm.library.size; now("Take picture"); step(300); val take = vm.hdrTake; snap("$t taking"); println("\nHDRSHOTS at ${take?.exposures}")
+      take?.shots?.complete(take.exposures.indices.map { k -> ByteArray(128 * 112) { i -> ((i % 128) / 24 - k + 1).coerceIn(0, 3).toByte() } }); repeat(12) { Thread.sleep(40); step(120) }; snap("$t taken")
+      val it = vm.library.maxBy { l -> l.savedAt }; println("\nHDRSHOTS kept ${vm.library.size - had}: ${it.from} of ${it.parts?.size}, shades ${it.pixels.toSet().sorted()}, busy ${vm.hdrTake} ${vm.snapping}, said ${vm.message}")
+      // Stopped halfway: nothing kept, and it can be taken again.
+      now("Take picture"); step(200); vm.hdrTake?.shots?.complete(null); step(600); println("\nHDRSHOTS stopped: kept ${vm.library.size - had}, busy ${vm.hdrTake} ${vm.snapping}"); scen.close() }
+    board("hdrShots", 2, 6) }
   /** Combine colors with a fourth shot, each way to lay it over; kept, opened again. MIX lines say what was kept. */
   fun colorMix() { for (t in listOf("OFF", "DMG", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
       val px = (0..3).map { k -> ByteArray(128 * 112) { i -> val x = i % 128; val y = i / 128; val d = kotlin.math.hypot(x - 40.0 - k * 22, y - 56.0); (if (k == 3) (x + y) / 61 else if (d < 34) 0 else if (d < 44) 1 else 3).coerceIn(0, 3).toByte() } }

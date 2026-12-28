@@ -39,6 +39,10 @@ fun CamViewModel.startLive() {
                         cam.start()
                         var last = System.nanoTime()
                         while (isActive) {
+                            hdrTake?.takeIf { !it.shots.isCompleted }?.let { t ->
+                                t.shots.complete(cam.series(t.exposures, liveContrast, liveSharpen) { px -> viewModelScope.launch(Dispatchers.Main) { liveFrame = px } })
+                                last = System.nanoTime()
+                            }
                             val px = cam.capture(liveBrightness, liveContrast, liveSharpen, if (exposureHeld) exposureNow else null)
                             val t = System.nanoTime(); val fps = 1e9f / (t - last).coerceAtLeast(1); last = t
                             withContext(Dispatchers.Main) {
@@ -57,6 +61,7 @@ fun CamViewModel.startLive() {
         } catch (e: Exception) {
             sfx(Sfx.ERROR); message = readerWhy(e, opened)
         } finally {
+            hdrTake?.shots?.complete(null)
             liveRunning = false; liveStarting = false; liveFps = 0f; liveJob = null; cartBusy = false
             refreshReader()
         }
@@ -151,7 +156,32 @@ internal fun lapseLabel(s: Int) = if (s == 0) "Off" else if (s < 60) "$s s" else
 internal const val LAPSE_MS = 125; internal const val LAPSE_MAX = 300
 /** When the next picture is due: on the same beat; what was missed while the phone was busy or asleep is skipped, not caught up on. */
 internal fun lapseNext(due: Long, now: Long, every: Long) = due + every * ((now - due).coerceAtLeast(0) / every + 1)
-fun CamViewModel.pickLapse(s: Int) { lapseEvery = s; prefs.edit().putInt("lapseEvery", s).apply(); sfx(Sfx.CLICK) }
+fun CamViewModel.pickLapse(s: Int) { setLapse(s); if (s > 0) setHdr(0); sfx(Sfx.CLICK) }
+private fun CamViewModel.setLapse(s: Int) { lapseEvery = s; prefs.edit().putInt("lapseEvery", s).apply() }
+/** How many shots HDR can take. One or the other: a time-lapse's pictures are single ones. */
+internal val HDR_SHOTS = listOf(0, 3, 5)
+fun CamViewModel.pickHdr(n: Int) { setHdr(n); if (n > 0) setLapse(0); sfx(Sfx.CLICK) }
+private fun CamViewModel.setHdr(n: Int) { hdrShots = n; prefs.edit().putInt("hdrShots", n).apply() }
+/** Take picture takes several at different exposures and keeps them as one (only the cart's exposure can be set). */
+val CamViewModel.hdrs: Boolean get() = hdrShots > 0 && !phoneSource && !liveColorMode && lapseEvery == 0
+/** The shots into one HDR picture in the library, made of them as Merge… does it: Edit merge opens it, Split gives them back. */
+private suspend fun CamViewModel.snapHdr() {
+    val take = CamViewModel.HdrTake(LiveCapture.around(exposureNow, hdrShots)); hdrTake = take
+    sfx(Sfx.SHUTTER)
+    try {
+        val px = take.shots.await() ?: return
+        liveShots++
+        val from = px.mapIndexed { i, s -> CameraSave.Photo(80 + i, -1, GbPicture.W, GbPicture.H, s, deleted = false, empty = false, label = "Photo ${i + 1}") }
+        val one = if (px.size == 1) px[0] else withContext(Dispatchers.Default) { Merge.hdr(px, GbPicture.W, GbPicture.H) }
+        library = withContext(Dispatchers.IO) {
+            if (px.size == 1) Library.add(ctx, from[0]) else Library.addMerged(ctx, one, GbPicture.W, GbPicture.H, Merge.Mode.HDR.label, from)
+            Library.load(ctx)
+        }
+        flyShot(CameraSave.Photo(99, -1, GbPicture.W, GbPicture.H, one, deleted = false, empty = false, label = Merge.Mode.HDR.label)); sfx(Sfx.SAVED)
+        message = "Taken. It's in the library."
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } finally { hdrTake = null }
+}
 /** Take picture starts and ends a time-lapse (color photos are taken one at a time). */
 val CamViewModel.lapses: Boolean get() = lapseEvery > 0 && !liveColorMode
 
@@ -192,6 +222,7 @@ fun CamViewModel.snapLive() = viewModelScope.launch {
     if (liveFrame == null) return@launch
     snapping = true
     try {
+        if (hdrs) { if (liveRunning) snapHdr(); return@launch }
         // Front camera with its light on: the screen goes white at full brightness, the camera settles, then the shot.
         if (screenLight && light) { screenFlash = true; kotlinx.coroutines.delay(600) }
         val px = liveFrame ?: return@launch

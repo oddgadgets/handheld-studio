@@ -440,7 +440,7 @@ Unprocessed|Sin procesar|無加工|Onbewerkt
 Speed|Velocidad|速さ|Snelheid
 Color|Color|カラー|Color
 Color photo|Foto en color|カラー写真|Kleurenfoto
-Three shots: red, green, blue filter|Tres tomas: filtro rojo, verde y azul|3枚撮り: 赤、緑、青フィルター|Drie opnames: rood, groen en blauw filter
+Red, green, blue filter|Filtro rojo, verde y azul|赤・緑・青のフィルター|Rood, groen en blauw filter
 Start over|Empezar de nuevo|最初から|Opnieuw beginnen
 Brightness shot|Toma de brillo|明るさ用の1枚|Helderheidsopname
 Stream|Emitir|配信|Streamen
@@ -1126,6 +1126,7 @@ Export as|Exportar como|書き出し形式|Exporteren als
 the wiggle|el vaivén|ゆらゆら画像|de wiebel
 Wiggle GIF|GIF con vaivén|ゆらゆらGIF|Wiebel-gif
 Hold still|Quieto|動かさないで|Houd stil
+{} shots|{} tomas|{}枚|{} opnames
 Hold it level|Mantenlo recto|水平に持って|Houd hem recht
 Shoot, then slide right|Dispara y desliza a la derecha|撮ったら右へ動かす|Maak een foto en schuif naar rechts
 Shoot|Disparar|撮影|Foto

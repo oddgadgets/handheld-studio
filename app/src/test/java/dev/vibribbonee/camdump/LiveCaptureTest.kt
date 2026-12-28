@@ -16,4 +16,10 @@ class LiveCaptureTest {
         for (l in 1..16) assertEquals(l, LiveCapture.levelOf(LiveCapture.ofLevel(l)))
         assertEquals(LiveCapture.SHORTEST, LiveCapture.ofLevel(1)); assertEquals(LiveCapture.LONGEST, LiveCapture.ofLevel(16))
     }
+    @Test fun `an HDR photo's exposures are a stop apart and stay in range`() {
+        assertEquals(listOf(0x800, 0x1000, 0x2000), LiveCapture.around(0x1000, 3))
+        assertEquals(listOf(0x400, 0x800, 0x1000, 0x2000, 0x4000), LiveCapture.around(0x1000, 5))
+        assertEquals(listOf(LiveCapture.SHORTEST, 0x20), LiveCapture.around(LiveCapture.SHORTEST, 3))
+        assertEquals(3, LiveCapture.around(LiveCapture.LONGEST, 5).size)
+    }
 }

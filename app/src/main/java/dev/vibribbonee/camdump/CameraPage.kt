@@ -117,9 +117,9 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 } else AppTonalButton(shape = btnShape(), border = pxBorder(), enabled = canStart, onClick = { start() }) {
                     GbIcon(Icons.Default.PlayArrow); Text("Start")
                 }
-                AppButton(shape = btnShape(), enabled = vm.liveRunning, onClick = { vm.snapLive() }) {
+                AppButton(shape = btnShape(), enabled = vm.liveRunning && vm.hdrTake == null, onClick = { vm.snapLive() }) {
                     val n = vm.lapseCount
-                    GbIcon(if (n != null) Icons.Default.Check else Icons.Default.PhotoCamera); Text(if (n != null) "Finish ($n)" else if (vm.lapses) "Start time-lapse" else "Take picture")
+                    GbIcon(if (n != null) Icons.Default.Check else Icons.Default.PhotoCamera); Text(if (n != null) "Finish ($n)" else if (vm.hdrTake != null) "Hold still" else if (vm.lapses) "Start time-lapse" else "Take picture")
                 }
             }
             // What the picked camera has: opens and closes as it changes.
@@ -152,7 +152,7 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 ChipRow { GbSpeed.entries.forEach { s -> PxChip(vm.phoneSpeed == s, { vm.pickPhoneSpeed(s) }, { Text(s.label) }) } }
                 GroupLabel("Color photo")
                 ChipRow { ColorStyle.entries.forEach { s -> PxChip(vm.colorStyle == s, { vm.pickColorStyle(s) }, { Text(s.label) }) } }
-            } else SettingRow("Color photo", icon = Icons.Default.Palette, subtitle = "Three shots: red, green, blue filter") {
+            } else SettingRow("Color photo", icon = Icons.Default.Palette, subtitle = "Red, green, blue filter") {
                 PxSwitch(vm.liveColorMode, { vm.toggleLiveColor() })
             }
             if (vm.guided) {
@@ -161,6 +161,8 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 SettingRow("Brightness shot", icon = Icons.Default.Tune, subtitle = null) { PxSwitch(vm.brightShot, { vm.toggleBrightShot() }) }
             }
             }
+            if (!vm.phoneSource && !vm.liveColorMode && vm.lapseCount == null) { GroupLabel("HDR")
+                ChipRow { HDR_SHOTS.forEach { n -> PxChip(vm.hdrShots == n, { vm.pickHdr(n) }, { Text(if (n == 0) "Off" else "$n shots") }) } } }
             // Not while one runs: its pictures are that far apart.
             if (!vm.liveColorMode && vm.lapseCount == null) { GroupLabel("Time-lapse")
                 ChipRow { LAPSE_EVERY.forEach { s -> PxChip(vm.lapseEvery == s, { vm.pickLapse(s) }, { Text(lapseLabel(s)) }) } } }

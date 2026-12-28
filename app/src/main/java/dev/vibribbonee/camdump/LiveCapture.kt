@@ -48,6 +48,12 @@ class LiveCapture(private val cart: GbxCart) : AutoCloseable {
         return GbPicture.decodeTiles(pixels, 0, GbPicture.W, GbPicture.H)
     }
 
+    /** One picture at each of [exposures], quickly after each other; then the exposure is back where it was. */
+    fun series(exposures: List<Int>, contrast: Int, sharpen: Boolean, each: (ByteArray) -> Unit): List<ByteArray> {
+        val was = exposure
+        try { return exposures.map { e -> capture(contrast = contrast, sharpen = sharpen, manual = e).also(each) } } finally { exposure = was }
+    }
+
     override fun close() {
         val s = state ?: return
         state = null
@@ -68,6 +74,8 @@ class LiveCapture(private val cart: GbxCart) : AutoCloseable {
         fun exposureText(e: Int) = exposureMs(e).let { if (it < 10) "%.2f ms".format(Words.locale, it) else if (it < 100) "%.1f ms".format(Words.locale, it) else "%.0f ms".format(Words.locale, it) }
         /** A sixth of a stop up or down; in the brightest light the sensor's smallest step. */
         fun finer(e: Int, up: Boolean): Int = (e * Math.pow(2.0, if (up) 1 / 6.0 else -1 / 6.0)).let { if (up) maxOf(e + 1, Math.round(it).toInt()) else minOf(e - 1, Math.round(it).toInt()) }.coerceIn(SHORTEST, LONGEST)
+        /** [n] exposures a stop apart around [e], shortest first; fewer where the camera's range ends. */
+        fun around(e: Int, n: Int): List<Int> = List(n) { Math.round(e * Math.pow(2.0, it - (n - 1) / 2.0)).toInt().coerceIn(SHORTEST, LONGEST) }.distinct()
         /** The whole range on a 1..16 slider, and back. */
         fun levelOf(e: Int) = 1 + Math.round(15 * Math.log(e / SHORTEST.toDouble()) / Math.log(LONGEST / SHORTEST.toDouble())).toInt()
         fun ofLevel(l: Int) = Math.round(SHORTEST * Math.pow(LONGEST / SHORTEST.toDouble(), (l.coerceIn(1, 16) - 1) / 15.0)).toInt()

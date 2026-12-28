@@ -54,7 +54,8 @@ GBFlash and Joey Jr readers should work too, but nobody has tried them yet.
 - Everything can be edited or split again later
 
 **Camera**
-- See live what the Game Boy Camera sees, on your phone. Exposure by itself, or by hand in fine steps from 0.24 ms to 1 s
+- See live what the Game Boy Camera sees, on your phone. Exposure by itself, or by hand in fine steps from 0.24 ms to 1 s (each color filter keeps its own)
+- **HDR**: 3 or 5 shots at different exposures in one tap, kept as one photo you can still split or edit
 - Or use the phone's camera with the Game Boy Camera's limits
 - **Stream** makes it a camera for OBS on your computer. Anyone on your Wi-Fi can watch while it's on
 

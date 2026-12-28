@@ -1277,6 +1277,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal var shotExposures by mutableStateOf(prefs.getString("shotExposures", null).orEmpty().split(':').let { l -> List(4) { l.getOrNull(it)?.toIntOrNull() ?: 0 } })
     var exposureHeld by mutableStateOf(prefs.getBoolean("exposureHeld", false)); internal set
     internal var liveJob: kotlinx.coroutines.Job? = null
+    /** HDR on the camera cart ([snapLive]): how many shots at different exposures make one picture, 0 = off. */
+    var hdrShots by mutableStateOf(prefs.getInt("hdrShots", 0)); internal set
+    /** The shots being taken now: [startLive]'s loop takes them and hands them over (null: it stopped before that). */
+    internal class HdrTake(val exposures: List<Int>) { val shots = kotlinx.coroutines.CompletableDeferred<List<ByteArray>?>() }
+    internal var hdrTake by mutableStateOf<HdrTake?>(null)
     /** Time-lapse ([snapLive]): seconds between its pictures, 0 = off; how many it has while it runs, null when it doesn't. */
     var lapseEvery by mutableStateOf(prefs.getInt("lapseEvery", 0)); internal set
     var lapseCount by mutableStateOf<Int?>(null); internal set
