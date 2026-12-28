@@ -5,7 +5,6 @@ import android.graphics.BitmapFactory
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
-import android.media.MediaMuxer
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -205,72 +204,13 @@ internal object StereoVideo {
     fun mp4(b: ByteArray, a: Avi, layout: Stereo.Layout, glasses: Stereo.Glasses, depth: Track, out: File, dots: Boolean = false, progress: (Float) -> Unit = {}) {
         val (lw, lh) = Stereo.size(layout, a.w, a.h, dots); val w = lw and 15.inv(); val h = lh and 15.inv()
         val sound = pcm(b, a)
-        // The sound first, kept until the picture's track is known: a muxer takes no track after it starts.
-        val audio = if (sound.isEmpty() || a.rate <= 0) null else aac(sound, a.rate)
-        val vf = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
-            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            setInteger(MediaFormat.KEY_BIT_RATE, w * h * 8)
-            setInteger(MediaFormat.KEY_FRAME_RATE, (1_000_000 / a.frameUs).toInt().coerceAtLeast(1))
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
-        }
-        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        codec.configure(vf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); codec.start()
-        val mux = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        var vTrack = -1; var started = false; var i = 0; var inDone = false; val info = MediaCodec.BufferInfo()
-        val canvasBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val cv = android.graphics.Canvas(canvasBmp)
-        val px = IntArray(w * h)
-        try {
-            while (true) {
-                if (!inDone) {
-                    val k = codec.dequeueInputBuffer(10_000)
-                    if (k >= 0) {
-                        if (i >= a.frames) { codec.queueInputBuffer(k, 0, 0, i * a.frameUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
-                        else {
-                            val l = frame(b, a, i, 0); val r = frame(b, a, i, 1)?.let { lit(it, depth.light) }
-                            if (l != null && r != null) cv.drawBitmap(layOut(l, r, layout, glasses, depth.dx(i), dots = dots), 0f, 0f, null)
-                            canvasBmp.getPixels(px, 0, w, 0, 0, w, h)
-                            val img = codec.getInputImage(k)!!
-                            yuv(px, w, h, img)
-                            codec.queueInputBuffer(k, 0, w * h * 3 / 2, i * a.frameUs, 0)
-                            i++; progress(i.toFloat() / a.frames)
-                        }
-                    }
-                }
-                val o = codec.dequeueOutputBuffer(info, 10_000)
-                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    vTrack = mux.addTrack(codec.outputFormat)
-                    val aTrack = audio?.let { mux.addTrack(it.first) }
-                    mux.start(); started = true
-                    if (aTrack != null) for ((buf, bi) in audio.second) mux.writeSampleData(aTrack, buf, bi)
-                } else if (o >= 0) {
-                    val ob = codec.getOutputBuffer(o)!!
-                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
-                    if (info.size > 0 && started) { ob.position(info.offset); ob.limit(info.offset + info.size); mux.writeSampleData(vTrack, ob, info) }
-                    codec.releaseOutputBuffer(o, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-                }
-            }
-        } finally {
-            runCatching { codec.stop() }; codec.release()
-            if (started) runCatching { mux.stop() }; mux.release()
+        Clip.write(out, w, h, a.frames, a.frameUs, if (sound.isEmpty() || a.rate <= 0) null else aac(sound, a.rate), progress) { i, c ->
+            val l = frame(b, a, i, 0); val r = frame(b, a, i, 1)?.let { lit(it, depth.light) }
+            (l != null && r != null).also { if (it) c.drawBitmap(layOut(l!!, r!!, layout, glasses, depth.dx(i), dots = dots), 0f, 0f, null) }
         }
     }
 
-    /** ARGB into the encoder's YUV 4:2:0 picture, whatever its planes' layout. */
-    private fun yuv(px: IntArray, w: Int, h: Int, img: android.media.Image) {
-        val (yp, up, vp) = img.planes
-        val yb = yp.buffer; val ub = up.buffer; val vb = vp.buffer
-        for (y in 0 until h) for (x in 0 until w) {
-            val c = px[y * w + x]; val r = c shr 16 and 255; val g = c shr 8 and 255; val bl = c and 255
-            yb.put(y * yp.rowStride + x * yp.pixelStride, ((66 * r + 129 * g + 25 * bl + 128 shr 8) + 16).toByte())
-            if (y and 1 == 0 && x and 1 == 0) {
-                ub.put(y / 2 * up.rowStride + x / 2 * up.pixelStride, ((-38 * r - 74 * g + 112 * bl + 128 shr 8) + 128).toByte())
-                vb.put(y / 2 * vp.rowStride + x / 2 * vp.pixelStride, ((112 * r - 94 * g - 18 * bl + 128 shr 8) + 128).toByte())
-            }
-        }
-    }
-
-    /** The sound as AAC, its format and samples, for [mp4]'s muxer. */
+    /** The sound as AAC, its format and samples, for [Clip.write]. */
     private fun aac(pcm: ShortArray, rate: Int): Pair<MediaFormat, List<Pair<ByteBuffer, MediaCodec.BufferInfo>>> {
         val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, 1).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
@@ -313,16 +253,22 @@ internal object StereoVideo {
      * A wiggle GIF: the eyes in turn every [eyeMs], the video moving on underneath (one picture in two, at most
      * [maxMs]), half size, lined up by [depth] so the still point stays put.
      */
-    fun gif(b: ByteArray, a: Avi, depth: Track, eyeMs: Int = 100, maxMs: Long = 8000): ByteArray {
+    fun gif(b: ByteArray, a: Avi, depth: Track, eyeMs: Int = 100, maxMs: Long = 8000): ByteArray = wiggle(b, a, depth, eyeMs, maxMs).let { v ->
+        Merge.gif(v.count, v.w, v.h, eyeMs) { k -> IntArray(v.w * v.h).also { v.picture(k).getPixels(it, 0, v.w, 0, 0, v.w, v.h) } } }
+    /** The same as an MP4. */
+    fun wiggleMp4(b: ByteArray, a: Avi, depth: Track, eyeMs: Int, out: File, progress: (Float) -> Unit) = wiggle(b, a, depth, eyeMs, 8000).let { v ->
+        Clip.loop(out, v.w, v.h, v.count, eyeMs, progress, v.picture) }
+    private class Wiggled(val count: Int, val w: Int, val h: Int, val picture: (Int) -> Bitmap)
+    private fun wiggle(b: ByteArray, a: Avi, depth: Track, eyeMs: Int, maxMs: Long): Wiggled {
         val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
         val (x0, y0, cw, ch) = depth.box(a.w, a.h).toList(); val w = cw / 2; val h = ch / 2
         val step = ((eyeMs * 1000L / a.frameUs).toInt()).coerceAtLeast(1)
         val picks = (0 until a.frames step step).takeWhile { it * a.frameUs / 1000 < maxMs }
-        return Merge.gif(picks.size * 2, w, h, eyeMs) { k ->
+        return Wiggled(picks.size * 2, w, h) { k ->
             val i = picks[k / 2]; val eye = k % 2
             val bm = frame(b, a, i, eye, opts)!!.let { if (eye == 1) lit(it, depth.light) else it }
             val x = (x0 + if (eye == 0) 0 else depth.dx(i)) / 2; val y = (y0 + if (eye == 0) 0 else depth.dy) / 2
-            IntArray(w * h).also { bm.getPixels(it, 0, w, x.coerceIn(0, bm.width - w), y.coerceIn(0, bm.height - h), w, h) }
+            Bitmap.createBitmap(bm, x.coerceIn(0, bm.width - w), y.coerceIn(0, bm.height - h), w, h)
         }
     }
 

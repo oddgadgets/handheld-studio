@@ -170,3 +170,6 @@ MissingPermission
 MThd
 MTrk
 {}/blob/main/docs/privacy.md
+GBCam-animation.mp4
+GBCam-animation-{}.{}
+{}-wiggle.mp4

@@ -377,10 +377,12 @@ fun CamViewModel.exportVideo(f: StereoFile, layout: Stereo.Layout?, share: Boole
     val a = StereoVideo.parse(b) ?: run { sfx(Sfx.ERROR); message = "Not a 3D video."; return@launch }
     val stem = f.name.substringBeforeLast('.')
     var made: Pair<java.io.File, String>? = null
-    job(if (kind == null) "Making the GIF…" else "Making the video…") { runCatching { withContext(Dispatchers.Default) {
+    val clip = kind == null && clips
+    job(if (kind == null && !clip) "Making the GIF…" else "Making the video…") { runCatching { withContext(Dispatchers.Default) {
         val depth = stereoTrack(f, b, a, at, atFrame)
         val dir = Storage.shareDir(ctx)
-        made = if (kind == null) java.io.File(dir, "$stem-wiggle.gif").also { it.writeBytes(StereoVideo.gif(b, a, depth, wiggleMs)) } to "image/gif"
+        made = if (clip) java.io.File(dir, "$stem-wiggle.mp4").also { StereoVideo.wiggleMp4(b, a, depth, wiggleMs, it) { p -> progress = p } } to "video/mp4"
+            else if (kind == null) java.io.File(dir, "$stem-wiggle.gif").also { it.writeBytes(StereoVideo.gif(b, a, depth, wiggleMs)) } to "image/gif"
             else java.io.File(dir, Stereo.fileName(kind, stem, glasses, "mp4")).also { StereoVideo.mp4(b, a, kind, glasses, depth, it, crossDots) { p -> progress = p } } to "video/mp4"
     } }.onFailure { sfx(Sfx.ERROR); message = "Couldn't make it." } }
     val (file, mime) = made ?: return@launch

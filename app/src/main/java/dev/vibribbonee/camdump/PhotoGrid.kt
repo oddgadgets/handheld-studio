@@ -62,9 +62,9 @@ import kotlinx.coroutines.launch
 /** Opens the share sheet with [photos] rendered the way they'd be saved. */
 /** Shares [photos]; [posted]: an envelope takes them first (not from a photo opened big, which would hide it). */
 fun sharePhotos(context: Context, scope: CoroutineScope, vm: CamViewModel, photos: List<CameraSave.Photo>, posted: Boolean = true) = scope.launch {
-    // One animation: shared as its GIF.
+    // One animation: shared as what moves.
     photos.singleOrNull()?.takeIf { it.frames != null }?.let { a ->
-        vm.gifUri(a.stills, a.frameMs)?.let { shareUris(context, arrayListOf(it), "image/gif") }; return@launch
+        vm.shareAnimation(a.stills, a.frameMs); return@launch
     }
     val uris = vm.shareAllUris(photos) ?: return@launch
     if (posted) vm.playExtra(Extra.Kind.POST, photos)

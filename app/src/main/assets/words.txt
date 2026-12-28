@@ -125,6 +125,7 @@ Sample|Muestra|サンプル|Sample
 Animation|Animación|アニメーション|Animatie
 Frame {#}|Marco {}|フレーム {}|Kader {}
 Split into photos.|Separada en fotos.|写真に分けました。|In losse foto's gesplitst.
+Saved the animation to Movies/GBCam.|Animación guardada en Movies/GBCam.|アニメーションをMovies/GBCamに保存しました。|Animatie opgeslagen in Movies/GBCam.
 Saved the animation to Pictures/GBCam.|Animación guardada en Pictures/GBCam.|アニメーションをPictures/GBCamに保存しました。|Animatie opgeslagen in Pictures/GBCam.
 Too big for this phone. Pick a smaller size.|Demasiado grande para este teléfono. Elige un tamaño menor.|このスマホには大きすぎます。小さいサイズを選んでください。|Te groot voor deze telefoon. Kies een kleiner formaat.
 Backup, edited|Copia, editada|バックアップ (編集済み)|Back-up, bewerkt
@@ -303,6 +304,7 @@ In Download/GBCam/3D.|En Download/GBCam/3D.|Download/GBCam/3Dにあります。|
 Couldn't read those files.|No se pudieron leer esos archivos.|ファイルを読めませんでした。|Die bestanden zijn niet te lezen.
 Couldn't read {}.|No se pudo leer {}.|{}を読めませんでした。|{} lezen lukte niet.
 Reading the SD card…|Leyendo la tarjeta SD…|SDカードを読み込み中…|SD-kaart lezen…
+Saved {} to Movies/GBCam/3D.|{}: guardado en Movies/GBCam/3D.|{}をMovies/GBCam/3Dに保存しました。|{} opgeslagen in Movies/GBCam/3D.
 Saved {} to Pictures/GBCam/3D.|{}: guardado en Pictures/GBCam/3D.|{}をPictures/GBCam/3Dに保存しました。|{} opgeslagen in Pictures/GBCam/3D.
 No LSDj saves there.|Ahí no hay datos de LSDj.|LSDjのセーブはありません。|Geen LSDj-saves gevonden.
 Couldn't open it. Is the card still in?|No se pudo abrir. ¿Sigue puesta la tarjeta?|開けませんでした。カードは入っていますか?|Openen lukte niet. Zit de kaart er nog in?
@@ -1125,6 +1127,8 @@ Game Boy picture…|Imagen de Game Boy…|ゲームボーイの画像…|Game Bo
 Export as|Exportar como|書き出し形式|Exporteren als
 the wiggle|el vaivén|ゆらゆら画像|de wiebel
 Wiggle GIF|GIF con vaivén|ゆらゆらGIF|Wiebel-gif
+Wiggle MP4|MP4 con vaivén|ゆらゆらMP4|Wiebel-mp4
+Save as|Guardar como|保存形式|Opslaan als
 Hold still|Quieto|動かさないで|Houd stil
 {} shots|{} tomas|{}枚|{} opnames
 Hold it level|Mantenlo recto|水平に持って|Houd hem recht

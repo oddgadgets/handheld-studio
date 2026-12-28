@@ -1136,18 +1136,34 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
     }
 
-    /** The photos as an animated GIF at the export size, in the palette; saved to Pictures/GBCam or shared. */
-    fun gifOf(photos: List<CameraSave.Photo>, delayMs: Int): ByteArray {
+    /** What moves is saved and shared as an MP4 instead of a GIF (animations, time-lapses, 3D wiggles). */
+    var clips by mutableStateOf(prefs.getBoolean("clips", false)); private set
+    fun pickClips(on: Boolean) { clips = on; prefs.edit().putBoolean("clips", on).apply(); sfx(Sfx.CLICK) }
+    /** The photos as an animation at the export size, in the palette: a GIF or an MP4 ([clips]) in the share folder, with its kind. Null: it's said why. */
+    suspend fun animationFile(photos: List<CameraSave.Photo>, delayMs: Int): Pair<java.io.File, String>? {
+        val tooBig = "Too big for this phone. Pick a smaller size."
         // Exactly as Save draws each frame: palette, size, border and screen look. One at a time: they're big.
         val turn = turnOf(photos[0])
-        val sizes = photos.distinctBy { it.width to it.height }.map { p -> exportBitmap(p, turn).let { it.width to it.height } }
-        val w = sizes.minOf { it.first }; val h = sizes.minOf { it.second }
-        return Merge.gif(photos.size, w, h, delayMs) { i -> IntArray(w * h).also { exportBitmap(photos[i], turn).getPixels(it, 0, w, 0, 0, w, h) } }
+        fun size() = photos.distinctBy { it.width to it.height }.map { p -> exportBitmap(p, turn).let { it.width to it.height } }.let { s -> s.minOf { it.first } to s.minOf { it.second } }
+        if (!clips) return forShare(tooBig) { val (w, h) = size()
+            Storage.shareBytes(ctx, "GBCam-animation.gif", Merge.gif(photos.size, w, h, delayMs) { i -> IntArray(w * h).also { exportBitmap(photos[i], turn).getPixels(it, 0, w, 0, 0, w, h) } }) to "image/gif" }
+        return clip(tooBig, "GBCam-animation.mp4") { out, p -> val (w, h) = size(); Clip.loop(out, w, h, photos.size, delayMs, p) { exportBitmap(photos[it], turn) } }
     }
-    fun saveGif(photos: List<CameraSave.Photo>, delayMs: Int) = saveFile("Saved the animation to Pictures/GBCam.", SaveFx.Kind.PHOTO, photos,
-        tooBig = "Too big for this phone. Pick a smaller size.") { Storage.saveGif(ctx, gifOf(photos, delayMs), "GBCam-animation-${Storage.stamp()}") }
-    suspend fun gifUri(photos: List<CameraSave.Photo>, delayMs: Int): Uri? = forShare("Too big for this phone. Pick a smaller size.") {
-        Storage.uriOf(ctx, Storage.shareBytes(ctx, "GBCam-animation.gif", gifOf(photos, delayMs))) }
+    /** An MP4 in the share folder, through the busy bar: they take a while. */
+    internal suspend fun clip(tooBig: String, name: String, make: (java.io.File, (Float) -> Unit) -> Unit): Pair<java.io.File, String>? {
+        if (busy != null) { sfx(Sfx.ERROR); message = "Busy: $busy"; return null }
+        var made: Pair<java.io.File, String>? = null
+        job("Making the video…") { made = forShare(tooBig) { java.io.File(Storage.shareDir(ctx), name).also { make(it) { p -> progress = p } } to "video/mp4" } }
+        return made
+    }
+    fun saveAnimation(photos: List<CameraSave.Photo>, delayMs: Int) = viewModelScope.launch {
+        val (file, mime) = animationFile(photos, delayMs) ?: return@launch
+        saveFile(if (mime.startsWith("video/")) "Saved the animation to Movies/GBCam." else "Saved the animation to Pictures/GBCam.", SaveFx.Kind.PHOTO, photos) {
+            Storage.saveImage(ctx, file.readBytes(), "GBCam-animation-${Storage.stamp()}.${file.extension}", mime) }
+    }
+    /** Hands an animation to the share sheet. */
+    fun shareAnimation(photos: List<CameraSave.Photo>, delayMs: Int) = viewModelScope.launch {
+        animationFile(photos, delayMs)?.let { (f, mime) -> shareFile = Storage.uriOf(ctx, f) to mime } }
 
     /** The two shots meeting: a thump. */
     fun sendBonkSoft() { if (sounds) fx.play(Sfx.STAMP); if (haptics) buzz.hit() }

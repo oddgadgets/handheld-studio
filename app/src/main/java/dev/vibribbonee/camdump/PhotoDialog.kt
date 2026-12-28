@@ -299,6 +299,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     }
                     if (vm.frame == FrameMode.CUSTOM) FrameImageControls(vm)
                 }
+                if (p.frames != null && p.stereo == null) { GroupLabel("Save as"); ChipRow { ClipChips(vm) } }
                 GroupLabel("Screen look")
                 ScreenChips(vm, l) { vm.updateLcd(it) }
                 if (l.enabled && l.crt) {

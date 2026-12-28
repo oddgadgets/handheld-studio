@@ -165,7 +165,7 @@ internal suspend fun CamViewModel.readCardPhotosNow(found: List<StereoFile>) {
 internal suspend fun CamViewModel.settleCard() { kotlinx.coroutines.delay(loadFxWait + 400); cardLanding.clear() }
 /** A made 3D file to Pictures/GBCam/3D, with the save effect. */
 fun CamViewModel.saveStereo(data: ByteArray, fileName: String, mime: String, what: String) =
-    saveFile("Saved $what to Pictures/GBCam/3D.", SaveFx.Kind.PHOTO) { Storage.saveImage(ctx, data, fileName, mime, "3D") }
+    saveFile(if (mime.startsWith("video/")) "Saved $what to Movies/GBCam/3D." else "Saved $what to Pictures/GBCam/3D.", SaveFx.Kind.PHOTO) { Storage.saveImage(ctx, data, fileName, mime, "3D") }
 suspend fun CamViewModel.stereoShareUri(data: ByteArray, fileName: String): Uri? = forShare { Storage.uriOf(ctx, Storage.shareBytes(ctx, fileName, data)) }
 
 /** The folder (an SD card) picked once: kept, then searched. */

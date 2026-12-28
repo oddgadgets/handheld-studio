@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.GifBox
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Vrpano
 import androidx.compose.material.icons.filled.RemoveRedEye
 import androidx.compose.material.icons.filled.Contrast
@@ -466,14 +467,17 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
     // Export as (owner: like picking a palette): pick one and it shows above (the wiggle, or the picture laid out),
     // then Export or Share makes the file. Keep / Save at the top are for the 3D photo itself.
     ShowAs(vm, "Export as")
-    val ready = if (f.video) vm.busy == null else crops != null
+    val made = f.video || saveAs == null && vm.clips
+    val ready = (!made || vm.busy == null) && (f.video || crops != null)
     fun save(share: Boolean) {
         val lay = saveAs
         // A video's: made whole, through the busy bar (they take a while).
         if (f.video) { vm.exportVideo(f, lay, share, point, pointFrame); return }
         busy {
+            val clip = if (lay == null && vm.clips) sway!!.let { all -> vm.clip("Not enough memory to save that.", "$stem-wiggle.mp4") { out, p -> Clip.loop(out, all[0].width, all[0].height, all.size, stepMs, p) { all[it] } } ?: return@busy } else null
             val (data, name, mime) = withContext(Dispatchers.Default) {
-                if (lay == null) Triple(photoGif(), "$stem-wiggle.gif", "image/gif")
+                if (clip != null) Triple(clip.first.readBytes(), clip.first.name, clip.second)
+                else if (lay == null) Triple(photoGif(), "$stem-wiggle.gif", "image/gif")
                 else { val (l, r) = (if (Stereo.lined(lay)) crops else whole) ?: return@withContext null
                     Triple(jpeg(layOut(l, r, lay, vm.glasses, dots = vm.crossDots)), Stereo.fileName(lay, stem, vm.glasses, "jpg"), "image/jpeg") }
             } ?: return@busy
@@ -485,8 +489,12 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
         AppButton(shape = btnShape(), enabled = ready, onClick = { save(false) }) { GbIcon(Icons.Default.Download); Text("Export") }
         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = ready, onClick = { save(true) }) { GbIcon(Icons.Default.Share); Text("Share") }
     }
-    if (f.video) vm.busy?.let { b -> Text(b, style = MaterialTheme.typography.bodySmall); PxProgress(vm.progress) }
+    if (made) vm.busy?.let { b -> Text(b, style = MaterialTheme.typography.bodySmall); PxProgress(vm.progress) }
 }
+
+/** What moves goes out as a GIF or an MP4: one choice, for animations and wiggles alike. Goes in a [ChipRow]. */
+@Composable
+internal fun ClipChips(vm: CamViewModel) { for (mp4 in listOf(false, true)) PxChip(vm.clips == mp4, { vm.pickClips(mp4) }, { Text(if (mp4) "MP4" else "GIF") }) }
 
 /** Every way a 3D photo can be shown and exported: the pick shows above and stays, photo to photo. */
 @Composable
@@ -494,7 +502,8 @@ private fun ShowAs(vm: CamViewModel, title: String) {
     val saveAs = vm.stereoExportAs
     GroupLabel(title)
     ChipRow {
-        PxChip(saveAs == null, { vm.sfx(Sfx.CLICK); vm.pickStereoExport(null) }, { Text("Wiggle GIF") }, icon = Icons.Default.GifBox)
+        // GIF or MP4: the same choice as for animations.
+        for (mp4 in listOf(false, true)) PxChip(saveAs == null && vm.clips == mp4, { vm.pickStereoExport(null); vm.pickClips(mp4) }, { Text(if (mp4) "Wiggle MP4" else "Wiggle GIF") }, icon = if (mp4) Icons.Default.Movie else Icons.Default.GifBox)
         for (l in listOf(Stereo.Layout.CROSS, Stereo.Layout.PARALLEL, Stereo.Layout.VR, Stereo.Layout.TV_SIDE, Stereo.Layout.TV_TOP, Stereo.Layout.GLASSES, Stereo.Layout.FLAT))
             PxChip(saveAs == l, { vm.sfx(Sfx.CLICK); vm.pickStereoExport(l) }, { Text(l.label) }, icon = layoutIcon(l))
     }

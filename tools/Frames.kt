@@ -511,13 +511,13 @@ abstract class AnimBase {
     board("printLooks", 3, 7) }
   /** Saving a photo, its original and a GIF: each says where it went (printed). */
   fun saveCheck() { start(); hit("Later")
-    for ((what, go) in listOf<Pair<String, () -> Any>>("photo" to { vm.savePhoto(photos[0]) }, "original" to { vm.saveOriginal(photos[0]) }, "gif" to { vm.saveGif(photos.take(3), 200) })) {
+    for ((what, go) in listOf<Pair<String, () -> Any>>("photo" to { vm.savePhoto(photos[0]) }, "original" to { vm.saveOriginal(photos[0]) }, "gif" to { vm.saveAnimation(photos.take(3), 200) })) {
       vm.message = null; r.runOnUiThread { go() }; var seen: String? = null; repeat(30) { step(200); if (seen == null) seen = vm.message }; println("SAVECHECK $what: $seen") }
     snap("after"); board("saveCheck", 3, 1) }
   /** Making photos and a GIF ready to share: the URIs come back (printed). */
   fun shareCheck() { start(); hit("Later")
     val all = kotlinx.coroutines.runBlocking { vm.shareAllUris(photos.take(2)) }; println("SHARECHECK photos: ${all?.size} ${vm.message}")
-    val gif = kotlinx.coroutines.runBlocking { vm.gifUri(photos.take(3), 200) }; println("SHARECHECK gif: ${gif != null} ${vm.message}")
+    val gif = kotlinx.coroutines.runBlocking { vm.animationFile(photos.take(3), 200) }; println("SHARECHECK gif: ${gif != null} ${vm.message}")
     snap("after"); board("shareCheck", 3, 1) }
   /** The Player look's plug-in effects: Sparkles and Ring as glass cubes. */
   fun plugCubes() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
@@ -903,6 +903,7 @@ abstract class AnimBase {
     val f = File(app.cacheDir, "HNI_0042.AVI")
     StereoVideo.AviWriter(f, 480, 240, 50_000).use { w -> val blocks = StereoVideo.ima(ShortArray(16_000 * 2) { (6000 * kotlin.math.sin(it * 2 * Math.PI * 440 / 16_000)).toInt().toShort() })
       for (t in 0 until 40) { val per = blocks.size / 40; for (k in t * per until (t + 1) * per) w.sound(blocks[k]); w.frame(jpeg(eye(t, 0)), jpeg(eye(t, 4))) } }
+    f.copyTo(File(out, f.name), true)
     app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for ((n, look) in listOf("plain" to null, "gb" to "DMG", "3ds" to "CTR")) {
       start("gbMode" to (look != null), "intro" to (look ?: "OFF"), "theme" to (look ?: "DMG"), "stereoOpen" to true); hit("Later")
@@ -1066,6 +1067,13 @@ abstract class AnimBase {
       // Stopped halfway: nothing kept, and it can be taken again.
       now("Take picture"); step(200); vm.hdrTake?.shots?.complete(null); step(600); println("\nHDRSHOTS stopped: kept ${vm.library.size - had}, busy ${vm.hdrTake} ${vm.snapping}"); scen.close() }
     board("hdrShots", 2, 6) }
+  /** GIF or MP4: in an animation's viewer and in Merge…, in four looks. */
+  fun clipChoice() { for (t in listOf("OFF", "DMG", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
+      r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(900); vm.keepAnimation(photos.drop(3).take(3), 250); repeat(20) { Thread.sleep(40); step(250) }; vm.message = null
+      r.onAllNodes(hasContentDescription("Animation", substring = true) and hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); repeat(8) { Thread.sleep(40); step(250) }
+      try { r.onAllNodes(hasText("MP4")).onFirst().performScrollTo() } catch (e: Throwable) { missed += "scroll" }; step(400); hit("MP4"); snap("$t viewer"); println("\nCLIPS $t ${vm.clips}"); back(); step(600)
+      vm.merging = photos.drop(3).take(3); step(900); hit("Animation"); step(500); snap("$t merge"); scen.close() }
+    board("clipChoice", 2, 8) }
   /** Combine colors with a fourth shot, each way to lay it over; kept, opened again. MIX lines say what was kept. */
   fun colorMix() { for (t in listOf("OFF", "DMG", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
       val px = (0..3).map { k -> ByteArray(128 * 112) { i -> val x = i % 128; val y = i / 128; val d = kotlin.math.hypot(x - 40.0 - k * 22, y - 56.0); (if (k == 3) (x + y) / 61 else if (d < 34) 0 else if (d < 44) 1 else 3).coerceIn(0, 3).toByte() } }
@@ -2320,6 +2328,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   /** A file of gb-printer-web's Export, opened; and opened again. */
   fun webIn() { start("gbMode" to true); hit("Later"); val s = photos.filter { !it.empty }.take(5)
     val f = File(RuntimeEnvironment.getApplication().cacheDir, "web.json"); f.writeText(StringBuilder().also { o -> GbPrinterWeb.write(s.mapIndexed { i, p -> GbPrinterWeb.Pic(p, "Holiday ${i + 1}", 1_700_000_000_000 + i * 86_400_000L, if (i < 2) listOf("Cats") else emptyList(), i == 1, if (i == 2) 1 else 0) }, Palettes.builtIn[1], o) }.toString())
+    f.copyTo(File(out, "web.json"), true)
     r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; repeat(6) { Thread.sleep(60); step(250); got += "in $it" to front() }; repeat(20) { Thread.sleep(40); step(150) }; snap("there")
     println("WEBIN ${vm.library.map { it.from }} fav=${vm.favorites.size} tags=${vm.tags} turns=${vm.turns.size}")
     r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; repeat(8) { Thread.sleep(40); step(100) }; snap("again"); board("webIn", 2, 8) }

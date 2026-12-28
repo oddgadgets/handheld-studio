@@ -304,7 +304,7 @@ fun CamViewModel.photoWindow(p: CameraSave.Photo): android.graphics.RectF = runC
     w
 }.getOrElse { android.graphics.RectF(0f, 0f, 1f, 1f) }
 
-fun CamViewModel.savePhoto(photo: CameraSave.Photo) = if (photo.frames != null) saveGif(photo.stills, photo.frameMs)
+fun CamViewModel.savePhoto(photo: CameraSave.Photo) = if (photo.frames != null) saveAnimation(photo.stills, photo.frameMs)
     else saveFile("Saved ${photo.title} to Pictures/GBCam.", SaveFx.Kind.PHOTO, listOf(photo)) { Storage.savePng(ctx, exportBitmap(photo), "${photo.fileStem}-${Storage.stamp()}", "") }
 
 /**

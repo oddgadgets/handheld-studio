@@ -102,9 +102,6 @@ object Storage {
         return listOf(zip)
     }
 
-    /** An animated GIF to Pictures/GBCam. */
-    fun saveGif(context: Context, data: ByteArray, name: String): Uri = saveImage(context, data, "$name.gif", "image/gif")
-
     /**
      * Picture bytes made elsewhere (a GIF, a JPEG) as [fileName] in Pictures/GBCam, or a folder in it ([sub]); a video
      * (a `video/` [mime]) the same way in Movies/GBCam.
