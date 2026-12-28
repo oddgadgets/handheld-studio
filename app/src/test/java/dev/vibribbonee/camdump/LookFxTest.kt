@@ -135,7 +135,7 @@ class LookFxTest {
         var look = IntroStyle.GBP; val mem = Mem()
         val fx = FxPick(mem, "combineLook", CombineLook.entries, { it in CombineLook.shownIn(look == IntroStyle.GBP, look == IntroStyle.CTR) }) { LookFx.of(look).combine }
         fx.set(CombineLook.JOSTLE)
-        look = IntroStyle.CTR; assertNull(fx.pick); assertEquals(CombineLook.LAYERS, fx.now)
+        look = IntroStyle.CTR; assertNull(fx.pick); assertEquals(CombineLook.POP, fx.now)
         look = IntroStyle.GBP; assertEquals(CombineLook.JOSTLE, fx.pick)
         fx.set(null); assertTrue("combineLook" !in mem.m && !fx.custom)
     }

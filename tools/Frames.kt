@@ -1212,6 +1212,14 @@ abstract class AnimBase {
     r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1500); snap("library"); r.runOnUiThread { vm.editMerge(vm.libraryPhotos.first()) }; soak(); snap("edit"); r.runOnUiThread { vm.merging = null }; step(500)
     val t0 = System.nanoTime(); r.runOnUiThread { vm.updateScale(10) }; val b = vm.exportBitmap(vm.libraryPhotos.first()); println("EXPORT ${b.width}x${b.height} ${(System.nanoTime() - t0) / 1000000} ms"); got += "sheet" to Bitmap.createScaledBitmap(b, 800, 800 * b.height / b.width, true); board("roll", 1, 5) }
   /** Color's own merge: they meet in grey, the colours wash over. */
+  /** 3DS: the prints out of the screen and into one; an even look at every moment, by day and night. */
+  fun popOut() { inLook(IntroStyle.CTR, 9); r.runOnUiThread { vm.previewCombine() }; peeks("${vm.combineLookNow}", 30, 100); board("popOut", 3, 10) }
+  /** Its end in small steps, by night; then a double exposure and a panorama of three. */
+  fun popEnd() { org.robolectric.RuntimeEnvironment.setQualifiers("+night"); inLook(IntroStyle.CTR, 9); r.runOnUiThread { vm.previewCombine() }; step(60); for (k in 0 until 30) { step(66); got += "end $k" to front() }; repeat(10) { step(200) }
+    val ph = photos.take(3); for (mix in listOf(CombineMix.AVERAGE, CombineMix.BESIDE)) { val w = if (mix == CombineMix.BESIDE) 128 * 3 else 128
+      val res = CameraSave.Photo(CameraSave.PREVIEW, -1, w, 112, ByteArray(w * 112) { ph[it % w / 128].pixels[it / w * 128 + it % 128] }, false, false, label = "Merged")
+      r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playCombine(ph, emptyList(), res, mix) } }; step(1500); for (k in 0 until 10) { step(180); got += "$mix $k" to front() }; repeat(14) { step(200) } }
+    board("popEnd", 3, 10) }
   fun paintIn() { inLook(IntroStyle.GBC, 9); r.runOnUiThread { vm.previewCombine() }; peeks("${vm.combineLookNow}", 20, 130); board("paintIn", 3, 10) }
   /** Scrolls the longest page there is to its end. */
   private fun toEnd() { r.onAllNodes(androidx.compose.ui.test.hasScrollAction(), useUnmergedTree = true).fetchSemanticsNodes().maxByOrNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f }

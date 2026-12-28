@@ -497,6 +497,7 @@ Jostle|Empujones|押し合い|Verdringen
 Layers|Capas|レイヤー|Lagen
 Pile up|Amontonar|積み上げる|Ophopen
 Burst|Estallido|はじける|Uiteenspatten
+Pop out|Salir de la pantalla|飛び出す|Uit het scherm
 Color in|Colorear|色ぬり|Inkleuren
 Menu|Menú|メニュー|Menu
 Handwritten|A mano|手書き|Handgeschreven

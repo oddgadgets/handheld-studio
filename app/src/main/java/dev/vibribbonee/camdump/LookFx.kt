@@ -29,8 +29,8 @@ internal class LookFx(
         /** Player: shows off its cubes: they fly in and build the photo, crash and burst into a new one, and it breaks back into them. */
         private val GBP = LookFx(LoadEffect.FLY, PlugLook.RING, SendLook.BITS, BundleLook.SCOOP, CombineLook.BURST,
             SaveStyle.FOLDER, DeleteLook.SHRED, EraseLook.EXPLODE, ReviveLook.DEVELOP, PageLook.SLIDE, LibraryHit.WIGGLE)
-        /** 3DS: playful but smooth: presents, prints lining up in depth, and tipping over. */
-        private val CTR = LookFx(LoadEffect.PRESENT, PlugLook.RING, SendLook.FULL, BundleLook.HOP, CombineLook.LAYERS,
+        /** 3DS: playful but smooth: presents, prints flying up out of the screen into one, and tipping over. */
+        private val CTR = LookFx(LoadEffect.PRESENT, PlugLook.RING, SendLook.FULL, BundleLook.HOP, CombineLook.POP,
             SaveStyle.BOOK, DeleteLook.FALL, EraseLook.WIPE, ReviveLook.DEVELOP, PageLook.SLIDE, LibraryHit.BOUNCE)
 
         fun of(t: IntroStyle) = when (t) {
