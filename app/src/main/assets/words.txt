@@ -1261,3 +1261,17 @@ Recording… {} s|Grabando… {} s|録音中… {}秒|Opnemen… {} s
 Needs microphone permission.|Necesita permiso de micrófono.|マイクの許可が必要です。|Heeft toestemming voor de microfoon nodig.
 The notes, for music software. Each channel is a track.|Las notas, para programas de música. Cada canal es una pista.|音楽ソフト用の音符データです。チャンネルごとに1トラック。|De noten, voor muzieksoftware. Elk kanaal is een spoor.
 Saved {}.mid to Download/GBCam/LSDj.|{}.mid guardado en Download/GBCam/LSDj.|{}.midをDownload/GBCam/LSDjに保存しました。|{}.mid opgeslagen in Download/GBCam/LSDj.
+Hotspots|Puntos activos|ピクトリップ|Hotspots
+1 hotspot|1 punto activo|ピクトリップ1か所|1 hotspot
+{#} hotspots|{} puntos activos|ピクトリップ{}か所|{} hotspots
+Press one on the camera and it goes to another photo (View, Show, Hot-spot).|Al pulsar uno en la cámara, pasa a otra foto (View, Show, Hot-spot).|カメラで押すと別の写真に移ります(みる→どみ~る→ピクトリップ)。|Druk er in de camera op en je gaat naar een andere foto (View, Show, Hot-spot).
+Press a hotspot.|Pulsa un punto activo.|枠を押してください。|Druk op een hotspot.
+Goes to:|Va a:|行き先:|Gaat naar:
+Effect:|Efecto:|エフェクト:|Effect:
+Sound: {}|Sonido: {}|サウンド: {}|Geluid: {}
+Nowhere|Ningún sitio|なし|Nergens heen
+Negative|Negativo|反転|Negatief
+Flash|Destello|フラッシュ|Flits
+Try|Probar|ためす|Proberen
+Writing the hotspots…|Escribiendo los puntos activos…|ピクトリップを書き込み中…|Hotspots schrijven…
+This photo can't have hotspots.|Esta foto no puede llevar puntos activos.|この写真にはピクトリップを付けられません。|Bij deze foto kunnen geen hotspots.

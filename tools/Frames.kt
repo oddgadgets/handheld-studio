@@ -1189,6 +1189,26 @@ abstract class AnimBase {
       hit(p.title, last = false); soak(20); snap("$t photo")
       // Along to the button, as a finger would swipe the row.
       val row = inFront().filter { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) != null }.maxByOrNull { it.boundsInRoot.top }; r.runOnUiThread { row?.config?.get(androidx.compose.ui.semantics.SemanticsActions.ScrollBy)?.action?.invoke(4000f, 0f) }; step(1500); snap("$t button"); comment("$t window" to "Holiday, day 1!"); snap("$t after"); back(); step(500) } }
+  /** The hotspot window in a look: empty, one added, its menu, tried halfway, and written to the opened save. SPOTS lines say what's in the file. */
+  private fun spotLooks(vararg looks: Pair<IntroStyle?, String>) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    for ((t, lang) in looks) { val n = t?.name ?: "plain"; val f = File(app.cacheDir, "h$n.sav"); f.writeBytes(signedSave(4)); val old = f.readBytes()
+      start("gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG"), "language" to lang); hit("Later"); r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; soak()
+      val p = photos[1]; hit(p.title, last = false); soak(20); now("Hotspots"); step(800); snap("$n empty"); hit("Add"); step(300); hit("Add"); step(300)
+      runCatching { r.onAllNodes(hasText(tr("Goes to: Nowhere"), ignoreCase = true)).onLast().performClick() }.onFailure { missed += "goes" }; step(500); snap("$n menu"); hit(photos[2].title); step(500)
+      runCatching { r.onAllNodes(hasText(tr("Effect: None"), ignoreCase = true)).onLast().performClick() }.onFailure { missed += "effect" }; step(500); hit("Curtain"); step(500)
+      val pic = { r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr(p.title))).onLast() }
+      pic().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 4f / 16, height * 4f / 14), androidx.compose.ui.geometry.Offset(width * 9f / 16, height * 9f / 14), 300) }; step(400); snap("$n set")
+      hit("Try"); step(400); pic().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 9f / 16, height * 9f / 14)); up() }; step(170); got += "$n trying" to front(); step(1200); snap("$n there"); hit("Try"); step(400); hit("Write"); soak(30)
+      val d = f.readBytes(); val c = CameraSave(d); println("\nSPOTS $n ${PhotoInfo.hotspots(c.infoBlock(p.slot))} sound ${PhotoInfo.sound(c.infoBlock(p.slot))} changed ${d.indices.filter { d[it] != old[it] }.map { "%X".format(it) }} said ${vm.message}"); snap("$n after"); back(); soak(6) } }
+  /** Each of the camera's effects while a hotspot is tried, a picture every 50 ms. */
+  fun spotEffects() { val f = File(RuntimeEnvironment.getApplication().cacheDir, "e.sav"); val b = signedSave(3); fun wait(n: Int) = repeat(n) { Thread.sleep(25); step(60) }
+    for (k in 0 until 7) { f.writeBytes(b.copyOf().also { d -> PhotoInfo.withHotspots(CameraSave(b).infoBlock(1), listOf(Hotspot(7, 6, null, k, 2)))!!.copyInto(d, 0x3F00) })
+      start("gbMode" to false, "intro" to "OFF"); hit("Later"); r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; wait(12); hit(photos[1].title, last = false); wait(8); now("Hotspots"); step(500); hit("Try"); step(400)
+      val n = r.onAllNodes(androidx.compose.ui.test.hasContentDescription(photos[1].title)).onLast()
+      n.performTouchInput { down(center); up() }; for (i in 0 until 9) { step(if (k == 3) 80 else 45); got += "${Hotspot.Effect.entries[k].label} $i" to front() }; back(); step(300); back(); soak(6) }
+    board("spotEffects", 5, 9) }
+  fun spotsA() { spotLooks(null to "en", IntroStyle.DMG to "nl", IntroStyle.GBC to "es"); board("spotsA", 2, 6) }
+  fun spotsB() { spotLooks(IntroStyle.SGB to "ja", IntroStyle.GBP to "nl", IntroStyle.CTR to "en"); board("spotsB", 2, 6) }
   fun commentsA() { commentLooks(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA); board("commentsA", 2, 12) }
   fun commentsB() { commentLooks(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR); board("commentsB", 2, 12) }
   /** Tags: from a selection and the viewer, the Library's chips, one that's gone. TAGS lines say what each step did. */

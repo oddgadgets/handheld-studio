@@ -157,7 +157,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 if ((bmp != null || p.stereo != null) && !drawn) androidx.compose.runtime.SideEffect { drawn = true }
                 // What Save and Keep take a copy of.
                 androidx.compose.runtime.SideEffect { vm.shown = { bmp?.let { b -> onScreen[0]?.let { Shown(it, b) } } } }
-                var commenting by remember(p.index) { mutableStateOf(false) }
+                var commenting by remember(p.index) { mutableStateOf(false) }; var spotting by remember(p.index) { mutableStateOf(false) }
                 val at = around.indexOfFirst { it.index == p.index }
                 fun go(d: Int) { if (at >= 0) around.getOrNull(at + d)?.let { vm.sfx(Sfx.SWISH); next.go(d, if (p.stereo != null) next.stereo else bmp); onGo(it) } }
                 // As tall as the ✕ pinned beside it, which would cover the photo's corner.
@@ -363,6 +363,9 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     if (vm.canComment(p)) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = p.inLibrary || vm.canEditCart, onClick = { vm.sfx(Sfx.OPEN); commenting = true }) {
                         GbIcon(Icons.AutoMirrored.Default.Comment); Text("Comment")
                     }
+                    if (!p.inLibrary && vm.canComment(p)) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.canEditCart || (p.info?.spots ?: 0) > 0, onClick = { vm.sfx(Sfx.OPEN); spotting = true }) {
+                        GbIcon(Icons.Default.TouchApp); Text("Hotspots")
+                    }
                     // The library keeps a copy on the phone, safe from erasing the camera.
                     if (p.inLibrary && !p.deleted) {
                         // An animation or merge: back into the photos it's made of.
@@ -384,6 +387,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     }
                 }
                 if (commenting) CommentDialog(p.info?.comment.orEmpty(), if (p.inLibrary) null else vm.save?.japanese == true, { commenting = false }) { vm.setComment(p, it) }
+                if (spotting) HotspotsDialog(vm, p) { spotting = false }
                 // The untouched picture, for archiving or other tools.
                 AppTextButton(shape = btnShape(), onClick = { vm.saveOriginal(p) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Text("Save original (${p.width} × ${p.height})", style = MaterialTheme.typography.bodySmall)

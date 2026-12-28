@@ -421,16 +421,25 @@ fun CamViewModel.canComment(p: CameraSave.Photo) = !p.deleted && !p.empty && p.s
 /** Writes [comment] with [p] ("" takes it off): in the library, or on the camera as the camera itself does. */
 fun CamViewModel.setComment(p: CameraSave.Photo, comment: String) {
     if (p.inLibrary) { commentLibrary(p, PhotoInfo.fit(comment, null)); return }
+    writeInfo(p, "Writing the comment…") { was, japanese -> PhotoInfo.withComment(was, comment, japanese) ?: throw java.io.IOException("This photo can't have a comment.") }
+}
+
+/** Writes [p]'s hotspots on the camera. */
+fun CamViewModel.setHotspots(p: CameraSave.Photo, spots: List<Hotspot>) =
+    writeInfo(p, "Writing the hotspots…") { was, _ -> PhotoInfo.withHotspots(was, spots) ?: throw java.io.IOException("This photo can't have hotspots.") }
+
+/** Puts what [make] makes of [p]'s info block (and whether the camera is Japanese) on the camera. */
+private fun CamViewModel.writeInfo(p: CameraSave.Photo, doing: String, make: (ByteArray, Boolean) -> ByteArray) {
     val shown = save ?: return
     if (p.slot < 0) return
-    runOp("Writing the comment…") { cam ->
+    runOp(doing) { cam ->
         cam.checkCamera()
         checkAlbum(cam, shown)
         checkPictures(cam, shown, listOf(p.slot))
         val at = CameraSave.slotOffset(p.slot) + GbPicture.INFO_AT
         val was = shown.infoBlock(p.slot)
         if (!cam.readRange(at, GbPicture.INFO_BYTES).contentEquals(was)) throw changed()
-        val new = PhotoInfo.withComment(was, comment, shown.japanese || cam.japanese) ?: throw java.io.IOException("This photo can't have a comment.")
+        val new = make(was, shown.japanese || cam.japanese)
         // One copy after the other: whatever happens in between, one of them is whole.
         val half = new.size / 2
         cam.writeRange(at, new.copyOf(half)); cam.writeRange(at + half, new.copyOfRange(half, new.size))

@@ -7,12 +7,12 @@ package dev.vibribbonee.camdump
  *
  * Places follow Raphaël Boichot's notes on the save, the letters and Photo!'s bytes gb-printer-web (MIT).
  */
-class PhotoInfo(val owner: String = "", val comment: String = "", val copy: Boolean = false, val shot: String = "") {
+class PhotoInfo(val owner: String = "", val comment: String = "", val copy: Boolean = false, val shot: String = "", /** How many hotspots it has ([Hotspot]). */ val spots: Int = 0) {
     /** The same with another comment. */
-    fun with(comment: String) = PhotoInfo(owner, comment.trim(), copy, shot).orNull()
+    fun with(comment: String) = PhotoInfo(owner, comment.trim(), copy, shot, spots).orNull()
     /** One short line, or null when there's nothing to tell. */
     val line: String? get() = listOfNotNull(owner.ifEmpty { null }?.let { "By $it" }, comment.ifEmpty { null }?.let { "\"$it\"" },
-        if (copy) "Traded" else null, shot.ifEmpty { null }).joinToString(" · ").ifEmpty { null }
+        if (copy) "Traded" else null, shot.ifEmpty { null }, if (spots == 1) "1 hotspot" else if (spots > 1) "$spots hotspots" else null).joinToString(" · ").ifEmpty { null }
     /** Nothing in it: not worth keeping. */
     fun orNull() = takeIf { line != null }
 
@@ -21,7 +21,7 @@ class PhotoInfo(val owner: String = "", val comment: String = "", val copy: Bool
         private const val ABOUT = 0x0D
         private const val COMMENT = 0x15; private const val COMMENT_LEN = 27
         private const val COPY = 0x33
-        /** The five hotspots' on/off marks. */
+        /** The five hotspots: on or off, x, y, sound, effect and where to, five bytes each. */
         private const val SPOTS = 0x36; private const val SPOTS_LEN = 5
         /** "Magic", then the checksum; the block's echo starts right after it. */
         private const val MAGIC = 0x55; private const val SUM = 0x5A; private const val BLOCK = 0x5C
@@ -67,8 +67,21 @@ class PhotoInfo(val owner: String = "", val comment: String = "", val copy: Bool
             val b = info.copyOf(BLOCK); val t = fit(comment, japanese).trim()
             for (i in 0 until COMMENT_LEN) b[COMMENT + i] = (t.getOrNull(i)?.let { number(it, japanese) } ?: 0).toByte()
             if (other) for (i in 0 until SPOTS_LEN) b[SPOTS + i] = 0
-            sums(b).let { (s, x) -> b[SUM] = s; b[SUM + 1] = x }
-            return b + b
+            return signed(b)
+        }
+        /** Both copies of a block, with its checksum. */
+        private fun signed(b: ByteArray): ByteArray { sums(b).let { (s, x) -> b[SUM] = s; b[SUM + 1] = x }; return b + b }
+
+        /** The hotspots in [info]; none when it isn't [sound]. */
+        fun hotspots(info: ByteArray): List<Hotspot> = if (!sound(info)) emptyList() else (0 until SPOTS_LEN).filter { info[SPOTS + it].toInt() == 1 }.map { k ->
+            fun at(row: Int) = info[SPOTS + row * SPOTS_LEN + k].toInt() and 0xFF
+            Hotspot(at(1).coerceAtMost(Hotspot.MAX_X), at(2).coerceAtMost(Hotspot.MAX_Y), at(3).takeIf { it < Hotspot.SOUNDS }, at(4).takeIf { it < Hotspot.Effect.entries.size }, at(5).takeIf { it < 30 }) }
+        /** [info] with these hotspots (at most five) instead, as the camera writes them; the rest stays. Null when [info] isn't [sound]. */
+        fun withHotspots(info: ByteArray, spots: List<Hotspot>): ByteArray? {
+            if (!sound(info)) return null
+            val b = info.copyOf(BLOCK); b.fill(0, SPOTS, SPOTS + 6 * SPOTS_LEN)
+            spots.take(SPOTS_LEN).forEachIndexed { k, s -> listOf(1, s.x, s.y, s.sound ?: 0xFF, s.effect ?: 0xFF, s.to ?: 0xFF).forEachIndexed { row, v -> b[SPOTS + row * SPOTS_LEN + k] = v.toByte() } }
+            return signed(b)
         }
         /** Whether [info] is of a photo that came from another camera. */
         fun traded(info: ByteArray) = info[COPY].toInt() == 1
@@ -89,7 +102,7 @@ class PhotoInfo(val owner: String = "", val comment: String = "", val copy: Bool
         fun of(info: ByteArray, thumb: ByteArray, japanese: Boolean): PhotoInfo? {
             val shot = shotOf(thumb)
             if (!GbPicture.infoLooksValid(info)) return PhotoInfo(shot = shot).orNull()
-            return PhotoInfo(text(info, OWNER, OWNER_LEN, japanese), text(info, COMMENT, COMMENT_LEN, japanese), info[COPY].toInt() == 1, shot).orNull()
+            return PhotoInfo(text(info, OWNER, OWNER_LEN, japanese), text(info, COMMENT, COMMENT_LEN, japanese), info[COPY].toInt() == 1, shot, hotspots(info).size).orNull()
         }
 
         /** The four rows under the thumbnail, its last two bytes of eight in each tile of the bottom row. */

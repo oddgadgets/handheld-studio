@@ -1,5 +1,6 @@
 package dev.vibribbonee.camdump
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,10 +65,25 @@ class PhotoInfoTest {
     /** A block with the camera's checksum on it, worked out by hand here. */
     private fun signed(b: ByteArray) = b.also { d -> for (o in listOf(0, 0x5C)) { if (o > 0) d.copyInto(d, o, 0, 0x5C)
         var s = 0x2F; var x = 0x15; for (i in 0 until 0x55) { s += d[i].toInt() and 0xFF; x = x xor (d[i].toInt() and 0xFF) }; d[o + 0x5A] = s.toByte(); d[o + 0x5B] = x.toByte() } }
+    /** As a camera wrote it: its third hotspot in the middle, the first sound, no effect, to the photo in the second slot; the checksum is its own. */
+    @Test fun hotspotsAsTheCameraWritesThem() {
+        val none = signed(block(intArrayOf()).also { b -> intArrayOf(0x53, 0x58, 0x29, 0x32).forEachIndexed { i, v -> b[i] = v.toByte() } }); assertEquals(listOf(0x35, 0x05), listOf(none[0x5A].toInt(), none[0x5B].toInt()))
+        val cam = none.copyOf().also { b -> for (o in listOf(0, 0x5C)) { b[o + 0x38] = 1; b[o + 0x3D] = 7; b[o + 0x42] = 6; b[o + 0x4C] = -1; b[o + 0x51] = 1; b[o + 0x5A] = 0x43; b[o + 0x5B] = 0xFB.toByte() } }
+        val spot = Hotspot(7, 6, 0, null, 1); assertEquals(listOf(spot), PhotoInfo.hotspots(cam)); assertEquals("1 hotspot", PhotoInfo.of(cam, white, false)!!.line)
+        val new = PhotoInfo.withHotspots(none, listOf(spot))!!; assertEquals("the same checksum", listOf(cam[0x5A], cam[0x5B]), listOf(new[0x5A], new[0x5B])); assertEquals(listOf(spot), PhotoInfo.hotspots(new)); assertArrayEquals(new.copyOf(0x5C), new.copyOfRange(0x5C, 0xB8))
+        assertEquals("nothing else changes", emptyList<Int>(), (0 until 0x5C).filter { new[it] != none[it] && it !in 0x36..0x53 && it !in 0x5A..0x5B })
+        assertArrayEquals("taken off again", none, PhotoInfo.withHotspots(cam, emptyList()))
+        val five = List(6) { Hotspot(it * 2, it, it, it, it + 20) }; assertEquals(five.take(5), PhotoInfo.hotspots(PhotoInfo.withHotspots(none, five)!!))
+        assertEquals("not a sound block", emptyList<Hotspot>(), PhotoInfo.hotspots(cam.copyOf().also { it[4] = 9 })); assertNull(PhotoInfo.withHotspots(cam.copyOf().also { it[4] = 9 }, five))
+    }
+    @Test fun effectsStartOldAndEndNew() { for (e in Hotspot.Effect.entries) {
+        fun n(t: Float) = (0 until 224).count { e.shows(it % 16, it / 16, t) }
+        assertEquals(e.name, 0, n(0f)); assertEquals(224, n(1f)); assertTrue((0..20).map { n(it / 20f) }.zipWithNext().all { (a, b) -> b >= a }) } }
+
     @Test fun aCommentIsWrittenAsTheCameraDoes() {
         val was = signed(block(ada, umi, about = 1).also { it[0x36] = 1; it[0x54] = 7; it[0x34] = 0x42 })
         val new = PhotoInfo.withComment(was, "Hi you!", false)!!
-        assertEquals("By Ada · \"Hi you!\"", PhotoInfo.of(new, white, false)!!.line)
+        assertEquals("By Ada · \"Hi you!\" · 1 hotspot", PhotoInfo.of(new, white, false)!!.line)
         assertTrue(PhotoInfo.sound(new)); assertTrue(new.copyOf(0x5C).contentEquals(new.copyOfRange(0x5C, 0xB8)))
         // Exactly the block the camera would have made, and nothing else touched.
         assertTrue(new.contentEquals(signed(block(ada, hi, about = 1).also { it[0x36] = 1; it[0x54] = 7; it[0x34] = 0x42 })))
@@ -76,7 +92,7 @@ class PhotoInfoTest {
         for (i in 0 until 0x55) { s += new[i] - was[i]; x = x xor was[i].toInt() xor new[i].toInt() }
         assertEquals(s.toByte(), new[0x5A]); assertEquals(x.toByte(), new[0x5B])
         // Taken off again, and back to where it was.
-        assertEquals("By Ada", PhotoInfo.of(PhotoInfo.withComment(new, "", false)!!, white, false)!!.line)
+        assertEquals("By Ada · 1 hotspot", PhotoInfo.of(PhotoInfo.withComment(new, "", false)!!, white, false)!!.line)
         assertTrue(PhotoInfo.withComment(PhotoInfo.withComment(new, "", false)!!, "Hi you!", false)!!.contentEquals(new))
         // With another photo: no hotspots.
         assertEquals(0, PhotoInfo.withComment(was, "", false, other = true)!![0x36].toInt())
