@@ -390,13 +390,14 @@ internal fun SettingsScreen(
                             }
                             if (vm.gbMode) Text("Combining colors", style = MaterialTheme.typography.titleSmall)
                             var combineAt by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-                            if (vm.gbMode) FxRow(vm, vm.combineFx, CombineLook.shownIn(vm.playerLook, vm.ctrLook), { it.label }, Modifier.onGloballyPositioned { combineAt = it.boundsInRoot() }) {
-                                vm.pickCombineLook(it)
-                                // Three shots side by side above the row, as if picked in a grid.
+                            // Three shots side by side above the row, as if picked in a grid.
+                            fun showCombine() {
                                 for (k in 0 until 3) centers[CameraSave.PREVIEW - k] = androidx.compose.ui.geometry.Offset(
                                     combineAt.left + combineAt.width * (k * 2 + 1) / 6f, combineAt.top - combineAt.width / 6f)
                                 vm.previewCombine()
                             }
+                            if (vm.gbMode) FxRow(vm, vm.combineFx, CombineLook.shownIn(vm.playerLook, vm.ctrLook), { it.label }, Modifier.onGloballyPositioned { combineAt = it.boundsInRoot() }) { vm.pickCombineLook(it); showCombine() }
+                            if (vm.gbMode && vm.combineLookNow == CombineLook.POP) SettingRow("Swing", icon = Icons.Default.SwapVert, subtitle = "From top to bottom") { PxSwitch(vm.popSwing, { vm.togglePopSwing(); showCombine() }) }
                         }
                         if (vm.gbMode) Group(vm, "Pages and photos", Icons.Default.PhotoLibrary) {
                             // Player moves between pages with its dock only, as on the console; the 3DS has its own bounce

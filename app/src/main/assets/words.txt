@@ -1301,3 +1301,5 @@ See details|Ver detalles|詳細を見る|Details bekijken
 Hide details|Ocultar detalles|詳細を隠す|Details verbergen
 Opens GitHub, where you can change it and send it. Everyone can read it there.|Abre GitHub, donde puedes cambiarlo y enviarlo. Allí lo puede leer cualquiera.|GitHubが開きます。そこで直して送信できます。内容は誰でも読めます。|Opent GitHub. Daar kun je het nog aanpassen en versturen. Iedereen kan het daar lezen.
 Open GitHub|Abrir GitHub|GitHubを開く|GitHub openen
+Swing|Balanceo|スイング|Zwaaien
+From top to bottom|De arriba abajo|上から下へ|Van boven naar beneden

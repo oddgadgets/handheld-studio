@@ -1175,6 +1175,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     fun sendBonkSoft() { if (sounds) fx.play(Sfx.STAMP); if (haptics) buzz.hit() }
     /** Into the cartridge it hops on the cable to get through (else it shoves). */
     var sendHop by mutableStateOf(prefs.getBoolean("sendHop", true)); private set
+    /** Pop out goes over from top to bottom instead of straight at you. */
+    var popSwing by mutableStateOf(prefs.getBoolean("popSwing", false)); private set
+    fun togglePopSwing() { popSwing = !popSwing; prefs.edit().putBoolean("popSwing", popSwing).apply() }
     fun toggleSendHop() { sendHop = !sendHop; prefs.edit().putBoolean("sendHop", sendHop).apply() }
     /** Photos on their way right now ([SendOverlay] plays it). */
     var sending by mutableStateOf<Sending?>(null); internal set

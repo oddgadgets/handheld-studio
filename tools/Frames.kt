@@ -1216,17 +1216,27 @@ abstract class AnimBase {
     if (look == "OFF") start("gbMode" to false, "intro" to "OFF", "language" to "nl") else start("intro" to look, "theme" to look, "language" to "nl", "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet())
     toEnd(); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); r.runOnUiThread { vm.openSettings("LOOK") }; step(1500); snap("$look $night"); scen.close() }; board("flags", 2, 7) }
   /** Pop out as a film: each frame a file of its own, evenly over its [Combining.ms]. */
-  fun popFilm() { inLook(IntroStyle.CTR, 9); r.runOnUiThread { vm.previewCombine() }; step(16); var k = 0
-    val dir = java.io.File("out/popFilm").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+  private fun popFilm(name: String, swings: Boolean) { inLook(IntroStyle.CTR, 9); if (vm.popSwing != swings) vm.togglePopSwing(); r.runOnUiThread { vm.previewCombine() }; step(16); var k = 0
+    val dir = java.io.File("out/$name").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
     println("\nPOPMS ${vm.combining?.ms}"); while (vm.combining != null && k < 400) { val b = front(); java.io.File(dir, "%04d.jpg".format(k++)).outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 93, it) }; shadows(1); r.mainClock.advanceTimeBy(16) }
-    println("\nPOPFILM " + dir.absolutePath + " " + dir.list()?.size); got += "end" to front(); board("popFilm", 2, 1) }
+    println("\nPOPFILM " + dir.absolutePath + " " + dir.list()?.size); got += "end" to front(); board(name, 2, 1) }
+  fun popFilm() = popFilm("popFilm", false); fun popSwing() = popFilm("popSwing", true)
+  /** The Swing switch: there with Pop out, gone with another. */
+  fun swingRow() { inLook(IntroStyle.CTR, 9); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); r.runOnUiThread { vm.openSettings("EFFECTS") }; step(1200); toEnd(); toEnd(-500f); snap("Pop out"); println("SWING ${vm.popSwing}"); r.runOnUiThread { vm.togglePopSwing() }; step(500); snap("on"); r.runOnUiThread { vm.pickCombineLook(CombineLook.LAYERS) }; step(500); snap("Layers"); board("swingRow", 2, 3) }
   fun paintIn() { inLook(IntroStyle.GBC, 9); r.runOnUiThread { vm.previewCombine() }; peeks("${vm.combineLookNow}", 20, 130); board("paintIn", 3, 10) }
   /** Scrolls the longest page there is to its end. */
-  private fun toEnd() { r.onAllNodes(androidx.compose.ui.test.hasScrollAction(), useUnmergedTree = true).fetchSemanticsNodes().maxByOrNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f }
-    ?.let { n -> r.runOnUiThread { n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.ScrollBy)?.action?.invoke(0f, 20000f) } }; step(500) }
+  private fun toEnd(by: Float = 20000f) { r.onAllNodes(androidx.compose.ui.test.hasScrollAction(), useUnmergedTree = true).fetchSemanticsNodes().maxByOrNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f }
+    ?.let { n -> r.runOnUiThread { n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.ScrollBy)?.action?.invoke(0f, by) } }; step(500) }
   /** Every Settings page in the 3DS look, at its top and scrolled to its end: the page reaches the bottom, its last row clear of the Back tab. */
   private fun ctrPages(name: String, vararg pages: String) { start("gbMode" to true, "intro" to "CTR", "theme" to "CTR"); hit("Later"); vm.message = null; step(800); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200)
     for (p in pages) { r.runOnUiThread { vm.openSettings(p) }; step(1200); snap("$p top"); toEnd(); snap("$p end"); r.runOnUiThread { vm.openSettings(null) }; step(700) }; snap("list"); board(name, 2, 7) }
+  /** Every page, and every Settings page at its top and its end, in one look, with photos on the cartridge and in the library. [look] null: the plain one. */
+  private fun walk(look: IntroStyle?) { val n = look?.name ?: "plain"; if (look == null) many(9, "gbMode" to false, "intro" to "OFF") else inLook(look, 9); vm.message = null; step(900); vm.addToLibrary(photos.filter { !it.empty }.take(5)); repeat(12) { Thread.sleep(40); step(300) }
+    for (p in Page.entries.filter { it != Page.SETTINGS }) { r.runOnUiThread { vm.wantPage = p }; repeat(5) { Thread.sleep(30); step(300) }; vm.message = null; step(500); snap(p.label) }; sheetOf("walk${n}Pages", 6)
+    r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); snap("Settings")
+    for (p in listOf("LOOK", "SOUND", "EFFECTS", "PICTURES", "CARTRIDGE", "EXTRAS", "ABOUT")) { r.runOnUiThread { vm.openSettings(p) }; step(1200); snap("$p top"); toEnd(); snap("$p end"); r.runOnUiThread { vm.openSettings(null) }; step(700) }; sheetOf("walk${n}Settings", 8) }
+  private fun sheetOf(name: String, cols: Int) { board(name, 2, cols); got.clear() }
+  fun walkPlain() = walk(null); fun walkDmg() = walk(IntroStyle.DMG); fun walkGbc() = walk(IntroStyle.GBC); fun walkGba() = walk(IntroStyle.GBA); fun walkSgb() = walk(IntroStyle.SGB); fun walkGbp() = walk(IntroStyle.GBP); fun walkCtr() = walk(IntroStyle.CTR)
   fun ctrPagesA() = ctrPages("ctrPagesA", "LOOK", "SOUND", "EFFECTS"); fun ctrPagesB() = ctrPages("ctrPagesB", "PICTURES", "CARTRIDGE", "EXTRAS", "ABOUT")
   /** The still point: a tap shows its cross, Set point and Cancel put it away, Point turns it on and off; every way to show a fresh one; Swap not beside Cross-eyed. */
   fun stereoPoint() { val app = RuntimeEnvironment.getApplication()

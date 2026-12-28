@@ -142,7 +142,7 @@ private fun meetAt(look: CombineLook, n: Int) = when (look) {
     CombineLook.PILE -> GATHER + PILE_STEP * n + 120f
     CombineLook.BURST -> GATHER + Burst.MS
     CombineLook.PAINT -> GATHER + PAINT_MS
-    CombineLook.POP -> Pop.ms(n)
+    CombineLook.POP -> Pop.lasts(n)
     else -> GATHER
 }
 
@@ -192,14 +192,15 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
                 for (k in 0 until rows - 1) cue(crash + Burst.rowIn(k, rows)) { vm.sendTick(0.3f + 0.6f * k / rows) } }
             CombineLook.PAINT -> { cue(GATHER * HANG) { vm.sendSwell((GATHER * (1f - HANG)).toLong()) }; cue(GATHER * 0.8f) { vm.sfx(Sfx.SWISH) }; cue(GATHER) { vm.sendHit() }
                 for (k in 0 until PAINT_COLS step 2) cue(GATHER + PAINT_MS * paintAt(k)) { vm.sendTick(0.25f + 0.6f * k / PAINT_COLS) } }
-            // The first lands, each next one hits it with a thud and a tremble, and they swing shut.
-            CombineLook.POP -> { val n = c.shots.size; cue(Pop.RISE) { vm.sfx(Sfx.SWISH) }; cue(Pop.LAND - 40f) { vm.sendBonkSoft() }
-                cue(Pop.hit(1, n) - Pop.CHARGE) { vm.sendSwell(Pop.CHARGE.toLong()) }
-                for (i in 1 until n) { val at = Pop.hit(i, n); cue(at) { vm.sendHit(); vm.sfx(if (i == 1) Sfx.EXPLODE else Sfx.POP); if (i == 1) vm.thump = origin + Offset(area.width / 2f, area.height * MIDDLE) }; }
-                // The swing down, felt faintly, and the elastic pulling harder until they're in.
-                cue(Pop.hit(n - 1, n) + Pop.FLIGHT * 0.6f) { vm.sfx(Sfx.SWISH) }; for (i in 1 until n - 1) cue(Pop.back(i, n)) { vm.sendTick(0.5f) }
-                cue(Pop.meet(n) - 120f) { vm.sendSwell(120L) }; cue(Pop.meet(n)) { vm.sendHit(); vm.sfx(Sfx.POP) }
-                cue(Pop.meet(n) + Pop.HOP) { vm.sendTick(0.4f) }; cue(Pop.meet(n) + Pop.HOP * 1.6f) { vm.sendTick(0.2f) } }
+            // The first lands, each next one bursts through it, and they slam shut.
+            CombineLook.POP -> { val n = c.shots.size; fun at(t: Float, f: () -> Unit) { cue(Pop.real(t, n), f) }; val here = origin + Offset(area.width / 2f, area.height * MIDDLE)
+                at(Pop.RISE) { vm.sfx(Sfx.SWISH) }; at(Pop.LAND - 40f) { vm.sendBonkSoft() }
+                at(Pop.hit(1, n) - Pop.CHARGE) { vm.sendSwell(Pop.CHARGE.toLong()) }
+                for (i in 1 until n) at(Pop.hit(i, n)) { vm.sendHit(); vm.sfx(if (i == 1) Sfx.EXPLODE else Sfx.POP); if (i == 1) vm.thump = here }
+                // The elastic pulling harder and harder until they're in.
+                at(Pop.hit(n - 1, n) + Pop.FLIGHT * 0.7f) { vm.sfx(Sfx.SWISH) }; for (i in 1 until n - 1) at(Pop.back(i, n)) { vm.sendTick(0.5f) }
+                at(Pop.meet(n) - 200f) { vm.sendSwell(200L) }; at(Pop.meet(n)) { vm.sendBonkSoft(); vm.sfx(Sfx.EXPLODE); vm.thump = here }
+                at(Pop.meet(n) + Pop.HOP) { vm.sendTick(0.4f) }; at(Pop.meet(n) + Pop.HOP * 1.6f) { vm.sendTick(0.2f) } }
             CombineLook.SPIN -> { var a = GATHER; var gap = 160f; while (a < meet) { val lv = (a - GATHER) / SPIN; cue(a) { vm.sendTick(0.3f + 0.7f * lv) }; a += gap; gap = (gap * 0.86f).coerceAtLeast(40f) } }
             else -> { cue(GATHER * HANG) { vm.sendSwell((GATHER * (1f - HANG)).toLong()) }; cue(GATHER * 0.8f) { vm.sfx(Sfx.SWISH) } }
         }
@@ -252,7 +253,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
         val crashed = t - GATHER - Burst.CRASH
         if (c.look == CombineLook.POP) {
             if (t < meet) drawPop(t, pics, List(n) { homes[it]?.let { h -> h - origin } ?: Offset(mid.x, size.height + h) }, List(n) { target(it) - mid }, c.shots.map { end(it) }, c.mix == CombineMix.LIGHT,
-                List(n) { i -> if (c.mix == CombineMix.LIGHT) POP_RIMS[c.channels[i].coerceIn(0, 3)] else shades[1 + i % 2] }, merged[0], mid, whole, w)
+                List(n) { i -> if (c.mix == CombineMix.LIGHT) POP_RIMS[c.channels[i].coerceIn(0, 3)] else shades[1 + i % 2] }, merged[0], mid, whole, w, vm.popSwing)
         } else if (c.look == CombineLook.PAINT && t >= GATHER) {
             if (t < meet + MERGE * 0.4f) { val s = Size(snap(whole.width), snap(whole.height)); drawPainted(grey, merged[0], Offset(snap(mid.x - s.width / 2f), snap(mid.y - s.height / 2f)), s, (t - GATHER) / PAINT_MS) }
         } else if (c.look == CombineLook.BURST && crashed >= 0f) {
