@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -76,13 +77,14 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         if (pictures != null) Reel(pictures.size) { pictures[it] } else { val all = p.stills; Reel(all.size, room = 0) { Thumbs.of(all[it], palette) } } }  // Thumbs keeps them
     val bmp = reel.playing((if (p.stereo != null) Wiggle.ms else p.frameMs).coerceAtLeast(60).toLong())
     // Only worked out once it's needed.
-    val broke by remember(bmp) { lazy(LazyThreadSafetyMode.NONE) { Glitch.Pic(bmp) } }
+    val broke by remember(bmp) { lazy { Glitch.Pic(bmp) } }
     val gb = LocalGbLook.current; val printed = LocalCtrLook.current
     // The print frame's edge (CtrControls.print's padding): the tile's own size is the picture inside it.
     val frameInset = if (framed) with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.roundToPx() } else 0
     val light = Color(0xFF000000 or palette.colors[0].toLong()); val dark = Color(0xFF000000 or palette.colors[3].toLong())
     // Explosion: a quick shake, then the picture flashes, shrinks away and bursts into palette-coloured pixels.
     val boom = remember(p.index) { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(exploding, reviving) { if ((exploding || reviving) && (out == DeleteLook.CORRUPT || out == DeleteLook.GLITCH)) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { broke.mem } }
     LaunchedEffect(exploding) {
         if (exploding) { kotlinx.coroutines.delay(explodeDelay); boom.animateTo(1f, androidx.compose.animation.core.tween(out.ms.toInt() - 50, easing = androidx.compose.animation.core.LinearEasing)) }
         else boom.snapTo(0f)
@@ -280,16 +282,16 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
             bmp, tr(p.title),
             modifier = Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(there && !left && !LocalPlayerLook.current)
                 .drawWithContent {
-                    val wrong = when { t > 0f && out == DeleteLook.CORRUPT -> broke.show(Glitch.beat(t)) { Glitch.marked(it, p.index, t, stayInPlace) }; t > 0f && out == DeleteLook.GLITCH -> broke.show(Glitch.dying(t, p.index)) { Glitch.forGood(it, p.index, t, p.deleted && garbled) }
-                        p.deleted && garbled -> broke.show(-1f) { Glitch.wrong(it, p.index, Glitch.KEPT) }; else -> null }
-                    if (wrong != null) drawImage(wrong, IntOffset.Zero, IntSize(wrong.width, wrong.height), IntOffset.Zero, IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Low)
+                    val wrong = when { t > 0f && out == DeleteLook.CORRUPT -> broke.show(Glitch.beat(t), true) { Glitch.marked(it, p.index, t, stayInPlace) }; t > 0f && out == DeleteLook.GLITCH -> broke.show(Glitch.dying(t, p.index), true) { Glitch.forGood(it, p.index, t, p.deleted && garbled, broke.keep) }
+                        p.deleted && garbled -> Thumbs.garbled(bmp, p.index); else -> null }
+                    if (wrong != null) drawImage(wrong, IntOffset.Zero, IntSize(wrong.width, wrong.height), IntOffset.Zero, IntSize(size.width.toInt(), size.height.toInt()), filterQuality = if (wrong.width == Glitch.W) FilterQuality.None else FilterQuality.Low)
                     else if (t > 0f && out == DeleteLook.TEAR) drawTorn(bmp, t) else drawContent()
-                    // Staying where it is: its mark blinks on.
-                    if (!p.deleted && t >= 0.6f && stayInPlace && out == DeleteLook.CORRUPT && (t < 0.68f || t >= 0.78f)) { drawRect(Color.Black.copy(alpha = DELETED_DIM)); pixelX(light, dark) }
-                    // Deleted: darkened; in GB mode with a pixel X in the palette's lightest shade.
+                    // Staying where it is: it blinks dark.
+                    if (!p.deleted && t >= 0.6f && stayInPlace && out == DeleteLook.CORRUPT && (t < 0.68f || t >= 0.78f)) drawRect(Color.Black.copy(alpha = DELETED_DIM))
+                    // Deleted: darkened; in GB mode with a pixel X in the palette's lightest shade, unless what's gone wrong in it says so already.
                     if (p.deleted && !(out == DeleteLook.GLITCH && t > 0.04f)) {
                         drawRect(Color.Black.copy(alpha = DELETED_DIM))
-                        if (gb) pixelX(light, dark) else if (cubed) amberCross() else if (printed) softCross()
+                        if (gb && garbled) Unit else if (gb) pixelX(light, dark) else if (cubed) amberCross() else if (printed) softCross()
                     }
                 },
             // A panorama keeps its shape; a 3D photo fills the tile, as a gallery's do.
@@ -400,7 +402,7 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
     val elsewhere = if (p.stereo != null) !p.inLibrary && vm.stereoKept(p) else hash in if (p.inLibrary) vm.cartHashes else vm.libraryHashes
     // 3DS: each photo a print in a white frame; picked = the frame turns blue; animations on a strip of film.
     if (vm.ctrLook) Box(with(CtrControls) { Modifier.buildBounce() }) { CtrThumb(vm, p, boomAt, playful, elsewhere, shove, hop, cellPx, onPlaced, picked, onLongClick, tap, near, pics) }
-    else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = if (p.index in vm.reviving) vm.deleteLook else vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, there = !away && !wiped, garbled = playful && vm.deleteLook == DeleteLook.CORRUPT, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
+    else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = if (p.index in vm.reviving) vm.deleteLook else vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, there = !away && !wiped, garbled = vm.garbles, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
         onPlaced = onPlaced, explodeDelay = 60L * boomAt.coerceIn(0, 10), reviving = playful && p.index in vm.reviving,
         picked = picked, onLongClick = onLongClick, onClick = tap, cubed = vm.playerLook, near = near, pictures = pics)
     }
@@ -777,15 +779,14 @@ private val X_EDGE = BooleanArray(1600) { i ->
  * finer or blurrier than the photo), [rows] photo pixels lower (negative: higher).
  */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.pixelX(light: Color, dark: Color, rows: Int = 0) {
-    val pw = size.width / 128f; val ph = size.height / 112f
-    for (i in 0 until 1600) {
-        val c = when { X_MASK[i] -> light; X_EDGE[i] -> dark; else -> continue }
-        val x = 44 + i % 40; val y = 36 + i / 40 + rows
-        if (y < 0 || y >= 112) continue
-        val x0 = (x * pw).roundToInt(); val y0 = (y * ph).roundToInt()
-        drawRect(c, Offset(x0.toFloat(), y0.toFloat()), Size(((x + 1) * pw).roundToInt() - x0.toFloat(), ((y + 1) * ph).roundToInt() - y0.toFloat()))
-    }
+    val pw = size.width / 128f; val ph = size.height / 112f; val y = 36 + rows; val from = (-y).coerceIn(0, 40); if (from == 40) return
+    val x0 = (44 * pw).roundToInt(); val y0 = ((y + from) * ph).roundToInt()
+    drawImage(crossPic(light, dark), IntOffset(0, from), IntSize(40, 40 - from), IntOffset(x0, y0), IntSize((84 * pw).roundToInt() - x0, ((y + 40) * ph).roundToInt() - y0), filterQuality = FilterQuality.None)
 }
+/** The X as one picture, a pixel for a pixel: drawn square by square it was 460 draws for each deleted photo, every frame. */
+private val crosses = HashMap<Pair<Color, Color>, androidx.compose.ui.graphics.ImageBitmap>()
+private fun crossPic(light: Color, dark: Color) = crosses.getOrPut(light to dark) { val l = light.toArgb(); val d = dark.toArgb()
+    android.graphics.Bitmap.createBitmap(IntArray(1600) { if (X_MASK[it]) l else if (X_EDGE[it]) d else 0 }, 40, 40, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap() }
 
 /** Pop's steps: 0 nothing, 1 white flash, 2 swapped shades, 3 photo, 4 swapped, 5 photo. */
 private fun popStep(v: Float) = when {

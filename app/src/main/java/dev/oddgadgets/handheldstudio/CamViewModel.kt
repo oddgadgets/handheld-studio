@@ -1529,6 +1529,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** How photos go when they're deleted, and how they come back. */
     internal val deleteFx = FxPick(prefs, "deleteLook", DeleteLook.entries, { it in DeleteLook.shownIn(!playerLook && !ctrLook, turnsLook) }) { lookFx.delete }
     val deleteLook: DeleteLook get() = deleteFx.now
+    /** Photos marked as deleted show it by what has gone wrong in them, instead of an X. */
+    val garbles get() = gbMode && deleteLook == DeleteLook.CORRUPT
     internal val reviveFx = FxPick(prefs, "reviveLook", ReviveLook.entries) { lookFx.revive }
     val reviveLook: ReviveLook get() = reviveFx.now
     /** What [exploding] looks like right now. */

@@ -2517,7 +2517,8 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     override fun clipPath(q: android.graphics.Path, o: android.graphics.Region.Op): Boolean { add("clipPath"); return super.clipPath(q, o) }
     override fun clipPath(q: android.graphics.Path): Boolean { add("clipPath"); return super.clipPath(q) }
     override fun saveLayer(l: Float, t: Float, r: Float, b: Float, p: Paint?, f: Int): Int { add("layer"); return super.saveLayer(l, t, r, b, p, f) } }
-  private fun pageCost(t: IntroStyle) { inLook(t, 30); r.runOnUiThread { if (!vm.gbGrid) vm.toggleGbGrid(); vm.wantPage = Page.ALBUM }; repeat(20) { Thread.sleep(40); step(100) }
+  private fun pageCost(t: IntroStyle, gone: Int = 0) { inLook(t, 30); r.runOnUiThread { if (!vm.gbGrid) vm.toggleGbGrid(); vm.wantPage = Page.ALBUM }; repeat(20) { Thread.sleep(40); step(100) }
+    if (gone > 0) { r.runOnUiThread { if (!vm.showDeleted) vm.toggleShowDeleted(); vm.deletePhotos(vm.save!!.photos.filter { !it.empty }.take(gone)) }; repeat(30) { Thread.sleep(40); step(150) } }
     val v = android.view.inspector.WindowInspector.getGlobalWindowViews().first(); val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
     fun once() { r.runOnUiThread { v.draw(c) } }
     repeat(6) { once() }; val at = System.nanoTime(); repeat(12) { once() }; println("\nPAGE ${t.name} ${(System.nanoTime() - at) / 12_000} us")
@@ -2556,7 +2557,17 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playSend(vm.save!!.photos.filter { !it.empty }.take(9), move = false) } }; most("send ${vm.sendLookNow}", 14, 200); repeat(20) { step(400) }
     r.runOnUiThread { vm.turnPage(true, false) { vm.wantPage = Page.SETTINGS } }; most("page ${vm.pageLook}", 8, 70); repeat(5) { step(400) }
     val f = File(RuntimeEnvironment.getApplication().cacheDir, "again.sav"); f.writeBytes(save(28)); r.runOnUiThread { vm.pickBackupEffect(-1); vm.openSaveFile(Uri.fromFile(f)) }; most("load ${vm.loadEffect}", 24, 120) }
+  /** How long a frame takes while many photos are deleted, come back and go for good: the slowest and the middle one, in ms. */
+  private fun goneCost(t: IntroStyle) { inLook(t, 30); r.runOnUiThread { vm.wantPage = Page.ALBUM; vm.toggleShowDeleted() }; repeat(16) { Thread.sleep(40); step(100) }
+    val v = act.window.decorView; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b); val all = vm.save!!.photos.filter { !it.empty }.take(20)
+    fun time(name: String, n: Int) { val ms = ArrayList<Double>(); repeat(n) { Thread.sleep(8); val at = System.nanoTime(); step(16); r.runOnUiThread { v.draw(c) }; ms += (System.nanoTime() - at) / 1e6 }; ms.sort(); println("\nGONE ${t.name} $name slowest ${"%.0f".format(ms.last())} middle ${"%.0f".format(ms[n / 2])} ms") }
+    time("still", 30); r.runOnUiThread { vm.deletePhotos(all) }; time("delete", 130); repeat(20) { Thread.sleep(20); step(150) }
+    val gone = vm.save!!.photos.filter { it.deleted }; r.runOnUiThread { vm.recoverPhotos(gone) }; time("back", 130); repeat(20) { Thread.sleep(20); step(150) }
+    r.runOnUiThread { vm.deletePhotos(all) }; repeat(40) { Thread.sleep(20); step(150) }; time("still deleted", 30) ; r.runOnUiThread { vm.outLook = if (t == IntroStyle.DMG) DeleteLook.GLITCH else DeleteLook.TEAR; vm.exploding = vm.save!!.photos.filter { it.deleted }.map { it.index }.toSet() }; time("for good", 170) }
+  fun goneFxDMG() = goneCost(IntroStyle.DMG); fun goneFxGBC() = goneCost(IntroStyle.GBC)
   fun fxDMG() = fxCost(IntroStyle.DMG); fun fxGBC() = fxCost(IntroStyle.GBC); fun fxGBA() = fxCost(IntroStyle.GBA); fun fxSGB() = fxCost(IntroStyle.SGB)
+  /** The same with most photos marked as deleted, and shown. */
+  fun goneDMG() = pageCost(IntroStyle.DMG, 24); fun goneGBC() = pageCost(IntroStyle.GBC, 24)
   fun costDMG() = pageCost(IntroStyle.DMG); fun costGBC() = pageCost(IntroStyle.GBC); fun costGBA() = pageCost(IntroStyle.GBA); fun costSGB() = pageCost(IntroStyle.SGB)
   /** Super: its own send is the vacuum. */
   fun superVacuum() { inLook(IntroStyle.SGB, 9); r.runOnUiThread { vm.pickSendLook(null); kotlinx.coroutines.MainScope().launch { vm.playSend(vm.save!!.photos.filter { !it.empty }.take(3), move = false) } }; peeks("${vm.sendLookNow}", 12, 260); board("superVacuum", 2, 6) }

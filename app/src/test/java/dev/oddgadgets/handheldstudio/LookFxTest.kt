@@ -119,6 +119,8 @@ class LookFxTest {
             for (b in 0..4) { val g = Glitch.garbage(mem, seed, b); assertTrue("all of it is there", g.all { it in 0..3 }); assertTrue("$seed: too much of it is left", g.indices.count { g[it] == pic[it] } < pic.size / 2) }
             // A marked photo starts dying from the mark it has, gets worse and worse, and is gone in the end.
             assertArrayEquals(kept, Glitch.forGood(mem, seed and 3.inv(), 0f, true).let { if (seed and 3 == 0) it else kept })
+            // What it keeps between beats changes nothing, played on or backwards.
+            val keep = Glitch.Keep(); for (k in (0..38) + (38 downTo 0)) assertArrayEquals(Glitch.forGood(mem, seed, k / 38f), Glitch.forGood(mem, seed, k / 38f, false, keep))
             fun left(t: Float) = Glitch.forGood(mem, seed, t, true).let { g -> g.indices.count { g[it] == pic[it] } }
             assertTrue(left(0.2f) > left(0.4f) && left(0.4f) > left(0.6f)); assertTrue(Glitch.forGood(mem, seed, 1f).all { it == Glitch.EMPTY })
         }

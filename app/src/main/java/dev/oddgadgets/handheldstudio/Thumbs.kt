@@ -40,6 +40,13 @@ internal object Thumbs {
         override fun sizeOf(key: Key, value: Entry) = value.pic.width * value.pic.height * 4 / 1024 + 1
     }
 
+    private class Wrong(val of: ImageBitmap, val pic: ImageBitmap)
+    private val wrongs = android.util.LruCache<Pair<Int, Int>, Wrong>(60)
+    /** Original: [pic] marked as deleted, partly gone wrong ([Glitch]). Photo [seed]'s own way, always the same. */
+    fun garbled(pic: ImageBitmap, seed: Int): ImageBitmap { val key = System.identityHashCode(pic) to seed
+        wrongs.get(key)?.let { if (it.of === pic) return it.pic }
+        return Glitch.Pic(pic).show(-1f) { Glitch.wrong(it, seed, Glitch.KEPT) }.also { wrongs.put(key, Wrong(pic, it)) } }
+
     fun of(p: CameraSave.Photo, palette: Palette): ImageBitmap {
         val key = Key(p.pixels.contentHashCode(), p.width, p.height, System.identityHashCode(p.color), if (p.color != null) emptyList() else palette.colors)
         cache.get(key)?.let { if (it.color === p.color && it.pixels.contentEquals(p.pixels)) return it.pic }
@@ -49,12 +56,12 @@ internal object Thumbs {
 
 /** Draws the pictures just above and below what's on screen ahead of time, off the main thread. */
 @Composable
-internal fun KeepReady(grid: LazyGridState, photos: List<CameraSave.Photo>, palette: Palette) {
-    LaunchedEffect(grid, photos, palette) {
+internal fun KeepReady(grid: LazyGridState, photos: List<CameraSave.Photo>, palette: Palette, garbled: Boolean) {
+    LaunchedEffect(grid, photos, palette, garbled) {
         // Steps of a few rows, so it isn't started again for every one that scrolls by. Headers count too: close enough.
         snapshotFlow { grid.firstVisibleItemIndex / 9 }.collectLatest { step ->
             withContext(Dispatchers.Default) {
-                for (i in (step * 9 until step * 9 + 45) + (step * 9 - 1 downTo step * 9 - 18)) { photos.getOrNull(i)?.let { p -> for (k in 0 until (if (p.frames == null) 1 else minOf(8, p.parts!!.size))) Thumbs.of(if (p.frames == null) p else p.frame(k), palette) }; yield() }
+                for (i in (step * 9 until step * 9 + 45) + (step * 9 - 1 downTo step * 9 - 18)) { photos.getOrNull(i)?.let { p -> for (k in 0 until (if (p.frames == null) 1 else minOf(8, p.parts!!.size))) Thumbs.of(if (p.frames == null) p else p.frame(k), palette).let { if (garbled && p.deleted) Thumbs.garbled(it, p.index) } }; yield() }
             }
         }
     }

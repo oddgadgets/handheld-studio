@@ -326,7 +326,7 @@ fun CamScreen(vm: CamViewModel) {
         // Deleted photos only once the whole save is in.
         val shown = vm.cartPhotos; val places = vm.cartPlaces
         val grid = rememberLazyGridState(); val held = remember { mutableStateOf<Int?>(null) }
-        if (vm.live == null) KeepReady(grid, shown, vm.palette)
+        if (vm.live == null) KeepReady(grid, shown, vm.palette, vm.garbles)
         var gridAt by remember { mutableStateOf(Offset.Zero) }
         vm.live?.let { OffScreenLoad(vm, it, grid) { gridAt } }
         TileGrid(vm, grid, held,

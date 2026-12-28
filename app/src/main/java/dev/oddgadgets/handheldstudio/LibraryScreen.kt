@@ -115,7 +115,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
         var tight by remember { mutableStateOf(false) }
         val days = remember(photos) { photos.groupByDay { it.stereo?.date ?: vm.libraryItem(it)?.savedAt ?: 0L } }
         val grid = rememberLazyGridState(); val held = remember { mutableStateOf<String?>(null) }
-        if (!three) KeepReady(grid, photos, vm.palette)
+        if (!three) KeepReady(grid, photos, vm.palette, vm.garbles)
         TileGrid(vm, grid, held, remember(photos) { photos.map { pickKey(it) to pickKey(it) } }, picked, { picked = it }, pad.calculateTopPadding(), pad.calculateBottomPadding()) {
             if (MenuPages.stereo && shelf != Shelf.CARD) item(span = { GridItemSpan(maxLineSpan) }) { LibraryTabs(vm, if (three) Page.STEREO else Page.LIBRARY) }
             item(span = { GridItemSpan(maxLineSpan) }) {

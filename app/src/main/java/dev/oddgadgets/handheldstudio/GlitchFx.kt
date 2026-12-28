@@ -61,18 +61,21 @@ internal object Glitch {
      * them, faster and faster, until it's all garbage; that twitches a few times, longer and longer apart; then it goes
      * out, bit by bit, with two last gasps.
      */
-    fun forGood(mem: ByteArray, seed: Int, t: Float, marked: Boolean = false): ByteArray { val q = dying(t, seed)
+    fun forGood(mem: ByteArray, seed: Int, t: Float, marked: Boolean = false, keep: Keep = Keep()): ByteArray { val q = dying(t, seed)
         val spots = if (marked) KEPT else (KEPT * q / 0.12f).toInt().coerceAtMost(KEPT)
         if (q < ROTTEN) { val r = (q / ROTTEN).let { it * it * (0.5f + 0.5f * it) }; val now = (q * DYING).roundToInt()
-            val a = wrong(mem, seed, spots); if (r <= 0f) return a
+            val a = keep.of(0, spots) { wrong(mem, seed, spots) }; if (r <= 0f) return a.copyOf()
             // Where it's just got to it's still changing; behind that it has set.
-            val set = garbage(mem, seed, 0); val fresh = garbage(mem, seed, 1 + now); val far = rot(seed)
+            val set = keep.of(1, 0) { garbage(mem, seed, 0) }; val fresh = garbage(mem, seed, 1 + now); val far = keep.far ?: rot(seed).also { keep.far = it }
             return ByteArray(W * H) { val d = far[it / W / 8 * COLS + it % W / 8]; if (d > r) a[it] else if (d > r - 0.12f) fresh[it] else set[it] } }
         val a = garbage(mem, seed, TWITCHES.count { q >= it } * 7)
         if (q >= GONE || q in 0.86f..0.885f || q in 0.93f..0.95f) return ByteArray(W * H) { EMPTY }
         val lost = ((q - OUT) / (GONE - OUT)).coerceAtLeast(0f)
         if (lost > 0f) for (i in a.indices) if (roll(seed + 7, i / W / 8 * COLS + i % W / 8) / 65536f < lost) a[i] = EMPTY
         return a }
+    /** What stays the same from beat to beat of [forGood]. */
+    class Keep { var far: FloatArray? = null; private val key = IntArray(2) { -1 }; private val had = arrayOfNulls<ByteArray>(2)
+        fun of(k: Int, at: Int, make: () -> ByteArray): ByteArray = had[k]?.takeIf { key[k] == at } ?: make().also { had[k] = it; key[k] = at } }
     private const val ROTTEN = 0.58f; private const val OUT = 0.8f; private const val GONE = 0.97f
     /** When all of it jumps, once it's garbage. */
     val TWITCHES = listOf(0.6f, 0.63f, 0.67f, 0.74f, 0.83f, 0.9f)
@@ -89,20 +92,21 @@ internal object Glitch {
 
     /** A tile's own picture as its four shades, whatever it is (a colour photo by how light it is), and what's made of it. */
     class Pic(pic: androidx.compose.ui.graphics.ImageBitmap) {
-        private val colors = IntArray(4); val mem: ByteArray
+        private val colors = IntArray(4); val mem: ByteArray; val keep = Keep()
         init { val b = pic.asAndroidBitmap().let { if (it.config == android.graphics.Bitmap.Config.HARDWARE) it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) else it }
             val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
             val own = IntArray(W * H) { px[((it / W * 2 + 1) * b.height / (2 * H)) * b.width + (it % W * 2 + 1) * b.width / (2 * W)] }
             fun light(c: Int) = (c shr 16 and 255) * 77 + (c shr 8 and 255) * 150 + (c and 255) * 29
-            val sorted = own.distinct().sortedByDescending(::light)
+            // Each colour once (unboxed: a photo is 14,336 of them, on its way to the screen).
+            val all = own.copyOf().also { it.sort() }; val sorted = ArrayList<Int>(); for (k in all.indices) if (k == 0 || all[k] != all[k - 1]) sorted += all[k]; sorted.sortByDescending(::light)
             // A Game Boy photo has its four; of more, four spread over them.
             for (k in 0..3) colors[k] = sorted[if (sorted.size <= 4) minOf(k, sorted.size - 1) else k * (sorted.size - 1) / 3]
             val l = IntArray(4) { light(colors[it]) }
-            mem = bytes(ByteArray(W * H) { i -> val v = light(own[i]); (0..3).minByOrNull { kotlin.math.abs(l[it] - v) }!!.toByte() }) }
+            mem = bytes(ByteArray(W * H) { i -> val v = light(own[i]); var at = 0; for (k in 1..3) if (kotlin.math.abs(l[k] - v) < kotlin.math.abs(l[at] - v)) at = k; at.toByte() }) }
         private var key = Float.NaN; private var made: androidx.compose.ui.graphics.ImageBitmap? = null
-        /** [make]'s shades as a picture, made anew only when [at] changes. */
-        fun show(at: Float, make: (ByteArray) -> ByteArray) = made?.takeIf { key == at } ?: run { val v = make(mem)
-            evenPixels(android.graphics.Bitmap.createBitmap(IntArray(W * H) { if (v[it] == EMPTY) 0 else colors[v[it].toInt()] }, W, H, android.graphics.Bitmap.Config.ARGB_8888)).asImageBitmap().also { made = it; key = at } }
+        /** [make]'s shades as a picture, made anew only when [at] changes. [moves]: one of many in a row, a pixel for a pixel (nine times less to make and to send to the screen). */
+        fun show(at: Float, moves: Boolean = false, make: (ByteArray) -> ByteArray) = made?.takeIf { key == at } ?: run { val v = make(mem)
+            android.graphics.Bitmap.createBitmap(IntArray(W * H) { if (v[it] == EMPTY) 0 else colors[v[it].toInt()] }, W, H, android.graphics.Bitmap.Config.ARGB_8888).let { if (moves) it else evenPixels(it) }.asImageBitmap().also { made = it; key = at } }
     }
 }
 
