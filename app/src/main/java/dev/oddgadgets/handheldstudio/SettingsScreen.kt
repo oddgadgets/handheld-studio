@@ -2,6 +2,7 @@ package dev.oddgadgets.handheldstudio
 
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -238,7 +239,8 @@ internal fun SettingsScreen(
                             }
                             Column {
                                 SettingRow("Language", icon = Icons.Default.Language, subtitle = null) {}
-                                ChipRow { Language.entries.forEach { l -> PxChip(vm.language == l, { vm.pickLanguage(l) }, label = { Text(l.label) }, modifier = Modifier.chosen(vm.language == l)) } }
+                                ChipRow { Language.entries.forEach { l -> PxChip(vm.language == l, { vm.pickLanguage(l) }, modifier = Modifier.chosen(vm.language == l), label = {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(l.flag, Modifier.clearAndSetSemantics { }); Text(l.label) } }) } }
                             }
                             // Super and Player have their menu along the bottom: no side to pick.
                             if (!vm.docked) SettingRow("Menu on the right", icon = Icons.Default.Menu, subtitle = null) { PxSwitch(vm.menuRight, { vm.toggleMenuSide() }) }
@@ -451,6 +453,14 @@ internal fun SettingsScreen(
                                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { openAll.launch(arrayOf("*/*")) }) { Text("Restore…") }
                             }
                         }
+                        var report by remember { mutableStateOf<Boolean?>(null) }
+                        Group(vm, "Problems and ideas", Icons.Default.BugReport) {
+                            ChipRow {
+                                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.OPEN); report = true }) { Text("Report a problem…") }
+                                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.OPEN); report = false }) { Text("Suggest something…") }
+                            }
+                        }
+                        report?.let { ReportDialog(vm, it) { vm.sfx(Sfx.CLOSE); report = null } }
                         Text("Credits", style = MaterialTheme.typography.titleSmall)
                         Text("Based on FlashGBX by Lesserkuma, with work by many others.", style = MaterialTheme.typography.bodySmall)
                         Text("Not affiliated with Nintendo, insideGadgets or Lesserkuma.", style = MaterialTheme.typography.bodySmall)

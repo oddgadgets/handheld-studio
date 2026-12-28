@@ -2,7 +2,7 @@
 
 Get your Game Boy Camera photos onto your Android phone, over USB.
 
-![The cartridge's photos, the library, joining a panorama, and the plain look](docs/app.png)
+![The cartridge's photos, the library, one photo, and joining a panorama](docs/app.png)
 
 *(The photos in these pictures are made up.)*
 

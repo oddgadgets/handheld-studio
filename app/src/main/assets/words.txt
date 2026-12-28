@@ -1288,3 +1288,16 @@ Flash|Destello|フラッシュ|Flits
 Try|Probar|ためす|Proberen
 Writing the hotspots…|Escribiendo los puntos activos…|ピクトリップを書き込み中…|Hotspots schrijven…
 This photo can't have hotspots.|Esta foto no puede llevar puntos activos.|この写真にはピクトリップを付けられません。|Bij deze foto kunnen geen hotspots.
+Problems and ideas|Problemas e ideas|不具合とアイデア|Problemen en ideeën
+Report a problem|Informar de un problema|不具合を報告|Probleem melden
+Report a problem…|Informar de un problema…|不具合を報告…|Probleem melden…
+Suggest something|Proponer algo|アイデアを送る|Idee insturen
+Suggest something…|Proponer algo…|アイデアを送る…|Idee insturen…
+What did you do, and what went wrong?|¿Qué hiciste y qué falló?|何をしたとき、どうなりましたか？|Wat deed je, en wat ging er mis?
+What would you like?|¿Qué te gustaría?|どんな機能がほしいですか？|Wat zou je graag willen?
+Add details|Añadir detalles|詳細を付ける|Details meesturen
+Phone, version and log|Teléfono, versión y registro|機種、バージョン、ログ|Telefoon, versie en logboek
+See details|Ver detalles|詳細を見る|Details bekijken
+Hide details|Ocultar detalles|詳細を隠す|Details verbergen
+Opens GitHub, where you can change it and send it. Everyone can read it there.|Abre GitHub, donde puedes cambiarlo y enviarlo. Allí lo puede leer cualquiera.|GitHubが開きます。そこで直して送信できます。内容は誰でも読めます。|Opent GitHub. Daar kun je het nog aanpassen en versturen. Iedereen kan het daar lezen.
+Open GitHub|Abrir GitHub|GitHubを開く|GitHub openen

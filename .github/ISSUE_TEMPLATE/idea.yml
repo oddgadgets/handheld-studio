@@ -1,0 +1,11 @@
+name: Idea
+description: Something you'd like the app to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: words
+    attributes:
+      label: What would you like?
+      description: Any language is fine. What would you use it for?
+    validations:
+      required: true

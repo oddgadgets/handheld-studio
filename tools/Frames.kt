@@ -161,24 +161,6 @@ abstract class AnimBase {
     r.onAllNodes(hasText("Keep in library", ignoreCase = true) and hasClickAction()).onLast().performClick(); step(300); sheet("joined", 24, 110)
     step(2000); vm.editMerge(vm.libraryPhotos.first { it.parts != null }); Thread.sleep(1200); step(800); pop("edit") }
   fun full(name: String) { val f = frame(); File(out, "rm-$name.png").outputStream().use { f.compress(Bitmap.CompressFormat.PNG, 100, it) } }
-  /** Pictures for the README. */
-  fun readme() { start(); step(500); full("cart")
-    vm.addToLibrary(photos.take(5)); step(300); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(5000)
-    // The same view through red, green and blue, as one colour picture, and a matched panorama.
-    val v = cuts(); val n = 128 * 112
-    fun px(f: (Int, Int) -> Int) = ByteArray(n) { f(it % 128, it / 128).coerceIn(0, 3).toByte() }
-    fun hill(x: Int) = 66f + 12f * kotlin.math.sin(x / 17f)
-    fun sun(x: Int, y: Int): Boolean = (x - 92) * (x - 92) + (y - 28) * (y - 28) - 200 < 0
-    val red = px { x, y -> if (sun(x, y)) 0 else if (y > hill(x) + 20) 3 else if (y > hill(x)) 2 else (if ((x + y) % 2 == 0) 2 else 1) }
-    val grn = px { x, y -> if (sun(x, y)) 1 else if (y > hill(x) + 20) 2 else if (y > hill(x)) 1 else 1 }
-    val blu = px { x, y -> if (sun(x, y)) 3 else if (y > hill(x)) 3 else 0 }
-    val sizes = v.map { Triple(it.pixels, it.width, it.height) }; val joins = sizes.zipWithNext { a, b -> Merge.bestJoin(a, b, false) }
-    val (ppx, pw, ph) = Merge.panorama(sizes, false, joins)
-    Library.addMerged(act, ppx, pw, ph, "Panorama", v); Library.addColor(act, ColorCombine.Layers(128, 112, listOf(red, grn, blu, null)), now = System.currentTimeMillis() + 5)
-    vm.javaClass.declaredMethods.first { it.name.startsWith("setLibrary") }.apply { isAccessible = true }.invoke(vm, Library.load(act)); step(6000); full("library")
-    vm.merging = v; step(600); r.onAllNodes(hasText("Panorama", ignoreCase = true) and hasClickAction()).onLast().performClick(); Thread.sleep(1200); step(600); val w = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
-    val b = Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888); w.draw(android.graphics.Canvas(b)); File(out, "rm-merge.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    vm.merging = null; step(400) }
   /** Google Play's icon (512 x 512) and banner (1024 x 500): the app's own icon, and a made-up panorama with the name on it. */
   fun storeArt() { start(); fun keep(n: String, b: Bitmap) = File(out, "store-$n.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     val icon = act.getDrawable(R.drawable.ic_launcher_modern) as android.graphics.drawable.AdaptiveIconDrawable
@@ -190,19 +172,23 @@ abstract class AnimBase {
     fun words(t: String, y: Int, size: Int) { val tw = PixelFont.width(t, 1) * size; val x0 = (1024 - tw) / 2
       p.color = 0xFF000000.toInt() or pal.colors[3]; c.drawRect(x0 - 5f * size, y - 4f * size, x0 + tw + 5f * size, y + 11f * size, p); p.color = 0xFF000000.toInt() or pal.colors[0]
       PixelFont.draw(t, 0, 0, 1) { x, fy -> c.drawRect(x0 + x * size * 1f, y + fy * size * 1f, x0 + (x + 1f) * size, y + (fy + 1f) * size, p) } }
-    words("GBCAM MANAGER", 150, 9); words("PHOTOS OFF YOUR CARTRIDGE", 330, 4); keep("banner", o) }
-  /** Google Play's screenshots, 1079 x 2152 (at most twice as high as wide). Only made-up photos in them. */
-  fun storeShots() { fun shot(n: String) { val f = front(); File(out, "store-$n.png").outputStream().use { f.compress(Bitmap.CompressFormat.PNG, 100, it) }; got += n to f }
-    org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h820dp-420dpi"); inLook(IntroStyle.DMG, 12); shot("1-cartridge")
-    r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(900); vm.addToLibrary(photos.filter { !it.empty }.take(9)); repeat(20) { Thread.sleep(40); step(300) }
+    words("HANDHELD STUDIO", 150, 8); words("PHOTOS OFF YOUR CARTRIDGE", 330, 4); keep("banner", o) }
+  /** Google Play's screenshots, 1079 x 2152 (at most twice as high as wide), and four of them side by side for the README. The plain look (owner: no retro looks in stores and on GitHub); only made-up photos. */
+  fun storeShots() { val all = linkedMapOf<String, Bitmap>(); fun shot(n: String) { val f = front(); File(out, "store-$n.png").outputStream().use { f.compress(Bitmap.CompressFormat.PNG, 100, it) }; got += n to f; all[n] = f }
+    fun wait(n: Int = 20) { repeat(n) { Thread.sleep(40); step(300) }; vm.message = null; step(500) }
+    org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h820dp-420dpi"); many(12, "gbMode" to false, "intro" to "OFF"); vm.message = null; step(900); shot("1-cartridge")
+    r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(900); vm.addToLibrary(photos.filter { !it.empty }.take(9)); wait()
     val v = cuts(); val sizes = v.map { Triple(it.pixels, it.width, it.height) }; val joins = sizes.zipWithNext { a, b -> Merge.bestJoin(a, b, false) }
     val (ppx, pw, ph) = Merge.panorama(sizes, false, joins); val now = System.currentTimeMillis()
     Library.addMerged(act, ppx, pw, ph, "Panorama", v, now = now + 9000); Library.addColor(act, shots(), now = now + 9500)
-    setter("setLibrary").invoke(vm, Library.load(act)); vm.message = null; repeat(20) { Thread.sleep(40); step(400) }; vm.message = null; step(600); shot("2-library")
+    setter("setLibrary").invoke(vm, Library.load(act)); wait(); shot("2-library")
     vm.merging = v; step(600); hit("Panorama"); Thread.sleep(1200); step(900); shot("3-panorama"); vm.merging = null; step(600)
-    for ((i, t) in listOf(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR).withIndex()) { r.runOnUiThread { vm.pickTheme(t) }; repeat(16) { Thread.sleep(30); step(200) }; vm.message = null; step(400); shot("${4 + i}-${t.label.lowercase()}") }
-    board("storeShots", 3, 6) }
-  fun readmePlain() { start("gbMode" to false); step(500); full("plain") }
+    r.runOnUiThread { vm.wantPage = Page.ALBUM }; step(900); r.onAllNodes(hasContentDescription("01", substring = true) and hasClickAction()).onFirst().performClick(); wait(6); shot("4-photo"); back(); wait(3)
+    r.runOnUiThread { vm.wantPage = Page.SETTINGS }; wait(4); shot("5-settings")
+    val h = 900; val gap = 36; val row = listOf("1-cartridge", "2-library", "4-photo", "3-panorama").map { val b = all.getValue(it); Bitmap.createScaledBitmap(b, b.width * h / b.height, h, true) }
+    val o = Bitmap.createBitmap(row.sumOf { it.width } + gap * (row.size + 1), h + 2 * gap, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(o); c.drawColor(0xFFDDE3E8.toInt()); var x = gap.toFloat()
+    for (b in row) { val p = Paint(3).apply { shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(android.graphics.Matrix().apply { setTranslate(x, gap.toFloat()) }) } }; c.drawRoundRect(x, gap.toFloat(), x + b.width, gap + h.toFloat(), 28f, 28f, p); x += b.width + gap }
+    File(out, "store-readme.png").outputStream().use { o.compress(Bitmap.CompressFormat.PNG, 100, it) }; board("storeShots", 3, 6) }
   /** A colour picture coming apart into its shots, and an animation into its photos. */
   fun splitColor() { libPage(2); val c = shots(); vm.keepColor(c); step(4000); vm.splitColor(vm.library.first { it.color != null }.id); sheet("splitColor", 24, 70) }
   fun splitAnim() { libPage(2); vm.keepAnimation(photos.drop(3).take(3), 250); step(6000); vm.splitParts(vm.library.first { it.parts != null }.id); sheet("splitAnim", 24, 70) }
@@ -1214,12 +1200,26 @@ abstract class AnimBase {
   /** Color's own merge: they meet in grey, the colours wash over. */
   /** 3DS: the prints out of the screen and into one; an even look at every moment, by day and night. */
   fun popOut() { inLook(IntroStyle.CTR, 9); r.runOnUiThread { vm.previewCombine() }; peeks("${vm.combineLookNow}", 30, 100); board("popOut", 3, 10) }
-  /** Its end in small steps, by night; then a double exposure and a panorama of three. */
-  fun popEnd() { org.robolectric.RuntimeEnvironment.setQualifiers("+night"); inLook(IntroStyle.CTR, 9); r.runOnUiThread { vm.previewCombine() }; step(60); for (k in 0 until 30) { step(66); got += "end $k" to front() }; repeat(10) { step(200) }
-    val ph = photos.take(3); for (mix in listOf(CombineMix.AVERAGE, CombineMix.BESIDE)) { val w = if (mix == CombineMix.BESIDE) 128 * 3 else 128
+  /** By night: a double exposure of two, a panorama of three, and eight at once. */
+  fun popEnd() { org.robolectric.RuntimeEnvironment.setQualifiers("+night"); inLook(IntroStyle.CTR, 9)
+    for ((n, mix) in listOf(2 to CombineMix.AVERAGE, 3 to CombineMix.BESIDE, 8 to CombineMix.AVERAGE)) { val ph = photos.take(n); val w = if (mix == CombineMix.BESIDE) 128 * n else 128
       val res = CameraSave.Photo(CameraSave.PREVIEW, -1, w, 112, ByteArray(w * 112) { ph[it % w / 128].pixels[it / w * 128 + it % 128] }, false, false, label = "Merged")
-      r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playCombine(ph, emptyList(), res, mix) } }; step(1500); for (k in 0 until 10) { step(180); got += "$mix $k" to front() }; repeat(14) { step(200) } }
-    board("popEnd", 3, 10) }
+      r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playCombine(ph, emptyList(), res, mix) } }; step(350); for (k in 0 until 14) { step(130); got += "$n $mix $k" to front() }; repeat(16) { step(200) } }
+    board("popEnd", 3, 14) }
+  /** Reporting a problem and an idea, in every look. */
+  fun report() { for (look in listOf("OFF", "DMG", "GBC", "GBA", "SGB", "GBP", "CTR")) {
+    if (look == "OFF") start("gbMode" to false, "intro" to "OFF", "language" to "nl") else start("intro" to look, "theme" to look, "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet())
+    toEnd(); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); r.runOnUiThread { vm.openSettings("ABOUT") }; step(1500); snap("$look page")
+    now("Report a problem…"); repeat(12) { Thread.sleep(30); step(100) }; got += "$look problem" to front(); now("See details"); repeat(6) { Thread.sleep(30); step(100) }; got += "$look details" to front(); scen.close() }; board("report", 3, 7) }
+  /** The languages with their flags, in every look, by day and night. */
+  fun flags() { for (night in listOf(false, true)) for (look in listOf("OFF", "DMG", "GBC", "GBA", "SGB", "GBP", "CTR")) { org.robolectric.RuntimeEnvironment.setQualifiers(if (night) "+night" else "+notnight")
+    if (look == "OFF") start("gbMode" to false, "intro" to "OFF", "language" to "nl") else start("intro" to look, "theme" to look, "language" to "nl", "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet())
+    toEnd(); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); r.runOnUiThread { vm.openSettings("LOOK") }; step(1500); snap("$look $night"); scen.close() }; board("flags", 2, 7) }
+  /** Pop out as a film: each frame a file of its own, evenly over its [Combining.ms]. */
+  fun popFilm() { inLook(IntroStyle.CTR, 9); r.runOnUiThread { vm.previewCombine() }; step(16); var k = 0
+    val dir = java.io.File("out/popFilm").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+    println("\nPOPMS ${vm.combining?.ms}"); while (vm.combining != null && k < 400) { val b = front(); java.io.File(dir, "%04d.jpg".format(k++)).outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 93, it) }; shadows(1); r.mainClock.advanceTimeBy(16) }
+    println("\nPOPFILM " + dir.absolutePath + " " + dir.list()?.size); got += "end" to front(); board("popFilm", 2, 1) }
   fun paintIn() { inLook(IntroStyle.GBC, 9); r.runOnUiThread { vm.previewCombine() }; peeks("${vm.combineLookNow}", 20, 130); board("paintIn", 3, 10) }
   /** Scrolls the longest page there is to its end. */
   private fun toEnd() { r.onAllNodes(androidx.compose.ui.test.hasScrollAction(), useUnmergedTree = true).fetchSemanticsNodes().maxByOrNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f }

@@ -54,7 +54,7 @@ enum class CombineLook(val label: String) {
     BURST("Burst"),
     /** Pixel looks only: they meet in grey, and the colours wash over it from left to right, as over the name when a Game Boy Color starts. */
     PAINT("Color in"),
-    /** 3DS only: up past your eyes, tumbling away into the distance, and out at you as one ([Pop]). */
+    /** 3DS only: one lands, the others punch through it from behind, stretch out at you and swing shut ([Pop]). */
     POP("Pop out");
     companion object { fun shownIn(glass: Boolean, ctr: Boolean) = listOf(COLLIDE) + (if (glass) listOf(BURST, JOSTLE) else if (ctr) listOf(POP, LAYERS) else listOf(PILE, PAINT)) + listOf(STACK, SPIN, OFF) }
 }
@@ -142,7 +142,7 @@ private fun meetAt(look: CombineLook, n: Int) = when (look) {
     CombineLook.PILE -> GATHER + PILE_STEP * n + 120f
     CombineLook.BURST -> GATHER + Burst.MS
     CombineLook.PAINT -> GATHER + PAINT_MS
-    CombineLook.POP -> Pop.MS
+    CombineLook.POP -> Pop.ms(n)
     else -> GATHER
 }
 
@@ -192,17 +192,18 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
                 for (k in 0 until rows - 1) cue(crash + Burst.rowIn(k, rows)) { vm.sendTick(0.3f + 0.6f * k / rows) } }
             CombineLook.PAINT -> { cue(GATHER * HANG) { vm.sendSwell((GATHER * (1f - HANG)).toLong()) }; cue(GATHER * 0.8f) { vm.sfx(Sfx.SWISH) }; cue(GATHER) { vm.sendHit() }
                 for (k in 0 until PAINT_COLS step 2) cue(GATHER + PAINT_MS * paintAt(k)) { vm.sendTick(0.25f + 0.6f * k / PAINT_COLS) } }
-            // Each one's dive, its turning over, the line, and out it comes.
-            CombineLook.POP -> { for (k in 0 until minOf(3, c.shots.size)) cue(Pop.RISE + k * 90f) { vm.sfx(Sfx.SWISH); vm.sendTick(0.7f - 0.15f * k) }
-                for (k in 0 until 8) cue(Pop.RISE + Pop.FALL * (k + 1) / 9f) { vm.sendTick(0.6f - 0.06f * k) }
-                cue(Pop.RISE + Pop.FALL) { vm.sendSwell(Pop.SHUT.toLong()) }; cue(Pop.JOINED) { vm.sendHit(); vm.sfx(Sfx.EXPLODE) }
-                // A rumble for as long as they stand out, then all at once they slam in.
-                for (k in 0 until 9) cue(Pop.JOINED + Pop.OUT + Pop.HOLD * k / 9f) { vm.sendTick(0.75f - 0.06f * k) };
-                cue(meet - Pop.BACK * 0.6f) { vm.sfx(Sfx.SWISH) }; cue(meet) { vm.sendHit(); vm.sfx(Sfx.EXPLODE) } }
+            // The first lands, each next one hits it with a thud and a tremble, and they swing shut.
+            CombineLook.POP -> { val n = c.shots.size; cue(Pop.RISE) { vm.sfx(Sfx.SWISH) }; cue(Pop.LAND - 40f) { vm.sendBonkSoft() }
+                cue(Pop.hit(1, n) - Pop.CHARGE) { vm.sendSwell(Pop.CHARGE.toLong()) }
+                for (i in 1 until n) { val at = Pop.hit(i, n); cue(at) { vm.sendHit(); vm.sfx(if (i == 1) Sfx.EXPLODE else Sfx.POP); if (i == 1) vm.thump = origin + Offset(area.width / 2f, area.height * MIDDLE) }; }
+                // The swing down, felt faintly, and the elastic pulling harder until they're in.
+                cue(Pop.hit(n - 1, n) + Pop.FLIGHT * 0.6f) { vm.sfx(Sfx.SWISH) }; for (i in 1 until n - 1) cue(Pop.back(i, n)) { vm.sendTick(0.5f) }
+                cue(Pop.meet(n) - 120f) { vm.sendSwell(120L) }; cue(Pop.meet(n)) { vm.sendHit(); vm.sfx(Sfx.POP) }
+                cue(Pop.meet(n) + Pop.HOP) { vm.sendTick(0.4f) }; cue(Pop.meet(n) + Pop.HOP * 1.6f) { vm.sendTick(0.2f) } }
             CombineLook.SPIN -> { var a = GATHER; var gap = 160f; while (a < meet) { val lv = (a - GATHER) / SPIN; cue(a) { vm.sendTick(0.3f + 0.7f * lv) }; a += gap; gap = (gap * 0.86f).coerceAtLeast(40f) } }
             else -> { cue(GATHER * HANG) { vm.sendSwell((GATHER * (1f - HANG)).toLong()) }; cue(GATHER * 0.8f) { vm.sfx(Sfx.SWISH) } }
         }
-        cue(meet) { vm.sendBonkSoft() }
+        if (c.look != CombineLook.POP) cue(meet) { vm.sendBonkSoft() }
         cue(meet + MERGE) { vm.sfx(Sfx.HEAVENLY) }
         // The same story as every trip to the library: the menu opens and it lands on Library.
         cue(meet + MERGE + SHOW - 220f) { if (!c.stays) { c.leaving = true; vm.askPeek() } }
@@ -250,9 +251,8 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
         }
         val crashed = t - GATHER - Burst.CRASH
         if (c.look == CombineLook.POP) {
-            if (t in Pop.JOINED..meet) drawPopLayers(t - Pop.JOINED, pics, List(n) { target(it) - mid }, c.shots.map { end(it) }, c.mix == CombineMix.LIGHT,
+            if (t < meet) drawPop(t, pics, List(n) { homes[it]?.let { h -> h - origin } ?: Offset(mid.x, size.height + h) }, List(n) { target(it) - mid }, c.shots.map { end(it) }, c.mix == CombineMix.LIGHT,
                 List(n) { i -> if (c.mix == CombineMix.LIGHT) POP_RIMS[c.channels[i].coerceIn(0, 3)] else shades[1 + i % 2] }, merged[0], mid, whole, w)
-            else if (t < meet) drawPop(t, pics, List(n) { homes[it]?.let { h -> h - origin } ?: Offset(mid.x, size.height + h) }, List(n) { (target(it) - mid) / w }, mid, w)
         } else if (c.look == CombineLook.PAINT && t >= GATHER) {
             if (t < meet + MERGE * 0.4f) { val s = Size(snap(whole.width), snap(whole.height)); drawPainted(grey, merged[0], Offset(snap(mid.x - s.width / 2f), snap(mid.y - s.height / 2f)), s, (t - GATHER) / PAINT_MS) }
         } else if (c.look == CombineLook.BURST && crashed >= 0f) {
@@ -353,8 +353,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
         if (bloom && e < MERGE * 1.8f) { val q = e / (MERGE * 1.8f); val r = maxOf(fw, fh) * (0.55f + 0.6f * q)
             drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(0f to Color.White.copy(alpha = (1f - q) * (1f - q)), 0.45f to Color.White.copy(alpha = 0.7f * (1f - q) * (1f - q)), 1f to Color.Transparent, center = mid, radius = r), r, mid)
             if (e < MERGE * 0.5f) drawRect(Color.White.copy(alpha = 1f - e / (MERGE * 0.5f)), Offset(mid.x - fw / 2f, mid.y - fh / 2f), Size(fw, fh)) }
-        else if (c.look == CombineLook.POP) drawPopSettled(e, mid, whole)
-        else if (e < MERGE) fxRect(shades[0].copy(alpha = 0.9f * (1f - e / MERGE)), Offset(snap(mid.x - fw / 2f), snap(mid.y - fh / 2f)), Size(fw, fh), cell)
+        else if (e < MERGE && c.look != CombineLook.POP) fxRect(shades[0].copy(alpha = 0.9f * (1f - e / MERGE)), Offset(snap(mid.x - fw / 2f), snap(mid.y - fh / 2f)), Size(fw, fh), cell)
         val f = (e / 520f).coerceIn(0f, 1f)
         if (f < 1f && c.look != CombineLook.BURST && c.look != CombineLook.POP) for (k in 0 until 16) {
             val a = 2 * PI * k / 16
@@ -369,7 +368,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
         // The finished picture: pops in (a squash in whole cells), shows, then goes to the library.
         val show = e - if (c.look == CombineLook.POP) 0f else MERGE * 0.4f
         if (show < 0f) return@drawBehind
-        val pop = if (show < 160f) sin(PI.toFloat() * show / 160f) else 0f
+        val pop = if (show < 160f && c.look != CombineLook.POP) sin(PI.toFloat() * show / 160f) else 0f
         var at = mid; var kx = 1f + 0.12f * pop; var ky = 1f - 0.12f * pop; var sz = whole; var sink = 0f
         if (c.stays) {
             if (homeFrom >= 0f) {
@@ -391,7 +390,6 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
                 kx = 1f - 0.8f * FxLook.sized(away); ky = kx
             }
         }
-        if (c.look == CombineLook.POP && show < 160f) { kx = 1f + 0.09f * pop; ky = kx }
         val ww = snap(sz.width * kx).coerceAtLeast(4 * cell); val hh = snap(sz.height * ky).coerceAtLeast(3 * cell)
         val p = Offset(snap(at.x - ww / 2f), snap(at.y - hh / 2f + sink))
         val pic = merged[if (merged.size > 1) (show / c.frameMs.coerceAtLeast(60)).toInt() % merged.size else 0]

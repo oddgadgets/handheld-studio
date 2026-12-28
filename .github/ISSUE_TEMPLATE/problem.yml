@@ -1,0 +1,17 @@
+name: Problem
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    id: words
+    attributes:
+      label: What did you do, and what went wrong?
+      description: Any language is fine. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: The app fills this in (Settings → Version & backup → Report a problem). Take out what you don't want to share.
+      render: text

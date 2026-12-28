@@ -27,7 +27,6 @@ FTP: no {}
 FlashGBX
 Handheld Studio
 Handheld Studio Camera
-Handheld Studio
 Handheld Studio palette
 Handheld Studio palette "([^"]*)"
 Handheld Studio palette "{}":
@@ -176,3 +175,9 @@ Handheld-Studio-animation-{}.{}
 Handheld
 (?:GBCam|Handheld Studio) palette "([^"]*)"
 GBCam palette
+(content|file|smb|ftp|https?)://[^\s,)]+
+App {} · Android {} ({}) · {} {} · {} · {}
+Stopped (app {}, {}):
+phone's language
+Caused by:
+GBCam

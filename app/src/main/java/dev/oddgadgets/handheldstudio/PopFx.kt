@@ -14,170 +14,206 @@ import androidx.compose.ui.graphics.nativeCanvas
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
- * 3DS, Pop out (owner's idea, after the logo films games opened with): the prints dive into the distance through soft
- * drops and shut into one there. From that far away they blast out at you: the shots stand in layers, one behind the
- * other, out past your eyes, seen from below, then from above, already mixing as you pass the middle, and they slam
- * together into the picture ([drawPopLayers]). All of it in one space: x and y in print widths from the middle, z away from you, the eye [EYE] in front.
+ * 3DS, Pop out (owner's idea): the first shot is thrown to the middle, the others one by one out round it and off into the
+ * distance, tumbling, and back: they burst through it at you, one right after the other. They hang there a moment, lined up, so you see the picture, and snap shut on elastic.
+ * Over in under two seconds. Nothing follows a planned path: a blow throws a photo out, its own elastic brings it back
+ * ([out]), and the same blow tips the stack, which swings back down as they close ([lean]). None of them ever turns on its
+ * own (owner: "we're aligning a picture").
+ * All of it in one space: x and y in print widths from the middle, z away from you, the eye [EYE] in front.
  */
 internal object Pop {
     const val EYE = 3f
-    /** Off the page, away into the distance and in line, shut. */
-    const val RISE = 200f
-    const val FALL = 780f
-    const val SHUT = 180f
-    /** Shut: here the layers burst out. */
-    const val JOINED = RISE + FALL + SHUT
-    const val OUT = 200f
-    const val HOLD = 1400f
-    const val BACK = 210f
-    const val MS = JOINED + OUT + HOLD + BACK
-    /** How far they lift, how far away they meet, and how near the drops come. */
+    /** Off the page; the first is down in the middle at [LAND]. */
+    const val RISE = 90f
+    const val LAND = 290f
+    /** How far off the others get, and the last bit of their way back. */
+    const val FAR = 3.7f
+    const val CHARGE = 160f
+    private const val FIRST = 640f
+    /** From the last blow until they're all back in, and what's left to ring out. */
+    const val FLIGHT = 520f
+    const val RING = 380f
     const val LIFT = -0.45f
-    const val FAR = 8f
-    const val NEAR = -1.9f
-    /** How big the joined picture is back there; it comes out from that. */
-    val AWAY get() = scale(FAR)
+    /** Shot [i] of [n] comes through; the first is what it goes through. */
+    fun hit(i: Int, n: Int) = FIRST + (i - 1).coerceAtLeast(0) * minOf(90f, 270f / (n - 2).coerceAtLeast(1))
+    /** Shot [i] is back in. They shut from the back to the front, the nearest one last. */
+    fun back(i: Int, n: Int) = meet(n) - 80f * (1f - i / (n - 1f))
+    /** The last one is in; after this they only bounce a little. */
+    fun meet(n: Int) = hit(n - 1, n) + FLIGHT
+    fun ms(n: Int) = meet(n) + RING
     fun scale(z: Float) = EYE / (EYE + z)
 
     /** A print: where its middle is, and how far it's turned about the level ([rx]) and the upright ([ry]). */
     class At(val x: Float, val y: Float, val z: Float, val rx: Float, val ry: Float)
     private fun mix(a: Float, b: Float, f: Float) = a + (b - a) * f
     private fun smooth(f: Float) = f.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+    /** A weight on a spring, [t] ms after it's let go [from] its rest at [speed] (a second): [w] how stiff, [z] how soon it's still. */
+    fun spring(t: Float, from: Float, speed: Float, w: Float, z: Float): Float {
+        if (t < 0f) return from
+        val s = t / 1000f; val wd = w * sqrt(1f - z * z)
+        return exp(-z * w * s) * (from * cos(wd * s) + (speed + z * w * from) / wd * sin(wd * s))
+    }
 
+    /** When shot [i] leaves its tile: one after the other. */
+    private fun from(i: Int) = RISE * 0.4f + 35f * (i - 1).coerceIn(0, 4)
+    /** How far shot [i] is on its way: the first to the middle, where it gets at full speed, the others there and back. */
+    fun gone(i: Int, n: Int, t: Float) = if (i == 0) ((t - RISE * 0.4f) / (LAND - RISE * 0.4f)).coerceIn(0f, 1f).let { it * it * (2f - it) } else ((t - from(i)) / (hit(i, n) - from(i))).coerceIn(0f, 1f)
+    /** Which way shot [i] swings out on its way: left and right in turn, each at its own height. */
+    private fun out(i: Int) = Offset(if (i % 2 == 1) 1.9f else -1.9f, -1.7f + 0.8f * ((i - 1) / 2 % 3))
+    private const val HOOK = 0.35f
     /**
-     * Print [i] of [n], [t] ms in. It lifts off [hx], [hy] a little, then dives straight away from you to the middle,
-     * turning over, one just after the other, and is flat again in the line. [seat]: where in the finished picture it goes
-     * (0, 0 but for a panorama), in the picture's own size.
+     * Shot [i] of [n], [t] ms in, until it's through. The first goes straight to the middle. The others are thrown: away
+     * from you slower and slower, and back faster and faster, flipping over once at the far end, in a bow round the first one.
+     * [hx], [hy]: where it leaves from. [seat]: where in the finished picture it goes (0, 0 but for a panorama), in print widths.
      */
     fun at(i: Int, n: Int, t: Float, hx: Float, hy: Float, seat: Offset = Offset.Zero): At {
-        val late = minOf(90f, 270f / n) * i
-        val up = smooth((t - late) / RISE); val f = ((t - RISE - late) / (FALL - late)).coerceIn(0f, 1f).let { it * it * (2.2f - 1.2f * it) }; val shut = ((t - RISE - FALL) / SHUT).coerceIn(0f, 1f)
-        val z = mix(LIFT * up, FAR, f); val turn = 0.9f * f; val left = (1f - f) * (EYE + LIFT * up) / EYE
-        // From its own spot, curling in a little; lifted it stays over it.
-        val x = (hx * cos(turn) - hy * sin(turn)) * left + (i - (n - 1) / 2f) * minOf(1.1f, 4.4f / n) * f * f
-        val y = (hx * sin(turn) + hy * cos(turn)) * left
-        val a = 2f * PI.toFloat() * i / n + 0.7f; val tip = 0.25f * up * (1f - f)
-        val rx = tip * sin(a) + 2f * PI.toFloat() * (if (i % 2 == 0) 1f else -1f) * f; val ry = tip * cos(a) + (if (i % 3 == 1) -1f else 1f) * PI.toFloat() * 2f * f
-        val s = shut * shut
-        return At(mix(x, seat.x, s), mix(y, seat.y, s), z, if (f >= 1f) 0f else rx, if (f >= 1f) 0f else ry)
+        val f = gone(i, n, t); val l = 1f - f
+        if (i == 0) { val up = smooth(t / RISE); val left = l * (EYE + LIFT * up) / EYE; val tip = 0.3f * up * l; return At(hx * left + seat.x * f, hy * left + seat.y * f, LIFT * up * l, tip * sin(0.7f), tip * cos(0.7f)) }
+        val o = out(i); val a = l * l * l; val b = 3f * f * l * l + 3f * HOOK * f * f * l; val z = FAR * 4f * f * l; val k = (EYE + z) / EYE; val way = if (i % 2 == 1) 1f else -1f
+        val e = 1f - a - 3f * f * l * l
+        return At((hx * a + o.x * b + seat.x * e) * k, (hy * a + o.y * b + seat.y * e) * k, z, 0.7f * sin(PI.toFloat() * f) * way, 2f * PI.toFloat() * smooth(smooth(f)) * way)
     }
-    /** How big it all is, [e] ms after they shut: out of the distance. */
-    fun size(e: Float) = AWAY + (1f - AWAY) * (e / OUT).coerceIn(0f, 1f).let { 1f - (1f - it) * (1f - it) }
-    /** How much you're passing the middle: 1 = right in front, where they overlap. */
-    fun middle(e: Float) = ((e - OUT) / HOLD).let { smooth((it - 0.2f) / 0.25f) * (1f - smooth((it - 0.68f) / 0.27f)) }
-    /**
-     * How far the layers stand out: 0 = on the picture, 1 = all the way. Closer together in the middle, so they mix; at
-     * the end a breath further out, and all in at once.
-     */
-    fun stand(e: Float): Float {
-        val q = 1f - (e / OUT).coerceIn(0f, 1f); val f = ((e - OUT - HOLD) / BACK).coerceIn(0f, 1f)
-        return (1f - q * q * q) * (0.95f - 0.38f * middle(e)) * (1f + 0.5f * f - 1.5f * f * f * f)
-    }
-    /** How near it is then. */
-    fun near(i: Float, n: Int) = -DEEP * i / (n - 1).coerceAtLeast(2)
-    private const val DEEP = 2.1f
-    /** Where you look from: up from below, over the top, and straight on again (how far the whole stack leans back). */
-    fun lean(e: Float): Float { val f = (e - OUT) / HOLD
-        // Quickly down to nearly level, slowly past it, and on.
-        return 0.52f * smooth(e / OUT) - 0.45f * smooth((f - 0.12f) / 0.33f) - 0.14f * ((f - 0.4f) / 0.3f).coerceIn(0f, 1f) - 0.27f * smooth((f - 0.68f) / 0.3f) + 0.34f * smooth((e - OUT - HOLD) / BACK) }
-    /** And a little from one side to the other. */
-    fun side(e: Float) = mix(-0.2f, 0.2f, smooth((e - OUT) / HOLD)) * smooth(e / OUT) * (1f - smooth((e - OUT - HOLD) / BACK))
-}
+    /** It came through at an angle, so it slides on a little that way before it's in line with the rest: in print widths. */
+    fun drift(i: Int, n: Int, t: Float): Offset = if (i == 0 || t <= hit(i, n)) Offset.Zero else out(i).let { o -> val v = -3f * HOOK / ((hit(i, n) - from(i)) / 1000f); val s = spring(t - hit(i, n), 0f, v, 13.5f, 0.33f) * still(n, t); Offset(o.x * s, o.y * s) }
 
-/** Everything up to the moment they shut: [t] ms in. [homes]: where the prints leave from; [seats] as in [Pop.at]. */
-internal fun DrawScope.drawPop(t: Float, pics: List<ImageBitmap>, homes: List<Offset>, seats: List<Offset>, mid: Offset, w: Float) {
-    val at = pics.indices.map { i -> val h = (homes[i] - mid) / w; Pop.at(i, pics.size, t, h.x, h.y, seats[i]) }
-    val there = (t / 400f).coerceIn(0f, 1f); dim(((t - Pop.RISE * 0.4f) / Pop.FALL).coerceIn(0f, 1f))
-    val drops = List(DROPS) { k -> val r = Dice(k)
-        val a = r.nextFloat() * 2f * PI.toFloat(); val d = 0.5f + 1.9f * r.nextFloat(); val z = Pop.NEAR + (r.nextFloat() + t / 1500f) % 1f * (Pop.FAR + 1.5f - Pop.NEAR)
-        Drop(d * cos(a), d * sin(a) * 1.3f, z, 0.04f + 0.06f * r.nextFloat(), k) }
-    // The furthest first.
-    val order = pics.indices.map { at[it].z to it } + drops.map { it.z to -1 - it.k }
-    for ((_, k) in order.sortedByDescending { it.first }) if (k < 0) drop(drops[-1 - k], mid, w, there) else print(pics[k], at[k], mid, w)
+    /** How far out the throw takes it. */
+    fun depth(i: Int, n: Int) = DEEP * i / (n - 1)
+    private const val DEEP = 1.2f
+    /** The edges of a photo, this much later than its middle: it bends with every blow. */
+    private const val BEND = 50f
+    fun bend(r2: Float) = BEND * r2
+    /**
+     * How far shot [i] stands out towards you ([t] as in [at]): out in a blink, a moment there, and back faster and faster
+     * until it slaps down on the rest and bounces, twice. The first is what they land on: it only gives.
+     */
+    fun out(i: Int, n: Int, t: Float): Float {
+        if (i == 0) { var p = spring(t - LAND, 0f, -2.2f, 26f, 0.4f); for (k in 1 until n) p += spring(t - hit(k, n), 0f, 4f * minOf(1f, 2f / n), 30f, 0.35f); return p * still(n, t) }
+        val d = depth(i, n); val e = t - hit(i, n); val long = back(i, n) - hit(i, n); val pi = PI.toFloat(); val after = e - long
+        return if (e <= 0f) 0f else if (after < 0f) d * sin(pi * (e / long).pow(0.8f)) else if (after < HOP) 0.13f * d * sin(pi * after / HOP) else if (after < HOP * 1.6f) 0.035f * d * sin(pi * (after - HOP) / (HOP * 0.6f)) else 0f
+    }
+    const val HOP = 130f
+    /** The last little bit of ringing is taken out, so it ends exactly on the picture. */
+    private fun still(n: Int, t: Float) = 1f - smooth((t - ms(n) + 160f) / 150f)
+    /**
+     * How far the stack leans back: each blow tips it, and it swings back down through level (where they line up, and you
+     * see the picture) as they shut. [reach]: 0 = the first shot, 1 = the one nearest you, which trails a little.
+     */
+    fun lean(t: Float, n: Int, reach: Float = 0f): Float { var a = 0f; for (k in 1 until n) a += spring(t - 40f * reach - hit(k, n), 0f, 5f / (n - 1), 10.5f, 0.32f); return a * still(n, t) }
+    /** Nearer while they're out; and the whole of it gives a little under every one that slaps down. */
+    fun zoom(n: Int, t: Float): Float { var z = 1f + 0.12f * out(n - 1, n, t) / DEEP; for (k in 1 until n) z += spring(t - back(k, n), 0f, -2.6f / (n - 1), 27f, 0.3f) * still(n, t); return z }
+    /** The view is knocked by each blow, and once more as the last one shuts: in print widths, sideways and down. */
+    fun shake(n: Int, t: Float): Offset { var x = 0f; var y = 0f; for (k in 1..n) { val at = if (k < n) hit(k, n) else meet(n); if (t > at) { val s = if (k == 1 || k == n) 1f else minOf(0.7f, 3f / n); x += spring(t - at, 0f, (if (k % 2 == 0) 1f else -1f) * s, 44f, 0.25f); y += spring(t - at, 0f, 1.7f * s, 38f, 0.25f) } }
+        return Offset(x, y) * still(n, t) }
+    /** And a little to one side, a moment later: it swings round, not in a straight line. */
+    fun side(t: Float, n: Int, reach: Float = 0f) = -0.42f * lean(t - 30f, n, reach) * still(n, t)
 }
 
 /**
- * The burst, [e] ms after they shut: the shots ([pics], each [sizes] big in its [seats] from [mid]) stand out towards you,
- * the first where the picture will be. [light]: they're light of their own colour, which adds up; else each shows through
- * the next, evenly once it's down. So the picture ([done]) comes together as they land. [edges]: each one's rim.
+ * The whole of Pop out, [t] ms in. [homes]: where the shots ([pics]) leave from; each ends [sizes] big in its [seats]
+ * from [mid]. [light]: they're light of their own colour, which adds up; else each shows through the next, evenly once
+ * it's down. So the picture ([done]) comes together as they land. [edges]: each one's rim.
  */
-internal fun DrawScope.drawPopLayers(e: Float, pics: List<ImageBitmap>, seats: List<Offset>, sizes: List<Size>, light: Boolean, edges: List<Color>, done: ImageBitmap, mid: Offset, whole: Size, w: Float) {
-    dim(1f); drawPopLight(e, mid, whole.height)
-    val n = pics.size; val s = Pop.size(e); val a = Pop.lean(e); val b = Pop.side(e); val ca = cos(a); val sa = sin(a); val cb = cos(b); val sb = sin(b)
-    /** A point of the stack ([z] nearer), as you see it. */
-    fun seen(x: Float, y: Float, z: Float): Offset { val x1 = x * cb + z * sb; val z1 = -x * sb + z * cb; val y2 = y * ca + z1 * sa; val z2 = -y * sa + z1 * ca
-        return mid + Offset(x1, y2) * (w * s * Pop.EYE / (Pop.EYE + z2).coerceAtLeast(0.25f)) }
-    fun quad(i: Int, z: Float, rim: Float = 0f): Array<Offset> { val c = seats[i] / w; val hx = sizes[i].width / w / 2f + rim; val hy = sizes[i].height / w / 2f + rim
-        return arrayOf(seen(c.x - hx, c.y - hy, z), seen(c.x + hx, c.y - hy, z), seen(c.x + hx, c.y + hy, z), seen(c.x - hx, c.y + hy, z)) }
-    fun path(q: Array<Offset>) = Path().apply { moveTo(q[0].x, q[0].y); for (k in 1..3) lineTo(q[k].x, q[k].y); close() }
-    fun sheet(pic: ImageBitmap, q: Array<Offset>, alpha: Float) { val pw = pic.width.toFloat(); val ph = pic.height.toFloat(); val m = android.graphics.Matrix()
-        if (alpha <= 0.004f || !m.setPolyToPoly(floatArrayOf(0f, 0f, pw, 0f, pw, ph, 0f, ph), 0, floatArrayOf(q[0].x, q[0].y, q[1].x, q[1].y, q[2].x, q[2].y, q[3].x, q[3].y), 0, 4)) return
-        drawContext.canvas.nativeCanvas.let { nc -> nc.save(); nc.concat(m); nc.drawBitmap(pic.asAndroidBitmap(), 0f, 0f, android.graphics.Paint().apply { isFilterBitmap = true; this.alpha = (alpha * 255).toInt().coerceIn(0, 255); if (light) blendMode = android.graphics.BlendMode.SCREEN }); nc.restore() } }
-    // The print it comes together on.
-    val hx = whole.width / w / 2f; val hy = whole.height / w / 2f; val r = 0.045f
-    drawPath(path(arrayOf(seen(-hx - r, -hy - r, 0f), seen(hx + r, -hy - r, 0f), seen(hx + r, hy + r, 0f), seen(-hx - r, hy + r, 0f))), Color.White)
-    val whole4 = arrayOf(seen(-hx, -hy, 0f), seen(hx, -hy, 0f), seen(hx, hy, 0f), seen(-hx, hy, 0f)); drawPath(path(whole4), Color.Black)
-    // Copies trailing behind each, as long as there's room between them.
-    val trail = (9 / n).coerceIn(0, 3); val out0 = Pop.stand(e); val mixing = Pop.middle(e)
-    for (i in 0 until n) { val out = if (i == 0) 0f else out0; val z = Pop.near(i.toFloat(), n) * out; val gap = Pop.near(1f, n) * out
-        if (out > 0.02f) for (g in 1..trail) { val q = quad(i, z - gap * (1f - g / (trail + 1f))); sheet(pics[i], q, 0.36f * out * (1f - mixing) * g / trail); drawPath(path(q), edges[i].copy(alpha = 0.4f * out * (1f - mixing) * g / trail), style = Stroke(1.dp.toPx())) }
-        val down = if (light || seats[i] != Offset.Zero) 1f else 1f / (i + 1); val q = quad(i, z)
-        sheet(pics[i], q, down + ((if (light) 0.92f else if (i == 0) 1f else 0.74f - 0.26f * mixing) - down) * minOf(1f, out * 3f))
-        if (out > 0.02f) { val rim = path(quad(i, z, 0.012f)); drawPath(rim, edges[i].copy(alpha = 0.35f * out), style = Stroke(6.dp.toPx())); drawPath(rim, androidx.compose.ui.graphics.lerp(edges[i], Color.White, 0.5f).copy(alpha = minOf(1f, out * 2f)), style = Stroke(1.6.dp.toPx())) }
+internal fun DrawScope.drawPop(t: Float, pics: List<ImageBitmap>, homes: List<Offset>, seats: List<Offset>, sizes: List<Size>, light: Boolean, edges: List<Color>, done: ImageBitmap, middle: Offset, whole: Size, w: Float) {
+    val n = pics.size; val mid = middle + Pop.shake(n, t) * (w * 0.8f); val last = (n - 1).coerceAtLeast(1); dim((t / 260f).coerceIn(0f, 1f) * (1f - ((t - Pop.meet(n)) / 300f).coerceIn(0f, 1f)))
+    val a = Pop.lean(t, n); val b = Pop.side(t, n)
+    /** A point of the stack ([z] nearer) as you see it; [reach] as in [Pop.lean]. */
+    class View(val a: Float, val b: Float, val zoom: Float) { val ca = cos(a); val sa = sin(a); val cb = cos(b); val sb = sin(b) }
+    fun View.seen(x: Float, y: Float, z: Float): Offset {
+        val x1 = x * cb + z * sb; val z1 = -x * sb + z * cb; val y2 = y * ca + z1 * sa; val z2 = -y * sa + z1 * ca
+        return mid + Offset(x1, y2) * (w * zoom * Pop.EYE / (Pop.EYE + z2).coerceAtLeast(0.25f)) }
+    fun half(s: Size, rim: Float = 0f) = Size(s.width / w / 2f + rim, s.height / w / 2f + rim)
+    fun view(reach: Float, at: Float) = View(Pop.lean(at, n, reach), Pop.side(at, n, reach), Pop.zoom(n, at))
+    /**
+     * Shot [i] ([f] of the way to it from the one before) as it is at [at]: a net of [NET] by [NET] places over it, each as
+     * far out as the blow has got there. [rim]: wider than the picture.
+     */
+    fun net(i: Int, f: Float, at: Float, c: Offset, half: Size): FloatArray {
+        val v = view((i - 1 + f).coerceAtLeast(0f) / last, at); val before = (i - 1).coerceAtLeast(0)
+        // How far out it is, from the middle to a corner; in between is in between.
+        val far = FloatArray(RINGS + 1) { k -> val e = at - Pop.bend(k / RINGS.toFloat()); val o = Pop.out(i, n, e); if (f >= 1f) o else Pop.out(before, n, e).let { it + (o - it) * f } }
+        val p = FloatArray((NET + 1) * (NET + 1) * 2); var o = 0
+        for (row in 0..NET) for (col in 0..NET) { val u = col * 2f / NET - 1f; val q = row * 2f / NET - 1f; val r = (u * u + q * q) / 2f * RINGS; val k = r.toInt().coerceAtMost(RINGS - 1); val z = far[k] + (far[k + 1] - far[k]) * (r - k)
+            val x = u * half.width; val y = q * half.height; val s = v.seen(c.x + x, c.y + y, -z); p[o++] = s.x; p[o++] = s.y }
+        return p }
+    /** Round the edge of a net. */
+    fun path(p: FloatArray) = Path().apply { fun go(row: Int, col: Int) { val k = (row * (NET + 1) + col) * 2; if (isEmpty) moveTo(p[k], p[k + 1]) else lineTo(p[k], p[k + 1]) }
+        for (k in 0..NET) go(0, k); for (k in 1..NET) go(k, NET); for (k in NET - 1 downTo 0) go(NET, k); for (k in NET - 1 downTo 1) go(k, 0); close() }
+    val brush = android.graphics.Paint().apply { isFilterBitmap = true; isAntiAlias = true }
+    fun sheet(pic: ImageBitmap, p: FloatArray, alpha: Float, add: Boolean = light) { if (alpha <= 0.004f) return
+        brush.alpha = (alpha * 255).toInt().coerceIn(0, 255); brush.blendMode = if (add) android.graphics.BlendMode.SCREEN else null
+        drawContext.canvas.nativeCanvas.drawBitmapMesh(pic.asAndroidBitmap(), NET, NET, p, 0, null, 0, brush) }
+    // Still on their way, the furthest first.
+    val flying = pics.indices.filter { t < if (it == 0) Pop.LAND else Pop.hit(it, n) }
+    val at = flying.associateWith { i -> val h = (homes[i] - mid) / w; Pop.at(i, n, t, h.x, h.y, seats[i] / w) }
+    fun fly(only: (Float) -> Boolean) { for (k in flying.sortedByDescending { at.getValue(it).z }) if (only(at.getValue(k).z)) print(pics[k], at.getValue(k), mid, w, a, b, 1f + (sizes[k].width / w - 1f) * Pop.gone(k, n, t)) }
+    if (t < Pop.LAND) { fly { true }; return }
+    fly { it >= 0f }
+    // Each time one comes through: light bursts out from behind it.
+    for (i in 1 until n) if (t >= Pop.hit(i, n)) drawPopLight(t - Pop.hit(i, n), mid, whole.height, if (i == 1) 1f else 0.55f)
+    drawPopShut(t - Pop.meet(n), mid, whole)
+    // The first one, on the print it all comes together on.
+    val outs = FloatArray(n) { Pop.out(it, n, t) }; val wide = whole.width > sizes[0].width * 1.02f || whole.height > sizes[0].height * 1.02f; val paper = if (wide) ((t - Pop.hit(1, n)) / 60f).coerceIn(0f, 1f) else 1f
+    val whole4 = net(0, 1f, t, Offset.Zero, half(whole))
+    if (paper < 1f) drawPath(path(net(0, 1f, t, seats[0] / w, half(sizes[0], 0.045f))), Color.White.copy(alpha = 1f - paper))
+    drawPath(path(net(0, 1f, t, Offset.Zero, half(whole, 0.045f))), Color.White.copy(alpha = paper)); drawPath(path(whole4), Color.Black.copy(alpha = paper))
+    val pulled = (1 until n).maxOf { abs(outs[it]) / Pop.depth(it, n) }.let { (it * 1.6f).coerceIn(0f, 1f) }
+    // In line with your eyes: here the picture shows through.
+    val mixing = (1f - abs(Pop.lean(t, n, 0.5f)) / 0.2f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) } * pulled; val trail = (12 / n).coerceIn(0, 3)
+    // How fast it goes, and so how much it smears.
+    val rush = ((abs(outs[n - 1] - Pop.out(n - 1, n, t - 16f)) * 1.1f + abs(Pop.lean(t, n, 1f) - Pop.lean(t - 16f, n, 1f)) * 2.2f) / 0.09f - 0.3f).coerceIn(0f, 1f)
+    for (i in 0 until n) { if (i > 0 && t < Pop.hit(i, n)) continue
+        val c = seats[i] / w + Pop.drift(i, n, t); val fresh = if (i == 0) 1f else ((t - Pop.hit(i, n)) / 40f).coerceIn(0f, 1f); val shown = minOf(1f, pulled * 2.5f) * fresh; val h = half(sizes[i])
+        // What it drags along behind it, back to the one it passed.
+        if (i > 0 && shown > 0.02f) for (g in 1..trail) { val q = net(i, g / (trail + 1f), t, c, h); val see = shown * (1f - 0.85f * mixing) * g / trail
+            sheet(pics[i], q, 0.34f * see); drawPath(path(q), edges[i].copy(alpha = 0.35f * see), style = Stroke(1.dp.toPx())) }
+        // Where it was a moment ago.
+        if (i > 0 && rush > 0.03f) for (g in 3 downTo 1) if (t - g * 13f > Pop.hit(i, n)) { val q = net(i, 1f, t - g * 13f, c, h); sheet(pics[i], q, 0.3f * rush * shown * (1f - g / 4f)); drawPath(path(q), edges[i].copy(alpha = 0.45f * rush * shown * (1f - g / 4f)), style = Stroke(4.dp.toPx())) }
+        val down = if (light || seats[i] != Offset.Zero) 1f else 1f / (i + 1); val q = net(i, 1f, t, c, h)
+        sheet(pics[i], q, down + ((if (i == 0) 1f else (if (light) 0.94f else 0.74f) * (1f - 0.42f * mixing)) - down) * pulled)
+        if (i == 0) sheet(done, whole4, 0.8f * mixing, add = false)
+        if (i > 0 || t >= Pop.hit(1, n)) { val rim = path(net(i, 1f, t, c, half(sizes[i], 0.012f))); drawPath(rim, edges[i].copy(alpha = 0.35f * shown), style = Stroke(6.dp.toPx())); drawPath(rim, androidx.compose.ui.graphics.lerp(edges[i], Color.White, 0.5f).copy(alpha = shown * (1f - 0.4f * mixing)), style = Stroke(1.6.dp.toPx())) }
     }
-    // All down: it's the finished picture. White-hot as they leave.
-    if (e > Pop.MS - Pop.JOINED - 20f) softPrint(done, mid - Offset(whole.width / 2f, whole.height / 2f), whole)
-    val hot = (1f - e / (Pop.OUT * 1.4f)).coerceIn(0f, 1f); if (hot > 0f) drawPath(path(whole4), Color.White.copy(alpha = hot * 0.95f))
+    // White-hot where they come through; and once they're in, the finished picture.
+    var hot = 0f; for (i in 1 until n) if (t >= Pop.hit(i, n)) hot = maxOf(hot, (if (i == 1) 0.95f else 0.7f) * exp(-(t - Pop.hit(i, n)) / 45f))
+    if (hot > 0.01f) drawPath(path(whole4), Color.White.copy(alpha = hot))
+    val made = ((t - Pop.meet(n) - 60f) / 160f).coerceIn(0f, 1f); if (made > 0f) sheet(done, whole4, made, add = false)
+    fly { it < 0f }
 }
 
-/** Slammed together, [e] ms later: a flash out from behind the picture ([whole]); then the page comes back. */
-internal fun DrawScope.drawPopSettled(e: Float, mid: Offset, whole: Size) {
-    dim(1f - e / 380f); val f = (e / 300f).coerceIn(0f, 1f); if (f >= 1f) return
-    val r = maxOf(whole.width, whole.height) * (0.7f + 0.9f * (1f - (1f - f) * (1f - f)))
-    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = 1f - f), 0.45f to tones()[1].copy(alpha = 0.8f * (1f - f)), 1f to Color.Transparent, center = mid, radius = r), r, mid)
+/** They're in, [e] ms ago: a soft light out from behind the picture ([whole]). */
+private fun DrawScope.drawPopShut(e: Float, mid: Offset, whole: Size) {
+    val f = e / 300f; if (f !in 0f..1f) return
+    val r = maxOf(whole.width, whole.height) * (0.62f + 0.6f * (1f - (1f - f) * (1f - f))); val see = (1f - f) * minOf(1f, f * 6f)
+    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = 0.55f * see), 0.5f to tones()[1].copy(alpha = 0.5f * see), 1f to Color.Transparent, center = mid, radius = r), r, mid)
+}
+/** Light bursts out from behind the picture as one comes through. */
+private fun DrawScope.drawPopLight(e: Float, mid: Offset, w: Float, power: Float) {
+    val f = (e / 280f).coerceIn(0f, 1f); if (f >= 1f) return
+    val open = 1f - (1f - f) * (1f - f) * (1f - f); val glow = w * (0.5f + 0.9f * open) * (0.6f + 0.4f * power); val see = power * (1f - f) * (1f - f)
+    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = see), 0.45f to Color.White.copy(alpha = 0.8f * see), 0.7f to tones()[1].copy(alpha = 0.5f * see), 1f to Color.Transparent, center = mid, radius = glow), glow, mid)
 }
 
-/** Thin streaks out of the picture as it bursts, and the drops blown past you. */
-private fun DrawScope.drawPopLight(e: Float, mid: Offset, w: Float) {
-    val f = (e / 620f).coerceIn(0f, 1f); if (f >= 1f) return
-    val far = size.maxDimension; val open = 1f - (1f - f) * (1f - f) * (1f - f)
-    for (k in 0 until 22) { val r = Dice(100 + k); val a = 2f * PI.toFloat() * (k + 0.8f * r.nextFloat()) / 22f + 0.08f * f; val half = 0.004f + 0.012f * r.nextFloat()
-        val long = far * (0.35f + 0.65f * r.nextFloat()) * open
-        fun p(a: Float) = mid + Offset(cos(a), sin(a)) * long
-        val c = if (k % 3 == 0) Color.White else tones()[k % 2]
-        val l = p(a - half); val m = p(a + half)
-        drawPath(Path().apply { moveTo(mid.x, mid.y); lineTo(l.x, l.y); lineTo(m.x, m.y); close() }, Brush.radialGradient(0f to c.copy(alpha = 0.85f * (1f - f)), 1f to c.copy(alpha = 0f), center = mid, radius = long.coerceAtLeast(1f))) }
-    val glow = w * (0.35f + 0.9f * open)
-    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = (1f - f) * (1f - f)), 0.4f to Color.White.copy(alpha = 0.75f * (1f - f) * (1f - f)), 1f to Color.Transparent, center = mid, radius = glow), glow, mid)
-    for (k in 0 until DROPS) { val r = Dice(200 + k); val a = r.nextFloat() * 2f * PI.toFloat(); val d = 0.3f + 1.2f * r.nextFloat()
-        drop(Drop(d * cos(a) * (0.4f + open), d * sin(a) * (0.4f + open), Pop.FAR + (Pop.NEAR - 0.6f - Pop.FAR) * f * (0.6f + 0.4f * r.nextFloat()), 0.05f + 0.06f * r.nextFloat(), k), mid, w, 1f - f * f) }
-}
-
-private const val DROPS = 34
-/** The same throws every frame, thrown once. */
-private val THROWS = java.util.Random(7).let { r -> FloatArray(300 * 6) { r.nextFloat() } }
-private class Dice(k: Int) { private var at = k * 6; fun nextFloat() = THROWS[at++] }
+/** How finely a photo bends: this many pieces across, and this many steps from its middle to a corner. */
+private const val NET = 8
+private const val RINGS = 6
 /** The page's colour and a lighter one. */
 private fun tones() = CtrLook.fxShades[2].let { listOf(it, androidx.compose.ui.graphics.lerp(it, Color.White, 0.45f)) }
 /** The page goes dim behind them, so they stand out from it. */
 private fun DrawScope.dim(f: Float) { if (f > 0.01f) drawRect(Color(0xFF10151C).copy(alpha = 0.8f * f)) }
-private class Drop(val x: Float, val y: Float, val z: Float, val r: Float, val k: Int)
 
-/** A soft round drop: sharp where the page is, blurred the nearer or further it is from there. */
-private fun DrawScope.drop(d: Drop, mid: Offset, w: Float, there: Float) {
-    if (d.z <= -Pop.EYE + 0.2f) return
-    val k = Pop.scale(d.z); val c = mid + Offset(d.x, d.y) * (w * k); val soft = (abs(d.z - 1.2f) / 3.2f).coerceIn(0f, 1f); val r = d.r * w * k * (1f + 0.6f * soft)
-    if (r < 0.5f || c.x < -r || c.y < -r || c.x > size.width + r || c.y > size.height + r) return
-    val col = tones()[d.k % 2].copy(alpha = there * (0.85f - 0.5f * soft)); val hard = (1f - soft) * 0.86f
-    drawCircle(Brush.radialGradient(0f to col, hard to col, 1f to col.copy(alpha = 0f), center = c, radius = r), r, c)
-}
-
-/** A photo print as a thick card, seen as it's turned: its picture, its plain back, or its white edges. */
-private fun DrawScope.print(pic: ImageBitmap, a: Pop.At, mid: Offset, w: Float) {
-    val h = pic.height / pic.width.toFloat(); val hx = 0.5f; val hy = h / 2f; val hz = 0.03f; val b = 0.045f
+/**
+ * A photo print as a thick card, [big] print widths wide, seen as it's turned: its picture, its plain back, or its white
+ * edges. [lean], [side]: how the space it's in is turned ([Pop.lean]).
+ */
+private fun DrawScope.print(pic: ImageBitmap, own: Pop.At, mid: Offset, w: Float, lean: Float, side: Float, big: Float) {
+    val a = (own.x * cos(side) + own.z * sin(side)).let { x -> val z = -own.x * sin(side) + own.z * cos(side); Pop.At(x, own.y * cos(lean) + z * sin(lean), -own.y * sin(lean) + z * cos(lean), own.rx - lean, own.ry + side) }
+    val h = pic.height / pic.width.toFloat(); val hx = 0.5f * big; val hy = h * hx; val hz = 0.03f; val b = 0.045f
     val cx = cos(a.rx); val sx = sin(a.rx); val cy = cos(a.ry); val sy = sin(a.ry)
     fun flat(x: Float, y: Float, z: Float): Offset { val x1 = x * cy + z * sy; val z1 = -x * sy + z * cy; val y2 = y * cx - z1 * sx; val z2 = y * sx + z1 * cx
         val k = Pop.EYE / (Pop.EYE + a.z + z2).coerceAtLeast(0.25f); return mid + Offset(a.x + x1, a.y + y2) * (w * k) }

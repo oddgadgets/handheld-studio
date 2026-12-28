@@ -18,8 +18,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import java.util.Locale
 
-/** The languages, by their own names. [code] is what's stored; "" = the phone's. */
-enum class Language(val code: String, val label: String) { PHONE("", "Phone's"), EN("en", "English"), ES("es", "Español"), NL("nl", "Nederlands"), JA("ja", "日本語") }
+/** The languages, by their own names and a [flag]. [code] is what's stored; "" = the phone's. */
+enum class Language(val code: String, val label: String, val flag: String) {
+    PHONE("", "Phone's", "📱"), EN("en", "English", "🇬🇧"), ES("es", "Español", "🇪🇸"), NL("nl", "Nederlands", "🇳🇱"), JA("ja", "日本語", "🇯🇵")
+}
 
 /**
  * The app's words in other languages. The code is written in English, and [tr] looks the finished English text up in
