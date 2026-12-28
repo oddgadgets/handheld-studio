@@ -133,6 +133,8 @@ internal fun SettingsScreen(
     val updater = remember { Updater.get(context) }
     val auto by updater.automatic.collectAsState()
     val update by updater.status.collectAsState()
+    val ctrTab = LocalCtrLook.current && page != null
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -147,8 +149,6 @@ internal fun SettingsScreen(
                 colors = gbBarColors(vm.gbTheme),
             )
         },
-        // 3DS: back is a grey tab in the bottom-left corner instead of the arrow.
-        bottomBar = { if (LocalCtrLook.current) CtrControls.BackTab(page != null, vm::sfx) { vm.openSettings(null) } },
     ) { pad -> androidx.compose.runtime.CompositionLocalProvider(LocalRowTint provides page?.ctrTint?.takeIf { LocalCtrLook.current }) {
         Column(Modifier.padding(pad).fillMaxSize()) {
             val current = page
@@ -177,7 +177,8 @@ internal fun SettingsScreen(
             }
             if (current == SettingsPage.PICTURES) { SavedPreview(vm); HorizontalDivider() }
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+                // The last one can be scrolled clear of the Back tab.
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp).padding(bottom = if (ctrTab) 52.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (current) {
@@ -514,6 +515,9 @@ internal fun SettingsScreen(
             }
         }
     } }
+    // 3DS: back is a grey tab in the bottom-left corner instead of the arrow, over the page, which goes on behind it.
+    if (LocalCtrLook.current) androidx.compose.foundation.layout.Box(Modifier.align(Alignment.BottomStart)) { CtrControls.BackTab(page != null, vm::sfx) { vm.openSettings(null) } }
+    }
 }
 
 /** Settings → Extras: what was unlocked, each with a switch that only hides it, and a way to delete what it keeps on the phone. */

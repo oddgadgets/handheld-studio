@@ -1041,6 +1041,36 @@ abstract class AnimBase {
     val l = vm.libraryPhotos.first { it.info?.comment?.isNotEmpty() == true }; hit(l.title, last = false); soak(20); comment("full" to "a".repeat(40), "sea" to "At the sea"); snap("library"); say("library")
     back(); soak(10); r.runOnUiThread { vm.putOnCamera(vm.libraryPhotos) }; soak(60); say("put on"); println("\nCOMMENT hotspots ${file().photos.filter { !it.deleted }.map { file().infoBlock(it.slot)[0x36] }}")
     board("comments", 2, 5) }
+  /** Scrolls the longest page there is to its end. */
+  private fun toEnd() { r.onAllNodes(androidx.compose.ui.test.hasScrollAction(), useUnmergedTree = true).fetchSemanticsNodes().maxByOrNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)?.maxValue?.invoke() ?: 0f }
+    ?.let { n -> r.runOnUiThread { n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.ScrollBy)?.action?.invoke(0f, 20000f) } }; step(500) }
+  /** Every Settings page in the 3DS look, at its top and scrolled to its end: the page reaches the bottom, its last row clear of the Back tab. */
+  private fun ctrPages(name: String, vararg pages: String) { start("gbMode" to true, "intro" to "CTR", "theme" to "CTR"); hit("Later"); vm.message = null; step(800); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200)
+    for (p in pages) { r.runOnUiThread { vm.openSettings(p) }; step(1200); snap("$p top"); toEnd(); snap("$p end"); r.runOnUiThread { vm.openSettings(null) }; step(700) }; snap("list"); board(name, 2, 7) }
+  fun ctrPagesA() = ctrPages("ctrPagesA", "LOOK", "SOUND", "EFFECTS"); fun ctrPagesB() = ctrPages("ctrPagesB", "PICTURES", "CARTRIDGE", "EXTRAS", "ABOUT")
+  /** The still point: a tap shows its cross, Set point and Cancel put it away, Point turns it on and off; every way to show a fresh one; Swap not beside Cross-eyed. */
+  fun stereoPoint() { val app = RuntimeEnvironment.getApplication()
+    fun eye(dx: Int) = Bitmap.createBitmap(400, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); val p = android.graphics.Paint(); val rnd = java.util.Random(3); c.drawColor(0xFF88AACC.toInt())
+      repeat(150) { p.color = 0xFF000000.toInt() or rnd.nextInt(0xFFFFFF); val x = rnd.nextInt(400) + dx.toFloat(); val y = rnd.nextInt(240).toFloat(); c.drawRect(x, y, x + 20f, y + 20f, p) } }
+    fun png(b: Bitmap) = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    val files = listOf("top" to 0, "top_right" to 6).map { (n, dx) -> File(app.cacheDir, "2026-01-02_10-20-30.400_$n.bmp").apply { writeBytes(png(eye(dx))) } }
+    app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    start("gbMode" to true, "theme" to "DMG"); hit("Later"); r.runOnUiThread { vm.openShared(files.map { Uri.fromFile(it) }) }; repeat(30) { Thread.sleep(30); step(60) }; r.runOnUiThread { if (vm.stereoOpen == null) vm.stereoOpen = vm.stereoFiles.first() }; repeat(12) { Thread.sleep(30); step(60) }
+    fun tap() { r.onAllNodes(hasContentDescription("3D photo")).onFirst().performTouchInput { down(center + androidx.compose.ui.geometry.Offset(width * 0.2f, 0f)); up() }; step(400) }
+    fun shot(n: String) { println("POINT $n on=${vm.stereoPoint}"); snap(n) }
+    shot("opened"); tap(); shot("tapped"); hit("Set point"); step(300); shot("set"); tap(); shot("tapped again"); hit("Cancel"); step(300); shot("cancelled"); hit("Point"); step(300); shot("Point"); hit("Point"); step(300); shot("Point off")
+    r.runOnUiThread { vm.pickStereoExport(Stereo.Layout.CROSS) }; step(500); Thread.sleep(300); step(300); shot("cross-eyed"); r.runOnUiThread { vm.stereoFresh = vm.stereoFiles.first() }; step(500); shot("just taken"); board("stereoPoint", 2, 5) }
+  /** Camera tapped again and again: cartridge, phone, 3D, round. */
+  fun camTap() { val all = IntroStyle.entries.drop(1).map { it.name }.toSet(); RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", all).commit()
+    start("gbMode" to false, "phoneCamera" to true); hit("Later"); r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1500); snap("first")
+    for (k in 1..4) { println("CAMERA phone=${vm.phoneSource} 3d=${vm.camera3d} has3d=${vm.has3d}"); hit("Camera"); step(700); snap("tap $k") }; board("camTap", 3, 5) }
+  /** The Player's glass cube as it turns, big, middling and small: its front has to be there all the way round. */
+  fun glassTurns() { inLook(IntroStyle.GBP, 4); val p = photos.first(); val pic = PhotoRenderer.render(p, vm.palette).asImageBitmap()
+    for (sz in listOf(300f, 80f)) for (empty in listOf(false, true)) { val n = 9; val b = Bitmap.createBitmap((n * sz * 1.25f).toInt(), (sz * 1.3f).toInt(), Bitmap.Config.ARGB_8888); b.eraseColor(0xFF0C1838.toInt())
+      androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(2.6f), androidx.compose.ui.unit.LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(b.asImageBitmap()), androidx.compose.ui.geometry.Size(b.width.toFloat(), b.height.toFloat())) {
+        for (k in 0 until n) { val t = k * 0.18f; drawGlassCube(if (empty) null else pic, 0, 0, pic.width, pic.height, androidx.compose.ui.geometry.Offset((k + 0.5f) * sz * 1.25f, sz * 0.65f), sz, sz * 0.875f, t * 0.6f, t, 1f) } }
+      got += "$sz ${if (empty) "empty" else "photo"}, turning" to Bitmap.createScaledBitmap(b, 2400, 2400 * b.height / b.width, false) }
+    r.runOnUiThread { vm.addToLibrary(photos.take(12)); vm.wantPage = Page.LIBRARY }; step(2500); vm.message = null; step(300); board("glassTurns", 1, 1); got.clear(); snap("at rest"); board("glassRest", 2, 1) }
   private fun commentLooks(vararg looks: IntroStyle) { val app = RuntimeEnvironment.getApplication()
     for (t in looks) { inLook(t, 3); val f = File(app.cacheDir, "c$t.sav"); f.writeBytes(signedSave(4)); r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; soak(); val p = photos.first()
       hit(p.title, last = false); soak(20); snap("$t photo")

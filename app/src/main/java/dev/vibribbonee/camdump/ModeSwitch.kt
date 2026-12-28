@@ -40,6 +40,8 @@ fun ModeSwitchOverlay(vm: CamViewModel, layer: GraphicsLayer) {
     LaunchedEffect(vm.modeSwitching) {
         if (!vm.modeSwitching) return@LaunchedEffect
         try {
+            // Nothing drawn yet to wipe over: just switch.
+            if (layer.size.width <= 0 || layer.size.height <= 0) { vm.toggleGbMode(); return@LaunchedEffect }
             t = 0f; new = null
             old = levels(layer.toImageBitmap())
             vm.toggleGbMode()

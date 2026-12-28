@@ -266,7 +266,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         .combinedClickable(onLongClickLabel = onLongClick?.let { "Select" }, onLongClick = onLongClick, onClick = onClick)) {
         Image(
             bmp, p.title,
-            modifier = Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(there && !broken)
+            modifier = Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(there && !broken && !LocalPlayerLook.current)
                 .drawWithContent {
                     drawContent()
                     // Deleted: darkened; in GB mode with a pixel X in the palette's lightest shade.
@@ -486,7 +486,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
     val whole by remember(a) { androidx.compose.runtime.derivedStateOf { a.value >= 1f } }
     // A present: nothing on its place before it, and its frame and number come out with the photo ([drawPresent]).
     val wrapped = ctr && effect == LoadEffect.PRESENT && !(whole && p != null)
-    Box(Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(!cubed || whole)
+    Box(Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(!cubed)
         .then(if (effect.flies || effect == LoadEffect.PARCEL) Modifier.onGloballyPositioned {
             val r = androidx.compose.ui.geometry.Rect(it.localToRoot(Offset.Zero), Size(it.size.width.toFloat(), it.size.height.toFloat()))
             bounds = if (cubed) PlayerLook.photoSpot(r, it.findRootCoordinates().size.toSize()) else r } else Modifier)

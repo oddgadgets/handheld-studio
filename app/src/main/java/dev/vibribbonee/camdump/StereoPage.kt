@@ -377,14 +377,15 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
                         val (l, _) = pair ?: return@detectTapGestures
                         val (x0, y0, cw, ch) = (depth ?: return@detectTapGestures).box(l.width, l.height).toList()
                         val q = inCut(o, size.width.toFloat(), size.height.toFloat()) ?: return@detectTapGestures
-                        vm.sfx(Sfx.CLICK)
+                        // The cross shows where it went; setting it (or Cancel) puts the cross away again, Point any time.
+                        if (vm.stereoPoint) vm.sfx(Sfx.CLICK) else vm.turnStereoPoint(true)
                         moved = Moved(Offset((x0 + q.x * cw) / l.width, (y0 + q.y * ch) / l.height), if (f.video) nowAt else 0)
                     }
                 }
                 .drawWithContent {
                     drawContent()
                     // A small cross on the still point (the middle until one is tapped), while **Point** is on: it draws the eye, so it can go.
-                    if (!vm.stereoPoint && moved == null || point == null && own != null) return@drawWithContent
+                    if (!vm.stereoPoint || point == null && own != null) return@drawWithContent
                     val (l, _) = pair ?: return@drawWithContent; val tr = depth ?: return@drawWithContent
                     val (x0, y0, cw, ch) = tr.box(l.width, l.height).toList()
                     val q = tr.point(nowAt)?.let { (px, py) -> Offset((px * l.width - x0) / cw, (py * l.height - y0) / ch) } ?: Offset(0.5f, 0.5f)
@@ -404,17 +405,18 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
         ChipRow {
             if (f.video) PxChip(playing, { vm.sfx(Sfx.CLICK); playing = !playing }, { Text(if (playing) "Pause" else "Play") },
                 icon = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow)
+            // A tapped point waiting to be set stays offered whatever is picked, so it isn't lost by looking; first, or it's off the edge of the row.
+            moved?.let { m ->
+                PxChip(true, { vm.sfx(Sfx.SAVED); vm.setStereoDepth(f, m.at, m.frame); moved = null; vm.hideStereoPoint() }, { Text("Set point") }, icon = Icons.Default.Check)
+                PxChip(false, { vm.sfx(Sfx.CLICK); moved = null; vm.hideStereoPoint() }, { Text("Cancel") })
+            }
             if (wiggling) PxChip(vm.stereoPoint, { vm.turnStereoPoint(!vm.stereoPoint) }, { Text("Point") }, icon = Icons.Default.Add)
             // A video's point goes along with what was tapped, and the depth with it.
             if (f.video && wiggling) PxChip(vm.stereoFollow, { vm.turnStereoFollow(!vm.stereoFollow) }, { Text("Follow") }, icon = Icons.Default.CenterFocusStrong)
-            // Left and right the other way round, for a pair made elsewhere that comes in reversed (owner).
-            PxChip(swap, { vm.turnStereoSwap(f) }, { Text("Swap") }, icon = Icons.Default.SwapHoriz)
-            // A tapped point waiting to be set stays offered whatever is picked, so it isn't lost by looking.
+            // Left and right the other way round, for a pair made elsewhere that comes in reversed (owner). Not beside Cross-eyed
+            // and Parallel, which are each other's swap.
+            if (saveAs == null || !Stereo.bare(saveAs)) PxChip(swap, { vm.turnStereoSwap(f) }, { Text("Swap") }, icon = Icons.Default.SwapHoriz)
             if (saveAs == null && between.isNotEmpty()) PxChip(vm.smoothWiggle, { vm.turnSmoothWiggle(!vm.smoothWiggle) }, { Text("Smooth") }, icon = Icons.Default.Animation)
-            moved?.let { m ->
-                PxChip(true, { vm.sfx(Sfx.SAVED); vm.setStereoDepth(f, m.at, m.frame); moved = null }, { Text("Set point") }, icon = Icons.Default.Check)
-                PxChip(false, { vm.sfx(Sfx.CLICK); moved = null }, { Text("Cancel") })
-            }
             if (wiggling && point != null) PxChip(false, { vm.sfx(Sfx.CLICK); moved = Moved(null, 0) }, { Text(if (own != null) "3DS depth" else "Middle") })
             if (wiggling && moved == null && vm.canUndoDepth(f)) PxChip(false, { vm.undoDepth(f) }, { Text("Undo") }, icon = Icons.Default.Restore)
         }
@@ -427,8 +429,9 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
             AppSlider("Speed", 1f - (vm.wiggleMs - 40) / 360f, { vm.setWiggle((40 + (1f - it) * 360).toInt()) }, Modifier.fillMaxWidth())
         }
     }
-    // Just taken: keep it or take it again (owner); what to do with it comes after.
+    // Just taken: look at it any way it can be exported (owner), then keep it or take it again.
     if (vm.stereoFresh?.uri == f.uri) {
+        if (!f.flat) ShowAs(vm, "Show as")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AppButton(shape = btnShape(), onClick = { moved?.let { m -> vm.setStereoDepth(f, m.at, m.frame) }; vm.keepFresh() }) { GbIcon(Icons.Default.LibraryAdd); Text("Keep") }
             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.dropFresh(); onDismiss() }) { GbIcon(Icons.Default.PhotoCamera); Text("Retake") }
@@ -463,14 +466,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
     if (f.flat) return
     // Export as (owner: like picking a palette): pick one and it shows above (the wiggle, or the picture laid out),
     // then Export or Share makes the file. Keep / Save at the top are for the 3D photo itself.
-    GroupLabel("Export as")
-    ChipRow {
-        PxChip(saveAs == null, { vm.sfx(Sfx.CLICK); vm.pickStereoExport(null) }, { Text("Wiggle GIF") }, icon = Icons.Default.GifBox)
-        for (l in listOf(Stereo.Layout.CROSS, Stereo.Layout.PARALLEL, Stereo.Layout.VR, Stereo.Layout.TV_SIDE, Stereo.Layout.TV_TOP, Stereo.Layout.GLASSES, Stereo.Layout.FLAT))
-            PxChip(saveAs == l, { vm.sfx(Sfx.CLICK); vm.pickStereoExport(l) }, { Text(l.label) }, icon = layoutIcon(l))
-    }
-    if (saveAs == Stereo.Layout.GLASSES) ChipRow { for (g in Stereo.Glasses.entries) PxChip(vm.glasses == g, { vm.sfx(Sfx.CLICK); vm.pickGlasses(g) }, { Text(g.label) }) }
-    if (saveAs != null && Stereo.bare(saveAs)) ChipRow { PxChip(vm.crossDots, { vm.turnCrossDots(!vm.crossDots) }, { Text("Dots") }) }
+    ShowAs(vm, "Export as")
     val ready = if (f.video) vm.busy == null else crops != null
     fun save(share: Boolean) {
         val lay = saveAs
@@ -491,6 +487,20 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = ready, onClick = { save(true) }) { GbIcon(Icons.Default.Share); Text("Share") }
     }
     if (f.video) vm.busy?.let { b -> Text(b, style = MaterialTheme.typography.bodySmall); PxProgress(vm.progress) }
+}
+
+/** Every way a 3D photo can be shown and exported: the pick shows above and stays, photo to photo. */
+@Composable
+private fun ShowAs(vm: CamViewModel, title: String) {
+    val saveAs = vm.stereoExportAs
+    GroupLabel(title)
+    ChipRow {
+        PxChip(saveAs == null, { vm.sfx(Sfx.CLICK); vm.pickStereoExport(null) }, { Text("Wiggle GIF") }, icon = Icons.Default.GifBox)
+        for (l in listOf(Stereo.Layout.CROSS, Stereo.Layout.PARALLEL, Stereo.Layout.VR, Stereo.Layout.TV_SIDE, Stereo.Layout.TV_TOP, Stereo.Layout.GLASSES, Stereo.Layout.FLAT))
+            PxChip(saveAs == l, { vm.sfx(Sfx.CLICK); vm.pickStereoExport(l) }, { Text(l.label) }, icon = layoutIcon(l))
+    }
+    if (saveAs == Stereo.Layout.GLASSES) ChipRow { for (g in Stereo.Glasses.entries) PxChip(vm.glasses == g, { vm.sfx(Sfx.CLICK); vm.pickGlasses(g) }, { Text(g.label) }) }
+    if (saveAs != null && Stereo.bare(saveAs)) ChipRow { PxChip(vm.crossDots, { vm.turnCrossDots(!vm.crossDots) }, { Text("Dots") }) }
 }
 
 /** The Speed presets: each eye's time (ms). */

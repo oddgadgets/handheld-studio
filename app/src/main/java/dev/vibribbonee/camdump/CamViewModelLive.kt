@@ -64,6 +64,13 @@ fun CamViewModel.togglePhoneCamera() {
     if (phoneCamera) pickSource(false)
     phoneCamera = !phoneCamera; prefs.edit().putBoolean("phoneCamera", phoneCamera).apply(); sfx(Sfx.CLICK)
 }
+/** The next kind of camera there is (cartridge, phone, 3D), round and round; false when there's only one. */
+fun CamViewModel.nextCamera(): Boolean {
+    val all = listOfNotNull(0, 1.takeIf { phoneCamera }, 2.takeIf { has3d }); if (all.size < 2) return false
+    val now = if (camera3d && has3d) 2 else if (phoneSource) 1 else 0
+    when (all[(all.indexOf(now) + 1) % all.size]) { 2 -> pick3d(); 1 -> pickSource(true); else -> pickSource(false) }
+    return true
+}
 fun CamViewModel.pick3d() { if (camera3d) return; stopLive(); lightOff(); liveFrame = null; camera3d = true; sfx(Sfx.CLICK) }
 fun CamViewModel.toggleStereoCountdown() { stereoCountdown = !stereoCountdown; prefs.edit().putBoolean("stereoCountdown", stereoCountdown).apply(); sfx(Sfx.CLICK) }
 fun CamViewModel.pickSource(phone: Boolean) {

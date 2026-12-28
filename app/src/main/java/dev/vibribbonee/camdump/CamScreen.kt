@@ -78,6 +78,8 @@ fun CamScreen(vm: CamViewModel) {
             want == Page.LIBRARY && page != Page.STEREO && vm.sdOpen && MenuPages.stereo -> Page.STEREO
             else -> want
         }
+        // Camera tapped again goes on to the next kind of camera, as Library does with its tabs (owner).
+        if (tapped && want == Page.CAMERA && page == Page.CAMERA && !navOpen && vm.nextCamera()) return
         // The page you're on again (dock or menu): back to its top, e.g. from a Settings page to the list.
         if (to == page) { navOpen = false; vm.settingsPage = null; return }
         val back = trail.lastOrNull() == to || (trail.isEmpty() && to == Page.ALBUM)

@@ -111,7 +111,9 @@ internal fun DrawScope.drawGlassBit(pic: androidx.compose.ui.graphics.ImageBitma
  */
 internal class GlassShell(private val p: Array<Offset>, private val a: Float, private val lit: Float = 0f, private val tint: Color? = null, private val fine: Boolean = true, unit: Float,
     /** How much it lies as in the grid, 1 to 0 as it turns: its back edges show over the picture only there. */
-    private val rest: Float = 1f) {
+    private val rest: Float = 1f,
+    /** There's a picture in it, which stays clear to see through the front. */
+    private val full: Boolean = true) {
     // [unit]: the shorter side of its front, which every line is a part of, so they grow and shrink with it.
     private val line = maxOf(1f, unit * 0.0095f)
     // The blue's lightness carried over to the tint: deep blues give a deep tint, the pale edges go toward white.
@@ -128,8 +130,8 @@ internal class GlassShell(private val p: Array<Offset>, private val a: Float, pr
     /** A side: its front edge ([i], [j]), whether you see its outside, and how the light falls on it. */
     private class Wall(val i: Int, val j: Int, val on: Boolean, val light: Long)
     private val walls = listOf(Wall(0, 1, faces(4, 5, 1, 0), 0xFF8CB0FF), Wall(2, 3, faces(2, 3, 7, 6), 0xFF2448F8), Wall(0, 2, faces(4, 0, 2, 6), 0xFF5C84FF), Wall(1, 3, faces(1, 5, 7, 3), 0xFF3860FF))
-    /** Light where it meets the front, deep blue at the back. */
-    private fun glass(w: Wall, solid: Boolean): Brush { val k = if (solid) 1.9f else 1f
+    /** Light where it meets the front, deep blue at the back. Clear enough to see the picture through: solid blue sides made the front look open (owner). */
+    private fun glass(w: Wall, solid: Boolean): Brush { val k = if (solid) 1.15f else 1f
         fun c(c: Long, picked: Long, al: Float, less: Float) = mix(c, picked).copy(alpha = ((al - less * lit) * k).coerceAtMost(0.85f) * a)
         return Brush.linearGradient(listOf(c(w.light, 0xFFC8F4FF, 0.5f, 0.15f), c(0xFF2048FF, 0xFF6CD0F8, 0.32f, 0.12f), c(0xFF0C1CB0, 0xFF3CA8E8, 0.45f, 0.2f)), (p[w.i] + p[w.j]) / 2f, (p[w.i + 4] + p[w.j + 4]) / 2f) }
     /** How far the block leans or turns, as a part of its size: what it mirrors slides over by that. */
@@ -148,11 +150,18 @@ internal class GlassShell(private val p: Array<Offset>, private val a: Float, pr
      * it, it mirrors one cloudy picture in the glass's colour and is clear where that's dark. Turning, the light slides over.
      */
     private fun front(d: DrawScope, a: Float) = with(d) {
-        val at = Offset(0.1f, 0.1f) - slide * 1.1f
+        // Its light never slides off altogether, and once it turns the front is as much glass as the sides beside it: with
+        // only the light on it, it read as an open box (owner: "always missing the front glass").
+        val at = Offset(0.1f, 0.1f) - Offset(slide.x.coerceIn(-0.45f, 0.45f), slide.y.coerceIn(-0.45f, 0.45f)) * 1.1f; val turned = 1f - rest
+        run { val k = (if (full) 0.14f + 0.4f * turned else 0.5f + 0.2f * turned) * a
+            drawPath(front, Brush.linearGradient(listOf(mix(0xFF8CB0FF, 0xFFC8F4FF).copy(alpha = 0.62f * k), mix(0xFF2C54FF, 0xFF6CD0F8).copy(alpha = 0.6f * k), mix(0xFF1630D8, 0xFF3CA8E8).copy(alpha = 0.72f * k)), p[0], p[3])) }
         drawPath(front, mix(0xFF2050E0, 0xFF8CE0FF).copy(alpha = (0.05f + 0.09f * lit) * a))
-        mirror(this, front, p[0], p[1], p[2], p[3], mix(0xFF6C9CFF, 0xFFD0F6FF).copy(alpha = (0.5f + 0.12f * lit) * a), at)
+        mirror(this, front, p[0], p[1], p[2], p[3], mix(0xFF6C9CFF, 0xFFD0F6FF).copy(alpha = (0.62f + 0.12f * lit + 0.2f * turned) * a), at)
+        // In front of a picture more blue only fogs it: there the pane shows by a clear slanted gleam, sliding over as it turns (owner).
+        if (full) { val s = (0.34f - (slide.x + slide.y) * 0.55f).coerceIn(0.14f, 0.8f); val c = mix(0xFFD8E6FF, 0xFFF0FCFF); fun w(al: Float) = c.copy(alpha = al * a)
+            drawPath(front, Brush.linearGradient(0f to w(0.34f), 0.1f to w(0.1f), s - 0.03f to w(0.05f), s to w(0.32f), s + 0.12f to w(0.24f), s + 0.14f to w(0.03f), s + 0.17f to w(0.16f), s + 0.2f to w(0.02f), 1f to w(0.12f), start = p[0], end = p[3])) }
         // One pane right to its edge, a hairline where the glass ends: strips along it read as a frame round the picture (owner).
-        drawPath(front, mix(0xFFA8C4FF, 0xFFE8FCFF).copy(alpha = (0.5f + 0.2f * lit) * a), style = Stroke(line))
+        drawPath(front, mix(0xFFA8C4FF, 0xFFE8FCFF).copy(alpha = (0.8f + 0.2f * lit) * a), style = Stroke(line * 1.3f))
     }
     private fun half(i: Int) = (p[i] + p[i + 4]) / 2f
     private val front = quad(p[0], p[1], p[3], p[2]); private val rear = quad(p[4], p[5], p[7], p[6])
@@ -240,7 +249,7 @@ internal fun DrawScope.drawGlassCube(pic: androidx.compose.ui.graphics.ImageBitm
     val lean = if (at == null && pic != null && size.width > w * 1.8f) PlayerLook.depthShift(Offset((size.width / 2f - c.x) / (size.width / 2f), (size.height / 2f - c.y) / (size.height / 2f)), w) * rest else Offset.Zero
     fun flat(v: FloatArray): Offset { val k = near / (eye + v[2]); return c + Offset(v[0] * k, v[1] * k) + lean * ((v[2] + hz) / (2f * hz)) }
     val p = Array(8) { i -> flat(corner(if (i and 1 == 0) -hx else hx, if (i and 2 == 0) -hy else hy, if (i and 4 == 0) -hz else hz)) }
-    val shell = GlassShell(p, alpha * glass, tint = tint, fine = pic != null && minOf(w, h) > 40.dp.toPx(), unit = minOf(w, h), rest = rest)
+    val shell = GlassShell(p, alpha * glass, tint = tint, fine = pic != null && minOf(w, h) > 40.dp.toPx(), unit = minOf(w, h), rest = rest, full = pic != null)
     shell.behind(this)
     if (pic != null) {
         val k = inset; val z = -hz * (1f - 2f * PlayerLook.PHOTO_DEPTH)

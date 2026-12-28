@@ -121,6 +121,8 @@ fun CamViewModel.stereoShareMime(uris: List<Uri>) = uris.singleOrNull()?.lastPat
     // lost (owner, Telegram). Export as makes ones to look at.
     when { n.endsWith(".zip", true) -> "application/zip"; n.endsWith(".avi", true) -> "video/x-msvideo"; else -> "application/octet-stream" } }
 fun CamViewModel.turnCrossDots(on: Boolean) { crossDots = on; prefs.edit().putBoolean("crossDots", on).apply(); sfx(Sfx.CLICK) }
+/** The cross goes, without a sound of its own (Set point and Cancel have theirs). */
+fun CamViewModel.hideStereoPoint() { stereoPoint = false; prefs.edit().putBoolean("stereoPoint", false).apply() }
 fun CamViewModel.turnStereoPoint(on: Boolean) { stereoPoint = on; prefs.edit().putBoolean("stereoPoint", on).apply(); sfx(Sfx.CLICK) }
 fun CamViewModel.turnStereoPlay(on: Boolean) { stereoPlay = on; prefs.edit().putBoolean("stereoPlay", on).apply(); sfx(Sfx.CLICK) }
 fun CamViewModel.setWiggle(ms: Int) { Wiggle.ms = ms.coerceIn(40, 400); prefs.edit().putInt("wiggleMs", Wiggle.ms).apply() }

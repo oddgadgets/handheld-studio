@@ -305,7 +305,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     // ----- The frames between a taken 3D photo's eyes, kept beside it in GBCam (the .MPO stays one a 3DS knows) -----
     internal val betweenDir get() = java.io.File(ctx.filesDir, "stereo-between").apply { mkdirs() }
     /** The wiggle goes through the frames in between, when there are any. */
-    var smoothWiggle by mutableStateOf(prefs.getBoolean("smoothWiggle", true)); internal set
+    var smoothWiggle by mutableStateOf(prefs.getBoolean("smoothWiggle", false)); internal set
     /** A 3D video's still point is followed as it moves ([stereoTrack]); off = one depth all through. */
     var stereoFollow by mutableStateOf(prefs.getBoolean("stereoFollow", true)); internal set
     /** The last video's depth, with what it was measured for. */

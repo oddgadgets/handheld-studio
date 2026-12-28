@@ -109,7 +109,7 @@ class LookFxTest {
         var look = IntroStyle.SGB
         val fx = FxPick(Mem(), "combineLook", CombineLook.entries, { it in CombineLook.shownIn(look == IntroStyle.GBP, look == IntroStyle.CTR) }) { LookFx.of(look).combine }
         assertNull(fx.pick); assertEquals(CombineLook.PILE, fx.now)
-        look = IntroStyle.GBP; assertEquals(CombineLook.JOSTLE, fx.now)
+        look = IntroStyle.GBP; assertEquals(CombineLook.BURST, fx.now)
     }
 
     @Test fun aPickThatDoesntFitWaitsForItsLook() {
