@@ -16,6 +16,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -108,6 +111,8 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
             colors = gbBarColors(vm.gbTheme),
         )
     }) { pad ->
+        // A long day and its count beside Save and Select: then Save goes without its word, on every day.
+        var tight by remember { mutableStateOf(false) }
         val days = remember(photos) { photos.groupByDay { it.stereo?.date ?: vm.libraryItem(it)?.savedAt ?: 0L } }
         val grid = rememberLazyGridState(); val held = remember { mutableStateOf<String?>(null) }
         if (!three) KeepReady(grid, photos, vm.palette)
@@ -161,16 +166,18 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
             // Grouped by the day they came in: a header per day with Save (that day to the phone) and Select.
             days.forEach { (day, list) ->
                 item(span = { GridItemSpan(maxLineSpan) }, key = "day-$day") {
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Along with its photos when others go, or it lies across them until they're there.
+                    Row(movesOver(vm).fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         // How many, right behind the day: loose beside Save it could be anything's.
-                        Text("${tr(dayLabel(day))} · ${list.size}", style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
-                        AppTextButton(shape = btnShape(), enabled = vm.busy == null && list.any { !it.deleted }, onClick = {
+                        Text("${tr(dayLabel(day))} · ${list.size}", style = MaterialTheme.typography.titleSmall, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { if (it.hasVisualOverflow) tight = true }, modifier = Modifier.weight(1f))
+                        AppTextButton(shape = btnShape(), modifier = if (tight) Modifier.semantics { contentDescription = tr("Save") } else Modifier, enabled = vm.busy == null && list.any { !it.deleted }, onClick = {
                             if (three) vm.saveStereoFiles(list.filter { !it.deleted }) else vm.askSaveAll(list.filter { !it.deleted }) }) {
-                            GbIcon(Icons.Default.Download); Text("Save")
+                            GbIcon(Icons.Default.Download); if (!tight) Text("Save")
                         }
                         // The day's own All: once all of it is picked it takes them out again, like the bar's All / None.
                         val keys = list.map { pickKey(it) }; val dayAll = picked.containsAll(keys)
-                        AppTextButton(shape = btnShape(), onClick = { vm.sfx(if (dayAll) Sfx.CLOSE else Sfx.CLICK); picked = if (dayAll) picked - keys.toSet() else picked + keys }) { Text(if (dayAll) "Deselect" else "Select") }
+                        AppTextButton(shape = btnShape(), onClick = { vm.sfx(if (dayAll) Sfx.CLOSE else Sfx.CLICK); picked = if (dayAll) picked - keys.toSet() else picked + keys }) { Text(if (dayAll) "None" else "Select") }
                     }
                 }
                 items(list, key = { pickKey(it) }) { p ->

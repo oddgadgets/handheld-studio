@@ -77,8 +77,10 @@ class MainActivity : ComponentActivity() {
             CtrLook.dark = vm.ctrDark.on(dark)
             // The clock and battery on the theme's own page: Player is always dark, 3DS as picked.
             val darkBars = if (player) true else if (ctr) CtrLook.dark else dark
-            androidx.compose.runtime.LaunchedEffect(darkBars) {
-                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = !darkBars; isAppearanceLightNavigationBars = !darkBars }
+            // The pixel looks' top bar is dark by day too ([gbBarColors]); their intro and their menu aren't.
+            val darkTop = darkBars || pixels && vm.introStartedAt == null && !vm.menuOpen
+            androidx.compose.runtime.LaunchedEffect(darkBars, darkTop) {
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = !darkTop; isAppearanceLightNavigationBars = !darkBars }
             }
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val camFont = vm.cameraFontPicked

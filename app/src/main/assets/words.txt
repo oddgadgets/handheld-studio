@@ -667,7 +667,6 @@ Add a picture…|Añadir una imagen…|画像を追加…|Afbeelding toevoegen�
 From printer…|De la impresora…|プリンターから…|Van printer…
 Camera pictures…|Fotos de la cámara…|カメラの写真…|Camerafoto's…
 Nothing here yet.|Aún no hay nada.|まだ何もありません。|Hier is nog niets.
-Deselect|Deseleccionar|選択解除|Niets kiezen
 Select|Seleccionar|選択|Kiezen
 Earlier|Antes|それ以前|Eerder
 Today|Hoy|今日|Vandaag

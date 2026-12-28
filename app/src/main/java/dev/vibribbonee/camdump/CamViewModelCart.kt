@@ -220,7 +220,8 @@ internal suspend fun CamViewModel.animateOut(indices: Set<Int>, soft: Boolean, l
         stamping = soft; outLook = l
         exploding = indices
         sfx(when (l) { DeleteLook.STAMP -> Sfx.STAMP; DeleteLook.EXPLODE -> Sfx.EXPLODE; DeleteLook.CORRUPT -> Sfx.GLITCH; DeleteLook.GLITCH -> Sfx.DYING; DeleteLook.TEAR -> Sfx.CLICK; else -> Sfx.SWISH })
-        val ms = l.ms + 60L * (indices.size - 1).coerceAtMost(10)
+        // A fade is all there at once, and over sooner than any of the looks.
+        val ms = if (!gbMode) FADE_MS + 20L else l.ms + 60L * (indices.size - 1).coerceAtMost(10)
         if (l == DeleteLook.SHRED) { repeat((ms / 90).toInt()) { sendTick(0.5f + 0.2f * (it % 2)); kotlinx.coroutines.delay(90) }; kotlinx.coroutines.delay(ms % 90) }
         else if (l == DeleteLook.POOF) { val at = (l.ms * POOF_AT).toLong(); kotlinx.coroutines.delay(at); sfx(Sfx.POP); sendTick(0.8f); kotlinx.coroutines.delay(ms - at) }
         // The rot crackles, closer and closer together; then a jolt for each twitch, weaker and weaker.

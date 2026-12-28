@@ -17,5 +17,15 @@ class DeleteTicksTest {
         assertEquals(5, deleteTicks(DeleteLook.ZOOM).size)
     }
 
+    /** Whole at the start, gone at the end; one that stays put is only ever left by looks that can't keep it. */
+    @Test fun nothingOfThePhotosPlaceIsLeftBehind() {
+        for (l in DeleteLook.entries - DeleteLook.OFF) {
+            assertEquals(l.name, false, l.leaves(0f, false)); assertEquals(l.name, true, l.leaves(1f, false))
+            val steps = (0..100).map { l.leaves(it / 100f, false) }
+            assertEquals(l.name, steps.sorted(), steps)
+        }
+        for (l in listOf(DeleteLook.STAMP, DeleteLook.CORRUPT)) assertEquals(l.name, false, l.leaves(1f, true))
+    }
+
     @Test fun menuIconsLandBeforeTheMenuIsDone() { for (n in 1..8) assertTrue(MenuIn.lands(n - 1) <= MenuIn.ms(n)) }
 }

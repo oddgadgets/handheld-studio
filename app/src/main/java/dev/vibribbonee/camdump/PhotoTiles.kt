@@ -95,8 +95,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         else glow.snapTo(0f)
     }
     val g = glow.value
-    val broken by remember(boom, glow, out, back, cubed) { androidx.compose.runtime.derivedStateOf { cubed && (out == DeleteLook.SHRED && boom.value > 0f || out == DeleteLook.EXPLODE && boom.value >= 0.3f ||
-        back == ReviveLook.DEVELOP && glow.value > 0f && glow.value < 1f) } }
+    val left by remember(boom, out, stayInPlace) { androidx.compose.runtime.derivedStateOf { out.leaves(boom.value, stayInPlace) } }
     val shards = remember(p.index) {
         val r = java.util.Random(p.index * 7919L)
         List(28) { floatArrayOf(r.nextFloat() * 6.283f, 0.5f + r.nextFloat(), r.nextInt(4).toFloat(), 0.5f + r.nextFloat()) }
@@ -273,7 +272,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         .combinedClickable(onLongClickLabel = onLongClick?.let { tr("Select") }, onLongClick = onLongClick, onClick = onClick)) {
         Image(
             bmp, tr(p.title),
-            modifier = Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(there && !broken && !LocalPlayerLook.current)
+            modifier = Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(there && !left && !LocalPlayerLook.current)
                 .drawWithContent {
                     val wrong = when { t > 0f && out == DeleteLook.CORRUPT -> broke.show(Glitch.beat(t)) { Glitch.marked(it, p.index, t, stayInPlace) }; t > 0f && out == DeleteLook.GLITCH -> broke.show(Glitch.dying(t, p.index)) { Glitch.forGood(it, p.index, t, p.deleted && garbled) }
                         p.deleted && garbled -> broke.show(-1f) { Glitch.wrong(it, p.index, Glitch.KEPT) }; else -> null }
@@ -367,7 +366,7 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
         LaunchedEffect(gone, back) {
             when {
                 back -> { fadeAlpha.snapTo(0f); fadeAlpha.animateTo(1f, androidx.compose.animation.core.tween(300)) }
-                gone -> fadeAlpha.animateTo(if (vm.showDeleted && vm.stamping) 0.45f else 0f, androidx.compose.animation.core.tween(250))
+                gone -> fadeAlpha.animateTo(if (vm.showDeleted && vm.stamping) 0.45f else 0f, androidx.compose.animation.core.tween(FADE_MS.toInt()))
                 else -> fadeAlpha.snapTo(1f)
             }
         }

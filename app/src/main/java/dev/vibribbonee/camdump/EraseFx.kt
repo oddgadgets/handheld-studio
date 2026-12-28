@@ -47,6 +47,22 @@ enum class DeleteLook(val label: String, val ms: Long) { STAMP("Stamp", EXPLODE_
     companion object { fun shownIn(pixels: Boolean, turns: Boolean = true) = listOf(STAMP, SHRED, FALL, EXPLODE) + (if (pixels) listOf(CORRUPT, TEAR, POOF) + (if (turns) listOf(ZOOM) else emptyList()) else emptyList()) + OFF }
 }
 
+/**
+ * Whether the photo has started to go from its place, [t] into this look: from then on the screen's lines run on there
+ * ([noGrid]), or a pale tile stays behind. Stamped or corrupted, it can also stay ([stays]).
+ */
+internal fun DeleteLook.leaves(t: Float, stays: Boolean): Boolean = when (this) {
+    DeleteLook.STAMP -> !stays && t >= 0.6f
+    DeleteLook.CORRUPT -> !stays && t >= 0.72f
+    DeleteLook.SHRED -> t >= 0.12f
+    DeleteLook.FALL -> t >= 0.25f
+    DeleteLook.EXPLODE -> t >= 0.3f
+    DeleteLook.TEAR -> t >= TORN_AT
+    DeleteLook.GLITCH -> t >= 0.8f
+    DeleteLook.POOF, DeleteLook.ZOOM -> t > 0f
+    else -> false
+}
+
 /** When a [DeleteLook] ticks (0..1 of it, how strong), heard and felt: a tear's sway, harder until it rips at [TORN_AT], then thinning out; each quarter turn of a zoom. */
 internal fun deleteTicks(l: DeleteLook): List<Pair<Float, Float>> = when (l) {
     DeleteLook.TEAR -> (0 until 4).map { TORN_AT * it / 4f to 0.15f + 0.15f * it } + (0..5).map { TORN_AT + (1f - TORN_AT) * it / 6f to 0.8f - 0.13f * it }

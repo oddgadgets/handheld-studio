@@ -1074,6 +1074,12 @@ abstract class AnimBase {
       try { r.onAllNodes(hasText("MP4")).onFirst().performScrollTo() } catch (e: Throwable) { missed += "scroll" }; step(400); hit("MP4"); snap("$t viewer"); println("\nCLIPS $t ${vm.clips}"); back(); step(600)
       vm.merging = photos.drop(3).take(3); step(900); hit("Animation"); step(500); snap("$t merge"); scen.close() }
     board("clipChoice", 2, 8) }
+  /** A dozen photos on a day of another year: its heading keeps the whole count; all of them picked; one gone. */
+  fun dayCount() { for (t in listOf("OFF", "DMG", "SGB", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
+      val app = RuntimeEnvironment.getApplication(); Library.load(app).forEach { Library.remove(app, it.id) }; val day = 1_700_000_000_000L
+      photos.filter { !it.empty }.take(12).forEachIndexed { i, p -> Library.add(app, p, day + i * 1000) }; Library.add(app, photos[2], day - 86_400_000L * 3); setter("setLibrary").invoke(vm, Library.load(app))
+      r.runOnUiThread { vm.wantPage = Page.LIBRARY }; repeat(12) { Thread.sleep(40); step(150) }; snap("$t"); hit("Select", last = false); step(500); snap("$t picked"); scen.close() }
+    board("dayCount", 2, 8) }
   /** Combine colors with a fourth shot, each way to lay it over; kept, opened again. MIX lines say what was kept. */
   fun colorMix() { for (t in listOf("OFF", "DMG", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
       val px = (0..3).map { k -> ByteArray(128 * 112) { i -> val x = i % 128; val y = i / 128; val d = kotlin.math.hypot(x - 40.0 - k * 22, y - 56.0); (if (k == 3) (x + y) / 61 else if (d < 34) 0 else if (d < 44) 1 else 3).coerceIn(0, 3).toByte() } }

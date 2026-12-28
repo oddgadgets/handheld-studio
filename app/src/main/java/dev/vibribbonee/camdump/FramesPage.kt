@@ -169,7 +169,7 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     }
                 }
                 spots.forEach { s ->
-                    if (s.title != null) item(span = { GridItemSpan(maxLineSpan) }, key = s.key) { GroupLabel(s.title) }
+                    if (s.title != null) item(span = { GridItemSpan(maxLineSpan) }, key = s.key) { Box(movesOver(vm)) { GroupLabel(s.title) } }
                     else item(key = s.key) {
                         val c = s.frame; val id = s.kept?.id
                         val pic by produceState<ImageBitmap?>(null, photo, if (c == null) vm.lookKey else listOf(vm.palette, vm.frameInk), s.kept) {

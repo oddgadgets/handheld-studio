@@ -100,6 +100,8 @@ fun NavShell(vm: CamViewModel, open: Boolean, onOpenChange: (Boolean) -> Unit, p
     // The 3DS theme has no Super colours of its own, but its dock all the same.
     val kind = LocalSuper.current?.kind ?: IntroStyle.CTR.takeIf { LocalCtrLook.current }
     val shell = @Composable {
+        // Reaches the top; a dock's menu doesn't.
+        LaunchedEffect(open, vm.docked) { vm.menuOpen = open && !vm.docked }
         if (LocalGbLook.current) GbNav(vm, open, onOpenChange, page, onGo, actions, content)
         else PlainNav(vm.menuRight, open, onOpenChange, page, onGo, actions, content)
     }

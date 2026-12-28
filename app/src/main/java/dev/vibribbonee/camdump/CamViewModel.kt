@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
 
 const val EXPLODE_MS = 650L
+/** The plain look: a deleted photo fading out, or dimming. */
+const val FADE_MS = 250L
 const val REVIVE_MS = 1300L
 /** How long a photo that went to the library waits for the Library page to be opened, to arrive there. */
 const val ARRIVAL_WAIT_MS = 8000L
@@ -520,6 +522,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var introText by mutableStateOf(prefs.getString("introText", null) ?: "GBCam"); private set
     /** When the showing intro started (uptime ms), or null: set at a cold start, or when played from Settings. */
     var introStartedAt by mutableStateOf<Long?>(null)
+    /** The menu over the page is open, or on its way: the clock and battery are on it then. */
+    var menuOpen by mutableStateOf(false)
     /** Intro in the picked palette's colours instead of the console's own. */
     var introPalette by mutableStateOf(prefs.getBoolean("introPalette", false)); private set
     fun toggleIntroPalette() { introPalette = !introPalette; prefs.edit().putBoolean("introPalette", introPalette).apply() }
