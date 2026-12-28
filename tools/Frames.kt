@@ -361,6 +361,10 @@ abstract class AnimBase {
   fun numA() = numbersIn("plain", "DMG", "GBA"); fun numB() = numbersIn("SGB", "GBP", "CTR")
   fun winEs() = windowsIn("es", "DMG"); fun winJa() = windowsIn("ja", "CTR")
   fun deA() = inWords("de", "plain", "DMG", "SGB"); fun deB() = inWords("de", "GBA", "GBP", "CTR"); fun frA() = inWords("fr", "plain", "GBC", "SGB"); fun frB() = inWords("fr", "GBA", "GBP", "CTR")
+  fun ptA() = inWords("pt", "plain", "DMG", "SGB"); fun ptB() = inWords("pt", "GBA", "GBP", "CTR"); fun itA() = inWords("it", "plain", "GBC", "SGB"); fun itB() = inWords("it", "GBA", "GBP", "CTR")
+  /** The first page in every language, in the look with the widest letters and the plain one. */
+  fun firstPage() { for (l in listOf("plain", "DMG", "GBP")) for (c in Language.entries.map { it.code }.filter { it.isNotEmpty() }) { start("language" to c, "gbMode" to (l != "plain"), "theme" to (if (l == "plain") "DMG" else l)); step(400); hit("Later"); got += "$l $c" to front().let { Bitmap.createBitmap(it, 0, 0, it.width, it.height / 2) }; scen.close() }; board("firstPage", 3, 8) }
+  fun winPt() = windowsIn("pt", "DMG"); fun morePt() = moreIn("pt", "SGB"); fun winIt() = windowsIn("it", "DMG"); fun moreIt() = moreIn("it", "SGB")
   fun winDe() = windowsIn("de", "DMG"); fun moreDe() = moreIn("de", "SGB"); fun winFr() = windowsIn("fr", "DMG"); fun moreFr() = moreIn("fr", "SGB")
   fun nlA() = inWords("nl", "plain", "DMG", "SGB"); fun nlB() = inWords("nl", "GBA", "GBP", "CTR"); fun winNl() = windowsIn("nl", "DMG"); fun moreNl() = moreIn("nl", "SGB")
   fun esA() = inWords("es", "plain", "DMG", "SGB"); fun esB() = inWords("es", "GBA", "GBP", "CTR")

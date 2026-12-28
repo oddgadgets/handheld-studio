@@ -25,7 +25,7 @@ class PxGlyph(val w: Int, val h: Int, val px: BooleanArray, val adv: Int, val up
  */
 object ConsoleFonts {
     /** Bump when a drawing changes, so built fonts are made again. */
-    private const val VERSION = 10
+    private const val VERSION = 11
 
     /** The glyphs of [kind]'s font, [bold] or not. Game Boy's own is the res font; this builds it the same way. */
     fun glyphs(kind: IntroStyle, bold: Boolean): Map<Int, PxGlyph> {
@@ -47,7 +47,7 @@ object ConsoleFonts {
     }, bold) }
 
     /** É and its like: the plain letter as [styled], with its mark above it. */
-    private fun marked(styled: Map<Int, PxGlyph>, bold: Boolean): Map<Int, PxGlyph> = styled + listOf(PixelFont.ACUTE to listOf(1 to 0, 0 to 1), PixelFont.DOTS to listOf(-1 to 1, 1 to 1), PixelFont.GRAVE to listOf(-1 to 0, 0 to 1), PixelFont.HAT to listOf(0 to 0, -1 to 1, 1 to 1)).flatMap { (l, mark) -> l.chunked(2).map { it to mark } }.flatMap { (two, mark) ->
+    private fun marked(styled: Map<Int, PxGlyph>, bold: Boolean): Map<Int, PxGlyph> = styled + listOf(PixelFont.ACUTE to listOf(1 to 0, 0 to 1), PixelFont.DOTS to listOf(-1 to 1, 1 to 1), PixelFont.GRAVE to listOf(-1 to 0, 0 to 1), PixelFont.HAT to listOf(0 to 0, -1 to 1, 1 to 1), PixelFont.TILDE to listOf(-1 to 0, 0 to 0, 2 to 0, -2 to 1, 1 to 1)).flatMap { (l, mark) -> l.chunked(2).map { it to mark } }.flatMap { (two, mark) ->
         val g = styled.getValue(two[1].code); val mid = (g.w - (if (bold) 1 else 0)) / 2
         val ink = mark.map { (x, y) -> mid + x to y }.toSet()
         val m = PxGlyph(g.w, g.h + 3, BooleanArray(g.w * (g.h + 3)) { i -> val x = i % g.w; val y = i / g.w; if (y >= 3) g[x, y - 3] else (x to y) in ink || (bold && (x - 1 to y) in ink) }, g.adv, up = 3)

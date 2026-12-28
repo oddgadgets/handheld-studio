@@ -20,7 +20,7 @@ import java.util.Locale
 
 /** The languages, by their own names and a [flag]. [code] is what's stored; "" = the phone's. [column]: where it is in words.txt. */
 enum class Language(val code: String, val label: String, val flag: String, val column: Int) {
-    PHONE("", "Phone's", "📱", 0), EN("en", "English", "🇬🇧", 0), ES("es", "Español", "🇪🇸", 1), NL("nl", "Nederlands", "🇳🇱", 3), DE("de", "Deutsch", "🇩🇪", 4), FR("fr", "Français", "🇫🇷", 5), JA("ja", "日本語", "🇯🇵", 2);
+    PHONE("", "Phone's", "📱", 0), EN("en", "English", "🇬🇧", 0), ES("es", "Español", "🇪🇸", 1), NL("nl", "Nederlands", "🇳🇱", 3), DE("de", "Deutsch", "🇩🇪", 4), FR("fr", "Français", "🇫🇷", 5), PT("pt", "Português", "🇧🇷", 6), IT("it", "Italiano", "🇮🇹", 7), JA("ja", "日本語", "🇯🇵", 2);
     companion object { val COLUMNS = entries.maxOf { it.column } + 1 }
 }
 
@@ -98,9 +98,22 @@ object Words {
                 // Only joins others ("{} and {}"): each has to be ours, or it would take half of somebody else's sentence.
                 if (l.ink < 9 && l.parts.first().isEmpty() && l.parts.last().isEmpty() && m.groupValues.drop(1).any { v -> v.any { it.isLetter() } && known(v) == null }) continue
                 var k = 0
-                return SLOT.replace(l.other) { h -> values.getOrElse(h.groupValues[1].toIntOrNull()?.minus(1) ?: k++) { "" } }
+                val out = StringBuilder(); var from = 0
+                for (h in SLOT.findAll(l.other)) { out.append(l.other, from, h.range.first); from = h.range.last + 1
+                    val n = h.groupValues[1].toIntOrNull()?.minus(1) ?: k++; val v = values.getOrElse(n) { "" }
+                    // Only our own words melt into the one before, never somebody's title.
+                    if (v == m.groupValues.getOrNull(n + 1)) out.append(v) else melt(out, v) }
+                return out.append(l.other, from, l.other.length).toString()
             }
             return null
+        }
+
+        /** [v] after what's in [out]: "de" + "o cartucho" is "do cartucho" ([MELTS]). */
+        private fun melt(out: StringBuilder, v: String) {
+            val hit = MELTS[code]?.firstOrNull { (a, b, _) -> v.startsWith(b) && out.endsWith(a, ignoreCase = true) && (out.length == a.length || !out[out.length - a.length - 1].isLetter()) }
+            if (hit == null) { out.append(v); return }
+            val first = out[out.length - hit.first.length]; out.setLength(out.length - hit.first.length)
+            out.append(if (first.isUpperCase()) hit.third.replaceFirstChar { it.uppercaseChar() } else hit.third).append(v, hit.second.length, v.length)
         }
 
         /** Sentences and " · " parts by themselves; the longest start that has a line first. */
@@ -118,6 +131,14 @@ object Words {
         }
         private companion object {
             val HOLE = Regex("\\{#?\\}"); val SLOT = Regex("\\{(\\d?)\\}")
+            /** By language: a small word, the article after it, and the two as one. */
+            val MELTS: Map<String, List<Triple<String, String, String>>> = mapOf(
+                "es" to listOf("de+el=del", "a+el=al"),
+                "de" to listOf("von+dem=vom", "zu+dem=zum", "in+dem=im", "an+dem=am"),
+                "fr" to listOf("de+le=du", "de+les=des", "à+le=au", "à+les=aux"),
+                "pt" to listOf("de+o=do", "de+a=da", "de+os=dos", "de+as=das", "em+o=no", "em+a=na", "em+os=nos", "em+as=nas", "por+o=pelo", "por+a=pela", "a+o=ao", "de+esse=desse", "em+esse=nesse", "de+este=deste", "em+este=neste", "de+esta=desta", "em+esta=nesta", "de+estas=destas"),
+                "it" to listOf("di+il=del", "di+la=della", "da+il=dal", "da+la=dalla", "in+il=nel", "in+la=nella", "su+il=sul", "su+la=sulla", "a+il=al", "a+la=alla"),
+            ).mapValues { (_, l) -> l.map { it.split('+', '=').let { (a, b, c) -> Triple("$a ", "$b ", "$c ") } } }
             val CUT = Regex("(?<=[.?!…:]) | · |\\n")
         }
     }

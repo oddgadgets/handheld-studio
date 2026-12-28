@@ -9,7 +9,8 @@ object PixelFont {
     /** Each marked letter with its plain one: in the fonts the mark stands above the whole capital (here, in seven rows, the letter is squeezed). */
     const val ACUTE = "ÁAÉEÍIÓOÚU"
     const val DOTS = "ÄAËEÏIÖOÜU"
-    const val GRAVE = "ÀAÈEÙU"
+    const val GRAVE = "ÀAÈEÌIÒOÙU"
+    const val TILDE = "ÃAÕO"
     const val HAT = "ÂAÊEÎIÔOÛU"
 
     private val src = mapOf(
@@ -123,6 +124,8 @@ object PixelFont {
         'Ê' to "..#.. .#.#. ##### #.... ####. #.... #####", 'Î' to "..#.. .#.#. .###. ..#.. ..#.. ..#.. .###.",
         'Ô' to "..#.. .#.#. .###. #...# #...# #...# .###.", 'Û' to "..#.. .#.#. #...# #...# #...# #...# .###.",
         'Œ' to ".#### #.#.. #.#.. #.### #.#.. #.#.. .####",
+        'Ì' to ".#... ..#.. .###. ..#.. ..#.. ..#.. .###.", 'Ò' to ".#... ..#.. .###. #...# #...# #...# .###.",
+        'Ã' to ".##.# #..#. .###. #...# ##### #...# #...#", 'Õ' to ".##.# #..#. .###. #...# #...# #...# .###.",
         'Ç' to ".###. #...# #.... #...# .###. ..#.. .#...",
         'ß' to ".###. #...# #..#. #.#.. #..#. #...# #.##.",
         'Æ' to ".#### #.#.. #.#.. ##### #.#.. #.#.. #.###",

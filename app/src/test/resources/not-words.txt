@@ -157,6 +157,8 @@ yyyy:MM:dd HH:mm:ss
 Nederlands
 Deutsch
 Français
+Português
+Italiano
 Kirokaze (Kirokaze)
 Game Boy Color (JPN)
 Game Boy Color (USA Gold)

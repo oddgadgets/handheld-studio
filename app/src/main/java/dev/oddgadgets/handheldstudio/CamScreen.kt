@@ -669,14 +669,14 @@ internal fun ReaderCard(vm: CamViewModel, onOpenBackup: () -> Unit, onSdCard: ()
                     // Nothing to read yet: what else there is to do.
                     var at by remember { mutableStateOf(Offset.Zero) }
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.openFrom = at; onOpenBackup() },
-                        modifier = Modifier.weight(1.65f).height(52.dp).onGloballyPositioned { at = it.boundsInRoot().center },
-                        contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        modifier = Modifier.weight(1f).height(52.dp).onGloballyPositioned { at = it.boundsInRoot().center },
+                        contentPadding = PaddingValues(horizontal = 4.dp)) {
                         GbIcon(Icons.Default.FolderOpen); Text("Open a backup…", maxLines = 2)
                     }
                     // An SD card opens here like a cartridge: 3D photos, games, LSDj (Library is in the menu).
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); onSdCard() }, modifier = Modifier.weight(1f).height(52.dp),
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); onSdCard() }, modifier = Modifier.height(52.dp),  // as wide as its words: they never break
                         contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        GbIcon(Icons.Default.SdCard); Text("SD card", maxLines = 2)
+                        GbIcon(Icons.Default.SdCard); Text("SD card", maxLines = 1)
                     }
                 } else AppButton(shape = btnShape(), onClick = { vm.readCamera() }, modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = lit, contentColor = litText)) {

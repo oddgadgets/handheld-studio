@@ -106,7 +106,7 @@ GBFlash and Joey Jr readers should work too, but nobody has tried them yet.
 - **3D glasses**: red / cyan and four other pairs
 
 **And**
-- In English, Spanish, Dutch, German, French and Japanese: like your phone, or pick one in Settings → Look → **Language**
+- In English, Spanish, Dutch, German, French, Portuguese, Italian and Japanese: like your phone, or pick one in Settings → Look → **Language**
 - **Retro mode**: the whole app in Game Boy style, with sounds, effects and boot intros (Settings → Look). It unlocks with your first camera read; each console unlocks its own intro and theme when you load its games (Game Boy, Color, Advance, Super Game Boy borders, Game Boy Player disc, 3D photos from a 3DS). Pick a console under Theme: its colours, font, screen grid, top bar and boxes, and its intro if Intro is on. The Super and Player themes have their own menus along the bottom; Player is a dark glassy look with photos as cubes; Dual is light and rounded, with a row of app tiles at the bottom. Color and Advance photos default to that console's screen. Once your camera cartridge or ROM has been read, Settings → Look → Font can write the app in one of the camera's own fonts (its lettering, handwritten or italic; experimental), and Draw's Text, its stamps and symbols come from it too. They're kept on your phone only. The camera's own built-in pictures (its sample photos, lined paper, a calendar) can be copied into the Library with Library → **Camera pictures…**. Opening a Photo! ROM brings its two fonts into Draw's Text and its little icons into the stamps. Emoji you type in Draw become four-shade pixel art. Themes also give the plain look its accents
 - **Copy photos to another backup**, or from an open backup onto the cartridge
 - `.sav` backups: save, open, edit and write back
@@ -131,7 +131,7 @@ I don't have these, so I can't add or test them myself. Got one? Open an issue.
 
 - **GB Operator**: a recording of its USB traffic, or one to borrow or donate.
 - **Bluetooth photo and label printers**: someone to test with.
-- **Spanish, Dutch, German, French and Japanese**: native speakers to read the texts ([words.txt](app/src/main/assets/words.txt), one line each). Other languages are welcome too.
+- **Spanish, Dutch, German, French, Portuguese, Italian and Japanese**: native speakers to read the texts ([words.txt](app/src/main/assets/words.txt), one line each). Other languages are welcome too.
 
 ## Build
 
