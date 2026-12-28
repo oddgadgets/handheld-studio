@@ -102,7 +102,7 @@ private enum class SettingsPage(val title: String, val summary: String, val icon
     CARTRIDGE("Cartridge", "Reading and backups", Icons.Default.Usb),
     /** The phone camera, and what was found (songs, 3D) once it is. */
     EXTRAS("Extras", "Phone camera, songs, 3D", Icons.Default.ViewInAr),
-    ABOUT("Updates & backup", "Version, backup, credits", Icons.Default.Info);
+    ABOUT("Version & backup", "Version, backup, credits", Icons.Default.Info);
     /** Its colour in the 3DS theme: the list's icons and the page's rows, as its settings screens colour each part. */
     val ctrTint get() = when (this) {
         LOOK -> Color(0xFFF59A23); SOUND -> Color(0xFFD45AB0); EFFECTS -> Color(0xFF8AC43A); PICTURES -> Color(0xFFE8504A)
@@ -432,7 +432,8 @@ internal fun SettingsScreen(
                     }
                     SettingsPage.EXTRAS -> ExtrasSettings(vm)
                     SettingsPage.ABOUT -> {
-                        Group(vm, "Updates", Icons.Default.SystemUpdate) {
+                        if (!BuildConfig.SELF_UPDATE) Group(vm, "Version", Icons.Default.Info) { Text(updater.installed) }
+                        else Group(vm, "Updates", Icons.Default.SystemUpdate) {
                             SettingRow("Look for updates", icon = Icons.Default.SystemUpdate, subtitle = "When GBCam opens") { PxSwitch(auto, { updater.setAutomatic(it) }) }
                             SettingRow("Version", icon = Icons.Default.Info, subtitle = updater.installed) {
                                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = !update.checking, onClick = { updater.check() }) {
@@ -458,6 +459,7 @@ internal fun SettingsScreen(
                         ChipRow {
                             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.OPEN); credits = true }) { Text("Everyone and licenses") }
                             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { links.openUri(Updater.WEBSITE) }) { Text("Source code") }
+                            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { links.openUri(Updater.PRIVACY) }) { Text("Privacy") }
                         }
                         if (credits) CreditsDialog(vm) { vm.sfx(Sfx.CLOSE); credits = false }
                     }

@@ -34,6 +34,10 @@ internal object FxLook {
     var glass = false
     /** The 3DS look: smooth and rounded (SoftFx.kt). */
     var soft = false
+    /** The look itself, for what only one console did; OFF outside the pixel looks. */
+    var look = IntroStyle.OFF
+    /** The page is dark: nothing an effect draws is paper white then ([FxColors]). */
+    var night by androidx.compose.runtime.mutableStateOf(false)
     /** Original and Color: only tiles and sprites as they're drawn. Nothing scales smoothly: it changes size in steps. */
     var tiles = false
     /** Advance: sprites that turn and scale as they move. */
@@ -43,7 +47,7 @@ internal object FxLook {
     /** How far something is to its new size at [f] (0..1): in between, two drawn sizes when there's no scaling ([tiles]). */
     fun sized(f: Float): Float = if (!tiles || f <= 0f || f >= 1f) f else if (f < 0.3f) 0f else if (f < 0.6f) 0.4f else if (f < 0.95f) 0.75f else 1f
     /** The colour of the page that's open, on the 3DS look's envelopes, folder and van. */
-    val accent: Color get() = CtrLook.accent
+    val accent: Color get() = if (night) CtrLook.fxNight[2] else CtrLook.accent
 }
 
 private val rim = Color(0xFFB8D0FF)

@@ -1570,7 +1570,7 @@ abstract class AnimBase {
     hit("Restore"); repeat(40) { Thread.sleep(50); step(50) }
     println("\nRESTORE had $had asked $asked back ${lib.list()?.count { it.endsWith(".gbcl") }} restarts $again says ${act.getSharedPreferences("settings", 0).getString("restored", null)}")
     board("backupAll", 3, 5) }
-  fun settings() { start("phoneCamera" to true); hit("Later"); toPage("SETTINGS"); for (n in listOf("Look", "Sound & feel", "Effects", "Palettes", "Cartridge", "Updates & backup")) { hit(n); snap(n); back() }; board("settings", 3, 6) }
+  fun settings() { start("phoneCamera" to true); hit("Later"); toPage("SETTINGS"); for (n in listOf("Look", "Sound & feel", "Effects", "Palettes", "Cartridge", "Version & backup")) { hit(n); snap(n); back() }; board("settings", 3, 6) }
   fun popups() { start(*oldBorders); hit("Later"); epson(); step(200); hit(photos[0].title, last = false); snap("viewer"); hit("Frame"); snap("frames"); hit("My border"); hit("Edit border"); snap("border"); hit("Cancel"); hit("Palette"); snap("palettes")
     hit("Print"); Thread.sleep(500); snap("print"); back(); back(); back()
     hit("Save all"); snap("save all"); back(); for (i in 0..2) if (i == 0) hit(photos[i].title, false, true) else hit(photos[i].title, false); snap("selected"); hit("Combine colors"); snap("combine"); back()
@@ -1798,7 +1798,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun swPals0() = sweep("Settings/Palettes", true, "pals", part = 0, of = 2)
   fun swPals1() = sweep("Settings/Palettes", true, "pals", part = 1, of = 2)
   fun swSetCart0() = sweep("Settings/Cartridge", true, "setCart", part = 0, of = 1)
-  fun swAbout0() = sweep("Settings/Updates & backup", true, "about", part = 0, of = 1)
+  fun swAbout0() = sweep("Settings/Version & backup", true, "about", part = 0, of = 1)
   fun swCartPlain0() = sweep("Cartridge", false, "cartPlain", part = 0, of = 2)
   fun swCartPlain1() = sweep("Cartridge", false, "cartPlain", part = 1, of = 2)
   fun swLibPlain0() = sweep("Library", false, "libPlain", part = 0, of = 2)
@@ -2266,6 +2266,30 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun ownGBC() = ownFx(IntroStyle.GBC)
   fun ownSGB() = ownFx(IntroStyle.SGB)
   fun ownCTR() = ownFx(IntroStyle.CTR)
+  /** Every effect next to its look's page, by day and by night: do they share colours? */
+  private fun match(t: IntroStyle) { for (night in listOf(false, true)) { if (night) { scen.close(); org.robolectric.RuntimeEnvironment.setQualifiers("+night") }
+    val w = if (night) "night" else "day"; inLook(t, 9); got += "$w page" to front(); fun ph() = vm.save!!.photos.filter { !it.empty && !it.deleted }
+    fun fx(name: String, waits: List<Long>, rest: Long = 4000, go: suspend () -> Unit) { later(go); for ((i, ms) in waits.withIndex()) { step(ms); got += "$w $name ${i + 1}" to front() }; step(rest); vm.message = null; repeat(3) { Thread.sleep(30); step(100) } }
+    fx("send", listOf(700, 500, 700)) { vm.playSend(ph().take(4), move = false) }
+    fx("cart", listOf(900, 900), 7000) { vm.previewCart() }
+    fx("truck", listOf(900, 700), 6000) { vm.playSend(ph().take(1), move = true, truck = true) }
+    fx("save", listOf(500, 500)) { vm.previewSave() }
+    fx("print", listOf(500, 700)) { vm.previewPrint() }
+    fx("merge", listOf(500, 700)) { vm.previewCombine() }
+    fx("delete", listOf(250, 300), 1500) { vm.previewDelete(ph()[4].index) }
+    r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); got += "$w settings" to front() }
+    board("match$t", 3, 17) }
+  /** The truck, the printer and the save in every pixel look: each moves as its console could. */
+  fun ownMoves() { for (t in listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA, IntroStyle.SGB)) { inLook(t, 9); val p = photos.take(1)
+      later { vm.playSend(p, move = true, truck = true) }; peeks("$t truck", 6, 170); step(6500); vm.message = null
+      later { vm.previewPrint() }; step(700); peeks("$t print", 8, 140); step(2500); later { vm.previewSave() }; step(200); peeks("$t save", 4, 200); step(2500); scen.close() }
+    board("ownMoves", 2, 18) }
+  fun matchDMG() = match(IntroStyle.DMG)
+  fun matchGBC() = match(IntroStyle.GBC)
+  fun matchGBA() = match(IntroStyle.GBA)
+  fun matchSGB() = match(IntroStyle.SGB)
+  fun matchGBP() = match(IntroStyle.GBP)
+  fun matchCTR() = match(IntroStyle.CTR)
   /** The effects only one console has: presents and Layers (3DS), Poof and Pile up (Super), Curtain (Color). */
   fun newFx() { fun ph() = vm.save!!.photos.filter { !it.empty && !it.deleted }
     inLook(IntroStyle.CTR, 9); val l = CamViewModel.LiveRead(6); r.runOnUiThread { vm.live = l; l.photos[0] = photos[0]; l.photos[4] = photos[4]; l.photos[5] = photos[5] }; peeks("Presents", 8, 120); r.runOnUiThread { vm.live = null }; step(600)

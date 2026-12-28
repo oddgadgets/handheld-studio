@@ -914,7 +914,7 @@ Set up printers|Configurar impresoras|プリンターの設定|Printers instelle
 Reading and backups|Lectura y copias|読み込みとバックアップ|Lezen en back-ups
 Extras|Extras|その他|Extra's
 Phone camera, songs, 3D|Cámara del teléfono, canciones, 3D|スマホのカメラ、曲、3D|Telefooncamera, nummers, 3D
-Updates & backup|Versión y copia|更新とバックアップ|Updates en back-up
+Version & backup|Versión y copia|バージョンとバックアップ|Versie en back-up
 Version, backup, credits|Versión, copia, créditos|バージョン、バックアップ、クレジット|Versie, back-up, met dank aan
 Change color {}|Cambiar color {}|色{}を変更|Kleur {} wijzigen
 Color {#}|Color {}|色{}|Kleur {}
@@ -988,6 +988,7 @@ Based on FlashGBX by Lesserkuma, with work by many others.|Basado en FlashGBX de
 Not affiliated with Nintendo, insideGadgets or Lesserkuma.|Sin relación con Nintendo, insideGadgets ni Lesserkuma.|Nintendo、insideGadgets、Lesserkumaとは関係ありません。|Niet verbonden aan Nintendo, insideGadgets of Lesserkuma.
 Everyone and licenses|Todos y licencias|全員とライセンス|Iedereen en licenties
 Source code|Código fuente|ソースコード|Broncode
+Privacy|Privacidad|プライバシー|Privacy
 Read when plugged in|Leer al conectar|つないだら読み込む|Lezen bij aansluiten
 Move all when plugged in|Mover todo al conectar|つないだら全部移動|Alles verplaatsen bij aansluiten
 Then frees the cartridge|Después libera el cartucho|そのあとカートリッジを空に|Maakt daarna de cassette leeg

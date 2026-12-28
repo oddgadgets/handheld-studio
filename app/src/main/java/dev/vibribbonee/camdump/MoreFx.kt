@@ -55,7 +55,7 @@ fun ExtraOverlay(vm: CamViewModel) {
     val s = vm.extra ?: return
     val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
     val pal = vm.palette
-    val shades = vm.fxShades
+    val shades = vm.fxShades()
     val pics = remember(s, pal) { s.photos.take(if (s.kind == Extra.Kind.FILM) FRAMES else POSTED).map { evenPixels(PhotoRenderer.render(it, pal)).asImageBitmap() } }
     var t by remember(s) { mutableFloatStateOf(0f) }
     LaunchedEffect(s) {
@@ -155,7 +155,7 @@ internal fun Modifier.turnsUp(vm: CamViewModel, p: CameraSave.Photo): Modifier {
     LaunchedEffect(away) {
         if (away) open.animateTo(0f, tween(TURN_MS)) else if (open.value < 1f) open.animateTo(1f, tween(TURN_MS, delayMillis = 60 * (p.index.coerceAtLeast(0) % 3)))
     }
-    val back = vm.fxShades[if (FxLook.soft) 1 else 2]; val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
+    val back = vm.fxShades()[if (FxLook.soft) 1 else 2]; val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
     return drawWithContent {
         val f = open.value
         if (f >= 1f) { drawContent(); return@drawWithContent }
@@ -184,7 +184,7 @@ internal fun WipedOff(vm: CamViewModel, now: ImageBitmap, key: Any?, paper: Colo
         try { f.animateTo(1f, tween(260, easing = LinearEasing)) } finally { old = null }
     }
     val o = old ?: return
-    val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat(); val ink = vm.fxShades[3]
+    val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat(); val ink = vm.fxShades()[3]
     Canvas(Modifier.fillMaxSize()) {
         val y = round(size.height * f.value / cell) * cell
         clipRect(top = y) {
@@ -238,7 +238,7 @@ internal fun PaperFeed(vm: CamViewModel, p: CameraSave.Photo, n: Int) {
     val out = remember { Animatable(0f) }
     LaunchedEffect(n) { if (vm.extrasOn) { out.snapTo(0f); vm.sfx(Sfx.PRINT); out.animateTo(1f, tween(900, easing = LinearEasing)) } else out.snapTo(1f) }
     val cell = (LocalScreenGrid.current?.cellPx ?: with(LocalDensity.current) { 2.dp.roundToPx() }).toFloat()
-    val shades = vm.fxShades
+    val shades = vm.fxShades()
     Canvas(Modifier.fillMaxWidth().height(132.dp)) {
         fun snap(v: Float) = fxSnap(v, cell)
         val slot = snap(size.height) - 3 * cell; val room = slot - 2 * cell
@@ -257,7 +257,7 @@ internal fun PaperFeed(vm: CamViewModel, p: CameraSave.Photo, n: Int) {
 /** A cartridge filling up from the bottom: the update coming in ([f] 0..1). */
 @Composable
 internal fun FillingCart(vm: CamViewModel, f: Float) {
-    val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat(); val shades = vm.fxShades
+    val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat(); val shades = vm.fxShades()
     val wide = with(LocalDensity.current) { (24 * cell).toDp() }; val high = with(LocalDensity.current) { (26 * cell).toDp() }
     Canvas(Modifier.size(wide, high)) {
         val w = 24 * cell; val h = 26 * cell
@@ -278,7 +278,7 @@ val LocalExtras = androidx.compose.runtime.compositionLocalOf { false }
 @Composable
 internal fun EmptyEnvelope(vm: CamViewModel) {
     if (FxLook.glass) { BlockEmpty(vm); return }
-    val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat(); val shades = vm.fxShades
+    val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat(); val shades = vm.fxShades()
     var n by remember { mutableStateOf(0) }; val t = remember { Animatable(0f) }
     LaunchedEffect(n) { t.snapTo(0f); kotlinx.coroutines.delay(500); if (n > 0) vm.sfx(Sfx.SWISH); t.animateTo(1f, tween(3200, easing = LinearEasing)) }
     // As big on the phone in every look: Advance's pixels are half the size, so it takes twice as many.

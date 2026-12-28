@@ -68,7 +68,7 @@ fun PlugLight(vm: CamViewModel) {
     }
     if (t < 0f) return
     val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
-    val shades = vm.fxShades
+    val shades = vm.fxShades()
     val rnd = remember(n) { java.util.Random(n * 31L + 7) }
     val sparks = remember(n) { List(22) { floatArrayOf(rnd.nextFloat() * 2f - 1f, 0.45f + rnd.nextFloat() * 0.55f, rnd.nextFloat() * 450f, rnd.nextFloat()) } }
     Box(Modifier.fillMaxSize().drawBehind {
@@ -152,7 +152,7 @@ fun PlugLight(vm: CamViewModel) {
 }
 
 /** One piece of an ending: a pixel star or block, a glass cube (Player) or a soft bead (3DS). */
-private fun DrawScope.plugBit(at: Offset, cell: Float, c: Color, alpha: Float, spin: Float, star: Boolean, big: Float) {
+internal fun DrawScope.plugBit(at: Offset, cell: Float, c: Color, alpha: Float, spin: Float, star: Boolean, big: Float) {
     if (alpha <= 0f) return
     when {
         FxLook.glass -> { val sz = size.width * 0.045f * big; drawGlassCube(null, 0, 0, 0, 0, at, sz, sz, spin, spin * 0.8f, alpha, glass = 0.8f) }

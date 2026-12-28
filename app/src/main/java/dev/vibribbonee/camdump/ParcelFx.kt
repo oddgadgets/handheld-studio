@@ -102,7 +102,7 @@ fun ParcelOverlay(vm: CamViewModel) {
         }
     }
     val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
-    val shades = vm.fxShades
+    val shades = vm.fxShades()
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }.drawBehind {
         if (t < 0f) return@drawBehind
         val left = reading?.let { 1f - it.photos.size / it.count.toFloat() } ?: 0.3f

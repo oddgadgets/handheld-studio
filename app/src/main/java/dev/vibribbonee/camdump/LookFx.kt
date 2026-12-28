@@ -20,9 +20,9 @@ internal class LookFx(
         /** Color: the same tiles with more life: lines of colour, each with its own scroll, and merges coloured in as its start-up name is. Still no turning or scaling: it couldn't. */
         private val GBC = LookFx(LoadEffect.DISSOLVE, PlugLook.SPARKLES, SendLook.FULL, BundleLook.HOP, CombineLook.PAINT,
             SaveStyle.BOOK, DeleteLook.TEAR, EraseLook.WIPE, ReviveLook.GLOW, PageLook.CURTAIN, LibraryHit.BOUNCE)
-        /** Advance: sprites that turn and scale. */
+        /** Advance: sprites that turn and scale: photos shrink onto the phone's screen. */
         private val GBA = LookFx(LoadEffect.ZOOM, PlugLook.RING, SendLook.FULL, BundleLook.GULP, CombineLook.SPIN,
-            SaveStyle.BOOK, DeleteLook.ZOOM, EraseLook.EXPLODE, ReviveLook.GLOW, PageLook.FADE, LibraryHit.BOUNCE)
+            SaveStyle.PHONE, DeleteLook.ZOOM, EraseLook.EXPLODE, ReviveLook.GLOW, PageLook.FADE, LibraryHit.BOUNCE)
         /** Super: always moving. A TV, the mosaic, a vacuum and a scoop for the photos; they bounce onto a pile and go in a puff of smoke. */
         private val SGB = LookFx(LoadEffect.MOSAIC, PlugLook.RING, SendLook.VACUUM, BundleLook.SCOOP, CombineLook.PILE,
             SaveStyle.FOLDER, DeleteLook.POOF, EraseLook.EXPLODE, ReviveLook.GLOW, PageLook.MOSAIC, LibraryHit.WIGGLE)

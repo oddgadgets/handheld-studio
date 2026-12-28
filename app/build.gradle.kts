@@ -20,8 +20,10 @@ android {
         applicationId = "dev.vibribbonee.camdump"
         minSdk = 29
         targetSdk = 36
-        versionCode = 223
-        versionName = "0.4.94"
+        versionCode = 224
+        versionName = "0.4.95"
+        // The app updates itself from GitHub; in the Play build only Play does (see the play build type).
+        buildConfigField("boolean", "SELF_UPDATE", "true")
     }
 
     signingConfigs {
@@ -40,9 +42,15 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (signing.isNotEmpty()) "release" else "debug")
         }
+        // Google Play: ./gradlew bundlePlay. The same app without the self-updater and its permissions (src/play).
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+        }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

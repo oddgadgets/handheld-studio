@@ -82,7 +82,7 @@ fun SaveOverlay(vm: CamViewModel, inside: Boolean, centers: Map<Int, Offset>) {
     val off = if (s.from != null || homes.any { it != null }) OFF else 0f
     val cell = (LocalScreenGrid.current?.cellPx ?: vm.gridCell).toFloat()
     val pal = vm.palette
-    val shades = vm.fxShades
+    val shades = vm.fxShades(FxThing.KEPT)
     var t by remember(s) { mutableFloatStateOf(-off) }
     val pics = remember(s, pal) { s.from?.let { return@remember listOf(it.pic) }; list.map { evenPixels(PhotoRenderer.render(it, pal)).asImageBitmap() } }
     val pic = pics.firstOrNull()

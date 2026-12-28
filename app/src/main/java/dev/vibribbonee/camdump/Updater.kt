@@ -31,7 +31,7 @@ data class UpdateStatus(val newer: Release? = null, val checking: Boolean = fals
 
 /**
  * Gets new versions from this project's releases on GitHub. Nothing about the user is sent. Android itself refuses an
- * update that is not signed with the same key as the installed app.
+ * update that is not signed with the same key as the installed app. Google Play's build does none of this ([BuildConfig.SELF_UPDATE]).
  */
 class Updater private constructor(private val context: Context) {
     private val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
@@ -47,13 +47,14 @@ class Updater private constructor(private val context: Context) {
 
     /** Called whenever the app is opened; looks at most twice a day, until there is something new. */
     fun opened() {
+        if (!BuildConfig.SELF_UPDATE) return
         val age = System.currentTimeMillis() - prefs.getLong("checked", 0)
         if (_automatic.value && _status.value.newer == null && age !in 0..HALF_DAY) check(quiet = true)
     }
 
     /** @param quiet do not bother the user when GitHub cannot be reached */
     fun check(quiet: Boolean = false) {
-        if (busy()) return
+        if (!BuildConfig.SELF_UPDATE || busy()) return
         _status.update { it.copy(checking = true, message = null) }
         scope.launch {
             val result = runCatching { latest() }
@@ -74,6 +75,7 @@ class Updater private constructor(private val context: Context) {
 
     /** Downloads the new version and hands it to Android, which may ask the user to confirm. */
     fun install() {
+        if (!BuildConfig.SELF_UPDATE) return
         val release = _status.value.newer ?: return
         if (busy()) return
         _status.update { it.copy(progress = 0f, message = null) }
@@ -165,6 +167,7 @@ class Updater private constructor(private val context: Context) {
         private const val REPO = "vibribbonee/gbcam-android"
         private const val LATEST = "https://api.github.com/repos/$REPO/releases/latest"
         const val WEBSITE = "https://github.com/$REPO"
+        const val PRIVACY = "$WEBSITE/blob/main/docs/privacy.md"
         private const val HALF_DAY = 12 * 3600_000L
 
         private fun numbers(version: String) = version.trim().removePrefix("v").substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }

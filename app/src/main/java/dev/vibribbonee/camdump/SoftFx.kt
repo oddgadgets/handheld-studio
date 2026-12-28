@@ -33,12 +33,15 @@ import kotlin.math.sin
  * with the pixel looks; only what's drawn differs. No cells here.
  */
 
-private val paper = Color.White
-private val shade = Color(0xFFECEFF2)
-private val inner = Color(0xFFCFD5DC)
-private val edge = Color(0xFFB4BBC3)
-private val print = Color(0xFF9AA2AB)
-private val dark = Color(0xFF4A4F56)
+// Charcoal at night, like the page's own panels; photo paper stays white, as round the photos on the page.
+private val paper get() = if (FxLook.night) Color(0xFF45484E) else Color.White
+private val shade get() = if (FxLook.night) Color(0xFF2F3135) else Color(0xFFECEFF2)
+private val inner get() = if (FxLook.night) Color(0xFF1E1F22) else Color(0xFFCFD5DC)
+private val edge get() = if (FxLook.night) Color(0xFF7E848C) else Color(0xFFB4BBC3)
+private val print get() = if (FxLook.night) Color(0xFF9AA0A8) else Color(0xFF9AA2AB)
+private val dark get() = if (FxLook.night) Color(0xFF17181A) else Color(0xFF4A4F56)
+/** Words on it. */
+internal val softInk get() = if (FxLook.night) Color(0xFFE9EBED) else Color(0xFF4A4F56)
 
 /** A soft shadow under something round-cornered. */
 private fun DrawScope.shadow(at: Offset, sz: Size, r: Float, alpha: Float = 1f) {
@@ -115,7 +118,7 @@ internal fun DrawScope.drawSoftBundle(kind: Bundle, pos: Offset, w0: Float, h0: 
                 sheet(Path().apply { moveTo(a, y + 1f); lineTo(a + lean, y - lid); lineTo(m + lean, y - lid); lineTo(m, y + 1f); close() }, inner, shade, y - lid, y) } }
             inside()
             part {
-                softPlate(Offset(x, y), Size(w, h), r * 0.7f, paper, Color(0xFFE0E4E9))
+                softPlate(Offset(x, y), Size(w, h), r * 0.7f, paper, if (FxLook.night) shade else Color(0xFFE0E4E9))
                 // Tape down the middle once it's shut.
                 if (open <= 0f) drawRect(accent.copy(alpha = 0.9f), Offset(x + w * 0.42f, y + 1f), Size(w * 0.16f, h * 0.42f))
             }
@@ -135,7 +138,7 @@ internal fun DrawScope.softFolderBack(at: Offset, w: Float, h: Float) {
 /** Its front, from [front] down. */
 internal fun DrawScope.softFolderFront(at: Offset, w: Float, h: Float, front: Float) {
     val c = FxLook.accent
-    softPlate(Offset(at.x, front), Size(w, at.y + h - front), w * 0.06f, lerp(c, Color.White, 0.35f), c, lerp(c, dark, 0.2f))
+    softPlate(Offset(at.x, front), Size(w, at.y + h - front), w * 0.06f, lerp(c, paper, 0.35f), c, lerp(c, dark, 0.2f))
 }
 
 /** A white printer at [at]: a slot at [slot], a light that's on when [lit]. */
@@ -151,7 +154,7 @@ internal fun DrawScope.softPrinter(at: Offset, w: Float, h: Float, slot: Float, 
 }
 
 /** A print: the picture on white photo paper, rounded a little. */
-internal fun DrawScope.softPaper(at: Offset, sz: Size) { shadow(at, sz, 6f); drawRoundRect(Color.White, at, sz, CornerRadius(6f)); drawRoundRect(edge.copy(alpha = 0.6f), at, sz, CornerRadius(6f), style = Stroke(1.2f)) }
+internal fun DrawScope.softPaper(at: Offset, sz: Size) { shadow(at, sz, 6f); drawRoundRect(Color.White, at, sz, CornerRadius(6f)); drawRoundRect(Color(0xFFB4BBC3).copy(alpha = 0.6f), at, sz, CornerRadius(6f), style = Stroke(1.2f)) }
 
 /** A four-pointed twinkle. */
 internal fun DrawScope.softStar(c: Offset, r: Float, color: Color) {

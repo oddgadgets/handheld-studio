@@ -162,7 +162,7 @@ fun SendOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
     if (s.vacuum) { VacuumOverlay(vm, s, centers); return }
     val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
     val pal = vm.palette
-    val shades = vm.fxShades
+    val shades = vm.fxShades()
     var origin by remember { mutableStateOf(Offset.Zero) }
     var t by remember(s) { mutableFloatStateOf(0f) }
     // Pushing into the cable: when the write's result is in (in ms after the last packet started), and how it went.
@@ -440,7 +440,7 @@ private fun DrawScope.drawPacket(bundle: Bundle, shades: List<Color>, gt: Float,
 fun ArrivalOverlay(vm: CamViewModel, centers: Map<Int, Offset>, onLibrary: Boolean) {
     if (!vm.gbMode || !onLibrary) return
     val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
-    val shades = vm.fxShades
+    val shades = vm.fxShades()
     var origin by remember { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     var shown by remember { mutableStateOf(emptyList<Pair<Long, CameraSave.Photo>>()) }
@@ -574,7 +574,7 @@ private const val BIT_PHOTO = 260f
 private fun BitsOverlay(vm: CamViewModel, s: Sending, centers: Map<Int, Offset>) {
     val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
     val pal = vm.palette
-    val shades = vm.fxShades
+    val shades = vm.fxShades()
     var origin by remember { mutableStateOf(Offset.Zero) }
     var t by remember(s) { mutableFloatStateOf(0f) }
     var failedAt by remember(s) { mutableStateOf<Float?>(null) }

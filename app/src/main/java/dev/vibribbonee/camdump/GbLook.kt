@@ -437,11 +437,13 @@ class SuperColors(val bar: androidx.compose.material3.ColorScheme, val menu: and
         }
         /** Plain mode's accents from [theme]: its first set; null = the palette's. */
         fun accent(theme: IntroStyle, game: List<List<Int>>): Palette? = when (theme) {
-            IntroStyle.GBC -> color[0]; IntroStyle.GBA -> advance[0]; IntroStyle.GBP -> player[0]; IntroStyle.SGB -> sets(game)[0]; else -> null
+            IntroStyle.SGB -> sets(game)[0]; else -> of(theme)?.first()
         }?.let { Palette("Theme", it) }
+        /** The Color's, the Advance's and the Player's own sets, lightest shade first; null for the others. */
+        fun of(theme: IntroStyle): List<List<Int>>? = when (theme) { IntroStyle.GBC -> color; IntroStyle.GBA -> advance; IntroStyle.GBP -> player; else -> null }
         /** Null: everything in the palette, like a Game Boy. */
         fun of(intro: IntroStyle, game: List<List<Int>>, dark: Boolean): SuperColors? = when (intro) {
-            IntroStyle.GBC -> color; IntroStyle.GBA -> advance; IntroStyle.GBP -> player; IntroStyle.SGB -> sets(game); else -> null
+            IntroStyle.SGB -> sets(game); else -> of(intro)
         }?.map { gameBoyScheme(Palette("Theme", it), dark) }?.let { (a, b, c) -> SuperColors(a, b, c, intro) }
     }
 }

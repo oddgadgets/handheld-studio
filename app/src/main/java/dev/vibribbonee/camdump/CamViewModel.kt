@@ -193,10 +193,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     val paletteOrder: List<Int> get() { val game = gamePalettes.map { it.name }; return palettes.let { l -> l.indices.sortedBy { l[it].name !in game } } }
     val palettes: List<Palette> get() = Palettes.builtIn + savedPalettes + gamePalettes + customPalette
     val palette: Palette get() = paletteWith(pickedBorder)
-    /** What effects draw their things in (envelopes, folders, the truck, sparkles): the theme's colours in Retro mode, else the
-     *  photos' palette. Photos themselves stay in [palette]. */
-    val fxPalette: Palette get() = (if (gbMode) SuperColors.accent(theme, gameInks) else null) ?: palette
-    val fxShades: List<androidx.compose.ui.graphics.Color> get() = if (ctrLook) CtrLook.fxShades else List(4) { androidx.compose.ui.graphics.Color(fxPalette.argb(it)) }
+    /** What effects draw their things in ([FxColors]). Photos themselves stay in [palette]. */
+    fun fxShades(thing: FxThing = FxThing.POST): List<androidx.compose.ui.graphics.Color> = FxColors.of(if (gbMode) theme else IntroStyle.DMG, palette, FxLook.night, thing)
 
     var autoRead by mutableStateOf(prefs.getBoolean("autoRead", true)); internal set
     /** QuickDump instead of a plain read when a reader is plugged in (opt-in). */

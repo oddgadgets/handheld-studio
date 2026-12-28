@@ -20,7 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 
-/** Whose work GBCam builds on: shown in Settings → Updates & backup, and named in the README (CreditsTest checks both). */
+/** Whose work GBCam builds on: shown in Settings → Version & backup, and named in the README (CreditsTest checks both). */
 internal class Credit(val name: String, val by: String, val what: String, val link: String, /** One of [LICENSES], or none: notes and ideas, no code. */ val license: String? = null)
 
 internal val CREDITS = listOf(

@@ -92,6 +92,8 @@ object CtrLook {
     var accent by androidx.compose.runtime.mutableStateOf(blue)
     /** What effects are drawn in, lightest first: paper, its shade, the page's colour, and grey for lines. */
     val fxShades get() = listOf(Color.White, Color(0xFFE3E8ED), accent, Color(0xFF7B838C))
+    /** The same by night: charcoal like its panels, light lines, the colour deeper ([lit]). */
+    val fxNight get() = listOf(Color(0xFF3C3F44), Color(0xFF2B2D31), lit(accent).first, Color(0xFF9AA0A8))
     fun accentFor(p: Page): Color = when (p.home) { Page.SETTINGS -> blue; else -> tint(p.home) }
     val deepBlue = Color(0xFF1784C2)
     val orange = Color(0xFFF59A23)

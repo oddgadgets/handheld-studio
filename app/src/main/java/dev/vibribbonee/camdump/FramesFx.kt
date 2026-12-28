@@ -47,7 +47,7 @@ fun FramesOutOverlay(vm: CamViewModel, inside: Boolean) {
     val s = vm.framesOut ?: return
     if (inside != s.inside) return
     val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
-    val shades = vm.fxShades
+    val shades = vm.fxShades()
     var origin by remember { mutableStateOf(Offset.Zero) }
     LaunchedEffect(s) {
         val start = withFrameNanos { it }; var out = 0; var down = 0; var cue = 0
