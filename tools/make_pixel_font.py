@@ -10,7 +10,7 @@ import re, struct, sys, time
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-src = (root / "app/src/main/java/dev/vibribbonee/camdump/PixelFont.kt").read_text("utf-8")
+src = (root / "app/src/main/java/dev/oddgadgets/handheldstudio/PixelFont.kt").read_text("utf-8")
 glyphs = {}
 for m in re.finditer(r"'(\\?.)' to \"([.# ]+)\"", src):
     ch = m.group(1).replace("\\'", "'")

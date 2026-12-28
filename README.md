@@ -20,6 +20,8 @@ GBFlash and Joey Jr readers should work too, but nobody has tried them yet.
 2. Plug in the reader with the camera in it. Allow USB when Android asks.
 3. Your photos appear. Tap one to look at it, save it or share it. Hold one and slide to select more.
 
+**Had version 0.5.4 or older?** Since 0.6.0 it is a new install next to the old one, which can't update to it. In the old app, go to Settings → Version & backup → Back up. Install the new one, pick Restore… there and choose that backup, then uninstall the old app.
+
 ## What it does
 
 **Photos**

@@ -4,13 +4,13 @@ Read this before you change anything. It covers what the app is, how the pieces 
 
 ## What it is
 
-GBCam is an Android app (package `dev.vibribbonee.camdump`, Kotlin + Jetpack Compose, minSdk 29, targetSdk 36). It reads Game Boy Camera saves through a **GBxCart RW** cart reader plugged in over USB OTG, shows the 30 album photos (plus Game Face and Last Seen Image), saves or shares them as PNGs, edits the camera's album (delete, recover, erase), and prints to Brother QL / PT label printers or an Epson TM-T70II receipt printer over Wi-Fi or USB.
+GBCam is an Android app (package `dev.oddgadgets.handheldstudio`, Kotlin + Jetpack Compose, minSdk 29, targetSdk 36). It reads Game Boy Camera saves through a **GBxCart RW** cart reader plugged in over USB OTG, shows the 30 album photos (plus Game Face and Last Seen Image), saves or shares them as PNGs, edits the camera's album (delete, recover, erase), and prints to Brother QL / PT label printers or an Epson TM-T70II receipt printer over Wi-Fi or USB.
 
 It is a GPL-3.0 port of the GB Camera parts of FlashGBX (USB protocol, save layout, palettes, erase pattern, the FlashGBX frame). See README "Credits and license" and keep crediting it.
 
-The app updates itself: it checks the latest GitHub release of `vibribbonee/gbcam-android` and installs the APK attached to it. Versions are compared numerically (0.2.10 > 0.2.9).
+The app updates itself: it checks the latest GitHub release of `oddgadgets/gbcam-android` and installs the APK attached to it. Versions are compared numerically (0.2.10 > 0.2.9).
 
-Renamed from CamDump in 0.2.25: the full name is `APP_NAME` ("GBCam Manager"), the launcher label is "GBCam". The package ID stays `dev.vibribbonee.camdump` so the updater keeps installing over old versions; don't change it. Older saves are in `Pictures/CamDump` and `Download/CamDump`.
+Renamed from CamDump in 0.2.25: the full name is `APP_NAME` ("GBCam Manager"), the launcher label is "GBCam". The package ID is `dev.oddgadgets.handheldstudio` since 0.6.0: the GitHub account was renamed from vibribbonee to oddgadgets (a game's name; the owner keeps no brand names), and everything named after it went. Until 0.5.4 it was `dev.vibribbonee.camdump`, a separate install: people move with Settings → Version & backup → Back up, then Restore… in the new app. Don't change the ID again. Older saves are in `Pictures/CamDump` and `Download/CamDump`.
 
 ## Ground rules for this repo
 
@@ -38,7 +38,7 @@ Renamed from CamDump in 0.2.25: the full name is `APP_NAME` ("GBCam Manager"), t
 - **Google Play build (0.4.95):** `./gradlew bundlePlay` → `app/build/outputs/bundle/play/app-play.aab`: the release without the self-updater (`BuildConfig.SELF_UPDATE` false, `src/play/AndroidManifest.xml` takes out the install permissions and the receiver; R8 drops the rest). Play forbids an app updating itself. The privacy page Play asks for is `docs/privacy.md`; keep it true.
 - `tools/check_print_jobs.py` compares GBCam's Brother jobs with the brother_ql / ptouch Python libraries. `tools/make_pixel_font.py` rebuilds the pixel font; `tools/make_icon.py app/src/main/res` redraws the launcher icon (a pixel Game Boy Camera silhouette, our own drawing); `tools/make_console_icons.py app/src/main/res` the console themes' ones.
 
-## Source map (`app/src/main/java/dev/vibribbonee/camdump/`)
+## Source map (`app/src/main/java/dev/oddgadgets/handheldstudio/`)
 
 | File | What it does |
 |---|---|

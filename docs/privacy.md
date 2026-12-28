@@ -10,4 +10,4 @@ GBCam Manager doesn't collect anything. There is no account, no ads, no tracking
 
 Uninstalling the app removes what it kept. Files you saved to your phone stay.
 
-Questions: [open an issue](https://github.com/vibribbonee/gbcam-android/issues).
+Questions: [open an issue](https://github.com/oddgadgets/gbcam-android/issues).

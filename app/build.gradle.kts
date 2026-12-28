@@ -13,15 +13,15 @@ plugins {
 }
 
 android {
-    namespace = "dev.vibribbonee.camdump"
+    namespace = "dev.oddgadgets.handheldstudio"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.vibribbonee.camdump"
+        applicationId = "dev.oddgadgets.handheldstudio"
         minSdk = 29
         targetSdk = 36
-        versionCode = 233
-        versionName = "0.5.4"
+        versionCode = 234
+        versionName = "0.6.0"
         // The app updates itself from GitHub; in the Play build only Play does (see the play build type).
         buildConfigField("boolean", "SELF_UPDATE", "true")
     }

@@ -1,4 +1,4 @@
-package dev.vibribbonee.camdump
+package dev.oddgadgets.handheldstudio
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -1115,7 +1115,7 @@ abstract class AnimBase {
     .forEach { println("\nUNNAMED $at: ${it.boundsInWindow} ${it.config.map { (k, _) -> k.name }}") }
     r.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress)).fetchSemanticsNodes(atLeastOneRootRequired = false)
       .filter { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).isNullOrEmpty() }.forEach { println("\nUNNAMED slider $at: ${it.boundsInWindow}") } }
-  private val SETTINGS get() = Class.forName("dev.vibribbonee.camdump.SettingsPage").enumConstants!!.map { (it as Enum<*>).name }.filter { it != "PRINTERS" }
+  private val SETTINGS get() = Class.forName("dev.oddgadgets.handheldstudio.SettingsPage").enumConstants!!.map { (it as Enum<*>).name }.filter { it != "PRINTERS" }
   /** Every page and the windows a photo opens, in each look, for [unnamed]. */
   fun names() { fun rows(n: String, on: () -> Boolean, name: String) { val was = on(); hit(name, last = false); val a = on(); hit(name, last = false); println("\nROW $n $name: $was $a ${on()}") }
     for (t in listOf(null, "DMG", "GBA", "SGB", "GBP", "CTR")) { val n = t ?: "plain"; start("gbMode" to (t != null), "intro" to (t ?: "OFF"), "theme" to (t ?: "DMG"), "keepAsked" to true); hit("Later"); println("\nNAMES $n")
@@ -2489,7 +2489,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     }
   /** Counts what's drawn through it, by kind and by who asked (the first of our own files on the stack). */
   private class CountCanvas(b: Bitmap) : android.graphics.Canvas(b) { val n = java.util.TreeMap<String, Int>()
-    private fun add(k: String) { val by = Throwable().stackTrace.firstOrNull { it.className.startsWith("dev.vibribbonee") && "CountCanvas" !in it.className }?.let { (it.fileName ?: "?") + ":" + it.lineNumber } ?: "compose"; n.merge("$k $by", 1, Int::plus) }
+    private fun add(k: String) { val by = Throwable().stackTrace.firstOrNull { it.className.startsWith("dev.oddgadgets") && "CountCanvas" !in it.className }?.let { (it.fileName ?: "?") + ":" + it.lineNumber } ?: "compose"; n.merge("$k $by", 1, Int::plus) }
     override fun drawRect(l: Float, t: Float, r: Float, b: Float, p: Paint) { add("rect"); super.drawRect(l, t, r, b, p) }
     override fun drawPath(q: android.graphics.Path, p: Paint) { add("path"); super.drawPath(q, p) }
     override fun drawBitmap(b: Bitmap, s: android.graphics.Rect?, d: android.graphics.Rect, p: Paint?) { add("bitmap"); super.drawBitmap(b, s, d, p) }

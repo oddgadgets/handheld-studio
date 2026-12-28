@@ -23,11 +23,11 @@ dependencies {
 """
 open(p, "w").write(s)
 PY
-T=$W/app/src/test/java/dev/vibribbonee/camdump; rm -rf "$T"; mkdir -p "$T"; cp "$R/tools/Frames.kt" "$T/AnimBase.kt"
+T=$W/app/src/test/java/dev/oddgadgets/handheldstudio; rm -rf "$T"; mkdir -p "$T"; cp "$R/tools/Frames.kt" "$T/AnimBase.kt"
 for t in "$@"; do
   big=1f
   case $t in *Wide) q=w860dp-h411dp-420dpi; f=${t%Wide};; *Small) q=w320dp-h568dp-xhdpi; f=${t%Small};; *Tablet) q=w800dp-h1280dp-xhdpi; f=${t%Tablet};;
     *Big) q=w411dp-h860dp-420dpi; f=${t%Big}; big=1.5f;; *) q=w411dp-h860dp-420dpi; f=$t;; esac
-  printf 'package dev.vibribbonee.camdump\n@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)\n@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)\n@org.robolectric.annotation.Config(sdk = [35], qualifiers = "%s")\nclass Shot_%s : AnimBase() { init { tag = "%s" }\n  @org.junit.Test fun shot() { org.robolectric.RuntimeEnvironment.setFontScale(%s); %s() } }\n' "$q" "$t" "${t#"$f"}" "$big" "$f" > "$T/Shot_$t.kt"
+  printf 'package dev.oddgadgets.handheldstudio\n@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)\n@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)\n@org.robolectric.annotation.Config(sdk = [35], qualifiers = "%s")\nclass Shot_%s : AnimBase() { init { tag = "%s" }\n  @org.junit.Test fun shot() { org.robolectric.RuntimeEnvironment.setFontScale(%s); %s() } }\n' "$q" "$t" "${t#"$f"}" "$big" "$f" > "$T/Shot_$t.kt"
 done
 cd "$W" && ./gradlew -q testDebugUnitTest; echo "Pictures: $W/out"

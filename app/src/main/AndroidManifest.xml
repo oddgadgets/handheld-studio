@@ -39,7 +39,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:taskAffinity="dev.vibribbonee.camdump.main"
+            android:taskAffinity="dev.oddgadgets.handheldstudio.main"
             android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
