@@ -11,27 +11,29 @@ import androidx.compose.runtime.setValue
  */
 internal class LookFx(
     val load: LoadEffect, val plug: PlugLook, val send: SendLook, val bundle: BundleLook, val combine: CombineLook,
-    val save: SaveStyle, val delete: DeleteLook, val erase: EraseLook, val revive: ReviveLook, val page: PageLook, val hit: LibraryHit,
+    val save: SaveStyle, val delete: DeleteLook, val erase: EraseLook, val page: PageLook, val hit: LibraryHit,
+    /** Back the way it went, so it fits the look by itself. */
+    val revive: ReviveLook = ReviveLook.REWIND,
 ) {
     companion object {
         /** Original: hardly moves. Data comes in as bits and turns into tiles; deleted, the tiles go wrong; things stack and step; nothing turns or grows. */
         private val DMG = LookFx(LoadEffect.BITS, PlugLook.BLINK, SendLook.SHORT, BundleLook.HOP, CombineLook.STACK,
-            SaveStyle.FOLDER, DeleteLook.CORRUPT, EraseLook.GLITCH, ReviveLook.DEVELOP, PageLook.SLIDE, LibraryHit.POOF)
+            SaveStyle.FOLDER, DeleteLook.CORRUPT, EraseLook.GLITCH, PageLook.SLIDE, LibraryHit.POOF)
         /** Color: the same tiles with more life: lines of colour, each with its own scroll, and merges coloured in as its start-up name is. Still no turning or scaling: it couldn't. */
         private val GBC = LookFx(LoadEffect.DISSOLVE, PlugLook.SPARKLES, SendLook.FULL, BundleLook.HOP, CombineLook.PAINT,
-            SaveStyle.BOOK, DeleteLook.TEAR, EraseLook.WIPE, ReviveLook.GLOW, PageLook.CURTAIN, LibraryHit.BOUNCE)
-        /** Advance: sprites that turn and scale: photos shrink onto the phone's screen. */
+            SaveStyle.BOOK, DeleteLook.TEAR, EraseLook.WIPE, PageLook.CURTAIN, LibraryHit.BOUNCE)
+        /** Advance: sprites that turn and scale: photos shrink onto the phone's screen, and leave for good as a beam of light. */
         private val GBA = LookFx(LoadEffect.ZOOM, PlugLook.RING, SendLook.FULL, BundleLook.GULP, CombineLook.SPIN,
-            SaveStyle.PHONE, DeleteLook.ZOOM, EraseLook.EXPLODE, ReviveLook.GLOW, PageLook.FADE, LibraryHit.BOUNCE)
-        /** Super: always moving. A TV, the mosaic, a vacuum and a scoop for the photos; they bounce onto a pile and go in a puff of smoke. */
+            SaveStyle.PHONE, DeleteLook.ZOOM, EraseLook.WARP, PageLook.FADE, LibraryHit.BOUNCE)
+        /** Super: always moving. A TV, the mosaic, a vacuum and a scoop for the photos; they bounce onto a pile and go in a puff of smoke, or a cartoon bang for good. */
         private val SGB = LookFx(LoadEffect.MOSAIC, PlugLook.RING, SendLook.VACUUM, BundleLook.SCOOP, CombineLook.PILE,
-            SaveStyle.FOLDER, DeleteLook.POOF, EraseLook.EXPLODE, ReviveLook.GLOW, PageLook.MOSAIC, LibraryHit.WIGGLE)
+            SaveStyle.FOLDER, DeleteLook.POOF, EraseLook.EXPLODE, PageLook.MOSAIC, LibraryHit.WIGGLE)
         /** Player: shows off its cubes: they fly in and build the photo, crash and burst into a new one, and it breaks back into them. */
         private val GBP = LookFx(LoadEffect.FLY, PlugLook.RING, SendLook.BITS, BundleLook.SCOOP, CombineLook.BURST,
-            SaveStyle.FOLDER, DeleteLook.SHRED, EraseLook.EXPLODE, ReviveLook.DEVELOP, PageLook.SLIDE, LibraryHit.WIGGLE)
-        /** 3DS: playful but smooth: presents, prints flying up out of the screen into one, and tipping over. */
+            SaveStyle.FOLDER, DeleteLook.SHRED, EraseLook.EXPLODE, PageLook.SLIDE, LibraryHit.WIGGLE)
+        /** 3DS: playful but smooth: presents, prints flying up out of the screen into one, and tipping over. Prints are paper: for good is the shredder. */
         private val CTR = LookFx(LoadEffect.PRESENT, PlugLook.RING, SendLook.FULL, BundleLook.HOP, CombineLook.POP,
-            SaveStyle.BOOK, DeleteLook.FALL, EraseLook.WIPE, ReviveLook.DEVELOP, PageLook.SLIDE, LibraryHit.BOUNCE)
+            SaveStyle.BOOK, DeleteLook.FALL, EraseLook.SHRED, PageLook.SLIDE, LibraryHit.BOUNCE)
 
         fun of(t: IntroStyle) = when (t) {
             IntroStyle.OFF, IntroStyle.DMG -> DMG; IntroStyle.GBC -> GBC; IntroStyle.GBA -> GBA

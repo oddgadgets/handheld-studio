@@ -18,9 +18,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import java.util.Locale
 
-/** The languages, by their own names and a [flag]. [code] is what's stored; "" = the phone's. */
-enum class Language(val code: String, val label: String, val flag: String) {
-    PHONE("", "Phone's", "📱"), EN("en", "English", "🇬🇧"), ES("es", "Español", "🇪🇸"), NL("nl", "Nederlands", "🇳🇱"), JA("ja", "日本語", "🇯🇵")
+/** The languages, by their own names and a [flag]. [code] is what's stored; "" = the phone's. [column]: where it is in words.txt. */
+enum class Language(val code: String, val label: String, val flag: String, val column: Int) {
+    PHONE("", "Phone's", "📱", 0), EN("en", "English", "🇬🇧", 0), ES("es", "Español", "🇪🇸", 1), NL("nl", "Nederlands", "🇳🇱", 3), DE("de", "Deutsch", "🇩🇪", 4), FR("fr", "Français", "🇫🇷", 5), JA("ja", "日本語", "🇯🇵", 2);
+    companion object { val COLUMNS = entries.maxOf { it.column } + 1 }
 }
 
 /**
@@ -59,11 +60,11 @@ object Words {
         private val seen = object : LinkedHashMap<String, String>(256, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, String>?) = size > 2000 }
 
         init {
-            val at = when (code) { "es" -> 1; "ja" -> 2; "nl" -> 3; else -> 0 }
+            val at = Language.entries.firstOrNull { it.code == code }?.column ?: 0
             val some = ArrayList<Line>()
             for (l in lines) {
                 if (l.startsWith("#") || l.isBlank()) continue
-                val f = l.split('|'); if (f.size != 4) continue
+                val f = l.split('|'); if (f.size != Language.COLUMNS) continue
                 if ('{' !in f[0]) exact[f[0]] = f[at]
                 else some += Line(f[0], f[at], f[0].split(HOLE), HOLE.findAll(f[0]).map { it.value == "{#}" }.toList())
             }
@@ -78,7 +79,9 @@ object Words {
             seen[text] = out; return out
         }
 
-        private fun find(s: String): String = whole(s) ?: pieces(s) ?: small(s) ?: s.also { if (it.any(Char::isLetter)) unknown?.add(it) }
+        /** Null when there's no line for it (some texts are the same in both languages, so "unchanged" says nothing). */
+        private fun known(s: String): String? = whole(s) ?: pieces(s) ?: small(s)
+        private fun find(s: String): String = known(s) ?: s.also { if (it.any(Char::isLetter)) unknown?.add(it) }
         /** For the test: gathers what had no line, values too. */
         internal var unknown: MutableList<String>? = null
 
@@ -93,7 +96,7 @@ object Words {
                 val m = l.regex.find(s) ?: continue
                 val values = m.groupValues.drop(1).map { v -> if (v.none { it.isLetter() }) v else find(v) }
                 // Only joins others ("{} and {}"): each has to be ours, or it would take half of somebody else's sentence.
-                if (l.ink < 9 && l.parts.first().isEmpty() && l.parts.last().isEmpty() && values.withIndex().any { (k, v) -> v == m.groupValues[k + 1] && v.any { it.isLetter() } }) continue
+                if (l.ink < 9 && l.parts.first().isEmpty() && l.parts.last().isEmpty() && m.groupValues.drop(1).any { v -> v.any { it.isLetter() } && known(v) == null }) continue
                 var k = 0
                 return SLOT.replace(l.other) { h -> values.getOrElse(h.groupValues[1].toIntOrNull()?.minus(1) ?: k++) { "" } }
             }
@@ -108,9 +111,8 @@ object Words {
                 val a = whole(head)
                 // Only the end is ours ("SONG · Damaged").
                 if (a == null && cut !== cuts.first()) continue
-                val b = find(tail)
-                if (a == null && b == tail) return null
-                return (a ?: head) + (if (code == "ja" && a != null && a.last() in "。?!") "" else cut.value) + b
+                if (a == null && known(tail) == null) return null
+                return (a ?: head) + (if (code == "ja" && a != null && a.last() in "。?!") "" else cut.value) + find(tail)
             }
             return null
         }

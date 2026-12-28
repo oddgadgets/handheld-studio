@@ -42,7 +42,8 @@ def contours(rows):
     return out
 
 # É and its like: the whole capital with its mark above it (ConsoleFonts.marked does the same).
-for marks, top in (("ACUTE", ["...#.", "..#..", "....."]), ("DOTS", [".....", ".#.#.", "....."])):
+for marks, top in (("ACUTE", ["...#.", "..#..", "....."]), ("DOTS", [".....", ".#.#.", "....."]),
+                   ("GRAVE", [".#...", "..#..", "....."]), ("HAT", ["..#..", ".#.#.", "....."])):
     two = re.search(r'%s = "(.+)"' % marks, src).group(1)
     for k in range(0, len(two), 2): glyphs[two[k]] = top + glyphs[two[k + 1]]
 

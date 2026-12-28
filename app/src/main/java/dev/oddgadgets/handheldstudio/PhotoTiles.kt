@@ -70,7 +70,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                   framed: Boolean = false,
                   /** A 3D photo's own picture (both eyes when its tile wiggles), instead of drawing [p]'s pixels. */
                   pictures: List<androidx.compose.ui.graphics.ImageBitmap>? = null, onClick: () -> Unit) {
-    val stamp = out == DeleteLook.STAMP
+    val stamp = out == DeleteLook.STAMP; val glowing = FxColors.of(FxLook.look, palette, FxLook.night, FxThing.POST)[if (FxLook.night) 0 else 2]
     // An animation plays its frames; a 3D photo's eyes take turns.
     val reel = remember(p.pixels, p.color, p.parts, palette, pictures) {
         if (pictures != null) Reel(pictures.size) { pictures[it] } else { val all = p.stills; Reel(all.size, room = 0) { Thumbs.of(all[it], palette) } } }  // Thumbs keeps them
@@ -87,15 +87,17 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         if (exploding) { kotlinx.coroutines.delay(explodeDelay); boom.animateTo(1f, androidx.compose.animation.core.tween(out.ms.toInt() - 50, easing = androidx.compose.animation.core.LinearEasing)) }
         else boom.snapTo(0f)
     }
-    val t = boom.value
     // Recovery: a beam of light, the picture fading in from white, and sparkles drifting up.
     val glow = remember(p.index) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(reviving) {
-        if (reviving) { glow.snapTo(0f); glow.animateTo(1f, androidx.compose.animation.core.tween(back.ms.toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing)) }
+        if (reviving) { glow.snapTo(0f); glow.animateTo(1f, androidx.compose.animation.core.tween((if (back == ReviveLook.REWIND) out.backMs else back.ms).toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing)) }
         else glow.snapTo(0f)
     }
-    val g = glow.value
-    val left by remember(boom, out, stayInPlace) { androidx.compose.runtime.derivedStateOf { out.leaves(boom.value, stayInPlace) } }
+    // Rewinding: the way it was deleted ([out]), backwards.
+    val rewinds = reviving && back == ReviveLook.REWIND
+    val g = if (rewinds) 0f else glow.value
+    val t = if (rewinds) out.back(glow.value) else boom.value
+    val left by remember(boom, out, stayInPlace, rewinds) { androidx.compose.runtime.derivedStateOf { out.leaves(if (rewinds) out.back(glow.value) else boom.value, stayInPlace) } }
     val shards = remember(p.index) {
         val r = java.util.Random(p.index * 7919L)
         List(28) { floatArrayOf(r.nextFloat() * 6.283f, 0.5f + r.nextFloat(), r.nextInt(4).toFloat(), 0.5f + r.nextFloat()) }
@@ -146,6 +148,8 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                 translationX += if (t in 0.001f..0.3f) kotlin.math.sin(t * 90f) * 6f * (1f - t / 0.3f) else 0f
             }
         }
+        // The whole print goes through the shredder, frame and all.
+        .shredded(if (out == DeleteLook.SHRED && framed) t else 0f, dark, light)
         .then(if (!framed) Modifier else with(CtrControls) {
             // Blown up, the print goes with the picture: its frame fades as the pieces fly.
             Modifier.print(picked, film = p.frames != null, fade = { if (out == DeleteLook.EXPLODE && t > 0.3f) 1f - ((t - 0.3f) / 0.2f).coerceIn(0f, 1f) else 1f }) })
@@ -202,7 +206,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                 for (k in 0 until 224) { val born = PATCHES[k] / 224f * 0.75f + 0.1f
                     if (g < born) drawRect(light, Offset(k % 16 * u, k / 16 * v), androidx.compose.ui.geometry.Size(u + 0.5f, v + 0.5f))
                     else if (g < born + 0.12f) drawRect(light.copy(alpha = 0.5f), Offset(k % 16 * u, k / 16 * v), androidx.compose.ui.geometry.Size(u + 0.5f, v + 0.5f)) }
-            } else if (g > 0f && g < 1f && back != ReviveLook.DEVELOP) {
+            } else if (g > 0f && g < 1f && back == ReviveLook.GLOW) {
                 // White wash fading off the picture, a soft beam, and rising sparkles.
                 drawRect(Color.White.copy(alpha = (1f - g / 0.6f).coerceIn(0f, 1f) * 0.9f))
                 val beam = (if (g < 0.3f) g / 0.3f else (1f - g) / 0.7f).coerceIn(0f, 1f)
@@ -247,13 +251,14 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         }) {
     Box(Modifier
         // Player: the whole block crumbles instead.
-        .shredded(if (out == DeleteLook.SHRED && !cubed) t else 0f, dark, light)
-        .drawWithContent { drawContent(); if (out == DeleteLook.POOF) drawPoof(t, androidx.compose.ui.geometry.Rect(Offset.Zero, size)) }
+        .shredded(if (out == DeleteLook.SHRED && !cubed && !framed) t else 0f, dark, light)
+        .drawWithContent { drawContent(); if (out == DeleteLook.EXPLODE && FxLook.look == IntroStyle.SGB) drawBlast(t, androidx.compose.ui.geometry.Rect(Offset.Zero, size)); if (out == DeleteLook.POOF) drawPoof(t, androidx.compose.ui.geometry.Rect(Offset.Zero, size)) }
         .graphicsLayer {
             // Nothing of the picture is left: its frame and number go with it.
             if (t >= 0.96f && (out == DeleteLook.CORRUPT && !stayInPlace || out == DeleteLook.GLITCH || out == DeleteLook.TEAR)) alpha = 0f
             // Turning away into the distance, the way [LoadEffect.ZOOM] comes out of it.
             if (out == DeleteLook.ZOOM && t > 0f) { val (z, a) = zoomIn(1f - t); scaleX = z; scaleY = z; rotationZ = -a; if (t >= 1f) alpha = 0f }
+            if (out == DeleteLook.WARP && t > 0f) { val (w, h, up) = warp(t); scaleX = w; scaleY = h; translationY = up * size.height; if (t >= 1f) alpha = 0f }
             if (out == DeleteLook.POOF && t > 0f) {
                 // Stretches up a little, is squashed flat, and is gone.
                 val k = (t / POOF_AT).coerceIn(0f, 1f); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
@@ -269,6 +274,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         // 3DS: square, inside its print frame (CtrControls.print).
         .then(if (LocalPlayerLook.current) Modifier.clip(RoundedCornerShape(2.dp)) else if (LocalCtrLook.current) Modifier.clipToBounds()
             else Modifier.clip(pxShape(6.dp)).border(1.dp, if (out == DeleteLook.GLITCH && t >= 0.8f) Color.Transparent else MaterialTheme.colorScheme.outline, pxShape(6.dp)))
+        .drawWithContent { drawContent(); if (out == DeleteLook.WARP && t > 0f) { val (w, _, _, white) = warp(t); drawRect(androidx.compose.ui.graphics.lerp(glowing, Color.White, w.coerceIn(0f, 1f)).copy(alpha = white)) } }
         .combinedClickable(onLongClickLabel = onLongClick?.let { tr("Select") }, onLongClick = onLongClick, onClick = onClick)) {
         Image(
             bmp, tr(p.title),
@@ -394,7 +400,7 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
     val elsewhere = if (p.stereo != null) !p.inLibrary && vm.stereoKept(p) else hash in if (p.inLibrary) vm.cartHashes else vm.libraryHashes
     // 3DS: each photo a print in a white frame; picked = the frame turns blue; animations on a strip of film.
     if (vm.ctrLook) Box(with(CtrControls) { Modifier.buildBounce() }) { CtrThumb(vm, p, boomAt, playful, elsewhere, shove, hop, cellPx, onPlaced, picked, onLongClick, tap, near, pics) }
-    else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, there = !away && !wiped, garbled = playful && vm.deleteLook == DeleteLook.CORRUPT, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
+    else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = if (p.index in vm.reviving) vm.deleteLook else vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, there = !away && !wiped, garbled = playful && vm.deleteLook == DeleteLook.CORRUPT, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
         onPlaced = onPlaced, explodeDelay = 60L * boomAt.coerceIn(0, 10), reviving = playful && p.index in vm.reviving,
         picked = picked, onLongClick = onLongClick, onClick = tap, cubed = vm.playerLook, near = near, pictures = pics)
     }
@@ -404,7 +410,7 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
 private fun CtrThumb(vm: CamViewModel, p: CameraSave.Photo, boomAt: Int, playful: Boolean, elsewhere: Boolean, shove: () -> Offset,
                      hop: () -> Float, cellPx: Float, onPlaced: (Offset) -> Unit, picked: Boolean,
                      onLongClick: (() -> Unit)?, tap: () -> Unit, near: PlayerLook.Near, pics: List<androidx.compose.ui.graphics.ImageBitmap>?) =
-    Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
+    Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = if (p.index in vm.reviving) vm.deleteLook else vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
         onPlaced = onPlaced, explodeDelay = 60L * boomAt.coerceIn(0, 10), reviving = playful && p.index in vm.reviving,
         picked = picked, onLongClick = onLongClick, onClick = tap, cubed = false, near = near, framed = true, pictures = pics)
 

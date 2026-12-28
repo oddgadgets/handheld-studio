@@ -29,8 +29,10 @@ import kotlin.math.floor
 /** Settings → Effects → Deleting forever (one photo, several, or the whole cartridge). Stored by ordinal: add at the end. */
 enum class EraseLook(val label: String) { EXPLODE("Explode"), WIPE("Wipe"), OFF("Off"), SHRED("Shredder"),
     /** Pixel looks only: its memory goes wrong until it's nothing but garbage ([Glitch.forGood]). */
-    GLITCH("Glitch");
-    companion object { fun shownIn(pixels: Boolean) = listOf(EXPLODE, WIPE, SHRED) + (if (pixels) listOf(GLITCH) else emptyList()) + OFF } }
+    GLITCH("Glitch"),
+    /** Advance and Super: pulled out into a beam of light that shoots away ([warp]). */
+    WARP("Warp");
+    companion object { fun shownIn(pixels: Boolean, turns: Boolean = true) = listOf(EXPLODE, WIPE, SHRED) + (if (pixels) listOf(GLITCH) else emptyList()) + (if (pixels && turns) listOf(WARP) else emptyList()) + OFF } }
 
 /** Settings → Effects → Deleting photos (they can still be recovered). [ms]: how long one takes. Stored by ordinal. */
 enum class DeleteLook(val label: String, val ms: Long) { STAMP("Stamp", EXPLODE_MS), SHRED("Shredder", 1150), FALL("Falls off", 750), EXPLODE("Explode", EXPLODE_MS), OFF("Off", 0),
@@ -43,7 +45,14 @@ enum class DeleteLook(val label: String, val ms: Long) { STAMP("Stamp", EXPLODE_
     /** Pixel looks only: its lines sway and come apart to both sides ([drawTorn]). */
     TEAR("Tear", 850),
     /** Advance and Super, which could turn and scale: [LoadEffect.ZOOM] the other way round. */
-    ZOOM("Zoom", 700);
+    ZOOM("Zoom", 700),
+    /** What [EraseLook.WARP] does; not offered here. */
+    WARP("Warp", 800);
+    /** What falls is out of sight for the last part, so coming back skips that. */
+    private val seen get() = if (this == FALL) 0.75f else 1f
+    /** Backwards ([ReviveLook.REWIND]): how long, and where in it that is after [g] 0..1 of that. */
+    val backMs get() = (ms * seen).toLong()
+    fun back(g: Float) = (1f - g) * seen
     companion object { fun shownIn(pixels: Boolean, turns: Boolean = true) = listOf(STAMP, SHRED, FALL, EXPLODE) + (if (pixels) listOf(CORRUPT, TEAR, POOF) + (if (turns) listOf(ZOOM) else emptyList()) else emptyList()) + OFF }
 }
 
@@ -60,6 +69,7 @@ internal fun DeleteLook.leaves(t: Float, stays: Boolean): Boolean = when (this) 
     DeleteLook.TEAR -> t >= TORN_AT
     DeleteLook.GLITCH -> t >= 0.8f
     DeleteLook.POOF, DeleteLook.ZOOM -> t > 0f
+    DeleteLook.WARP -> t >= WARP_AT
     else -> false
 }
 
@@ -67,13 +77,23 @@ internal fun DeleteLook.leaves(t: Float, stays: Boolean): Boolean = when (this) 
 internal fun deleteTicks(l: DeleteLook): List<Pair<Float, Float>> = when (l) {
     DeleteLook.TEAR -> (0 until 4).map { TORN_AT * it / 4f to 0.15f + 0.15f * it } + (0..5).map { TORN_AT + (1f - TORN_AT) * it / 6f to 0.8f - 0.13f * it }
     DeleteLook.ZOOM -> (1..99).map { it / 100f }.filter { (zoomIn(1f - it).second / 90f).toInt() != (zoomIn(1f - it + 0.01f).second / 90f).toInt() }.let { l2 -> l2.mapIndexed { k, t -> t to 0.8f - 0.5f * k / l2.size } }
+    DeleteLook.WARP -> (1..8).map { it / 9f to 0.15f + 0.1f * it }
     else -> emptyList()
 }
+/** Swelling and turning white until here, then pulled out into the beam ([warp]). */
+internal const val WARP_AT = 0.3f
+/** A warp at [t]: how wide and how high it is, how far up (in its own heights) and how white. A quick swell, thinner and longer, and off. */
+internal fun warp(t: Float): FloatArray { fun smooth(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+    val swell = smooth(t / WARP_AT); val pull = smooth((t - WARP_AT) / 0.35f); val off = ((t - 0.62f) / 0.38f).coerceIn(0f, 1f)
+    return floatArrayOf((1f + 0.14f * swell) * (1f - 0.95f * pull), (1f - 0.12f * swell) * (1f + 1.3f * pull), -14f * off * off, swell) }
 /** Where the torn photo comes apart ([drawTorn]). */
 internal const val TORN_AT = 0.4f
 
 /** Settings → Effects → Recovering. Stored by ordinal. */
-enum class ReviveLook(val label: String, val ms: Long) { GLOW("Glow", REVIVE_MS), DEVELOP("Develop", 900), OFF("Off", 0) }
+enum class ReviveLook(val label: String, val ms: Long) { GLOW("Glow", REVIVE_MS), DEVELOP("Develop", 900), OFF("Off", 0),
+    /** The way it was deleted, backwards ([DeleteLook], which says how long): so each look has its own. */
+    REWIND("Rewind", 0);
+    companion object { val shown = listOf(REWIND, GLOW, DEVELOP, OFF) } }
 
 /** A wipe playing over the tiles [indices]: [swept] once the bar has passed the last one. */
 class Wiping(val indices: Set<Int>) {

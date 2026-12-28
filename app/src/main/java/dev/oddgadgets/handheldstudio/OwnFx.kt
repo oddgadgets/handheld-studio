@@ -97,12 +97,24 @@ internal fun DrawScope.pixelStar(c: Offset, u: Float, alpha: Float = 1f) {
 private val STAR = listOf("....#....", "...#y#...", "####y####", "#wwyyyyo#", ".#yyyyo#.", "..#yyy#..", ".#yyoyo#.", ".#yo#oo#.", ".##...##.")
 
 /** A round puff of smoke in blocks of [u], lit from the top left. */
-private fun DrawScope.puff(c: Offset, r: Float, u: Float, alpha: Float) {
+private fun DrawScope.puff(c: Offset, r: Float, u: Float, alpha: Float, edge: Color = Color(0xFF50507A), shade: Color = Color(0xFFC0C0E0), light: Color = Color.White) {
     fun disc(m: Offset, rr: Float, col: Color) { var y = -floor(rr / u) * u; while (y <= rr) { val half = floor(sqrt((rr * rr - y * y).coerceAtLeast(0f)) / u) * u
         if (half > 0f) drawRect(col.copy(alpha = alpha), Offset(kotlin.math.round((m.x - half) / u) * u, kotlin.math.round((m.y + y) / u) * u), Size(half * 2f, u)); y += u } }
     if (r < u) return
-    disc(c, r + u, Color(0xFF50507A)); disc(c, r, Color(0xFFC0C0E0)); disc(c - Offset(r * 0.15f, r * 0.18f), r * 0.8f, Color.White)
+    disc(c, r + u, edge); disc(c, r, shade); disc(c - Offset(r * 0.15f, r * 0.18f), r * 0.8f, light)
 }
+
+/** Super, a photo gone for good: a cartoon bang, balls of fire that burn down from white to red to smoke, stars off to all sides. [t] 0..1 of [DeleteLook.EXPLODE], which bursts at 0.3. */
+internal fun DrawScope.drawBlast(t: Float, at: Rect) {
+    val q = (t - 0.3f) / 0.7f; if (q <= 0f || q >= 1f) return
+    val u = at.width / 128f * 2f; val out = 1f - (1f - q) * (1f - q) * (1f - q); val hot = BLAST[(q * BLAST.size).toInt().coerceIn(0, BLAST.size - 1)]
+    for (k in 0 until 11) { val a = 2 * PI.toFloat() * k / 10f + 0.3f; val far = if (k == 10) 0f else at.width * (0.2f + 0.36f * out) * (0.75f + 0.25f * (k * 7 % 3) / 2f)
+        val r = at.width * (if (k == 10) 0.36f else 0.2f + 0.03f * (k % 3)) * (if (q < 0.2f) 0.5f + 2.5f * q else 1f - ((q - 0.2f) / 0.8f).let { it * it })
+        puff(at.center + Offset(cos(a) * far, sin(a) * far * 0.85f), r, u, 1f, hot[0], hot[1], hot[2]) }
+    for (k in 0 until 8) { val a = 2 * PI.toFloat() * k / 8f; val d = at.width * 0.95f * out; if (q > 0.75f && (q * 40).toInt() % 2 == 0) continue; pixelStar(at.center + Offset(cos(a) * d, sin(a) * d * 0.9f), u) }
+}
+/** The fire's edge, shade and light as it burns down. */
+private val BLAST = listOf(listOf(0xFFF8A020, 0xFFFFE860, 0xFFFFFFFF), listOf(0xFFD84010, 0xFFFFB020, 0xFFFFF080), listOf(0xFFA02010, 0xFFF06818, 0xFFFFC040), listOf(0xFF602030, 0xFFC84828, 0xFFF08838), listOf(0xFF403048, 0xFF806878, 0xFFB8A0A8)).map { l -> l.map { Color(it) } }
 
 /** When the squashed photo turns into smoke. */
 internal const val POOF_AT = 0.36f

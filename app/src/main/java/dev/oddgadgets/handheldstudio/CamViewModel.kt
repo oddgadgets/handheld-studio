@@ -1541,7 +1541,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var undoOffer: String? get() = offered; set(v) { offered = v; if (v != null) goneFrames = null }
 
     /** Settings → Effects → Erasing everything. */
-    internal val eraseFx = FxPick(prefs, "eraseLook", EraseLook.entries, { it in EraseLook.shownIn(!playerLook && !ctrLook) }) { lookFx.erase }
+    internal val eraseFx = FxPick(prefs, "eraseLook", EraseLook.entries, { it in EraseLook.shownIn(!playerLook && !ctrLook, turnsLook) }) { lookFx.erase }
     val eraseLook: EraseLook get() = eraseFx.now
     var wiping by mutableStateOf<Wiping?>(null); internal set
     /** A recovered photo's index while its heavenly return plays on the grid. */

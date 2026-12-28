@@ -360,6 +360,8 @@ abstract class AnimBase {
       later { vm.removeFromLibrary(vm.libraryPhotos.take(2)) }; step(3500); hit("Show deleted photos"); step(900); got += "library" to cut(front(), 0.3f, 0.34f); scen.close() }; board("numbers-${looks[0]}", 1, 3) }
   fun numA() = numbersIn("plain", "DMG", "GBA"); fun numB() = numbersIn("SGB", "GBP", "CTR")
   fun winEs() = windowsIn("es", "DMG"); fun winJa() = windowsIn("ja", "CTR")
+  fun deA() = inWords("de", "plain", "DMG", "SGB"); fun deB() = inWords("de", "GBA", "GBP", "CTR"); fun frA() = inWords("fr", "plain", "GBC", "SGB"); fun frB() = inWords("fr", "GBA", "GBP", "CTR")
+  fun winDe() = windowsIn("de", "DMG"); fun moreDe() = moreIn("de", "SGB"); fun winFr() = windowsIn("fr", "DMG"); fun moreFr() = moreIn("fr", "SGB")
   fun nlA() = inWords("nl", "plain", "DMG", "SGB"); fun nlB() = inWords("nl", "GBA", "GBP", "CTR"); fun winNl() = windowsIn("nl", "DMG"); fun moreNl() = moreIn("nl", "SGB")
   fun esA() = inWords("es", "plain", "DMG", "SGB"); fun esB() = inWords("es", "GBA", "GBP", "CTR")
   fun jaA() = inWords("ja", "plain", "DMG", "SGB"); fun jaB() = inWords("ja", "GBA", "GBP", "CTR")
@@ -1163,6 +1165,15 @@ abstract class AnimBase {
     val l = vm.libraryPhotos.first { it.info?.comment?.isNotEmpty() == true }; hit(l.title, last = false); soak(20); comment("full" to "a".repeat(40), "sea" to "At the sea"); snap("library"); say("library")
     back(); soak(10); r.runOnUiThread { vm.putOnCamera(vm.libraryPhotos) }; soak(60); say("put on"); println("\nCOMMENT hotspots ${file().photos.filter { !it.deleted }.map { file().infoBlock(it.slot)[0x36] }}")
     board("comments", 2, 5) }
+  /** Every look's own: photo 5 coming back ([ReviveLook.REWIND], the first row a look), and one deleted for good (the second). */
+  fun comeBack() { for (t in listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)) { back2(t) }; board("comeBack", 6, 10) }
+  fun comeBack2() { for (t in listOf(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)) { back2(t) }; board("comeBack2", 6, 10) }
+  private fun back2(t: IntroStyle) { inLook(t, 9); val i = photos[4].index
+    fun tile(n: String) { val b = front(); got += n to Bitmap.createBitmap(b, b.width * 20 / 100, b.height * 38 / 100, b.width * 60 / 100, b.height * 34 / 100) }
+    // Held by hand: the harness's waits run faster than its drawing.
+    for (k in 0 until 10) { val at = vm.deleteLook.backMs * k / 9 + 20; r.runOnUiThread { vm.reviving = setOf(i) }; step(at); tile("$t back $at"); r.runOnUiThread { vm.reviving = emptySet() }; step(300) }
+    for (k in 0 until 10) { val l = when (vm.eraseLook) { EraseLook.GLITCH -> DeleteLook.GLITCH; EraseLook.SHRED -> DeleteLook.SHRED; EraseLook.WARP -> DeleteLook.WARP; else -> DeleteLook.EXPLODE }; if (vm.eraseLook == EraseLook.WIPE) { if (k == 0) r.runOnUiThread { vm.previewErase(i) }; step(110) } else { r.runOnUiThread { vm.outLook = l; vm.exploding = setOf(i) }; step(l.ms * k / 9 + 20) }
+      tile("$t ${vm.eraseLook} $k"); if (vm.eraseLook != EraseLook.WIPE) { r.runOnUiThread { vm.exploding = emptySet() }; step(300) } }; step(1500) }
   /** Deleting in one look: marked (hidden, then with deleted photos shown), and for good; every [ms]. */
   private fun leaving(t: IntroStyle, name: String) { inLook(t, 9)
     fun tiles(n: String, k: Int, ms: Long) = repeat(k) { step(ms); val b = front(); got += "$n ${(it + 1) * ms}" to Bitmap.createBitmap(b, 0, b.height * 38 / 100, b.width, b.height * 34 / 100) }

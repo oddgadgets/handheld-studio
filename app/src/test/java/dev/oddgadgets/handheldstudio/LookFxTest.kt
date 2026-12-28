@@ -124,6 +124,24 @@ class LookFxTest {
         }
     }
 
+    /** Deleting (forever or not) never looks the same in two looks; Player's bang and Super's are drawn their own way. */
+    @Test fun everyLookDeletesItsOwnWay() {
+        val looks = IntroStyle.entries.filter { it != IntroStyle.OFF }.map { LookFx.of(it) }
+        assertEquals(looks.size, looks.map { it.delete }.distinct().size)
+        assertEquals(2, looks.count { it.erase == EraseLook.EXPLODE }); assertEquals(looks.size - 1, looks.map { it.erase }.distinct().size)
+        assertTrue(IntroStyle.entries.all { LookFx.of(it).revive == ReviveLook.REWIND })
+    }
+
+    @Test fun rewoundItStartsGoneAndEndsInItsPlace() {
+        for (l in DeleteLook.entries - DeleteLook.OFF - DeleteLook.STAMP) { assertTrue("$l", l.leaves(l.back(0f), false)); assertTrue("$l", !l.leaves(l.back(1f), false)); assertEquals(0f, l.back(1f), 0f); assertTrue("$l", l.backMs in 400..2000) }
+    }
+
+    @Test fun aWarpSwellsAndShootsAwayWithoutJumps() {
+        val l = (0..800).map { warp(it / 800f) }
+        assertArrayEquals(floatArrayOf(1f, 1f, 0f, 0f), l.first(), 0.001f); assertTrue(l.last()[0] < 0.07f && l.last()[2] < -8f && l.last()[3] == 1f)
+        for (k in 1 until l.size) for (j in listOf(0, 1, 3)) assertTrue("$j at $k", kotlin.math.abs(l[k][j] - l[k - 1][j]) < 0.02f)
+    }
+
     @Test fun nothingPickedFollowsTheLook() {
         var look = IntroStyle.SGB
         val fx = FxPick(Mem(), "combineLook", CombineLook.entries, { it in CombineLook.shownIn(look == IntroStyle.GBP, look == IntroStyle.CTR) }) { LookFx.of(look).combine }

@@ -330,9 +330,9 @@ internal fun SettingsScreen(
                             Text("Deleting photos", style = MaterialTheme.typography.titleSmall)
                             FxRow(vm, vm.deleteFx, DeleteLook.shownIn(!vm.playerLook && !vm.ctrLook, vm.turnsLook), { it.label }) { vm.pickDeleteLook(it); play(vm.deleteLook == DeleteLook.OFF) { vm.previewDelete(at) } }
                             Text("Deleting forever", style = MaterialTheme.typography.titleSmall)
-                            FxRow(vm, vm.eraseFx, EraseLook.shownIn(!vm.playerLook && !vm.ctrLook), { it.label }) { vm.pickEraseLook(it); play(vm.eraseLook == EraseLook.OFF) { vm.previewErase(at) } }
+                            FxRow(vm, vm.eraseFx, EraseLook.shownIn(!vm.playerLook && !vm.ctrLook, vm.turnsLook), { it.label }) { vm.pickEraseLook(it); play(vm.eraseLook == EraseLook.OFF) { vm.previewErase(at) } }
                             Text("Recovering", style = MaterialTheme.typography.titleSmall)
-                            FxRow(vm, vm.reviveFx, ReviveLook.entries, { it.label }) { vm.pickReviveLook(it); play(vm.reviveLook == ReviveLook.OFF) { vm.previewRevive(at) } }
+                            FxRow(vm, vm.reviveFx, ReviveLook.shown, { it.label }) { vm.pickReviveLook(it); play(vm.reviveLook == ReviveLook.OFF) { vm.previewRevive(at) } }
                             if (last != null) {
                                 val sample = remember { vm.effectPhoto.let { CameraSave.Photo(at, -1, it.width, it.height, it.pixels, deleted = false, empty = false, color = it.color) } }
                                 androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.33f)) {

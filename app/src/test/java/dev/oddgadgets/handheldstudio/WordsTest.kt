@@ -9,15 +9,24 @@ class WordsTest {
     private val root = generateSequence(File(".").absoluteFile) { it.parentFile }.first { File(it, "LICENSE").exists() }
     private val lines = File(root, "app/src/main/assets/words.txt").readLines()
     private val es = Words.Table("es", lines); private val ja = Words.Table("ja", lines); private val nl = Words.Table("nl", lines)
+    private val de = Words.Table("de", lines); private val fr = Words.Table("fr", lines)
 
     @Test fun linesAreWhole() {
         val rows = lines.filter { !it.startsWith("#") && it.isNotBlank() }.map { it.split('|') }
-        assertTrue(rows.filter { it.size != 4 || it.any(String::isBlank) }.toString(), rows.all { it.size == 4 && it.none(String::isBlank) })
+        assertTrue(rows.filter { it.size != Language.COLUMNS || it.any(String::isBlank) }.toString(), rows.all { it.size == Language.COLUMNS && it.none(String::isBlank) })
         assertEquals(emptySet<String>(), rows.groupBy { it[0] }.filter { it.value.size > 1 }.keys)
+        assertEquals("{#} is for the English only", emptyList<String>(), rows.filter { r -> r.drop(1).any { "{#}" in it } }.map { it[0] })
         // As many values in each language, so none goes missing.
         val hole = Regex("\\{[#\\d]?\\}")
         val off = rows.filter { r -> r.map { hole.findAll(it).count() }.distinct().size > 1 }
         assertTrue(off.toString(), off.isEmpty())
+    }
+
+    /** The pixel fonts can write every language but Japanese (the phone's own font does that). */
+    @Test fun thePixelFontsHaveEveryLetter() {
+        val drawn = ConsoleFonts.glyphs(IntroStyle.DMG, false).keys
+        for (l in Language.entries.filter { it.flag != "📱" && it != Language.JA }) { val rows = lines.filter { !it.startsWith("#") && it.isNotBlank() }.map { it.split('|')[l.column] }
+            val none = rows.flatMap { r -> r.filter { it.isLetter() && it.code !in drawn && it.lowercaseChar().code !in drawn }.toList() }.toSet(); assertEquals("$l", emptySet<Char>(), none) }
     }
 
     @Test fun valuesSentencesAndParts() {
@@ -61,6 +70,12 @@ class WordsTest {
         assertEquals("Teruggezet: 12 foto's, 1 kader of rand en 3 nummers.", nl.of("Put back 12 photos, 1 frame or border and 3 songs."))
         assertEquals("Van de kaart af, nog 7 dagen in de prullenbak.", nl.of("Off the card, in the bin for 7 days."))
         assertEquals("Zoom ×1,5", nl.of("Zoom ×1,5")); assertEquals("8,0 per seconde", nl.of("8,0 per second"))
+        assertEquals("9 Fotos vom Modul gelesen. Auch die 3 Rahmen davon gespeichert.", de.of("Read 9 photos from the cartridge. Saved its 3 frames too."))
+        assertEquals("3 Fotos von dem Modul gelöscht.", de.of("3 photos deleted from the cartridge.")); assertEquals("Foto 05 ist wieder auf dem Modul.", de.of("Photo 05 is back on the cartridge."))
+        assertEquals("9 Fotos ×2 gesendet an: Brother QL-710W.", de.of("Sent 9 photos ×2 to the Brother QL-710W."))
+        assertEquals("3 photos supprimées de la cartouche.", fr.of("3 photos deleted from the cartridge.")); assertEquals("Photo 05 : de retour sur la cartouche.", fr.of("Photo 05 is back on the cartridge."))
+        assertEquals("Remis en place : 12 photos, 1 cadre et 3 morceaux.", fr.of("Put back 12 photos, 1 frame or border and 3 songs."))
+        assertEquals("Retirée de la carte, dans la corbeille pour 7 jours.", fr.of("Off the card, in the bin for 7 days."))
         // Somebody's own words with an "and" in them aren't half translated.
         assertEquals("Desk and Chair", es.of("Desk and Chair"))
     }
