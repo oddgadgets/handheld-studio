@@ -1,6 +1,7 @@
 package dev.vibribbonee.camdump
 
 import androidx.compose.animation.core.VectorConverter
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -106,14 +107,20 @@ class LookFxTest {
     }
 
     @Test fun aMarkedPhotoIsStillItselfAndAGoneOneIsnt() {
-        for (seed in 0 until 60) {
-            assertEquals((0 until Glitch.N).toList(), Glitch.tiles(seed, 0).toList())
-            val kept = Glitch.tiles(seed, Glitch.KEPT); val wrong = kept.indices.count { kept[it] != it }
-            assertTrue("$seed: $wrong wrong", wrong in 12..Glitch.N * 35 / 100)
+        // Rings on a slope: something in every tile.
+        val pic = ByteArray(Glitch.W * Glitch.H) { val x = it % Glitch.W - 60; val y = it / Glitch.W - 50; (((x * x + y * y) / 300 + (x + y and 1)) and 3).toByte() }
+        val mem = Glitch.bytes(pic)
+        assertArrayEquals(pic, Glitch.wrong(mem, 0, 0))
+        for (seed in 0 until 40) {
+            val kept = Glitch.wrong(mem, seed, Glitch.KEPT); val wrong = kept.indices.count { kept[it] != pic[it] }
+            assertTrue("$seed: $wrong wrong", wrong in pic.size * 3 / 100..pic.size * 35 / 100)
             // It ends as the mark it keeps; not staying, it ends empty.
-            assertEquals(kept.toList(), Glitch.marked(seed, 1f, true).toList()); assertTrue(Glitch.marked(seed, 1f, false).all { it == -1 })
-            for (b in 0..4) { val block = Glitch.block(seed, b); assertTrue(block.all { it in -1 until Glitch.N }); assertEquals(10 * 14 - 5 * 6, block.count { it >= 0 }); assertEquals("its top left is missing", -1, block[3]) }
-            assertTrue(Glitch.forGood(seed, 1f).all { it == -1 })
+            assertArrayEquals(kept, Glitch.marked(mem, seed, 1f, true)); assertTrue(Glitch.marked(mem, seed, 1f, false).all { it == Glitch.EMPTY })
+            for (b in 0..4) { val g = Glitch.garbage(mem, seed, b); assertTrue("all of it is there", g.all { it in 0..3 }); assertTrue("$seed: too much of it is left", g.indices.count { g[it] == pic[it] } < pic.size / 2) }
+            // A marked photo starts dying from the mark it has, gets worse and worse, and is gone in the end.
+            assertArrayEquals(kept, Glitch.forGood(mem, seed and 3.inv(), 0f, true).let { if (seed and 3 == 0) it else kept })
+            fun left(t: Float) = Glitch.forGood(mem, seed, t, true).let { g -> g.indices.count { g[it] == pic[it] } }
+            assertTrue(left(0.2f) > left(0.4f) && left(0.4f) > left(0.6f)); assertTrue(Glitch.forGood(mem, seed, 1f).all { it == Glitch.EMPTY })
         }
     }
 

@@ -6,7 +6,7 @@ package dev.vibribbonee.camdump
  * panorama, and an animation (a GIF). Pictures are 2-bit shades, 0 = lightest .. 3 = darkest, row by row.
  */
 object Merge {
-    enum class Mode(val label: String) { DOUBLE("Double exposure"), HDR("HDR"), PANORAMA("Panorama"), MONTAGE("Montage"), ANIMATION("Animation") }
+    enum class Mode(val label: String) { DOUBLE("Double exposure"), HDR("HDR"), PANORAMA("Panorama"), MONTAGE("Montage"), ANIMATION("Animation"), SHEET("Contact sheet") }
 
     /**
      * The original camera's montages: parts of different photos put together. Each part is a box in fractions of
@@ -175,9 +175,38 @@ object Merge {
         return if (score(best.overlap, best.slip, 1) >= 0.6) best else Join()
     }
 
-    /** What a kept merge was made with, for Edit: its mode, and stacked or not. */
-    fun modeOf(label: String, frameMs: Int, w: Int, h: Int, first: Pair<Int, Int>): Pair<Mode, Boolean> = when {
+    /** A contact sheet: every photo in its own [CELL_W] × [CELL_H] place, [GAP] apart, numbered or not. */
+    const val SHEET_MAX = 60
+    const val SHEET_ACROSS = 10
+    private const val CELL_W = 128; private const val CELL_H = 112; private const val GAP = 8; private const val LABEL = PixelFont.H + 3
+    /** How many next to each other makes [n] photos about square. */
+    fun across(n: Int) = Math.round(kotlin.math.sqrt(n * (CELL_H + GAP + LABEL) / (CELL_W + GAP).toFloat())).coerceIn(1, minOf(n, SHEET_ACROSS))
+    fun sheetSize(n: Int, across: Int, numbers: Boolean) = (GAP + across * (CELL_W + GAP)) to (GAP + (n + across - 1) / across * (CELL_H + GAP + if (numbers) LABEL else 0))
+    /** Where photo [i]'s place is on it. */
+    fun sheetSpot(i: Int, across: Int, numbers: Boolean) = (GAP + i % across * (CELL_W + GAP)) to (GAP + i / across * (CELL_H + GAP + if (numbers) LABEL else 0))
+    /** What a kept sheet of [n] photos was made with, by its size: how many across, and numbers or not; null = not a sheet. */
+    fun sheetOf(n: Int, w: Int, h: Int): Pair<Int, Boolean>? = (1..minOf(n, SHEET_ACROSS)).flatMap { a -> listOf(a to true, a to false) }.firstOrNull { (a, num) -> sheetSize(n, a, num) == w to h }
+    /** [pics] (shades, width, height) on one picture, [dark] or light paper. One too big for its place is made smaller, its shades dithered again. */
+    fun sheet(pics: List<Triple<ByteArray, Int, Int>>, across: Int, numbers: Boolean, dark: Boolean): Triple<ByteArray, Int, Int> {
+        require(pics.size in 1..SHEET_MAX)
+        val (w, h) = sheetSize(pics.size, across, numbers); val paper: Byte = if (dark) 3 else 0; val ink: Byte = if (dark) 0 else 3; val out = ByteArray(w * h) { paper }
+        pics.forEachIndexed { i, (px, pw, ph) -> val (x0, y0) = sheetSpot(i, across, numbers)
+            // A whole number of pixels becomes one, so its pattern stays even.
+            val k = maxOf((pw + CELL_W - 1) / CELL_W, (ph + CELL_H - 1) / CELL_H, 1); val tw = pw / k; val th = ph / k; val left = x0 + (CELL_W - tw) / 2; val top = y0 + (CELL_H - th) / 2
+            for (y in 0 until th) for (x in 0 until tw) out[(top + y) * w + left + x] = if (k == 1) px[y * pw + x] else {
+                var sum = 0; for (dy in 0 until k) for (dx in 0 until k) sum += px[(y * k + dy) * pw + x * k + dx]; dither(sum / (k * k).toFloat(), x, y) }
+            // A thin line round it: a photo's sky can be as light as the paper.
+            val line: Byte = if (dark) 2 else 1
+            for (x in -1..tw) { out[(top - 1) * w + left + x] = line; out[(top + th) * w + left + x] = line }
+            for (y in 0 until th) { out[(top + y) * w + left - 1] = line; out[(top + y) * w + left + tw] = line }
+            if (numbers) PixelFont.draw("%02d".format(i + 1), x0, y0 + CELL_H + 3, 1) { x, y -> if (x in 0 until w && y in 0 until h) out[y * w + x] = ink } }
+        return Triple(out, w, h)
+    }
+
+    /** What a kept merge was made with, for Edit: its mode, and stacked or not. [n]: how many photos it's of. */
+    fun modeOf(label: String, frameMs: Int, w: Int, h: Int, first: Pair<Int, Int>, n: Int = 2): Pair<Mode, Boolean> = when {
         frameMs > 0 -> Mode.ANIMATION to false
+        sheetOf(n, w, h) != null -> Mode.SHEET to false
         w > first.first -> Mode.PANORAMA to false
         h > first.second -> Mode.PANORAMA to true
         else -> (when (label) { Mode.HDR.label -> Mode.HDR; Mode.MONTAGE.label -> Mode.MONTAGE; else -> Mode.DOUBLE }) to false

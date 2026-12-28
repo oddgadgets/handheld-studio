@@ -20,7 +20,7 @@ class ThemeFxTest {
 
     @Test fun playerNamesWhatItShows() {
         assertEquals("Blocks", SendLook.BITS.labelIn(true))
-        assertEquals("Copy", SaveStyle.FOLDER.labelIn(true))
+        assertEquals("Memory card", SaveStyle.FOLDER.labelIn(true))
         assertEquals(SendLook.BITS.label, SendLook.BITS.labelIn(false))
         assertEquals(SaveStyle.FOLDER.label, SaveStyle.FOLDER.labelIn(false))
     }

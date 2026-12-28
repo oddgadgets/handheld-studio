@@ -49,18 +49,23 @@ import kotlinx.coroutines.launch
 
 /**
  * Merge…: two or more photos into one picture (Double exposure, HDR, Panorama → the library) or an animation
- * (a GIF, saved or shared). Modes that need same-size photos only show when they are.
+ * (a GIF, saved or shared), or a whole roll on a contact sheet. Modes that need same-size photos only show when they are.
  */
 @Composable
 fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -> Unit) {
     // The photos in order: reorder or take out (at least two stay).
     var photos by remember(given) { mutableStateOf(given) }
     val same = photos.all { it.width == photos[0].width && it.height == photos[0].height }
-    val modes = Merge.Mode.entries.filter { same || it == Merge.Mode.PANORAMA }
+    val modes = Merge.Mode.entries.filter { same || it == Merge.Mode.PANORAMA || it == Merge.Mode.SHEET }
     // Editing opens on what it was.
-    val was = remember(given) { vm.mergeItem?.let { Merge.modeOf(it.from, it.frameMs, it.width, it.height, given[0].width to given[0].height) } }
-    var picked by remember { mutableStateOf(was?.first ?: vm.mergeStart?.takeIf { it in modes } ?: modes.first()) }
-    // A photo of another size only goes into a panorama.
+    val was = remember(given) { vm.mergeItem?.let { Merge.modeOf(it.from, it.frameMs, it.width, it.height, given[0].width to given[0].height, given.size) } }
+    val wasSheet = remember(given) { vm.mergeItem?.takeIf { was?.first == Merge.Mode.SHEET }?.let { Merge.sheetOf(given.size, it.width, it.height)?.let { (a, n) -> Triple(a, n, it.pixels[0].toInt() == 3) } } }
+    var picked by remember { mutableStateOf(was?.first ?: vm.mergeStart?.takeIf { it in modes } ?: if (given.size > 8) Merge.Mode.SHEET else modes.first()) }
+    // A contact sheet: how many across (null = about square), numbers, dark paper.
+    var across by remember(given) { mutableStateOf(wasSheet?.first) }
+    var numbers by remember { mutableStateOf(wasSheet?.second ?: true) }
+    var darkPaper by remember { mutableStateOf(wasSheet?.third ?: false) }
+    // Photos of other sizes only go into a panorama or on a contact sheet.
     val mode = if (picked in modes) picked else modes.first()
     var blend by remember { mutableStateOf(Merge.Blend.DARKEN) }
     var mix by remember { mutableIntStateOf(8) }
@@ -90,7 +95,8 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
     val w = photos[0].width; val h = photos[0].height
     // Same-size photos can be lined up; a panorama has its joins for that.
     val line = remember(photos.size, given) { LineUp(photos.size) }
-    val lined = remember(photos, line.shifts, mode) { if (mode == Merge.Mode.PANORAMA) photos else line.apply(photos) }
+    val lined = remember(photos, line.shifts, mode) { if (mode == Merge.Mode.PANORAMA || mode == Merge.Mode.SHEET) photos else line.apply(photos) }
+    val wide = (across ?: Merge.across(photos.size)).coerceAtMost(minOf(photos.size, Merge.SHEET_ACROSS))
     val pics = lined.map { it.pixels }
     // The same merge on any grey layer list (the photos, or one colour channel of each).
     fun mergeOf(layer: List<ByteArray>, sizes: List<Pair<Int, Int>>): Triple<ByteArray, Int, Int>? = when (mode) {
@@ -98,12 +104,13 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
         Merge.Mode.HDR -> Triple(Merge.hdr(layer, w, h), w, h)
         Merge.Mode.PANORAMA -> Merge.panorama(layer.mapIndexed { i, px -> Triple(px, sizes[i].first, sizes[i].second) }, vertical, joins)
         Merge.Mode.MONTAGE -> Triple(Merge.montage(layer, w, h, layout, from), w, h)
+        Merge.Mode.SHEET -> if (photos.size > Merge.SHEET_MAX) null else Merge.sheet(layer.mapIndexed { i, px -> Triple(px, sizes[i].first, sizes[i].second) }, wide, numbers, darkPaper)
         Merge.Mode.ANIMATION -> null
     }
-    val result: Triple<ByteArray, Int, Int>? = remember(lined, mode, blend, mix, vertical, joins, layout, from) { mergeOf(pics, photos.map { it.width to it.height }) }
+    val result: Triple<ByteArray, Int, Int>? = remember(lined, mode, blend, mix, vertical, joins, layout, from, wide, numbers, darkPaper) { mergeOf(pics, photos.map { it.width to it.height }) }
     // With a colour picture among them each channel is merged on its own, so the result is in colour.
-    val resultColor: ColorCombine.Layers? = remember(lined, mode, blend, mix, vertical, joins, layout, from) {
-        if (mode == Merge.Mode.ANIMATION) null else photos.map { it.width to it.height }.let { sizes -> ColorCombine.perChannel(lined) { mergeOf(it, sizes) } }
+    val resultColor: ColorCombine.Layers? = remember(lined, mode, blend, mix, vertical, joins, layout, from, wide, numbers, darkPaper) {
+        if (mode == Merge.Mode.ANIMATION || result == null) null else photos.map { it.width to it.height }.let { sizes -> ColorCombine.perChannel(lined) { mergeOf(it, sizes) } }
     }
     // The animation's preview plays the frames at the chosen speed.
     var frame by remember { mutableIntStateOf(0) }
@@ -155,7 +162,7 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                 // Fits inside the box whatever its shape (a stacked panorama is tall), so the buttons stay in view.
                 val ratio = shown.width.toFloat() / shown.height
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().heightIn(max = 280.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Image(bmp, mode.label, Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 1f).noGrid().then(if (mode == Merge.Mode.PANORAMA) Modifier.dragsJoins(photos.map { it.width to it.height }, vertical, joins, ::setJoin) else Modifier.dragsLineUp(vm, line, w))
+                    Image(bmp, mode.label, Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 1f).noGrid().then(if (mode == Merge.Mode.PANORAMA) Modifier.dragsJoins(photos.map { it.width to it.height }, vertical, joins, ::setJoin) else if (mode == Merge.Mode.SHEET) Modifier else Modifier.dragsLineUp(vm, line, w))
                         .then(if (mode == Merge.Mode.MONTAGE && line.moving == null) Modifier.pointerInput(layout, photos.size) {
                             detectTapGestures { o ->
                                 val fx = o.x / size.width; val fy = o.y / size.height
@@ -164,7 +171,7 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                             }
                         } else Modifier), filterQuality = FilterQuality.Low)
                 }
-                if (mode != Merge.Mode.PANORAMA) LineUpControls(vm, line, photos, photos.indices.map { "${it + 1}" }, 0)
+                if (mode != Merge.Mode.PANORAMA && mode != Merge.Mode.SHEET) LineUpControls(vm, line, photos, photos.indices.map { "${it + 1}" }, 0)
                 when (mode) {
                     Merge.Mode.DOUBLE -> {
                         ChipRow { Merge.Blend.entries.forEach { b -> PxChip(blend == b, { vm.sfx(Sfx.CLICK); blend = b }, { Text(b.label) }) } }
@@ -198,6 +205,15 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                         Nudge("Overlap", now.overlap, 0..Merge.mostOver(photos.map { it.width to it.height }, vertical, joint)) { setJoin(joint, now.copy(overlap = it), joins) }
                         Nudge(if (vertical) "Left / right" else "Up / down", now.slip, -Merge.MAX_SLIP..Merge.MAX_SLIP) { setJoin(joint, now.copy(slip = it), joins) }
                     }
+                    Merge.Mode.SHEET -> {
+                        if (result == null) Text("At most ${Merge.SHEET_MAX} photos.", style = MaterialTheme.typography.bodySmall)
+                        ChipRow {
+                            PxChip(!darkPaper, { vm.sfx(Sfx.CLICK); darkPaper = false }, { Text("Light") })
+                            PxChip(darkPaper, { vm.sfx(Sfx.CLICK); darkPaper = true }, { Text("Dark") })
+                            PxChip(numbers, { vm.sfx(Sfx.CLICK); numbers = !numbers }, { Text("Numbers") })
+                        }
+                        Nudge("Across", wide, 1..minOf(photos.size, Merge.SHEET_ACROSS)) { across = it }
+                    }
                     Merge.Mode.ANIMATION -> {
                         ChipRow { listOf("Slow", "Normal", "Fast").forEachIndexed { i, l -> PxChip(speed == i, { vm.sfx(Sfx.CLICK); speed = i }, { Text(l) }) } }
                         // Up here, so the window ends in the same two buttons as the other kinds.
@@ -223,10 +239,10 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                 }
                 onDismiss(); vm.keepMerged(resultColor?.grey() ?: px, rw, rh, mode.label, photos, resultColor, when (mode) {
                     Merge.Mode.PANORAMA -> if (vertical) CombineMix.STACKED else CombineMix.BESIDE
-                    Merge.Mode.MONTAGE -> CombineMix.BESIDE
+                    Merge.Mode.MONTAGE, Merge.Mode.SHEET -> CombineMix.BESIDE
                     Merge.Mode.DOUBLE -> when (blend) { Merge.Blend.DARKEN -> CombineMix.DARKEN; Merge.Blend.LIGHTEN -> CombineMix.LIGHTEN; else -> CombineMix.AVERAGE }
                     else -> CombineMix.AVERAGE
-                }, if (mode == Merge.Mode.PANORAMA) Merge.places(photos.map { it.width to it.height }, vertical, joins).at else pieces?.map { it.second },
+                }, if (mode == Merge.Mode.PANORAMA) Merge.places(photos.map { it.width to it.height }, vertical, joins).at else if (mode == Merge.Mode.SHEET) photos.indices.map { Merge.sheetSpot(it, wide, numbers) } else pieces?.map { it.second },
                     pieces?.map { it.first })
             }) { Text("Keep in library") }
         },

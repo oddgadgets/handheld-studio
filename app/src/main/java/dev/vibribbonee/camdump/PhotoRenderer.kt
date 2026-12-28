@@ -10,7 +10,7 @@ import android.graphics.Canvas
  * photo pixel then comes out the same width: plain nearest-neighbour at an uneven scale makes some pixels a screen
  * pixel wider than others. Only the outermost screen pixel of each photo pixel is blended.
  */
-fun evenPixels(b: android.graphics.Bitmap, k: Int = 3): android.graphics.Bitmap =
+fun evenPixels(b: android.graphics.Bitmap, /** A big one (a contact sheet) has pixels enough. */ k: Int = if (b.width * b.height > 300_000) 1 else 3): android.graphics.Bitmap =
     android.graphics.Bitmap.createScaledBitmap(b, b.width * k, b.height * k, false)
 
 data class Palette(val name: String, val colors: List<Int>, val short: String = name) {

@@ -44,10 +44,10 @@ enum class SaveStyle(val label: String) {
     FOLDER("Folder"), PHONE("Phone"), DROP("Drop"), OFF("Off"), BOOK("Photo book");
     companion object {
         val shown = listOf(FOLDER, BOOK, PHONE, DROP, OFF)
-        /** In the Player look the folder is a copy of the block, and there is no pixel phone or photo book. */
+        /** In the Player look the folder is a card of glass slots, and there is no pixel phone or photo book. */
         fun shownIn(glass: Boolean) = if (glass) listOf(FOLDER, OFF) else shown
     }
-    fun labelIn(glass: Boolean) = if (glass && this == FOLDER) "Copy" else label
+    fun labelIn(glass: Boolean) = if (glass && this == FOLDER) "Memory card" else label
 }
 
 class Saving(val kind: SaveFx.Kind, val photos: List<CameraSave.Photo>, val style: SaveStyle = SaveStyle.FOLDER,
@@ -150,23 +150,9 @@ fun SaveOverlay(vm: CamViewModel, inside: Boolean, centers: Map<Int, Offset>) {
             if (at != null && up != null) { if (e < begin) { val f = ((t + off) / off).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
                 lifted(at.translate((up - at.center) * f), w, h, f, cell).let { item(it.left, it.top, it.width, it.height, pics.getOrNull(k)) } } }
             else if (at != null && e >= -off && e < begin) lifted(at, w, h, (e + off) / (begin + off), cell).let { item(it.left, it.top, it.width, it.height, pics.getOrNull(k)) } }
-        // The Player look: a copy of each photo comes out of its block toward you, its own glass forming round it, turns,
-        // and drops away down the screen; the photo stays where it was.
-        if (FxLook.glass && s.style != SaveStyle.OFF) {
-            for (k in items - 1 downTo 0) {
-                val e = own(k) + off; if (e <= 0f) continue
-                val home = from(k) ?: Rect(Offset(size.width / 2f - iw / 2f, size.height * 0.3f), Size(iw, ih))
-                val out = (e / (off + UP)).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
-                val fall = ((e - off - UP) / (DROP + BUMP)).coerceIn(0f, 1f)
-                val k2 = (1f + 0.12f * out - 0.4f * fall) * PlayerLook.CUBE_K
-                val c = home.center + Offset(home.width * 0.12f * out, -home.height * 0.25f * out + fall * fall * (size.height - home.center.y + home.height * 2f))
-                // A backup has no picture: an empty glass block goes instead.
-                val pk = pics.getOrNull(k)
-                drawGlassCube(pk, 0, 0, pk?.width ?: 1, pk?.height ?: 1, c, home.width * PlayerLook.PHOTO_K * k2, home.height * PlayerLook.PHOTO_K * k2,
-                    0.35f * out + fall * 2.2f, 0.5f * out + fall * 3f, 1f - fall * fall * 0.3f, glass = if (pk == null) 1f else out)
-            }
-            return@drawBehind
-        }
+        // The Player look: a card of glass slots rises, a copy of each photo comes out of its block, glass and
+        // all, and flies into the next free slot, which lights up; the photo stays where it was.
+        if (FxLook.glass && s.style != SaveStyle.OFF) { drawCard(items, pics, rise, { from(it) }, Size(iw, ih)) { (own(it) + off) / (off + UP + DROP) }; return@drawBehind }
         when (s.style) {
             SaveStyle.PHONE -> {
                 // A pixel phone rises; the item falls in, shrinking onto its screen, which then shows it a beat.
@@ -260,8 +246,7 @@ fun SaveOverlay(vm: CamViewModel, inside: Boolean, centers: Map<Int, Offset>) {
         val close = ease((t - UP - drop - 200f) / 160f)
         val front = y + snap(h * (0.5f - 0.3f * close))
         // Back with its tab, then what falls in, then the front: it goes in between.
-        // The Player look: a glass box instead of a folder, the prints seen through its front.
-        if (FxLook.glass) drawGlassBack(Offset(x, y), w, h, 1f) else if (FxLook.soft) softFolderBack(Offset(x, y), w, h) else {
+        if (FxLook.soft) softFolderBack(Offset(x, y), w, h) else {
         drawRect(shades[3], Offset(x, y - 4 * cell), Size(snap(w * 0.4f) + cell, 4 * cell))
         drawRect(shades[2], Offset(x + cell, y - 3 * cell), Size(snap(w * 0.4f) - cell, 3 * cell))
         drawRect(shades[3], Offset(x, y), Size(w, h))
@@ -277,9 +262,9 @@ fun SaveOverlay(vm: CamViewModel, inside: Boolean, centers: Map<Int, Offset>) {
             val ix = snap(size.width / 2f - iw / 2f) + (if (k == 0) 0 else if (k % 2 == 1) 2 else -2) * cell
             // Over the opening by the time it gets there: it goes in from the top, not through the side.
             val gate = kotlin.math.sqrt(((y - ih - startY(k, ih)) / (rest - startY(k, ih)).coerceAtLeast(1f)).coerceIn(0.09f, 1f))
-            clipRect(bottom = if (FxLook.glass) y + h else if (iy + ih > y) front + cell else size.height) { item(startX(k, iw, ix, (f / gate).coerceAtMost(1f)), iy, iw, ih, pics.getOrNull(k)) }
+            clipRect(bottom = if (iy + ih > y) front + cell else size.height) { item(startX(k, iw, ix, (f / gate).coerceAtMost(1f)), iy, iw, ih, pics.getOrNull(k)) }
         }
-        if (FxLook.glass) drawGlassFront(Offset(x, y), w, h, 1f - close, false, 1f) else if (FxLook.soft) softFolderFront(Offset(x, y), w, h, front) else {
+        if (FxLook.soft) softFolderFront(Offset(x, y), w, h, front) else {
         drawRect(shades[3], Offset(x, front), Size(w, y + h - front))
         drawRect(shades[1], Offset(x + cell, front + cell), Size(w - 2 * cell, y + h - front - 2 * cell))
         drawRect(shades[0], Offset(x + cell, front + cell), Size(w - 2 * cell, cell)) }
@@ -298,6 +283,38 @@ fun SaveOverlay(vm: CamViewModel, inside: Boolean, centers: Map<Int, Offset>) {
             }
         }
     })
+}
+
+private const val SLOTS = 5
+/**
+ * Player: the memory card things are saved on. Two rows of slots, some taken already; [rise] 0..1 = how far it's up.
+ * Copy [k] of [pics] comes from its [home] (none: from above) and is in its slot at [at] = 1.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCard(items: Int, pics: List<androidx.compose.ui.graphics.ImageBitmap>, rise: Float, home: (Int) -> Rect?, copy: Size, at: (Int) -> Float) {
+    val sw = minOf(size.width * 0.17f, size.height * 0.1f); val sh = sw * 0.9f; val pad = sw * 0.16f
+    val w = SLOTS * sw + 2 * pad; val h = 2 * sh + 2 * pad; val left = (size.width - w) / 2f; val top = size.height - rise * (h + sw * 0.5f)
+    fun slot(n: Int) = Offset(left + pad + (n % SLOTS + 0.5f) * sw, top + pad + (n / SLOTS + 0.5f) * sh)
+    val taken = minOf(3, 2 * SLOTS - items)
+    drawGlassBack(Offset(left, top), w, h, 1f, sw * 0.22f)
+    val well = Size(sw * 0.88f, sh * 0.88f); val round = androidx.compose.ui.geometry.CornerRadius(sw * 0.1f)
+    for (n in 0 until 2 * SLOTS) { val c = slot(n); val o = c - Offset(well.width / 2f, well.height / 2f)
+        drawRoundRect(Color(0xFF060A38).copy(alpha = 0.75f), o, well, round); drawRoundRect(Color(0xFF7890FF).copy(alpha = 0.55f), o, well, round, style = androidx.compose.ui.graphics.drawscope.Stroke(sw * 0.02f))
+        if (n < taken) drawGlassCube(null, 0, 0, 0, 0, c, sw * 0.62f, sh * 0.62f, 0f, 0f, 0.8f, glass = 0.7f)
+        // It lights up as its photo goes in, then keeps a glow.
+        val lit = at(n - taken).takeIf { n - taken in 0 until items && it >= 1f } ?: continue; val z = ((lit - 1f) * 2.2f).coerceIn(0f, 1f)
+        drawRoundRect(Color(0xFFBFD0FF).copy(alpha = 0.95f - 0.6f * z), o, well, round)
+        if (z < 1f) drawRoundRect(Color.White.copy(alpha = 1f - z), o - Offset(sw * 0.25f * z, sw * 0.25f * z), Size(well.width + sw * 0.5f * z, well.height + sw * 0.5f * z), round, style = androidx.compose.ui.graphics.drawscope.Stroke(sw * 0.05f)) }
+    drawGlassFront(Offset(left, top), w, h, 0f, false, 0.8f, sw * 0.22f)
+    // The last ones first: the one that's about to land is on top.
+    for (k in items - 1 downTo 0) { val e = at(k); if (e <= 0f) continue; val pic = pics.getOrNull(k); val end = slot(taken + k)
+        val from = home(k) ?: Rect(Offset(size.width / 2f - copy.width / 2f, -copy.height * 1.5f), copy)
+        val shape = pic?.let { it.height.toFloat() / it.width } ?: 0.875f; val fw = minOf(well.width, well.height / shape) * 0.96f
+        // Out toward you first, then over in an arc, turning once all the way round, and square into its slot.
+        val out = (e / 0.4f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }; val go = ((e - 0.3f) / 0.7f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+        val lift = from.center + Offset(0f, -from.height * 0.22f * out); val over = Offset((lift.x + end.x) / 2f, minOf(lift.y, end.y) - from.height * 0.5f)
+        val c = lift * ((1f - go) * (1f - go)) + over * (2f * go * (1f - go)) + end * (go * go)
+        val w0 = from.width * PlayerLook.PHOTO_K * PlayerLook.CUBE_K * (1f + 0.12f * out); val cw = w0 + (fw - w0) * go
+        drawGlassCube(pic, 0, 0, pic?.width ?: 1, pic?.height ?: 1, c, cw, cw * shape, 0.5f * sin(Math.PI.toFloat() * go), 2f * Math.PI.toFloat() * go, 1f) }
 }
 
 /** A save file: a sheet with its corner folded over and a cartridge on it. */

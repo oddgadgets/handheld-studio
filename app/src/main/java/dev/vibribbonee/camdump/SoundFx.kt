@@ -11,7 +11,7 @@ import kotlin.math.pow
 /** Sounds for parts of the UI that don't hold the view model (set by it); same rules as `vm.sfx`. */
 object UiSfx { @Volatile var play: (Sfx) -> Unit = {} }
 
-enum class Sfx { POP, LAND, SWISH, CLICK, OPEN, CLOSE, SHUTTER, SAVED, DELETED, STAMP, EXPLODE, HEAVENLY, DETECTED, PRINT, WARNING, ERROR, BOOT_DMG, BOOT_GBC, BOOT_GBA, BOOT_SGB, BOOT_GBP, BOOT_CTR, GLITCH }
+enum class Sfx { POP, LAND, SWISH, CLICK, OPEN, CLOSE, SHUTTER, SAVED, DELETED, STAMP, EXPLODE, HEAVENLY, DETECTED, PRINT, WARNING, ERROR, BOOT_DMG, BOOT_GBC, BOOT_GBA, BOOT_SGB, BOOT_GBP, BOOT_CTR, GLITCH, DYING }
 
 private const val CHARGE_STEPS = 24
 
@@ -259,6 +259,9 @@ class SoundFx {
         )
         // Memory read as music: short square notes with no tune to them, between scraps of noise.
         Sfx.GLITCH -> listOf(311, 1244, 0, 187, 1661, 622, 0, 93, 2489, 247, 0, 739).map { Tone(if (it == 0) 34 else 42, it.toDouble(), duty = if (it > 1000) 0.125 else 0.5, vol = if (it == 0) 0.3 else 0.2, fade = 0.2, noise = it == 0) }
+        // The same going under: faster as it spreads, then a few hiccups further and further apart, and a last note sinking away.
+        Sfx.DYING -> List(24) { k -> val hz = listOf(311, 1244, 0, 187, 1661, 622, 0, 93, 2489, 247, 0, 739)[k * 5 % 12] * (1.0 - 0.018 * k); Tone(62 - k, hz, duty = if (hz > 1000) 0.125 else 0.5, vol = 0.12 + 0.004 * k, fade = 0.2, noise = hz == 0.0) } +
+            listOf(70 to 415.0, 110 to 330.0, 170 to 233.0).flatMap { (gap, hz) -> listOf(Tone(24, 0.0, noise = true, vol = 0.22), Tone(34, hz, hz * 0.7, vol = 0.2, fade = 0.3), Tone(gap, 0.0, vol = 0.0)) } + Tone(330, 175.0, 41.0, vol = 0.22, fade = 1.0)
         // Heavenly: a soft harp-like sweep up a major seventh chord, ending on a long shimmering high note.
         Sfx.HEAVENLY -> listOf(
             Tone(80, 523.0, duty = 0.5, vol = 0.16, fade = 0.5),

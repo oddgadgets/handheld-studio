@@ -272,7 +272,10 @@ fun CamViewModel.exportSav() = viewModelScope.launch {
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
-fun CamViewModel.exportBitmap(photo: CameraSave.Photo, turn: Int = turnOf(photo)): Bitmap = framed(photo, scale = scale, lcd = lcd).let { b ->
+/** The size picked, or as much of it as fits in memory (a contact sheet at its biggest doesn't). */
+internal fun fitScale(w: Int, h: Int, scale: Int) = generateSequence(scale) { it - 1 }.first { it <= 1 || w.toLong() * h * it * it <= 24_000_000L }
+
+fun CamViewModel.exportBitmap(photo: CameraSave.Photo, turn: Int = turnOf(photo)): Bitmap = framed(photo, scale = fitScale(photo.width, photo.height, scale), lcd = lcd).let { b ->
     if (turn == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(turn * 90f) }, false) }
 
 /** Quarter turns clockwise [p] is saved, shared and shown with (**Rotate**); an animation's are its first picture's. Prints stay as they are. */

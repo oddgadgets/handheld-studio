@@ -219,12 +219,16 @@ internal suspend fun CamViewModel.animateOut(indices: Set<Int>, soft: Boolean, l
         if (l == DeleteLook.OFF) { sfx(Sfx.CLICK); then(); return@withContext }
         stamping = soft; outLook = l
         exploding = indices
-        sfx(when (l) { DeleteLook.STAMP -> Sfx.STAMP; DeleteLook.EXPLODE -> Sfx.EXPLODE; DeleteLook.CORRUPT, DeleteLook.GLITCH -> Sfx.GLITCH; else -> Sfx.SWISH })
+        sfx(when (l) { DeleteLook.STAMP -> Sfx.STAMP; DeleteLook.EXPLODE -> Sfx.EXPLODE; DeleteLook.CORRUPT -> Sfx.GLITCH; DeleteLook.GLITCH -> Sfx.DYING; else -> Sfx.SWISH })
         val ms = l.ms + 60L * (indices.size - 1).coerceAtMost(10)
         if (l == DeleteLook.SHRED) { repeat((ms / 90).toInt()) { sendTick(0.5f + 0.2f * (it % 2)); kotlinx.coroutines.delay(90) }; kotlinx.coroutines.delay(ms % 90) }
         else if (l == DeleteLook.POOF) { val at = (l.ms * POOF_AT).toLong(); kotlinx.coroutines.delay(at); sfx(Sfx.POP); sendTick(0.8f); kotlinx.coroutines.delay(ms - at) }
+        // The rot crackles, closer and closer together; then a jolt for each twitch, weaker and weaker.
+        else if (l == DeleteLook.GLITCH) { val run = l.ms - 50f; var at = 0f; suspend fun to(q: Float) { kotlinx.coroutines.delay(((q - at) * run).toLong().coerceAtLeast(1)); at = q }
+            for (k in 1..12) { to(0.58f * kotlin.math.sqrt(k / 12f)); sendTick(0.2f + 0.05f * k) }
+            Glitch.TWITCHES.forEachIndexed { k, q -> to(q); sendTick(0.9f - 0.14f * k) }; to(1f); kotlinx.coroutines.delay(ms - l.ms + 50) }
         // Uneven little buzzes, as it goes wrong.
-        else if (l == DeleteLook.CORRUPT || l == DeleteLook.GLITCH) { var left = ms; var k = 0; while (left > 0) { sendTick(0.35f + 0.2f * (k * 7 % 4)); val d = minOf(left, 60L + 45L * (k * 5 % 3)); kotlinx.coroutines.delay(d); left -= d; k++ } }
+        else if (l == DeleteLook.CORRUPT) { var left = ms; var k = 0; while (left > 0) { sendTick(0.35f + 0.2f * (k * 7 % 4)); val d = minOf(left, 60L + 45L * (k * 5 % 3)); kotlinx.coroutines.delay(d); left -= d; k++ } }
         else kotlinx.coroutines.delay(ms)
         if (l == DeleteLook.FALL || l == DeleteLook.CORRUPT) sfx(Sfx.LAND)
         then()

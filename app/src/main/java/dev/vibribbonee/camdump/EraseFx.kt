@@ -28,7 +28,7 @@ import kotlin.math.floor
 
 /** Settings → Effects → Deleting forever (one photo, several, or the whole cartridge). Stored by ordinal: add at the end. */
 enum class EraseLook(val label: String) { EXPLODE("Explode"), WIPE("Wipe"), OFF("Off"), SHRED("Shredder"),
-    /** Pixel looks only: its memory goes wrong until a garbled block is all that's left ([Glitch.forGood]). */
+    /** Pixel looks only: its memory goes wrong until it's nothing but garbage ([Glitch.forGood]). */
     GLITCH("Glitch");
     companion object { fun shownIn(pixels: Boolean) = listOf(EXPLODE, WIPE, SHRED) + (if (pixels) listOf(GLITCH) else emptyList()) + OFF } }
 
@@ -39,7 +39,7 @@ enum class DeleteLook(val label: String, val ms: Long) { STAMP("Stamp", EXPLODE_
     /** Pixel looks only: stretches of its tiles go wrong, and stay wrong while it's marked ([Glitch.marked]). */
     CORRUPT("Corrupt", 950),
     /** What [EraseLook.GLITCH] does; not offered here. */
-    GLITCH("Glitch", 1300),
+    GLITCH("Glitch", 1950),
     /** Pixel looks only: its lines sway and come apart to both sides ([drawTorn]). */
     TEAR("Tear", 850),
     /** Advance and Super, which could turn and scale: [LoadEffect.ZOOM] the other way round. */

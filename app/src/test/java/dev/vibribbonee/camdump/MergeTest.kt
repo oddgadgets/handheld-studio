@@ -2,6 +2,7 @@ package dev.vibribbonee.camdump
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MergeTest {
@@ -103,6 +104,23 @@ class MergeTest {
         assertEquals(Merge.Mode.PANORAMA to true, Merge.modeOf("Panorama", 0, 128, 224, one))
         assertEquals(Merge.Mode.HDR to false, Merge.modeOf("HDR", 0, 128, 112, one))
         assertEquals(Merge.Mode.DOUBLE to false, Merge.modeOf("Double exposure", 0, 128, 112, one))
+    }
+
+    @Test fun contactSheetHoldsAWholeRoll() {
+        val pics = List(30) { i -> Triple(pic { x, y -> (x + y + i) % 4 }, w, h) }
+        for (numbers in listOf(true, false)) for (dark in listOf(true, false)) for (across in 1..10) {
+            val (px, sw, sh) = Merge.sheet(pics, across, numbers, dark)
+            assertEquals(Merge.sheetSize(30, across, numbers), sw to sh); assertEquals(sw * sh, px.size); assertTrue(sh <= Library.MAX_SIDE)
+            // Every photo whole, in its own place.
+            pics.forEachIndexed { i, (p, _, _) -> val (x0, y0) = Merge.sheetSpot(i, across, numbers); for (y in 0 until h step 13) for (x in 0 until w) assertEquals(p[y * w + x], px[(y0 + y) * sw + x0 + x]) }
+            assertEquals(if (dark) 3 else 0, px[0].toInt()); assertEquals(Merge.Mode.SHEET, Merge.modeOf("Roll", 0, sw, sh, w to h, 30).first)
+            assertEquals(numbers, Merge.sheetOf(30, sw, sh)!!.second)
+        }
+        assertEquals(5, Merge.across(30)); assertEquals(1, Merge.across(1)); assertTrue(Merge.sheetSize(Merge.SHEET_MAX, 1, true).second <= Library.MAX_SIDE)
+        // A panorama is made smaller, evenly; it isn't cut off.
+        val (px, sw, _) = Merge.sheet(listOf(Triple(ByteArray(300 * 112) { 2 }, 300, 112), pics[0]), 2, false, false)
+        val (x0, y0) = Merge.sheetSpot(0, 2, false); assertEquals(2, px[(y0 + 56) * sw + x0 + 64].toInt()); assertEquals(0, px[(y0 + 5) * sw + x0 + 64].toInt())
+        assertEquals(10, fitScale(128, 112, 10)); assertEquals(6, fitScale(688, 834, 10).coerceAtMost(6)); assertEquals(1, fitScale(6000, 6000, 4))
     }
 
     @Test fun montageTakesEachPartFromItsPhoto() {

@@ -1048,14 +1048,33 @@ abstract class AnimBase {
     r.runOnUiThread { vm.previewErase(photos[3].index, photos[4].index) }; tiles("for good", 9, 150); step(1200)
     // Waits run twice as fast as drawing in the harness, so a play is cut halfway: the late frames are held by hand.
     fun late(n: String, l: DeleteLook, vararg at: Long) { for (ms in at) { r.runOnUiThread { vm.outLook = l; vm.stamping = true; vm.exploding = setOf(photos[4].index) }; step(ms); val b = front(); got += "$n at $ms" to Bitmap.createBitmap(b, 0, b.height * 38 / 100, b.width, b.height * 34 / 100); r.runOnUiThread { vm.exploding = emptySet() }; step(500) } }
-    got.clear(); late("${vm.deleteLook}", vm.deleteLook, 450, 540, 620, 700, 780, 860, 930); if (t == IntroStyle.DMG) late("for good", DeleteLook.GLITCH, 700, 900, 1080, 1150)
+    got.clear(); if (t != IntroStyle.DMG) late("${vm.deleteLook}", vm.deleteLook, 450, 540, 620, 700, 780, 860, 930) else late("for good", DeleteLook.GLITCH, 150, 450, 700, 900, 1000, 1100, 1300, 1500, 1620, 1700, 1780, 1840)
     val s = vm.save!!; r.runOnUiThread { vm.showDeleted = true }; step(300); late("shown", vm.deleteLook, 620, 700, 900)
-    r.runOnUiThread { vm.save = s.withAlbum(s.albumWithout(setOf(photos[1].slot, photos[4].slot))) }; step(600); val b = front(); got += "marked" to Bitmap.createBitmap(b, 0, b.height * 50 / 100, b.width, b.height * 34 / 100); board(name, 2, 6) }
+    // Already marked: that one dies too.
+    r.runOnUiThread { vm.save = s.withAlbum(s.albumWithout(setOf(photos[1].slot, photos[4].slot))) }; step(600); val gone = vm.save!!.photos.filter { it.deleted && !it.empty }.map { it.index }.toSet()
+    for (ms in listOf(0L, 60L, 500L, 900L, 1500L, 1700L)) { if (ms > 0) r.runOnUiThread { vm.outLook = DeleteLook.GLITCH; vm.exploding = gone }; step(ms); val b = front(); got += "marked at $ms" to Bitmap.createBitmap(b, 0, b.height * 50 / 100, b.width, b.height * 34 / 100); r.runOnUiThread { vm.exploding = emptySet() }; step(500) }
+    board(name, 2, 6) }
   fun leavesDMG() = leaving(IntroStyle.DMG, "leavesDMG")
   fun leavesGBC() = leaving(IntroStyle.GBC, "leavesGBC")
   fun leavesGBA() = leaving(IntroStyle.GBA, "leavesGBA")
   /** Original's load, and the effects each look offers. */
   fun ownFx() { for (t in listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)) { inLook(t, 9); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); r.runOnUiThread { vm.openSettings("EFFECTS") }; step(900); snap("$t"); toEnd(); snap("$t end") }; board("ownFx", 2, 6) }
+  /** Player: photos turning into the truck ([n] of them), and copies going onto the card. */
+  private fun gcTruck(n: Int, name: String, right: Boolean = true) { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putBoolean("menuRight", right).commit(); inLook(IntroStyle.GBP, 9); val p = photos.take(n); later { vm.playSend(p, move = true, truck = true) }; peeks("t", 30, 100); board(name, 3, 10) }
+  fun gcTruckOne() = gcTruck(1, "gcTruckOne")
+  fun gcTruckNine() = gcTruck(9, "gcTruckNine", false)
+  private fun gcCard(n: Int, name: String) { inLook(IntroStyle.GBP, 9); val p = photos.take(n); later { vm.playSave(SaveFx.Kind.PHOTO, p) }; peeks("t", 16, 90); board(name, 3, 8) }
+  fun gcCardOne() = gcCard(1, "gcCardOne")
+  fun gcCardNine() = gcCard(9, "gcCardNine")
+  /** The sheet in a pixel look, and its photos flying together. */
+  private fun rollIn(t: IntroStyle) { inLook(t, 9); val p = photos.take(9); r.runOnUiThread { vm.merging = p }; soak(); got += "$t" to front(); hit("Keep in library"); peeks("$t", 9, 230) }
+  fun rollLooks() { rollIn(IntroStyle.DMG); rollIn(IntroStyle.GBP); board("rollLooks", 2, 10) }
+  /** Merge's contact sheet: a whole roll, its options, kept and opened. */
+  fun roll() { start("gbMode" to false); hit("Later"); val base = photos.filter { !it.empty }.take(12); val all = List(30) { base[it % base.size] }; r.runOnUiThread { vm.merging = all }; soak(); snap("opens")
+    hit("Dark"); hit("Numbers"); soak(); snap("dark"); hit("Light"); hit("Numbers"); soak(); hit("Keep in library"); repeat(20) { Thread.sleep(50); step(200) }
+    println("SHEET ${vm.library.firstOrNull()?.let { "${it.from} ${it.width}x${it.height} parts ${it.parts?.size}" }} msg ${vm.message}")
+    r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1500); snap("library"); r.runOnUiThread { vm.editMerge(vm.libraryPhotos.first()) }; soak(); snap("edit"); r.runOnUiThread { vm.merging = null }; step(500)
+    val t0 = System.nanoTime(); r.runOnUiThread { vm.updateScale(10) }; val b = vm.exportBitmap(vm.libraryPhotos.first()); println("EXPORT ${b.width}x${b.height} ${(System.nanoTime() - t0) / 1000000} ms"); got += "sheet" to Bitmap.createScaledBitmap(b, 800, 800 * b.height / b.width, true); board("roll", 1, 5) }
   /** Color's own merge: they meet in grey, the colours wash over. */
   fun paintIn() { inLook(IntroStyle.GBC, 9); r.runOnUiThread { vm.previewCombine() }; peeks("${vm.combineLookNow}", 20, 130); board("paintIn", 3, 10) }
   /** Scrolls the longest page there is to its end. */

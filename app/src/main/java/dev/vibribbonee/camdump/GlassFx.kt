@@ -63,15 +63,14 @@ internal fun DrawScope.drawGlassBox(pos: Offset, w: Float, h: Float, open: Float
 }
 
 /** A glass box's back pane, up and to the right of its front: draw it before what's in the box. */
-internal fun DrawScope.drawGlassBack(pos: Offset, w: Float, h: Float, alpha: Float) {
-    val d = w * 0.14f; val back = Offset(pos.x + d, pos.y - d)
+internal fun DrawScope.drawGlassBack(pos: Offset, w: Float, h: Float, alpha: Float, d: Float = w * 0.14f) {
+    val back = Offset(pos.x + d, pos.y - d)
     drawRoundRect(Brush.linearGradient(listOf(blue.copy(alpha = 0.55f * alpha), deep.copy(alpha = 0.7f * alpha)), back, back + Offset(w, h)),
         back, Size(w, h), CornerRadius(w * 0.04f))
 }
 
 /** A glass box's walls, front glass and lid (see [drawGlassBox]): draw it after what's in the box. */
-internal fun DrawScope.drawGlassFront(pos: Offset, w: Float, h: Float, open: Float, down: Boolean, alpha: Float) {
-    val d = w * 0.14f
+internal fun DrawScope.drawGlassFront(pos: Offset, w: Float, h: Float, open: Float, down: Boolean, alpha: Float, d: Float = w * 0.14f) {
     val r = CornerRadius(w * 0.04f)
     fun quad(a: Offset, b: Offset, c: Offset, e: Offset) = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(e.x, e.y); close() }
     // The right and the top (or bottom) walls, joining the front to the back.
@@ -303,7 +302,11 @@ internal fun DrawScope.amberCross(rows: Float = 0f, alpha: Float = 1f) {
  * cubes): its middle [at], [w] × [h], how much [glass] it has (the brighter ones draw the shape's lines), and its own
  * turn [rx] / [ry] on top of the shape's.
  */
-internal class Block(val at: Offset, val w: Float, val h: Float, val glass: Float = 0.6f, val rx: Float = 0f, val ry: Float = 0f)
+internal class Block(val at: Offset, val w: Float, val h: Float, val glass: Float = 0.6f, val rx: Float = 0f, val ry: Float = 0f,
+                     /** Shows the piece of a photo it's made of, if it is. */
+                     val shows: Boolean = false,
+                     /** Glass of another colour. */
+                     val tint: Color? = null)
 
 /**
  * Draws [blocks] as glass cubes, in their order. [built] 0..1: they fly in one after another from all round and settle
@@ -330,7 +333,7 @@ internal fun DrawScope.drawBlocks(blocks: List<Block>, built: Float = 1f, apart:
             c += Offset(kotlin.math.cos(ang2), kotlin.math.sin(ang2) - 0.6f) * (far * 0.8f * v) + Offset(0f, v * v * reach)
             rx += spin * v; ry -= spin * 0.6f * v; a *= 1f - v
         }
-        drawGlassCube(null, 0, 0, 0, 0, c, b.w, b.h, rx, ry, a, glass = b.glass)
+        drawGlassCube(null, 0, 0, 0, 0, c, b.w, b.h, rx, ry, a, glass = b.glass, tint = b.tint)
     }
 }
 private const val PI_F = PI.toFloat()

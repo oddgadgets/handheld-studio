@@ -76,6 +76,8 @@ class Combining(val shots: List<CameraSave.Photo>, val channels: List<Int>, val 
                 val right: Boolean, val mix: CombineMix, val frameMs: Int = 0, stays: Boolean = false,
                 /** A panorama: where each photo goes in the result, in its pixels. */
                 val at: List<Pair<Int, Int>>? = null) {
+    /** Shot [i]'s own glass in the Player look: only the shots of a colour photo have one. */
+    internal fun glass(i: Int) = if (mix == CombineMix.LIGHT) SHOT_GLASS.getOrNull(channels.getOrElse(i) { 3 }) else null
     var stays by mutableStateOf(stays)
     /** Already on its way to the menu. */
     var leaving = false
@@ -237,7 +239,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
         if (c.look == CombineLook.PAINT && t >= GATHER) {
             if (t < meet + MERGE * 0.4f) { val s = Size(snap(whole.width), snap(whole.height)); drawPainted(grey, merged[0], Offset(snap(mid.x - s.width / 2f), snap(mid.y - s.height / 2f)), s, (t - GATHER) / PAINT_MS) }
         } else if (c.look == CombineLook.BURST && crashed >= 0f) {
-            if (t < meet + MERGE * 0.4f) drawBurst(crashed, pics, c.channels.let { ch -> List(n) { if (c.mix == CombineMix.LIGHT) SHOT_GLASS.getOrNull(ch.getOrElse(it) { 3 }) else null } },
+            if (t < meet + MERGE * 0.4f) drawBurst(crashed, pics, List(n, c::glass),
                 List(n) { burstAt(it, Burst.CRASH) }, if (join) end(c.shots[0]) else Size(w, h), merged[0], Burst.grid(c.result.width, c.result.height), mid, whole)
         } else if (t < meet + MERGE * 0.4f) {
             val places = c.shots.mapIndexed { i, p ->
@@ -314,7 +316,7 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
                 val grow = (t / (GATHER * 0.4f)).coerceIn(0f, 1f)
                 drawGlassCube(pics[i], 0, 0, pics[i].width, pics[i].height, at, sz.width, sz.height, (0.25f * sin(q) * calm + jolt) * grow, (0.35f * cos(q * 0.8f) * calm - jolt * 0.7f) * grow, 1f, glass = grow,
                     // A colour photo's shots in glass of their own colour, so the mix reads at a glance.
-                    tint = SHOT_GLASS.getOrNull(c.channels.getOrElse(i) { 3 })) }
+                    tint = c.glass(i)) }
             else drawMix(c.mix, c.channels, pics, places.map { (at, sz) ->
                 val sw = snap(sz.width).coerceAtLeast(cell); val sh = snap(sz.height).coerceAtLeast(cell)
                 Offset(snap(at.x - sw / 2f), snap(at.y - sh / 2f)) to Size(sw, sh)

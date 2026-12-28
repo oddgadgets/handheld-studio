@@ -76,6 +76,8 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
     var frameAt by remember(p) { mutableStateOf(0) }
     if (bmps.size > 1) LaunchedEffect(p, bmps.size) { while (true) { kotlinx.coroutines.delay((if (p.stereo != null) Wiggle.ms else p.frameMs).coerceAtLeast(60).toLong()); frameAt = (frameAt + 1) % bmps.size } }
     val bmp = bmps[frameAt % bmps.size]
+    // Only worked out once it's needed.
+    val broke by remember(bmp) { lazy(LazyThreadSafetyMode.NONE) { Glitch.Pic(bmp) } }
     val gb = LocalGbLook.current; val printed = LocalCtrLook.current
     // The print frame's edge (CtrControls.print's padding): the tile's own size is the picture inside it.
     val frameInset = if (framed) with(androidx.compose.ui.platform.LocalDensity.current) { 4.dp.roundToPx() } else 0
@@ -268,19 +270,20 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         // Player look: the photo sits in its glass block, no outline of its own.
         // 3DS: square, inside its print frame (CtrControls.print).
         .then(if (LocalPlayerLook.current) Modifier.clip(RoundedCornerShape(2.dp)) else if (LocalCtrLook.current) Modifier.clipToBounds()
-            else Modifier.clip(pxShape(6.dp)).border(1.dp, if (out == DeleteLook.GLITCH && t >= 0.28f) Color.Transparent else MaterialTheme.colorScheme.outline, pxShape(6.dp)))
+            else Modifier.clip(pxShape(6.dp)).border(1.dp, if (out == DeleteLook.GLITCH && t >= 0.8f) Color.Transparent else MaterialTheme.colorScheme.outline, pxShape(6.dp)))
         .combinedClickable(onLongClickLabel = onLongClick?.let { "Select" }, onLongClick = onLongClick, onClick = onClick)) {
         Image(
             bmp, p.title,
             modifier = Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(there && !broken && !LocalPlayerLook.current)
                 .drawWithContent {
-                    val wrong = when { t > 0f && out == DeleteLook.CORRUPT -> Glitch.marked(p.index, t, stayInPlace); t > 0f && out == DeleteLook.GLITCH -> Glitch.forGood(p.index, t)
-                        p.deleted && garbled -> Glitch.tiles(p.index, Glitch.KEPT); else -> null }
-                    if (wrong != null) with(Glitch) { drawTiles(bmp, wrong) } else if (t > 0f && out == DeleteLook.TEAR) drawTorn(bmp, t) else drawContent()
+                    val wrong = when { t > 0f && out == DeleteLook.CORRUPT -> broke.show(Glitch.beat(t)) { Glitch.marked(it, p.index, t, stayInPlace) }; t > 0f && out == DeleteLook.GLITCH -> broke.show(Glitch.dying(t, p.index)) { Glitch.forGood(it, p.index, t, p.deleted && garbled) }
+                        p.deleted && garbled -> broke.show(-1f) { Glitch.wrong(it, p.index, Glitch.KEPT) }; else -> null }
+                    if (wrong != null) drawImage(wrong, IntOffset.Zero, IntSize(wrong.width, wrong.height), IntOffset.Zero, IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Low)
+                    else if (t > 0f && out == DeleteLook.TEAR) drawTorn(bmp, t) else drawContent()
                     // Staying where it is: its mark blinks on.
                     if (!p.deleted && t >= 0.6f && stayInPlace && out == DeleteLook.CORRUPT && (t < 0.68f || t >= 0.78f)) { drawRect(Color.Black.copy(alpha = DELETED_DIM)); pixelX(light, dark) }
                     // Deleted: darkened; in GB mode with a pixel X in the palette's lightest shade.
-                    if (p.deleted) {
+                    if (p.deleted && !(out == DeleteLook.GLITCH && t > 0.04f)) {
                         drawRect(Color.Black.copy(alpha = DELETED_DIM))
                         if (gb) pixelX(light, dark) else if (cubed) amberCross() else if (printed) softCross()
                     }

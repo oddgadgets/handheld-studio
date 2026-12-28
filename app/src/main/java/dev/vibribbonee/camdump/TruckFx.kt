@@ -47,6 +47,10 @@ private const val T_SPIN = 1500f
 private const val T_BUMP = 750f
 private const val T_READ = 650f
 private const val T_SINK = 180f
+/** Player: the photos come loose, the truck is built of their cubes over this long, and each cube flies this long. */
+private const val B_LEAD = 260f
+private const val B_BUILD = 1500f
+private const val B_FLY = 560f
 
 /** Settings → Effects → Library sign: what the truck does with it. Stored by ordinal: add at the end. */
 enum class TruckSign(val label: String) { BUMP("Bump"), SPIN("Spin") }
@@ -54,7 +58,8 @@ enum class TruckSign(val label: String) { BUMP("Bump"), SPIN("Spin") }
 /**
  * Move all to the library: a truck drives in over the grid and stops near the edge, its tailgate comes down,
  * the photos fly into the back, the tailgate shuts and it drives off to the menu's side, past a Library sign that ends up
- * showing how many it brought.
+ * showing how many it brought. In the Player look nothing drives in or gets in: the photos fall apart into cubes, which
+ * build the truck like toy bricks, wheels first ([drawBuilt]).
  */
 @Composable
 internal fun TruckOverlay(vm: CamViewModel, s: Sending, centers: Map<Int, Offset>) {
@@ -70,11 +75,14 @@ internal fun TruckOverlay(vm: CamViewModel, s: Sending, centers: Map<Int, Offset
     /** When each photo leaps: the ones nearest its back first. */
     val leaps = remember(s) {
         val out = FloatArray(shown.size)
+        // Falling apart one after another, as their cubes are needed.
+        if (vm.playerLook) return@remember out.also { for (n in it.indices) it[n] = B_LEAD + B_BUILD * n / shown.size }
         shown.indices.sortedWith(compareBy({ (centers[shown[it].index]?.x ?: 0f) * (if (s.right) 1f else -1f) }, { -(centers[shown[it].index]?.y ?: 0f) })).forEachIndexed { n, i -> out[i] = T_OPEN + n * T_STEP * minOf(1f, 9f / shown.size) }
         out
     }
     fun inAt(i: Int) = leaps[i] + T_HOP + T_SLIDE
-    val shut = (shown.indices.maxOfOrNull { inAt(it) } ?: 0f) + 60f
+    val built = vm.playerLook
+    val shut = if (built) B_LEAD + B_BUILD + B_FLY + 60f else (shown.indices.maxOfOrNull { inAt(it) } ?: 0f) + 60f
     val go = shut + T_SHUT + T_WAIT
     val spins = vm.truckSign == TruckSign.SPIN
     // The sign is hit as it leaves; then it's read, and it sinks away.
@@ -87,9 +95,17 @@ internal fun TruckOverlay(vm: CamViewModel, s: Sending, centers: Map<Int, Offset
         val full = snapshotFlow { screen }.first { it != IntSize.Zero }.let { Size(it.width.toFloat(), it.height.toFloat()) }
         val start = withFrameNanos { it }
         val cues = ArrayList<Pair<Float, () -> Unit>>()
-        var at = 60f; while (at < T_IN) { cues += at to { vm.sendTick(0.15f) }; at += 80f }
+        var at: Float
+        if (built) {
+            // A click for every cube that lands, a pop for every photo that comes apart; then it's whole.
+            for (i in shown.indices) cues += leaps[i] to { vm.sfx(Sfx.POP) }
+            for (k in 0 until BRICKS) cues += B_LEAD + B_BUILD * k / BRICKS + B_FLY to { vm.sendTick(0.25f + 0.5f * k / BRICKS) }
+            cues += shut to { vm.thump = Offset(origin.x + full.width / 2f, origin.y + full.height * 0.86f) }
+        } else {
+        at = 60f; while (at < T_IN) { cues += at to { vm.sendTick(0.15f) }; at += 80f }
         cues += T_IN * T_BRAKE to { vm.sfx(Sfx.SWISH); vm.sendSwell((T_IN * (1f - T_BRAKE)).toLong()) }; cues += T_IN to { vm.sendHit(); vm.sfx(Sfx.STAMP); vm.thump = Offset(origin.x + full.width / 2f, origin.y + full.height * 0.86f) }; cues += T_OPEN - 40f to { vm.sfx(Sfx.LAND) }
         shown.indices.forEach { i -> cues += inAt(i) to { vm.sfx(Sfx.POP); vm.sendTick(0.3f + 0.6f * i / shown.size) } }
+        }
         cues += shut + T_SHUT to { vm.sendHit(); vm.sfx(Sfx.LAND) }
         cues += shut to { vm.sfx(Sfx.POP); s.packed = true }
         cues += go to { vm.sendLaunch() }; cues += hit to { vm.sendHit(); vm.sfx(if (spins) Sfx.SWISH else Sfx.STAMP) }
@@ -114,13 +130,13 @@ internal fun TruckOverlay(vm: CamViewModel, s: Sending, centers: Map<Int, Offset
         val road = Road(size, cell, dir); val w = road.w; val h = road.h; val box = road.box; val cab = road.cab; val wheel = road.wheel; val long = road.long
         val inside = shown.indices.count { t >= inAt(it) }
         fun home(i: Int) = homes[i] ?: Offset(size.width / 2f, -h)
-        val jolt = ((t - T_IN) / T_JOLT).let { if (it in 0f..1f) it else -1f }
+        val jolt = ((t - if (built) shut else T_IN) / T_JOLT).let { if (it in 0f..1f) it else -1f }
         val o = ((t - go) / T_GO).coerceIn(0f, 1f)
         val x = road.at(t, go)
         val since = shown.indices.map { t - inAt(it) }.filter { it >= 0f }.minOrNull() ?: 999f
-        val dip = (if (since < 120f) sin(PI.toFloat() * since / 120f) * 2 * cell else 0f) + 2 * cell * inside / shown.size
+        val dip = (if (since < 120f && !built) sin(PI.toFloat() * since / 120f) * 2 * cell else 0f) + if (built) 0f else 2 * cell * inside / shown.size
         // Stopping throws the body forward and down on its springs, then back.
-        val spring = if (jolt >= 0f) sin(jolt * 2.5f * 2f * PI.toFloat()) * (1f - jolt) else if (t in T_IN * T_BRAKE..T_IN) 0.6f else 0f
+        val spring = if (jolt >= 0f) sin(jolt * 2.5f * 2f * PI.toFloat()) * (1f - jolt) else if (!built && t in T_IN * T_BRAKE..T_IN) 0.6f else 0f
         val lurch = snap(spring * 2.4f * cell); val nose = snap(spring.coerceAtLeast(0f) * 2 * cell)
         val rough = if (t < T_IN || o > 0f) (if ((x / (6 * cell)).toInt() % 2 == 0) cell else 0f) else 0f
         val ground = road.ground; val floor = ground - wheel - snap(dip) + 2 * cell
@@ -136,15 +152,15 @@ internal fun TruckOverlay(vm: CamViewModel, s: Sending, centers: Map<Int, Offset
         if (!FxLook.glass) body(0f, top, box.width, box.height, shades[3])
         val door = when { t < T_IN -> 1f; t < T_OPEN -> 1f - (t - T_IN) / (T_OPEN - T_IN); t < shut -> 0f; else -> ((t - shut) / T_SHUT).coerceIn(0f, 1f) }
         val behind = Offset(back - dir * (w / 2f + 2 * cell), floor - h / 2f - 3 * cell)
-        shown.indices.forEach { i ->
+        if (!built) shown.indices.forEach { i ->
             val lt = t - leaps[i] - T_HOP
             if (lt in 0f..T_SLIDE) clipRect(left = if (dir > 0f) 0f else back, right = if (dir > 0f) back else size.width) {
                 drawPhoto(pics[i], behind + Offset(dir * (w + 4 * cell) * lt / T_SLIDE, 0f), Size(w, h), cell, shades[3])
             }
         }
-        // The Player look: the truck is made of glass blocks, flying together where it stops (owner's idea, after the
+        // The Player look: the truck is built of the photos' own cubes, where it stops (owner's idea, after the
         // GameCube's menus building things out of cubes).
-        if (FxLook.glass) drawBlocks(truckBlocks(back, dir, top, floor, ground, box, cab, wheel, door, x, lurch), built = (t / T_IN).coerceIn(0f, 1f), seed = 77)
+        if (built) drawBuilt(truckBlocks(back, dir, top, floor, ground, box, cab, wheel, 1f, x, lurch), pics, { homes[it] }, Size(w, h), t)
         else {
         // The side wall with a little picture on it.
         body(cell, top + cell, box.width - 2 * cell, box.height - 2 * cell, shades[0])
@@ -195,7 +211,7 @@ internal fun TruckOverlay(vm: CamViewModel, s: Sending, centers: Map<Int, Offset
         }
         }
         // Leaping over the roof and down to behind the tailgate.
-        shown.indices.sortedByDescending { leaps[it] }.forEach { i ->
+        if (!built) shown.indices.sortedByDescending { leaps[it] }.forEach { i ->
             val g = (t - leaps[i]) / T_HOP; if (g >= 1f) return@forEach
             if (g < 0f) { homes[i]?.let { drawPhoto(pics[i], it, Size(w, h), cell, shades[3]) }; return@forEach }
             val at = home(i)
@@ -223,6 +239,50 @@ private class Road(val size: Size, val cell: Float, val dir: Float) {
         val park = size.width / 2f + dir * ((size.width - long) / 2f - 4 * cell).coerceAtLeast(0f)
         val come = size.width + long; val leave = long + 12 * cell
         return park - dir * come * (1f - f) + dir * (if (o < 0.18f) -4 * cell * sin(PI.toFloat() * o / 0.36f) else leave * ((o - 0.18f) / 0.82f).let { it * it } - 4 * cell * (1f - (o - 0.18f) / 0.82f))
+    }
+}
+
+/** About as many cubes as a truck has, for the clicks. */
+private const val BRICKS = 30
+/**
+ * Player: the truck's [blocks] built out of the photos' cubes, [t] ms in. Each photo is cut into its share of them and
+ * comes apart where it is ([home]; null = still just its tile); its cubes leave one after another, tumble over in an arc and click into place, in
+ * the blocks' order. The box keeps showing the photos' pieces; the rest is glass.
+ */
+private fun DrawScope.drawBuilt(blocks: List<Block>, pics: List<androidx.compose.ui.graphics.ImageBitmap>, home: (Int) -> Offset?, photo: Size, t: Float) {
+    val n = pics.size; val q = blocks.size; if (n == 0) return
+    val turn = (2 * PI).toFloat()
+    // More photos than cubes: the last cubes are made of several, one piece each is enough to see.
+    val need = maxOf(q, n)
+    fun first(i: Int) = (i * need + n - 1) / n
+    // In place, then on their way, the last to leave on top.
+    // The wheels, first to land, are in front of the rest.
+    for (flying in listOf(false, true)) for (nth in 0 until need) { val k = if (flying) nth else (nth + 2) % need
+        val i = (k * n / need).let { if (first(it) > k) it - 1 else if (it + 1 < n && first(it + 1) <= k) it + 1 else it }
+        val block = blocks[k % q]; val leave = B_LEAD + B_BUILD * k / need; val g = ((t - leave) / B_FLY).coerceIn(0f, 1f)
+        if ((g < 1f) != flying) continue
+        val j = k - first(i); val share = (if (i + 1 < n) first(i + 1) else need) - first(i)
+        // Its share in rows, the last row's a bit wider if they don't come out even.
+        val rows = kotlin.math.sqrt(share * photo.height / photo.width).let { round(it).toInt() }.coerceIn(1, share); val row = j * rows / share
+        val a = (row * share + rows - 1) / rows; val b = ((row + 1) * share + rows - 1) / rows; val cols = b - a; val col = j - a
+        val pic = pics[i]; val x0 = pic.width * col / cols; val x1 = pic.width * (col + 1) / cols; val y0 = pic.height * row / rows; val y1 = pic.height * (row + 1) / rows
+        if (g >= 1f) {
+            if (k >= q) continue
+            // Clicks in: a flash of brighter glass.
+            val z = ((t - leave - B_FLY) / 160f).coerceIn(0f, 1f); val big = 1f + 0.12f * (1f - z)
+            drawGlassCube(if (block.shows) pic else null, x0, y0, x1 - x0, y1 - y0, block.at, block.w * big, block.h * big, 0.12f + block.rx, 0.22f + block.ry, 1f, glass = block.glass + (1.2f - block.glass) * (1f - z), tint = block.tint); continue
+        }
+        val c0 = home(i) ?: continue; val pw = photo.width / cols; val ph = photo.height / rows
+        // Come apart a little first, trembling, each away from the photo's middle.
+        val loose = ((t - B_LEAD - B_BUILD * first(i) / need + 60f) / 200f).coerceIn(0f, 1f); val off = Offset((col + 0.5f) * pw - photo.width / 2f, (row + 0.5f) * ph - photo.height / 2f)
+        // Whole until it's its turn.
+        if (loose <= 0f) { if (j == 0) drawPhoto(pic, c0, photo, 1f, Color.Black); continue }
+        val at = c0 + off * (1f + 0.22f * loose) + Offset(0f, sin(t / 90f + k * 1.7f) * ph * 0.04f * loose)
+        val e = g * g * (3f - 2f * g); val over = Offset((at.x + block.at.x) / 2f, minOf(at.y, block.at.y) - photo.height * (0.5f + 0.5f * (k * 7 % 5) / 5f))
+        val c = at * ((1f - e) * (1f - e)) + over * (2f * e * (1f - e)) + block.at * (e * e)
+        val shows = block.shows || g < 0.5f
+        drawGlassCube(if (shows) pic else null, x0, y0, x1 - x0, y1 - y0, c, pw * 0.96f + (block.w - pw * 0.96f) * e, ph * 0.96f + (block.h - ph * 0.96f) * e,
+            (0.12f + block.rx + turn * (if (k % 2 == 0) 1 else -1)) * e, (0.22f + block.ry + turn) * e, 1f, glass = 0.85f, tint = if (shows) null else block.tint)
     }
 }
 
@@ -270,16 +330,16 @@ private fun truckBlocks(back: Float, dir: Float, top: Float, floor: Float, groun
     fun sx(u: Float) = if (dir > 0f) back + u else back - u
     val ry = if (dir > 0f) 0f else -0.44f
     val bh = box.height / 4f; val cols = (box.width / bh).let { kotlin.math.round(it).toInt() }.coerceAtLeast(3); val bw = box.width / cols
-    for (u in listOf(box.width * 0.24f, box.width + cab * 0.45f)) out += Block(Offset(sx(u), ground - wheel), wheel * 1.7f, wheel * 1.7f, 0.9f, rx = -dir * x / wheel, ry = ry)
+    for (u in listOf(box.width * 0.24f, box.width + cab * 0.45f)) out += Block(Offset(sx(u), ground - wheel), wheel * 2.1f, wheel * 2.1f, 1.1f, rx = -dir * x / wheel, ry = ry, tint = Color(0xFF30343C))
     for (r in 3 downTo 0) for (c in 0 until cols) {
         val picture = r in 1..2 && c in cols / 3 until cols - cols / 3
-        out += Block(Offset(sx((c + 0.5f) * bw + lurch), top + (r + 0.5f) * bh), bw * 0.96f, bh * 0.96f, if (picture) 1f else 0.85f, ry = ry)
+        out += Block(Offset(sx((c + 0.5f) * bw + lurch), top + (r + 0.5f) * bh), bw * 0.96f, bh * 0.96f, if (picture) 1f else 0.85f, ry = ry, shows = true)
     }
     val cabCols = (cab / bw).let { kotlin.math.round(it).toInt() }.coerceAtLeast(2)
     for (r in 0 until 3) for (c in 0 until (if (r == 2) cabCols - 1 else cabCols)) {
         // Its window is clear glass; a bright light at the front.
         val g = when { r == 0 && c == cabCols - 1 -> 1f; r == 2 || (r == 1 && c >= 1) -> 0.3f; else -> 0.85f }
-        out += Block(Offset(sx(box.width + (c + 0.5f) * bw + lurch), floor - (r + 0.5f) * bh), bw * 0.96f, bh * 0.96f, g, ry = ry)
+        out += Block(Offset(sx(box.width + (c + 0.5f) * bw + lurch), floor - (r + 0.5f) * bh), bw * 0.96f, bh * 0.96f, g, ry = ry, tint = if (r == 0 && c == cabCols - 1) Color(0xFFFFE070) else null)
     }
     // The tailgate turns about the floor at its back: up when shut, a ramp when open.
     val a = (PI / 2).toFloat() * door - 0.35f * (1f - door)
