@@ -247,6 +247,8 @@ internal fun SaveAllDialog(vm: CamViewModel, list: List<CameraSave.Photo>, onCha
                     (b?.let { "${it.width} × ${it.height} px · " } ?: "") + vm.palette.name +
                     " · " + frameLine(vm) +
                     (vm.lcd.label?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                // The camera's own pixels, for the gallery many Game Boy photographers keep: not this look.
+                AppTextButton(shape = btnShape(), onClick = { val l = list; vm.saveAsk = null; vm.pickDone++; vm.saveForPrinterWeb(l) }) { GbIcon(Icons.Default.Download); Text("For gb-printer-web") }
             }
         },
         confirmButton = { AppButton(shape = btnShape(), onClick = { val l = list; vm.saveAsk = null; vm.pickDone++; if (l.size == 1) vm.savePhoto(l[0]) else vm.saveAll(l) }) { Text("Save") } },

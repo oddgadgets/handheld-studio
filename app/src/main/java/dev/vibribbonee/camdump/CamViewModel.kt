@@ -123,12 +123,12 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
 
     // Remembered by name, so adding palettes never changes which one is picked. Before 0.2.0 it was a list
     // position, with the custom palette right after the six built-in ones.
-    internal var paletteName by mutableStateOf(prefs.getString("paletteName", null) ?: prefs.getInt("palette", Palettes.DEFAULT_INDEX).let {
+    internal var paletteName by mutableStateOf(Palettes.now(prefs.getString("paletteName", null)) ?: prefs.getInt("palette", Palettes.DEFAULT_INDEX).let {
         if (it == 6) Palettes.defaultCustom.name else Palettes.builtIn.getOrElse(it) { Palettes.builtIn[Palettes.DEFAULT_INDEX] }.name
     })
     val paletteIndex: Int get() = palette.name.let { n -> palettes.indexOfFirst { it.name == n } }.coerceAtLeast(0)
     /** The palette from before one of the border's game was picked: it comes back when the border goes. */
-    internal var paletteBefore: String? = prefs.getString("paletteBefore", null)
+    internal var paletteBefore: String? = Palettes.now(prefs.getString("paletteBefore", null))
     var customPalette by mutableStateOf(loadCustom()); private set
     var scale by mutableStateOf(prefs.getInt("scale", 4)); private set
     var frame by mutableStateOf(runCatching { FrameMode.valueOf(prefs.getString("frame", "NONE")!!.replace("CART", "CUSTOM")) }.getOrDefault(FrameMode.NONE)); private set
@@ -157,8 +157,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
      * What the frame and the border are coloured with: null = the usual way (Game Boy frames follow the photo, your own
      * pictures and Super Game Boy borders keep their colours), [FOLLOW] = the photo's palette, else a palette by name.
      */
-    var frameInk by mutableStateOf(prefs.getString("frameInk", null) ?: FOLLOW.takeIf { prefs.getBoolean("frameMatch", false) }); internal set
-    var aroundInk by mutableStateOf(prefs.getString("aroundInk", null)); internal set
+    var frameInk by mutableStateOf(Palettes.now(prefs.getString("frameInk", null)) ?: FOLLOW.takeIf { prefs.getBoolean("frameMatch", false) }); internal set
+    var aroundInk by mutableStateOf(Palettes.now(prefs.getString("aroundInk", null))); internal set
     /** How big a photo is with what's picked around it ([framed]), in Game Boy pixels. */
     val framedSize: Pair<Int, Int> get() = (pickedBorder ?: myPick.takeIf { frame == FrameMode.CUSTOM })?.let { keptPicture(it) }?.let { it.width to it.height }
         ?: if (pickedBorder == null && frame == FrameMode.NONE) GbPicture.W to GbPicture.H else 160 to 144

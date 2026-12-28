@@ -183,7 +183,7 @@ internal fun SettingsScreen(
             ) {
                 when (current) {
                     SettingsPage.PICTURES -> {
-                        Text("Colors of ${vm.palette.name}", style = MaterialTheme.typography.titleSmall)
+                        Text("Colors", style = MaterialTheme.typography.titleSmall)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             vm.palette.colors.forEachIndexed { slot, c ->
                                 Box(
@@ -271,13 +271,13 @@ internal fun SettingsScreen(
                     SettingsPage.SOUND -> {
                         if (vm.gbMode) Group(vm, "Sounds", Icons.Default.MusicNote) {
                             if (vm.gbMode) SettingRow("Sounds", icon = androidx.compose.material.icons.Icons.Default.MusicNote, subtitle = null) { PxSwitch(vm.gbSounds, { vm.toggleGbSounds() }) }
-                            if (vm.gbMode && vm.gbSounds && (vm.playerOpen || IntroStyle.CTR in vm.unlocked)) SettingRow("Menu music", icon = Icons.Default.MusicNote, subtitle = "Player and 3DS themes") {
+                            if (vm.gbMode && vm.gbSounds && (vm.playerOpen || IntroStyle.CTR in vm.unlocked)) SettingRow("Menu music", icon = Icons.Default.MusicNote, subtitle = "Player and Dual themes") {
                                 PxSwitch(vm.menuMusic, { vm.toggleMenuMusic() })
                             }
                             if (vm.gbMode && vm.gbSounds) SettingRow("Sounds in silent mode", icon = Icons.Default.MusicNote, subtitle = null) {
                                 PxSwitch(vm.soundsInSilent, { vm.toggleSoundsInSilent() })
                             }
-                            if (vm.gbMode && vm.gbSounds) SettingRow("Game Boy channels", icon = Icons.Default.MusicNote, subtitle = null) {
+                            if (vm.gbMode && vm.gbSounds) SettingRow("Four sound channels", icon = Icons.Default.MusicNote, subtitle = null) {
                                 PxSwitch(vm.gbChannels, { vm.toggleGbChannels() })
                             }
                         }

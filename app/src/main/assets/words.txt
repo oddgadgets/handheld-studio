@@ -504,6 +504,20 @@ Original screen|Pantalla original|初代の画面|Original-scherm
 Original|Original|オリジナル|Original
 Pocket screen|Pantalla Pocket|ポケットの画面|Pocket-scherm
 Pocket|Pocket|ポケット|Pocket
+Super screen|Pantalla Super|スーパーの画面|Super-scherm
+Color (JPN)|Color (Japón)|カラー(日本)|Color (Japan)
+Color (USA Gold)|Color (EE. UU., dorado)|カラー(北米ゴールド)|Color (VS, goud)
+Color (USA/EUR)|Color (EE. UU./Europa)|カラー(北米・欧州)|Color (VS/Europa)
+Color: blue|Color: azul|カラー: 青|Color: blauw
+Color: dark blue|Color: azul oscuro|カラー: 紺|Color: donkerblauw
+Color: sepia|Color: sepia|カラー: セピア|Color: sepia
+Color: yellow|Color: amarillo|カラー: 黄|Color: geel
+Color: inverted|Color: invertido|カラー: 反転|Color: omgekeerd
+Yellow|Amarillo|黄|Geel
+Navy|Marino|紺|Marine
+Color JP|Color JP|カラー 日本|Color JP
+Color Gold|Color Oro|カラー ゴールド|Color Goud
+Color US|Color US|カラー 北米|Color US
 Light screen|Pantalla Light|ライトの画面|Light-scherm
 Color screen|Pantalla Color|カラーの画面|Color-scherm
 Advance screen|Pantalla Advance|アドバンスの画面|Advance-scherm
@@ -661,7 +675,7 @@ d MMM yyyy|d MMM yyyy|yyyy年M月d日|d MMM yyyy
 d MMM|d MMM|M月d日|d MMM
 Save 1 photo?|¿Guardar 1 foto?|写真1枚を保存しますか?|1 foto opslaan?
 Save {} photos?|¿Guardar {} fotos?|写真{}枚を保存しますか?|{} foto's opslaan?
-Change look|Cambiar aspecto|見た目を変える|Uiterlijk wijzigen
+Change look|Cambiar aspecto|見た目を変える|Aanpassen
 Camera pictures|Fotos de la cámara|カメラの写真|Camerafoto's
 Keep {}|Conservar {}|{}枚を取り込む|{} bewaren
 Line up|Alinear|位置合わせ|Uitlijnen
@@ -902,7 +916,6 @@ Extras|Extras|その他|Extra's
 Phone camera, songs, 3D|Cámara del teléfono, canciones, 3D|スマホのカメラ、曲、3D|Telefooncamera, nummers, 3D
 Updates & backup|Versión y copia|更新とバックアップ|Updates en back-up
 Version, backup, credits|Versión, copia, créditos|バージョン、バックアップ、クレジット|Versie, back-up, met dank aan
-Colors of {}|Colores de {}|{}の色|Kleuren van {}
 Change color {}|Cambiar color {}|色{}を変更|Kleur {} wijzigen
 Color {#}|Color {}|色{}|Kleur {}
 Color set {}|Serie de color {}|カラーセット {}|Kleurenset {}
@@ -923,9 +936,10 @@ Up to 16 letters|Hasta 16 letras|16文字まで|Hooguit 16 letters
 Small line below (optional)|Línea pequeña debajo (opcional)|下の小さな文字 (任意)|Klein regeltje eronder (hoeft niet)
 Sounds|Sonidos|効果音|Geluiden
 Menu music|Música del menú|メニューの音楽|Menumuziek
-Player and 3DS themes|Temas Player y 3DS|プレーヤーと3DSのテーマ|Player- en 3DS-thema
+Player and Dual themes|Temas Player y Dual|プレーヤーとデュアルのテーマ|Player- en Dual-thema
+Dual|Dual|デュアル|Dual
 Sounds in silent mode|Sonidos en modo silencio|マナーモードでも鳴らす|Geluid in stille modus
-Game Boy channels|Canales de Game Boy|ゲームボーイのチャンネル|Game Boy-kanalen
+Four sound channels|Cuatro canales de sonido|4チャンネル音源|Vier geluidskanalen
 Feel|Tacto|感触|Trillen
 Haptics|Vibración|振動|Trillingen
 Use {} for all|Usar {} en todo|全部{}にする|Overal {} gebruiken
@@ -1231,3 +1245,7 @@ Change {}…|Cambiar {}…|{}を変更…|{} wijzigen…
 Sent {} photos ×{} to the {}.|{} fotos ×{} enviadas a {}.|写真{1}枚 ×{2}を{3}に送りました。|{} foto's ×{} naar de {} gestuurd.
 Set to the best for your printer: light grey {}, dark grey {}.|Lo mejor para tu impresora, puesto: gris claro {}, gris oscuro {}.|このプリンターに最適: 薄いグレー {}、濃いグレー {}。|Op het beste voor je printer gezet: lichtgrijs {}, donkergrijs {}.
 Best for your printer: light grey {}, dark grey {}.|Lo mejor para tu impresora: gris claro {}, gris oscuro {}.|このプリンターに最適: 薄いグレー {}、濃いグレー {}。|Het beste voor je printer: lichtgrijs {}, donkergrijs {}.
+For gb-printer-web|Para gb-printer-web|gb-printer-web用|Voor gb-printer-web
+Too wide for gb-printer-web.|Demasiado ancha para gb-printer-web.|gb-printer-webには幅が広すぎます。|Te breed voor gb-printer-web.
+In Download/GBCam. Open it in gb-printer-web under Import.|En Download/GBCam. Ábrelo en gb-printer-web, en Import.|Download/GBCamに保存しました。gb-printer-webのImportで開けます。|In Download/GBCam. Open het in gb-printer-web bij Import.
+{} left out: too wide for it.|Sin incluir: {} (demasiado ancho).|{}は幅が広すぎるため入れていません。|Niet meegenomen: {} (te breed).

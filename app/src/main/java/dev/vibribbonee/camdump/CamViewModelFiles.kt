@@ -312,6 +312,18 @@ fun CamViewModel.savePhoto(photo: CameraSave.Photo) = if (photo.frames != null) 
 fun CamViewModel.saveOriginal(photo: CameraSave.Photo) = saveFile("Saved to Pictures/GBCam/Originals.", SaveFx.Kind.PHOTO, listOf(photo), plain = true) {
     Storage.savePng(ctx, PhotoRenderer.render(photo, PRINT_GRAYS), "${photo.fileStem}-original-${Storage.stamp()}", "Originals") }
 
+/** [list] as one file for gb-printer-web ([GbPrinterWeb]), in Download/GBCam. Pictures too wide for it stay behind, and that's said. */
+fun CamViewModel.saveForPrinterWeb(list: List<CameraSave.Photo>) {
+    val fit = list.filter { GbPrinterWeb.fits(it) }; val left = list.size - fit.size
+    if (fit.isEmpty()) { sfx(Sfx.ERROR); message = "Too wide for gb-printer-web."; return }
+    val now = System.currentTimeMillis()
+    // Photos off the cartridge have no date: in their order, a second apart.
+    val pics = fit.mapIndexed { i, p -> GbPrinterWeb.Pic(p, tr(p.title), libraryItem(p)?.savedAt ?: (now - (fit.size - i) * 1000L), tagsOf(p), isFavorite(p), turnOf(p)) }
+    saveFile("In Download/GBCam. Open it in gb-printer-web under Import." + if (left > 0) " ${if (left == 1) "1 photo" else "$left photos"} left out: too wide for it." else "", SaveFx.Kind.PHOTO, fit, plain = true) {
+        Storage.saveDownload(ctx, "GBCam-gb-printer-web-${Storage.stamp()}.json", "application/json") { o -> o.bufferedWriter().let { w -> GbPrinterWeb.write(pics, palette, w); w.flush() } }
+    }
+}
+
 fun CamViewModel.askSaveAll(only: List<CameraSave.Photo>? = null) {
     val list = only ?: if (save != null) bulkPhotos() else return
     if (list.isEmpty()) { sfx(Sfx.ERROR); message = "There are no photos to save."; return }

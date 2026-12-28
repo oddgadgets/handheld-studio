@@ -299,6 +299,12 @@ abstract class AnimBase {
       r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1000); got += "library" to front()
       r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); got += "settings" to front()
       for (p in listOf("LOOK", "EFFECTS", "CARTRIDGE", "ABOUT")) { r.runOnUiThread { vm.openSettings(p) }; step(900); got += p to front() }; scen.close() }; board("words-$code-${looks[0]}", 3, 7) }
+  /** Save all with its way to gb-printer-web, and the plain names for themes and palettes. */
+  private fun webIn(vararg looks: Pair<String, String>) { for ((l, code) in looks) { start("language" to code, "gbMode" to (l != "plain"), "theme" to (if (l == "plain") "DMG" else l)); step(400); hit("Later")
+      r.runOnUiThread { vm.askSaveAll(vm.save!!.photos.filter { !it.deleted && !it.empty }.take(3)) }; step(900); got += "$l save" to front(); back(); step(600)
+      r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200)
+      for (p in listOf("LOOK", "SOUND", "PICTURES")) { r.runOnUiThread { vm.openSettings(p) }; step(900); got += p to front() }; scen.close() }; board("web-${looks[0].first}", 3, 4) }
+  fun webA() = webIn("plain" to "en", "DMG" to "en", "SGB" to "nl"); fun webB() = webIn("GBA" to "es", "GBP" to "en", "CTR" to "nl")
   /** The windows, in another language: a photo, its merge, print and frame choices, the 3D and Songs pages. */
   private fun windowsIn(code: String, look: String) { start("language" to code, "gbMode" to (look != "plain"), "theme" to (if (look == "plain") "DMG" else look)); step(400); hit("Later")
     now("Photo 02"); step(1300); got += "photo" to front(); hit("Edit"); got += "edit" to front(); back(); step(500); hit("Print…"); step(500); got += "print" to front(); back(); step(400); back(); step(600)

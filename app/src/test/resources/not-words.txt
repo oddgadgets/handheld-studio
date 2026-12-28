@@ -25,10 +25,6 @@ Exif{}{}
 FTP: can't read
 FTP: no {}
 FlashGBX
-GBC Blue
-GBC Gold
-GBC Navy
-GBC Yellow
 GBCam
 GBCam Camera
 GBCam Manager
@@ -47,15 +43,6 @@ GBCamera-backup-{}
 GBCamera-{}
 GBxCart RW
 Game Boy
-Game Boy Color (JPN)
-Game Boy Color (USA Gold)
-Game Boy Color (USA/EUR)
-Game Boy Color: blue
-Game Boy Color: dark blue
-Game Boy Color: inverted
-Game Boy Color: sepia
-Game Boy Color: yellow
-Game Boy Light (backlight)
 Game Boy Player
 Game Boy Pocket
 GameFace
@@ -67,7 +54,6 @@ Installing: {} {}
 JPEG Exif Ver 2.2
 Joey
 Kirokaze
-Kirokaze Gameboy (Kirokaze)
 LSDj-{}.sav
 LastSeen
 Magic
@@ -170,3 +156,12 @@ yyyy:MM:dd HH:mm:ss
 {}mm x {}mm
 "{}" isn't a Game Boy Camera (cartridge type 0x%02X).
 Nederlands
+Kirokaze (Kirokaze)
+Game Boy Color (JPN)
+Game Boy Color (USA Gold)
+Game Boy Color (USA/EUR)
+Game Boy Light (backlight)
+Game Boy Color: dark blue
+Game Boy Color: sepia
+Kirokaze Gameboy (Kirokaze)
+GBCam-gb-printer-web-{}.json
