@@ -136,8 +136,50 @@ fun CamViewModel.onPhoneCamera(cam: androidx.camera.core.Camera?) {
 }
 fun CamViewModel.onPhoneError(text: String) { phoneOn = false; liveStarting = false; sfx(Sfx.ERROR); message = text }
 
-/** Keeps the picture in the viewfinder in the library. */
+/** Seconds between a time-lapse's pictures; 0 = off. */
+internal val LAPSE_EVERY = listOf(0, 5, 10, 30, 60, 300)
+internal fun lapseLabel(s: Int) = if (s == 0) "Off" else if (s < 60) "$s s" else "${s / 60} min"
+/** How long each picture shows, and how many there can be. */
+internal const val LAPSE_MS = 125; internal const val LAPSE_MAX = 300
+/** When the next picture is due: on the same beat; what was missed while the phone was busy or asleep is skipped, not caught up on. */
+internal fun lapseNext(due: Long, now: Long, every: Long) = due + every * ((now - due).coerceAtLeast(0) / every + 1)
+fun CamViewModel.pickLapse(s: Int) { lapseEvery = s; prefs.edit().putInt("lapseEvery", s).apply(); sfx(Sfx.CLICK) }
+/** Take picture starts and ends a time-lapse (color photos are taken one at a time). */
+val CamViewModel.lapses: Boolean get() = lapseEvery > 0 && !liveColorMode
+
+/**
+ * A picture every [CamViewModel.lapseEvery] seconds, into one animation in the library, until it's ended, the camera stops or it's full.
+ * It's in the library's folder from the second picture on, so a flat battery never costs more than the last one. A flash each time, but
+ * no sound or vibration: that would shake the camera.
+ */
+private suspend fun CamViewModel.runLapse() {
+    val taken = ArrayList<CameraSave.Photo>(); val at = System.currentTimeMillis(); val id = at * 100 + 94; val every = lapseEvery * 1000L
+    lapseCount = 0; sfx(Sfx.SHUTTER)
+    var next = android.os.SystemClock.elapsedRealtime(); var last: ByteArray? = null
+    try {
+        while (lapseCount != null && liveRunning && taken.size < LAPSE_MAX) {
+            val left = next - android.os.SystemClock.elapsedRealtime()
+            if (left > 0) { kotlinx.coroutines.delay(left.coerceAtMost(100)); continue }
+            next = lapseNext(next, android.os.SystemClock.elapsedRealtime(), every)
+            // The same frame again: the camera is paused (another app in front).
+            val px = liveFrame?.takeIf { it !== last } ?: continue
+            last = px
+            taken += CameraSave.Photo(99, -1, GbPicture.W, GbPicture.H, px.copyOf(), deleted = false, empty = false, label = "Time-lapse")
+            lapseCount = taken.size; liveShots++
+            if (taken.size > 1) { val all = taken.toList(); withContext(Dispatchers.IO) { Library.addAnimation(ctx, all, LAPSE_MS, id = id, savedAt = at, name = "Time-lapse") } }
+        }
+        if (taken.isEmpty()) return
+        library = withContext(Dispatchers.IO) { if (taken.size == 1) Library.add(ctx, taken[0]); Library.load(ctx) }
+        flyShot(taken.last()); sfx(Sfx.SAVED)
+        message = if (taken.size == 1) "Taken. It's in the library." else "Time-lapse of ${taken.size} pictures, in the library."
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } finally { lapseCount = null }
+}
+
+/** Keeps the picture in the viewfinder in the library; with a time-lapse picked, starts or ends that. */
 fun CamViewModel.snapLive() = viewModelScope.launch {
+    if (lapseCount != null) { lapseCount = null; return@launch }
+    if (lapses) { if (!snapping && liveFrame != null) { snapping = true; try { runLapse() } finally { snapping = false } }; return@launch }
     if (snapping) return@launch
     if (liveFrame == null) return@launch
     snapping = true

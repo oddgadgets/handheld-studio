@@ -41,7 +41,7 @@ class CameraSave(val data: ByteArray, fromJapan: Boolean = false) {
         /** Made from other photos by Merge… (double exposure, HDR, panorama). */
         val merged: Boolean get() = parts != null && frameMs == 0
         /** Frame [i] of an animation as a still photo. */
-        fun frame(i: Int) = Photo(index, slot, width, height, frames?.getOrNull(i) ?: pixels, deleted, empty, label, stem, parts?.getOrNull(i)?.color, binnedAt, info = info)
+        fun frame(i: Int) = Photo(index, slot, width, height, parts?.getOrNull(i)?.pixels?.takeIf { frameMs > 0 } ?: pixels, deleted, empty, label, stem, parts?.getOrNull(i)?.color, binnedAt, info = info)
         /** Every frame as a still (one for a still photo). */
         val stills: List<Photo> get() = frames?.indices?.map(::frame) ?: listOf(this)
         val title: String get() = label ?: when (index) {

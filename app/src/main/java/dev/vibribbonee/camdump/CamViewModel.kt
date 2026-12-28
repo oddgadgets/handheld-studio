@@ -1274,6 +1274,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var liveExposure by mutableStateOf(prefs.getInt("liveExposure", 0x1000)); internal set
     var exposureHeld by mutableStateOf(prefs.getBoolean("exposureHeld", false)); internal set
     internal var liveJob: kotlinx.coroutines.Job? = null
+    /** Time-lapse ([snapLive]): seconds between its pictures, 0 = off; how many it has while it runs, null when it doesn't. */
+    var lapseEvery by mutableStateOf(prefs.getInt("lapseEvery", 0)); internal set
+    var lapseCount by mutableStateOf<Int?>(null); internal set
 
     // ----- the phone's own camera, with the Game Boy Camera's limits (same viewfinder, levels and Take picture) -----
     /** Which camera the Camera page looks through: the cartridge (Live View) or the phone's own. */

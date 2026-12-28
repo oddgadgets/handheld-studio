@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Tv
@@ -117,7 +118,8 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     GbIcon(Icons.Default.PlayArrow); Text("Start")
                 }
                 AppButton(shape = btnShape(), enabled = vm.liveRunning, onClick = { vm.snapLive() }) {
-                    GbIcon(Icons.Default.PhotoCamera); Text("Take picture")
+                    val n = vm.lapseCount
+                    GbIcon(if (n != null) Icons.Default.Check else Icons.Default.PhotoCamera); Text(if (n != null) "Finish ($n)" else if (vm.lapses) "Start time-lapse" else "Take picture")
                 }
             }
             // What the picked camera has: opens and closes as it changes.
@@ -159,6 +161,9 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 SettingRow("Brightness shot", icon = Icons.Default.Tune, subtitle = null) { PxSwitch(vm.brightShot, { vm.toggleBrightShot() }) }
             }
             }
+            // Not while one runs: its pictures are that far apart.
+            if (!vm.liveColorMode && vm.lapseCount == null) { GroupLabel("Time-lapse")
+                ChipRow { LAPSE_EVERY.forEach { s -> PxChip(vm.lapseEvery == s, { vm.pickLapse(s) }, { Text(lapseLabel(s)) }) } } }
             SettingRow("Stream", icon = Icons.Default.Tv, subtitle = vm.streamUrl ?: "Use it as a camera on a computer") {
                 PxSwitch(vm.streamUrl != null, { vm.toggleStream() })
             }

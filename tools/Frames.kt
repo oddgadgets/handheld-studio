@@ -299,6 +299,21 @@ abstract class AnimBase {
       r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1000); got += "library" to front()
       r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); got += "settings" to front()
       for (p in listOf("LOOK", "EFFECTS", "CARTRIDGE", "ABOUT")) { r.runOnUiThread { vm.openSettings(p) }; step(900); got += p to front() }; scen.close() }; board("words-$code-${looks[0]}", 3, 7) }
+  /** A full time-lapse: opened, edited, in the slide show and saved without filling the memory. */
+  fun lapseLong() { fun used(what: String) { System.gc(); val rt = Runtime.getRuntime(); println("LONG $what ${(rt.totalMemory() - rt.freeMemory()) / 1048576} MB at ${System.currentTimeMillis() % 1000000}") }
+    val all = (0 until LAPSE_MAX).map { k -> CameraSave.Photo(99, -1, 128, 112, ByteArray(128 * 112) { i -> ((i % 128 * 3 + i / 128 * 2 + k * 5) / 40 + (i * 7 + i / 128) % 3 / 2 and 3).toByte() }, deleted = false, empty = false, label = "x") }
+    Library.addAnimation(RuntimeEnvironment.getApplication(), all, LAPSE_MS, name = "Time-lapse"); used("start")
+    start("gbMode" to true, "theme" to "DMG"); step(400); hit("Later")
+    r.runOnUiThread { vm.wantPage = Page.LIBRARY }; repeat(12) { Thread.sleep(60); step(130) }; used("tile"); println("LONG items ${vm.library.map { it.from + " " + it.parts?.size }} load ${kotlin.system.measureTimeMillis { Library.decode(Library.encode(vm.library.first())) }} ms"); got += "library" to front(); r.onAllNodes(hasContentDescription("Time-lapse", substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); step(300); repeat(12) { Thread.sleep(40); step(130) }; used("viewer"); got += "viewer" to front()
+    repeat(4) { Thread.sleep(40); step(130) }; got += "later" to front(); hit("Edit"); repeat(6) { Thread.sleep(40); step(130) }; used("edit"); got += "edit" to front(); back(); step(600); r.runOnUiThread { vm.savePhoto(vm.libraryPhotos.first()) }; val t0 = System.currentTimeMillis(); while (vm.message == null && System.currentTimeMillis() - t0 < 20000) { Thread.sleep(30); step(60) }; println("LONG saved in ${System.currentTimeMillis() - t0} ms: ${vm.message}"); used("saved"); got += "saved" to front(); board("lapseLong", 3, 5) }
+  /** Time-lapse on the Camera page: picked, running, ended (and in the library as one animation). */
+  private fun lapseIn(vararg looks: Pair<String, String>) { for ((l, code) in looks) { start("language" to code, "gbMode" to (l != "plain"), "theme" to (if (l == "plain") "DMG" else l), "lapseEvery" to 0); step(400); hit("Later")
+      val had = vm.library.size; r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1200); fun look(k: Int) = r.runOnUiThread { vm.liveFrame = ByteArray(128 * 112) { i -> ((i % 128 + k * 9) / 32 + i / 128 / 28 and 3).toByte() }; vm.liveRunning = true; vm.liveFps = 8f }
+      look(0); step(700); r.runOnUiThread { vm.pickLapse(5) }; step(500); got += "$l picked" to front(); r.runOnUiThread { vm.snapLive() }
+      for (k in 1..4) { look(k); android.os.SystemClock.sleep(5000); repeat(12) { Thread.sleep(12); step(16) } }; got += "running" to front(); val n = vm.lapseCount; r.runOnUiThread { vm.snapLive() }; step(900); got += "ended" to front()
+      r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1500); got += "library" to front(); val made = vm.library.first()
+      println("LAPSE $l count=$n new=${vm.library.size - had} frames=${made.parts?.size} name=${made.from} differ=${made.parts?.map { it.pixels.toList() }?.distinct()?.size}"); scen.close() }; board("lapse-${looks[0].first}", 3, 4) }
+  fun lapseA() = lapseIn("plain" to "en", "DMG" to "nl", "SGB" to "en"); fun lapseB() = lapseIn("GBA" to "es", "GBP" to "en", "CTR" to "nl")
   /** Save all with its way to gb-printer-web, and the plain names for themes and palettes. */
   private fun webIn(vararg looks: Pair<String, String>) { for ((l, code) in looks) { start("language" to code, "gbMode" to (l != "plain"), "theme" to (if (l == "plain") "DMG" else l)); step(400); hit("Later")
       r.runOnUiThread { vm.askSaveAll(vm.save!!.photos.filter { !it.deleted && !it.empty }.take(3)) }; step(900); got += "$l save" to front(); back(); step(600)
@@ -1380,15 +1395,15 @@ abstract class AnimBase {
   fun turnStarC() = turnStar(IntroStyle.GBP, IntroStyle.CTR)
   /** The slide show: plain and 3D photos, on by itself, a swipe, a tap that ends it on the photo showing. */
   fun slideShow() { for (t in listOf(null, IntroStyle.DMG, IntroStyle.CTR)) { val n = t?.name ?: "plain"
-      start("gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG")); hit("Later"); many(4); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1200)
-      r.onAllNodes(androidx.compose.ui.test.hasContentDescription("Photo", substring = true)).onFirst().let { runCatching { it.performClick() } }; step(1500); snap("viewer $n"); hit("Slide show"); repeat(6) { Thread.sleep(80); step(100) }; snap("first $n")
-      repeat(12) { Thread.sleep(40); step(500) }; snap("second $n"); step(100); back(); step(900); snap("after $n") }
+      start("gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG")); hit("Later"); now("Photo 02"); repeat(6) { Thread.sleep(60); step(200) }; snap("viewer $n"); hit("Slide show"); repeat(6) { Thread.sleep(80); step(100) }; snap("first $n")
+      repeat(12) { Thread.sleep(40); step(500) }; snap("second $n"); step(100); back(); step(900); snap("after $n") }; board("slideShow", 2, 4) }
+  fun slideShow3d() {
     val mpos = File(out, "../3ds").listFiles { f -> f.name.endsWith(".MPO", true) }.orEmpty().sorted()
     if (mpos.isNotEmpty()) for (lay in listOf(null, Stereo.Layout.CROSS)) { val n = lay?.label ?: "wiggle"
       start("gbMode" to true, "intro" to "CTR", "theme" to "CTR"); hit("Later"); vm.stereoExportAs = lay; r.runOnUiThread { vm.openStereoFiles(mpos.map { android.net.Uri.fromFile(it) }) }; step(1500); r.runOnUiThread { vm.wantPage = Page.STEREO }; step(900)
       r.runOnUiThread { vm.stereoOpen = vm.stereoFiles.first() }; repeat(8) { Thread.sleep(200); step(200) }; snap("3D viewer $n"); hit("Slide show"); repeat(10) { Thread.sleep(150); step(60) }; snap("3D $n")
       repeat(14) { Thread.sleep(100); step(500) }; snap("3D next $n"); back(); step(900); snap("3D after $n") }
-    board("slideShow", 2, 4) }
+    board("slideShow3d", 2, 4) }
   fun songRescue() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     var sav = LsdjSave.empty(LsdjRescue.blank(9)); listOf("FIRST", "SUNRISE", "BOSSFITE", "RAIN").forEachIndexed { i, n -> val song = LsdjRescue.blank(9); val rnd = java.util.Random(i.toLong()); repeat(7000) { song[rnd.nextInt(0x1E00)] = rnd.nextInt(256).toByte() }
       sav = sav.with(LsdjSave.SongFile(n, i * 7, song))!!.first }

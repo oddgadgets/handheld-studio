@@ -72,10 +72,9 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                   pictures: List<androidx.compose.ui.graphics.ImageBitmap>? = null, onClick: () -> Unit) {
     val stamp = out == DeleteLook.STAMP
     // An animation plays its frames; a 3D photo's eyes take turns.
-    val bmps = pictures ?: remember(p.pixels, p.color, p.parts, palette) { p.stills.map { Thumbs.of(it, palette) } }
-    var frameAt by remember(p) { mutableStateOf(0) }
-    if (bmps.size > 1) LaunchedEffect(p, bmps.size) { while (true) { kotlinx.coroutines.delay((if (p.stereo != null) Wiggle.ms else p.frameMs).coerceAtLeast(60).toLong()); frameAt = (frameAt + 1) % bmps.size } }
-    val bmp = bmps[frameAt % bmps.size]
+    val reel = remember(p.pixels, p.color, p.parts, palette, pictures) {
+        if (pictures != null) Reel(pictures.size) { pictures[it] } else { val all = p.stills; Reel(all.size, room = 0) { Thumbs.of(all[it], palette) } } }  // Thumbs keeps them
+    val bmp = reel.playing((if (p.stereo != null) Wiggle.ms else p.frameMs).coerceAtLeast(60).toLong())
     // Only worked out once it's needed.
     val broke by remember(bmp) { lazy(LazyThreadSafetyMode.NONE) { Glitch.Pic(bmp) } }
     val gb = LocalGbLook.current; val printed = LocalCtrLook.current

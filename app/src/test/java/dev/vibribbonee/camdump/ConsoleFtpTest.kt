@@ -11,10 +11,11 @@ import java.io.File
 import java.io.IOException
 
 class ConsoleFtpTest {
+    /** On 127.0.0.1 only: on all addresses (`ServerSocket(0)`) a call sometimes never arrives here on a Mac (about one run in 150; none in 9,000 like this). */
+    private fun listen() = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))
     /** A small FTP server that answers as ftpd does (200 to CWD, 430 to a wrong login, 230 to USER when it has none): [root] is the card, [login] what it asks for, [facts] = it knows MLSD, [cut] = files stop halfway. */
-    private class Server(val root: File, val login: String? = null, val facts: Boolean = true, val cut: Boolean = false) : AutoCloseable {
-        // This machine only: on all addresses, another program may hold the same port on 127.0.0.1 and get the call.
-        private val main = java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")); val port = main.localPort
+    private inner class Server(val root: File, val login: String? = null, val facts: Boolean = true, val cut: Boolean = false) : AutoCloseable {
+        private val main = listen(); val port = main.localPort
         init { Thread { runCatching { while (true) { val s = main.accept(); Thread { runCatching { serve(s) } }.apply { isDaemon = true }.start() } } }.apply { isDaemon = true }.start() }
         private fun serve(s: java.net.Socket) = s.use { val inp = s.getInputStream().bufferedReader(); var at = "/"; var data: java.net.ServerSocket? = null; var user = ""
             fun say(l: String) { s.getOutputStream().write("$l\r\n".toByteArray()); s.getOutputStream().flush() }
@@ -26,7 +27,7 @@ class ConsoleFtpTest {
                     "PASS" -> say(if (login == "$user:$arg") "230 OK" else "430 Invalid password")
                     "TYPE" -> say("200 ok")
                     "CWD" -> if (File(root, arg).isDirectory) { at = arg; say("200 OK") } else say("550 no")
-                    "PASV" -> { data = java.net.ServerSocket(0); say("227 Entering (10,1,2,3,${data!!.localPort / 256},${data!!.localPort % 256})") }
+                    "PASV" -> { data = listen(); say("227 Entering (10,1,2,3,${data!!.localPort / 256},${data!!.localPort % 256})") }
                     "MLSD" -> if (!facts) { say("502 what"); data!!.close() } else send(File(root, at).listFiles()!!.joinToString("") { "Type=${if (it.isDirectory) "dir" else "file"};Size=${it.length()};Modify=20260102030405; ${it.name}\r\n" }.toByteArray())
                     "LIST" -> send(File(root, at).listFiles()!!.joinToString("") { "${if (it.isDirectory) "d" else "-"}rw-rw-rw- 1 3DS 3DS ${it.length()} Jan 02 2026 ${it.name}\r\n" }.toByteArray())
                     "RETR" -> send(File(root, arg).readBytes(), whole = !cut)
@@ -61,7 +62,7 @@ class ConsoleFtpTest {
         assertEquals("127.0.0.1", ConsoleFtp.find(listOf("127.0.0.9", "127.0.0.1"))); assertNull(ConsoleFtp.find(emptyList()))
         val all = ConsoleFtp.around("192.0.2.7"); assertEquals(253, all.size); assertTrue("192.0.2.7" !in all && "192.0.2.254" in all)
         // Something else on that port (a computer's web page) isn't one.
-        java.net.ServerSocket(0).use { other -> Thread { runCatching { while (true) other.accept().getOutputStream().write("HTTP/1.1 200 OK\r\n\r\n".toByteArray()) } }.apply { isDaemon = true }.start()
+        listen().use { other -> Thread { runCatching { while (true) other.accept().getOutputStream().write("HTTP/1.1 200 OK\r\n\r\n".toByteArray()) } }.apply { isDaemon = true }.start()
             ConsoleFtp.port = other.localPort; assertNull(ConsoleFtp.find(listOf("127.0.0.1"))) }
     }
 

@@ -147,16 +147,13 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 val p = photo
                 // The LCD look takes a moment to draw, so the preview is made off the main thread.
                 // Drawn at the save size, so zooming in shows exactly what gets saved, dot grid and all.
-                val made by produceState<Pair<Int, List<androidx.compose.ui.graphics.ImageBitmap>>?>(null, p, vm.lookKey) {
-                    if (p.stereo == null) value = p.index to withContext(Dispatchers.Default) { vm.turnOf(p).let { t -> p.stills.map { vm.exportBitmap(it, t).asImageBitmap() } } }
+                val made by produceState<Pair<Int, Reel>?>(null, p, vm.lookKey) {
+                    if (p.stereo == null) value = p.index to withContext(Dispatchers.Default) { val t = vm.turnOf(p); val all = p.stills; Reel(all.size) { vm.exportBitmap(all[it], t).asImageBitmap() }.also { it.at(0) } }
                 }
                 // Whose picture this is: a moment behind the photo.
                 val whose = made?.first
-                val bmps = made?.second
                 // An animation plays its frames here too.
-                var frameAt by remember(p) { mutableStateOf(0) }
-                if (p.frames != null) LaunchedEffect(p) { while (true) { kotlinx.coroutines.delay(p.frameMs.coerceAtLeast(60).toLong()); frameAt++ } }
-                val bmp = bmps?.let { it[frameAt % it.size] }
+                val bmp = made?.second?.playing(p.frameMs.coerceAtLeast(60).toLong())
                 if ((bmp != null || p.stereo != null) && !drawn) androidx.compose.runtime.SideEffect { drawn = true }
                 // What Save and Keep take a copy of.
                 androidx.compose.runtime.SideEffect { vm.shown = { bmp?.let { b -> onScreen[0]?.let { Shown(it, b) } } } }

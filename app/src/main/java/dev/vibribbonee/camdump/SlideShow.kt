@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,12 +39,12 @@ import kotlinx.coroutines.withContext
 /** How long a photo stays. */
 private const val SLIDE_MS = 5000L
 
-/** What a slide shows: its pictures (an animation's or a wiggle's; one for a still) and how long each lasts. */
-private class Slide(val pics: List<ImageBitmap>, val ms: Long)
+/** What a slide shows: its pictures and how long each lasts. */
+private class Slide(val pics: Reel, val ms: Long)
 
 private suspend fun CamViewModel.slide(p: CameraSave.Photo): Slide? = runCatching {
-    p.stereo?.let { f -> return@runCatching stereoShown(f)?.let { l -> Slide(l.map { it.asImageBitmap() }, Wiggle.step(l.size).toLong()) } }
-    withContext(Dispatchers.Default) { turnOf(p).let { t -> Slide(p.stills.map { exportBitmap(it, t).asImageBitmap() }, p.frameMs.coerceAtLeast(60).toLong()) } }
+    p.stereo?.let { f -> return@runCatching stereoShown(f)?.let { l -> Slide(Reel(l.size) { l[it].asImageBitmap() }, Wiggle.step(l.size).toLong()) } }
+    withContext(Dispatchers.Default) { val t = turnOf(p); val all = p.stills; Slide(Reel(all.size) { exportBitmap(all[it], t).asImageBitmap() }.also { it.at(0) }, p.frameMs.coerceAtLeast(60).toLong()) }
 }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
 
 /**
@@ -58,7 +57,6 @@ internal fun SlideShow(vm: CamViewModel, photos: List<CameraSave.Photo>, first: 
     // The one showing and the next, made ahead.
     val made = remember { mutableStateMapOf<Int, Slide?>() }
     val fade = remember { Animatable(0f) }
-    var turn by remember { mutableIntStateOf(0) }
     fun step(d: Int) { at = (at + d + photos.size) % photos.size }
     fun end() { vm.sfx(Sfx.CLOSE); onEnd(photos[at]) }
     val steps = when { !vm.gbMode -> 0; vm.theme == IntroStyle.DMG || vm.theme == IntroStyle.GBC -> 4; vm.theme.turns -> 15; else -> 0 }
@@ -75,7 +73,6 @@ internal fun SlideShow(vm: CamViewModel, photos: List<CameraSave.Photo>, first: 
         fade.animateTo(0f, tween(350, easing = LinearEasing)); step(1)
     }
     val s = made[at]
-    LaunchedEffect(s) { turn = 0; if (s != null && s.pics.size > 1) while (true) { delay(s.ms); turn++ } }
     Dialog(::end, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         DisposableEffect(view) {
@@ -90,7 +87,7 @@ internal fun SlideShow(vm: CamViewModel, photos: List<CameraSave.Photo>, first: 
             .pointerInput(Unit) { detectTapGestures { end() } }
             .pointerInput(Unit) { detectHorizontalDragGestures(onDragStart = { swept = 0f }, onDragEnd = { if (kotlin.math.abs(swept) > 60.dp.toPx()) { vm.sfx(Sfx.SWISH); step(if (swept < 0) 1 else -1) } }) { _, d -> swept += d } },
             contentAlignment = Alignment.Center) {
-            s?.let { Image(it.pics[turn % it.pics.size], photos[at].title, Modifier.fillMaxSize().graphicsLayer { alpha = if (steps == 0) fade.value else kotlin.math.round(fade.value * steps) / steps },
+            s?.let { Image(it.pics.playing(it.ms), photos[at].title, Modifier.fillMaxSize().graphicsLayer { alpha = if (steps == 0) fade.value else kotlin.math.round(fade.value * steps) / steps },
                 contentScale = ContentScale.Fit, filterQuality = FilterQuality.Low) }
         }
     }

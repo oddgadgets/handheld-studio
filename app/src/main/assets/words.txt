@@ -1249,3 +1249,8 @@ For gb-printer-web|Para gb-printer-web|gb-printer-web用|Voor gb-printer-web
 Too wide for gb-printer-web.|Demasiado ancha para gb-printer-web.|gb-printer-webには幅が広すぎます。|Te breed voor gb-printer-web.
 In Download/GBCam. Open it in gb-printer-web under Import.|En Download/GBCam. Ábrelo en gb-printer-web, en Import.|Download/GBCamに保存しました。gb-printer-webのImportで開けます。|In Download/GBCam. Open het in gb-printer-web bij Import.
 {} left out: too wide for it.|Sin incluir: {} (demasiado ancho).|{}は幅が広すぎるため入れていません。|Niet meegenomen: {} (te breed).
+Time-lapse|Time-lapse|タイムラプス|Timelapse
+Start time-lapse|Empezar time-lapse|タイムラプス開始|Start timelapse
+Finish ({#})|Terminar ({})|終了 ({})|Afronden ({})
+Time-lapse of {} pictures, in the library.|Time-lapse de {} fotos, en la biblioteca.|{}枚のタイムラプスをライブラリに保存しました。|Timelapse van {} foto's staat in de bibliotheek.
+{#} s|{} s|{}秒|{} s
