@@ -118,7 +118,7 @@ fun LsdjDialog(vm: CamViewModel) {
     val m = vm.lsdjMachine ?: return
     var asking by remember { mutableStateOf(false) }; var tuning by remember { mutableStateOf(false) }
     fun leave() { if (vm.lsdjChanged()) asking = true else vm.closeLsdj(false) }
-    // Runs only while GBCam is on screen; stops for the question.
+    // Runs only while Handheld Studio is on screen; stops for the question.
     val owner = LocalLifecycleOwner.current
     DisposableEffect(m, owner, asking) {
         val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) { m.stop(); vm.parkLsdj() } else if (e == Lifecycle.Event.ON_START && !asking) m.start() }
@@ -169,7 +169,7 @@ fun LsdjDialog(vm: CamViewModel) {
         val alone = vm.machineSong != null
         AppDialog(onDismissRequest = { asking = false },
             title = { Text("Keep your changes?") },
-            text = { Text(when { alone -> "Kept in GBCam."; vm.songsUri != null -> "Written to the backup."; else -> "Written to the cartridge." }) },
+            text = { Text(when { alone -> "Kept in Handheld Studio."; vm.songsUri != null -> "Written to the backup."; else -> "Written to the cartridge." }) },
             confirmButton = { AppButton(shape = btnShape(), onClick = { asking = false; vm.closeLsdj(true) }) { Text(if (alone) "Keep" else "Write") } },
             dismissButton = { Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 AppTextButton(shape = btnShape(), onClick = { asking = false; vm.closeLsdj(false) }) { Text("Throw away") }

@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
         opened(intent)
     }
 
-    /** A file another app opened or shared with GBCam: the same way as Open a backup… or Open files…. */
+    /** A file another app opened or shared with Handheld Studio: the same way as Open a backup… or Open files…. */
     private fun opened(intent: Intent?) {
         val uris = when (intent?.action) {
             Intent.ACTION_VIEW -> listOfNotNull(intent.data)

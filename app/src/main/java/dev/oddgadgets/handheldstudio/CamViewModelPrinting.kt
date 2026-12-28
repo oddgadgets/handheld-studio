@@ -135,7 +135,7 @@ fun CamViewModel.updatePrintDarkness(v: Int) { printDarkness = v.coerceIn(1, Pri
 fun CamViewModel.printTone(p: SavedPrinter): PrintJobs.Tone = prefs.getFloat(scaleKey(p), 1f).let { PrintJobs.Tone(prefs.getFloat(scaleKey(p) + ":light", it).toDouble(), it.toDouble()) }
 // Each speed darkens the paper differently, so another speed than its usual one has its own.
 internal fun CamViewModel.scaleKey(p: SavedPrinter) = "printScale:${p.id}:${p.mediaId}" + printSpeed(p).let { if (it == p.model.speeds.firstOrNull() || p.model.speeds.isEmpty()) "" else ":${it.name}" }
-/** How fast GBCam's own prints come out of [p]. */
+/** How fast Handheld Studio's own prints come out of [p]. */
 fun CamViewModel.printSpeed(p: SavedPrinter): PrintSpeed = PrintSpeed.entries.getOrNull(prefs.getInt("printSpeed:${p.id}", -1))?.takeIf { it in p.model.speeds }
     ?: p.model.speeds.firstOrNull() ?: PrintSpeed.NORMAL
 fun CamViewModel.pickPrintSpeed(p: SavedPrinter, s: PrintSpeed) { prefs.edit().putInt("printSpeed:${p.id}", s.ordinal).apply(); printScaleTick++; sfx(Sfx.CLICK) }

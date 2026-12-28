@@ -14,9 +14,9 @@ import android.os.IBinder
 import android.os.PowerManager
 
 /**
- * Keeps GBCam running while it talks to the cartridge (a read, QuickDump, a write), so the job finishes with the
+ * Keeps Handheld Studio running while it talks to the cartridge (a read, QuickDump, a write), so the job finishes with the
  * screen off or another app in front: a foreground service with a progress notification and a wake lock. The work
- * itself stays in [CamViewModel.runOp]; this only keeps the process awake around it. When a job ends while GBCam
+ * itself stays in [CamViewModel.runOp]; this only keeps the process awake around it. When a job ends while Handheld Studio
  * isn't on screen, a "done" notification says how it went.
  */
 class CartService : Service() {
@@ -27,7 +27,7 @@ class CartService : Service() {
     override fun onCreate() {
         super.onCreate()
         // Ten minutes at most, in case something hangs: a whole read takes about five seconds.
-        lock = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "GBCam:cart").apply { acquire(10 * 60_000L) }
+        lock = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Handheld Studio:cart").apply { acquire(10 * 60_000L) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -54,7 +54,7 @@ class CartService : Service() {
         private const val ID_PROGRESS = 41
         private const val ID_DONE = 42
         private const val EXTRA_LABEL = "label"
-        /** GBCam's screen is showing (set by [MainActivity]): no "done" notification needed then. */
+        /** Handheld Studio's screen is showing (set by [MainActivity]): no "done" notification needed then. */
         @Volatile var onScreen = false
         @Volatile private var wanted = false
         @Volatile private var running = false
@@ -63,9 +63,9 @@ class CartService : Service() {
         private fun channels(ctx: Context) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel(CH_PROGRESS, tr("Working with the cartridge"), NotificationManager.IMPORTANCE_LOW)
-                .apply { description = tr("While GBCam reads or writes the cartridge.") })
+                .apply { description = tr("While Handheld Studio reads or writes the cartridge.") })
             nm.createNotificationChannel(NotificationChannel(CH_DONE, tr("Camera jobs done"), NotificationManager.IMPORTANCE_DEFAULT)
-                .apply { description = tr("When a read or Move all finishes while GBCam isn't on screen.") })
+                .apply { description = tr("When a read or Move all finishes while Handheld Studio isn't on screen.") })
         }
 
         private fun open(ctx: Context) = PendingIntent.getActivity(ctx, 0,
@@ -122,7 +122,7 @@ class CartService : Service() {
 }
 
 /**
- * Runs an action, asking once first (Android 13+) whether GBCam may post notifications: the progress while a job
+ * Runs an action, asking once first (Android 13+) whether Handheld Studio may post notifications: the progress while a job
  * runs with the screen off, and "done" afterwards. The action runs whatever the answer.
  */
 @androidx.compose.runtime.Composable

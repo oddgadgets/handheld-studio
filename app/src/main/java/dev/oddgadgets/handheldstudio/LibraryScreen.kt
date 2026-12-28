@@ -128,7 +128,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                             vm.stereoBin.size.takeIf { it > 0 && !(shelf == Shelf.CARD) }?.let { "$it in the bin" }).joinToString(" · ")
                         PhotosHeader(null,
                             when { shelf == Shelf.CARD && vm.cardOut -> "SD card (taken out) · $counts"; shelf == Shelf.CARD && counts.isNotEmpty() -> "SD card · $counts"; shelf == Shelf.CARD && (vm.cardGames.isNotEmpty() || vm.cardHasLsdj) -> "SD card"
-                                shelf == Shelf.CARD -> "Nothing for GBCam on this card"; counts.isNotEmpty() -> "$counts on this phone"; else -> "" },
+                                shelf == Shelf.CARD -> "Nothing for Handheld Studio on this card"; counts.isNotEmpty() -> "$counts on this phone"; else -> "" },
                             onSaveAll = if (ready) ({ vm.saveStereoFiles(live) }) else null,
                             onShareAll = if (ready) ({ scope.launch { shareStereo(context, vm, live) }; Unit }) else null,
                             showAll = live.isNotEmpty(), hint = if (photos.isEmpty()) "" else null,

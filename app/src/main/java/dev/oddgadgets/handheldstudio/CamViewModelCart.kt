@@ -13,13 +13,13 @@ import kotlinx.coroutines.withContext
 
 // [CamViewModel], part of it by subject: reading and writing the cartridge. What it remembers stays in the class.
 
-/** Writes the edited backup back over the file it came from (or, if that can't be written, a new one in Download/GBCam). */
+/** Writes the edited backup back over the file it came from (or, if that can't be written, a new one in Download/Handheld Studio). */
 fun CamViewModel.saveBackup() = viewModelScope.launch {
     val f = fileCart ?: return@launch
     try {
         val where = withContext(Dispatchers.IO) {
             val ok = backupUri?.let { u -> runCatching { ctx.contentResolver.openOutputStream(u, "wt")!!.use { it.write(f.data) }; true }.getOrDefault(false) } ?: false
-            if (ok) "the file" else { Storage.saveSav(ctx, f.data, "GBCamera-${Storage.stamp()}"); "Download/GBCam" }
+            if (ok) "the file" else { Storage.saveSav(ctx, f.data, "GBCamera-${Storage.stamp()}"); "Download/Handheld Studio" }
         }
         backupChanged = false; saveSource = "Opened from file"
         playSave(SaveFx.Kind.BACKUP)
@@ -134,7 +134,7 @@ internal fun CamViewModel.onProgress(quiet: Boolean = false): CameraCart.Progres
 fun CamViewModel.quickDump() = readCamera(dump = true)
 
 fun CamViewModel.readCamera(auto: Boolean = false, dump: Boolean = false) = runOp(if (dump) "Moving all: reading photos…" else "Reading photos…", quiet = auto, onFile = false) { cam ->
-    // Plugged in with GBCam on screen: the photos pop in with their sounds like a tapped read. In the background, quiet.
+    // Plugged in with Handheld Studio on screen: the photos pop in with their sounds like a tapped read. In the background, quiet.
     quietLoad = auto && !CartService.onScreen
     readSeed = System.nanoTime()
     cam.checkCamera()
@@ -351,7 +351,7 @@ fun CamViewModel.eraseEverything(backup: Boolean) = runOp("Erasing save data…"
     val before = save
     if (fileCart == null) saveSource = sourceLabel
     if (fileCart == null) eraseOut(before?.photos?.filter { !it.deleted && it.slot >= 0 }?.map { it.index }?.toSet() ?: emptySet()) { save = CameraSave(CameraSave.erasedImage()) }
-    message = if (backup) "Erased. Backup in Download/GBCam." else "Save data erased."
+    message = if (backup) "Erased. Backup in Download/Handheld Studio." else "Save data erased."
 }
 
 internal suspend fun CamViewModel.revive(indices: Set<Int>) = withContext(Dispatchers.Main) {

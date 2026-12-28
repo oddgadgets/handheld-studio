@@ -85,7 +85,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     var outline by remember { mutableStateOf(true) }
     // The camera's own lettering, once read off a cartridge or ROM file.
     // Ours, then each of the camera's fonts read so far (its main one, handwritten, italic).
-    val fonts = listOf<Pair<String, Map<Int, PxGlyph>?>>("GBCam" to null) + vm.letterFonts
+    val fonts = listOf<Pair<String, Map<Int, PxGlyph>?>>("Handheld Studio" to null) + vm.letterFonts
     var font by remember { mutableIntStateOf(0) }
     val letters = fonts.getOrNull(font)?.second
     val wordStamp = remember(words, shade, outline, letters) { Draw.textStamp(words, shade, outline, letters) }

@@ -13,7 +13,7 @@ import java.io.RandomAccessFile
 
 /**
  * 3D photos and videos made elsewhere (3D TV files, VR files, interlaced ones) turned into the 3DS's own kinds, so
- * everything GBCam does with a 3DS photo or video works on them, To SD card included: a photo becomes an `.MPO`, a
+ * everything Handheld Studio does with a 3DS photo or video works on them, To SD card included: a photo becomes an `.MPO`, a
  * video a 3DS-style AVI (two MJPEG eyes of 480 × 240, 20 a second, IMA ADPCM sound at 16 kHz). Coloured-glasses
  * pictures can't come back: each eye kept only part of its colours.
  */

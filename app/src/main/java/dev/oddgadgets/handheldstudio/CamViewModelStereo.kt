@@ -15,7 +15,7 @@ import kotlinx.coroutines.withContext
 
 // [CamViewModel], part of it by subject: 3D photos. What it remembers stays in the class.
 
-/** Keeps it: a file a 3DS can show in Download/GBCam/3D, with its in-between frames; the viewer stays on it. */
+/** Keeps it: a file a 3DS can show in Download/Handheld Studio/3D, with its in-between frames; the viewer stays on it. */
 fun CamViewModel.keepFresh() = viewModelScope.launch {
     val f = stereoFresh ?: return@launch; stereoFresh = null
     try {
@@ -176,7 +176,7 @@ fun CamViewModel.undoDepth(f: StereoFile) {
     runCatching { StereoBin.write(depthFile, depths) }
 }
 fun CamViewModel.pickCardLimit(n: Int) { cardLimit = n; prefs.edit().putInt("cardLimit", n).apply(); sfx(Sfx.CLICK); scanStereo() }
-/** What GBCam has itself, newest first: the 3D photos it took (Download/GBCam/3D) and the ones opened in it. */
+/** What Handheld Studio has itself, newest first: the 3D photos it took (Download/Handheld Studio/3D) and the ones opened in it. */
 internal fun CamViewModel.ownStereo(): List<StereoFile> { val taken = Storage.taken3d(ctx).map { (n, u, at, size) -> StereoFile(n, u, at, size = size) }
     return (taken + stereoDir.listFiles().orEmpty().filter { it.isFile && !it.name.startsWith(".") && taken.none { t -> t.size == it.length() } }.map { f ->
         StereoFile(f.name, Uri.fromFile(f), f.lastModified(), flat = !stereoName(f.name), size = f.length()) }).sortedByDescending { it.date } }
@@ -187,7 +187,7 @@ private fun opens(f: java.io.File): Boolean = when {
     stereoName(f.name) -> Stereo.eyes(f.readBytes()) != null
     else -> android.graphics.BitmapFactory.Options().run { inJustDecodeBounds = true; android.graphics.BitmapFactory.decodeFile(f.path, this); outWidth > 0 }
 }
-/** Photos picked one by one: copied into GBCam, so they are still there next time. The same one twice is kept once. */
+/** Photos picked one by one: copied into Handheld Studio, so they are still there next time. The same one twice is kept once. */
 fun CamViewModel.openStereoFiles(uris: List<Uri>) = viewModelScope.launch {
     val r = ctx.contentResolver
     val got = withContext(Dispatchers.IO) { uris.mapNotNull { u -> runCatching {
@@ -206,7 +206,7 @@ fun CamViewModel.openStereoFiles(uris: List<Uri>) = viewModelScope.launch {
 }
 /**
  * Every `.MPO` in the folder (4 levels down, so DCIM/100NIN03 on a 3DS card), newest first; and the `.JPG`s in a
- * DS camera's folders (`…NIN0x`: DSi and 3DS), except the flat copy a 3DS keeps next to each `.MPO`. GBCam's own
+ * DS camera's folders (`…NIN0x`: DSi and 3DS), except the flat copy a 3DS keeps next to each `.MPO`. Handheld Studio's own
  * ([ownStereo]) come first, without the ones that are on the card too.
  */
 fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
@@ -259,7 +259,7 @@ fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
     if (found.any { !it.flat }) unlock(IntroStyle.CTR)
 }
 /**
- * Card photos into 3D photos (GBCam's own copies), as Keep does with the cartridge's; ones kept already stay
+ * Card photos into 3D photos (Handheld Studio's own copies), as Keep does with the cartridge's; ones kept already stay
  * as they are. A 3D photo keeps only its MPO: the flat JPG beside it is the same picture.
  */
 fun CamViewModel.keepStereo(files: List<StereoFile>) = viewModelScope.launch {
@@ -316,7 +316,7 @@ fun CamViewModel.copyToCard(files: List<StereoFile>, full: Boolean = false) = vi
             if (f.video) { if (StereoVideo.isAvi(bytes) && put("HNI_%04d.AVI".format(next++), "video/avi", bytes)) done++; continue }
             val depth = stereoDepth(f)
             val photo = if (CtrPhoto.fromCtr(bytes)) CtrPhoto.flatOf(bytes)?.let { flat -> CtrPhoto.Out(bytes.copyOf(), flat.copyOf()).also { o ->
-                // A 3DS's own photo keeps its depth unless one was set in GBCam.
+                // A 3DS's own photo keeps its depth unless one was set in Handheld Studio.
                 if (depth != null) Stereo.eyes(bytes)?.let { (l, r) -> val lb = android.graphics.BitmapFactory.decodeByteArray(l, 0, l.size); val rb = android.graphics.BitmapFactory.decodeByteArray(r, 0, r.size)
                     val d = CtrPhoto.forShift(Stereo.lineUp(luma(lb), luma(rb), lb.width, lb.height, depth.x, depth.y, ownDepth(bytes, f, stereoSwapped(f))).first, lb.height); CtrPhoto.setDepth(o.mpo, d); CtrPhoto.setDepth(o.jpg, d) }
                 // Turned round by Swap: its own depth goes the other way too.
@@ -357,7 +357,7 @@ internal fun CamViewModel.ctrPhoto(mpo: ByteArray, time: Long, sample: CtrPhoto.
     val fl = fit(left, w, h); val fr = fit(right, w, h)
     // The previews stay small whatever the size: they go in the EXIF block, which has room for 64 KB.
     val tw = if (up) CtrPhoto.TH else CtrPhoto.TW; val th = if (up) CtrPhoto.TW else CtrPhoto.TH
-    // The depth for the 3DS: the point set in GBCam (else the middle) put on the screen, measured at the 3DS's size.
+    // The depth for the 3DS: the point set in Handheld Studio (else the middle) put on the screen, measured at the 3DS's size.
     val sl = fit(fl, w / k.toInt().coerceAtLeast(1), h / k.toInt().coerceAtLeast(1)); val sr = fit(fr, sl.width, sl.height)
     val shift = Stereo.align(luma(sl), luma(sr), sl.width, sl.height, depth?.x, depth?.y).first
     return CtrPhoto.build(jpeg(fl, 92), jpeg(fr, 92), jpeg(fit(fl, tw, th), 80), jpeg(fit(fr, tw, th), 80),
@@ -366,7 +366,7 @@ internal fun CamViewModel.ctrPhoto(mpo: ByteArray, time: Long, sample: CtrPhoto.
 }
 /**
  * A 3D video made into what plays elsewhere ([StereoVideo]): side by side for VR (`_SBS_LR.mp4`), red / cyan (MP4,
- * lined up on the photo's depth) or a wiggle GIF; saved to Movies / Pictures GBCam/3D, or shared. Through [job],
+ * lined up on the photo's depth) or a wiggle GIF; saved to Movies / Pictures Handheld Studio/3D, or shared. Through [job],
  * so it has the busy line and bar and goes on with the screen off.
  */
 /** [at] / [atFrame]: the still point as the viewer shows it (saved or not). */
@@ -388,7 +388,7 @@ fun CamViewModel.exportVideo(f: StereoFile, layout: Stereo.Layout?, share: Boole
     val (file, mime) = made ?: return@launch
     if (share) { shareFile = Storage.uriOf(ctx, file) to mime; return@launch }
     runCatching { withContext(Dispatchers.IO) { Storage.saveImage(ctx, file.readBytes(), file.name, mime, "3D") } }
-        .onSuccess { sfx(Sfx.SAVED); message = "Saved to ${if (mime.startsWith("video")) "Movies" else "Pictures"}/GBCam/3D." }
+        .onSuccess { sfx(Sfx.SAVED); message = "Saved to ${if (mime.startsWith("video")) "Movies" else "Pictures"}/Handheld Studio/3D." }
         .onFailure { sfx(Sfx.ERROR); message = "Couldn't save it." }
 }
 /** The two eyes of an MPO, decoded (left, right), or null with a message. */

@@ -4,7 +4,7 @@ import dev.oddgadgets.handheldstudio.PlayerSounds.Note
 import kotlin.math.pow
 
 /**
- * The 3DS theme's menu music: our own light, jazzy loop, written for GBCam in the spirit of a handheld's home menu,
+ * The 3DS theme's menu music: our own light, jazzy loop, written for Handheld Studio in the spirit of a handheld's home menu,
  * not taken from one. Four tunes on the same 8 bars ([Tune]): the menu pages, the Camera page, a busy one while
  * something is being made and a calm one in Settings. Each is five parts ([Part]) rendered apart, so the mix can follow what you're doing: each
  * page has its own, every colour shot adds an instrument, drums come in while you slide for a 3D photo.

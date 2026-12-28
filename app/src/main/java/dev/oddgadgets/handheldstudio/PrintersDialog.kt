@@ -190,7 +190,7 @@ private fun PrinterCalibrate(vm: CamViewModel, p: SavedPrinter, tone: PrintJobs.
         val open = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u -> u?.let { vm.readStrip(p, it) } }
         fun go() { runCatching { take.launch(Storage.uriOf(context, shot)) }.onFailure { vm.sfx(Sfx.ERROR); vm.message = "No camera app found." } }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) go() else { vm.sfx(Sfx.ERROR); vm.message = "Needs camera permission." } }
-        Text("Let GBCam look at the strip, flat and with all four corners in the photo.", style = MaterialTheme.typography.bodySmall)
+        Text("Let Handheld Studio look at the strip, flat and with all four corners in the photo.", style = MaterialTheme.typography.bodySmall)
         ChipRow {
             PxChip(false, { vm.sfx(Sfx.CLICK)
                 if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) go()

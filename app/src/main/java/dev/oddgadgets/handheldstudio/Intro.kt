@@ -57,7 +57,7 @@ internal val IntroStyle.turns: Boolean get() = this == IntroStyle.GBA || this ==
 /**
  * Start-up animations in the style of the three handhelds' boot screens: their screen, layout, motion and timing
  * (from captures of the real ones and the boot ROM disassembly), with the app's own name where the console maker's
- * logo would be and GBCam's own chimes. [w]×[h] is the console's screen in pixels.
+ * logo would be and Handheld Studio's own chimes. [w]×[h] is the console's screen in pixels.
  */
 enum class IntroStyle(val label: String, val w: Int, val h: Int, val ms: Long, val soundAt: Long, val sound: Sfx?) {
     OFF("Off", 160, 144, 0, 0, null),
@@ -196,7 +196,7 @@ fun IntroScreen(
 ) {
     if (style == IntroStyle.OFF) { LaunchedEffect(Unit) { onDone() }; return }
     val done by rememberUpdatedState(onDone)
-    val name = remember(text) { Letters(text.ifBlank { "GBCam" }.take(16)) }
+    val name = remember(text) { Letters(text.ifBlank { "Handheld" }.take(16)) }
     val sub = remember(subtitle) { Letters(subtitle.take(26)) }
     val colors = look(style, isSystemInDarkTheme(), palette)
     var t by remember { mutableLongStateOf(0L) }

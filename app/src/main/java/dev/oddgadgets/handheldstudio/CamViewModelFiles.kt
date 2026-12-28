@@ -142,7 +142,7 @@ internal suspend fun CamViewModel.importPreview(u: Uri, n: String): android.grap
         o.inJustDecodeBounds = false; o.inSampleSize = if (o.outWidth > 2400) 2 else 1
         ctx.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, o) } }
 }.getOrNull() }
-/** The 3D photos and videos in a shared `.zip`, kept as files GBCam can open. */
+/** The 3D photos and videos in a shared `.zip`, kept as files Handheld Studio can open. */
 internal fun CamViewModel.unzipStereo(u: Uri): List<Uri> {
     val dir = java.io.File(ctx.cacheDir, "unzip").apply { deleteRecursively(); mkdirs() }; val out = ArrayList<Uri>()
     java.util.zip.ZipInputStream(ctx.contentResolver.openInputStream(u)!!.buffered()).use { z ->
@@ -185,7 +185,7 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
         if (LsdjSave.looksLike(data)) { openSongsFile(uri, data); return@launch }
         if (LsdjPlayer.isLsdjRom(data)) { keepLsdjRom(data); return@launch }
         if (data.size >= LsdjSave.SONG && LsdjRescue.repair(data) != null) { openSongsFile(uri, data); return@launch }
-        // A song file: kept in GBCam (or into the open save), shown on the Songs page.
+        // A song file: kept in Handheld Studio (or into the open save), shown on the Songs page.
         if (fileName(uri)?.substringAfterLast('.')?.lowercase() in setOf("lsdsng", "lsdprj")) {
             if (songsOn) wantPage = Page.SONGS
             addSongs(listOf(uri)); return@launch
@@ -228,15 +228,15 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
-/** Everything in GBCam as one file in Download, where it stays when the app goes. */
+/** Everything in Handheld Studio as one file in Download, where it stays when the app goes. */
 fun CamViewModel.backUpAll() = viewModelScope.launch {
     if (busy != null) return@launch
-    busy = "Backing up GBCam…"; progress = 0f
+    busy = "Backing up Handheld Studio…"; progress = 0f
     try {
-        withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "GBCam-backup-${Storage.stamp()}.zip", "application/zip") { out ->
+        withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "Handheld-Studio-backup-${Storage.stamp()}.zip", "application/zip") { out ->
             AppBackup.write(ctx.filesDir, prefs.all, out) { progress = it } } }
         playSave(SaveFx.Kind.BACKUP)
-        sfx(Sfx.SAVED); message = "Backup saved to Download/GBCam."
+        sfx(Sfx.SAVED); message = "Backup saved to Download/Handheld Studio."
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } finally { busy = null; progress = null }
 }
 /** [uri]'s photos, borders, songs and the rest put back next to what's here, [settings] too if wanted; then the app starts again. */
@@ -269,7 +269,7 @@ fun CamViewModel.exportSav() = viewModelScope.launch {
     try {
         withContext(Dispatchers.IO) { Storage.saveSav(ctx, s.data, "GBCamera-${Storage.stamp()}") }
         playSave(SaveFx.Kind.BACKUP)
-        sfx(Sfx.SAVED); message = "Backup saved to Download/GBCam."
+        sfx(Sfx.SAVED); message = "Backup saved to Download/Handheld Studio."
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
@@ -305,24 +305,24 @@ fun CamViewModel.photoWindow(p: CameraSave.Photo): android.graphics.RectF = runC
 }.getOrElse { android.graphics.RectF(0f, 0f, 1f, 1f) }
 
 fun CamViewModel.savePhoto(photo: CameraSave.Photo) = if (photo.frames != null) saveAnimation(photo.stills, photo.frameMs)
-    else saveFile("Saved ${photo.title} to Pictures/GBCam.", SaveFx.Kind.PHOTO, listOf(photo)) { Storage.savePng(ctx, exportBitmap(photo), "${photo.fileStem}-${Storage.stamp()}", "") }
+    else saveFile("Saved ${photo.title} to Pictures/Handheld Studio.", SaveFx.Kind.PHOTO, listOf(photo)) { Storage.savePng(ctx, exportBitmap(photo), "${photo.fileStem}-${Storage.stamp()}", "") }
 
 /**
  * The photo exactly as the camera stores it: 128 × 112 (Last Seen 128 × 123) at ×1, in the camera's own four
  * greys, with no palette, frame, scaling or screen look. For archiving or other tools.
  */
-fun CamViewModel.saveOriginal(photo: CameraSave.Photo) = saveFile("Saved to Pictures/GBCam/Originals.", SaveFx.Kind.PHOTO, listOf(photo), plain = true) {
+fun CamViewModel.saveOriginal(photo: CameraSave.Photo) = saveFile("Saved to Pictures/Handheld Studio/Originals.", SaveFx.Kind.PHOTO, listOf(photo), plain = true) {
     Storage.savePng(ctx, PhotoRenderer.render(photo, PRINT_GRAYS), "${photo.fileStem}-original-${Storage.stamp()}", "Originals") }
 
-/** [list] as one file for gb-printer-web ([GbPrinterWeb]), in Download/GBCam. Pictures too wide for it stay behind, and that's said. */
+/** [list] as one file for gb-printer-web ([GbPrinterWeb]), in Download/Handheld Studio. Pictures too wide for it stay behind, and that's said. */
 fun CamViewModel.saveForPrinterWeb(list: List<CameraSave.Photo>) {
     val fit = list.filter { GbPrinterWeb.fits(it) }; val left = list.size - fit.size
     if (fit.isEmpty()) { sfx(Sfx.ERROR); message = "Too wide for gb-printer-web."; return }
     val now = System.currentTimeMillis()
     // Photos off the cartridge have no date: in their order, a second apart.
     val pics = fit.mapIndexed { i, p -> GbPrinterWeb.Pic(p, tr(p.title), libraryItem(p)?.savedAt ?: (now - (fit.size - i) * 1000L), tagsOf(p), isFavorite(p), turnOf(p)) }
-    saveFile("In Download/GBCam. Open it in gb-printer-web under Import." + if (left > 0) " ${if (left == 1) "1 photo" else "$left photos"} left out: too wide for it." else "", SaveFx.Kind.PHOTO, fit, plain = true) {
-        Storage.saveDownload(ctx, "GBCam-gb-printer-web-${Storage.stamp()}.json", "application/json") { o -> o.bufferedWriter().let { w -> GbPrinterWeb.write(pics, palette, w); w.flush() } }
+    saveFile("In Download/Handheld Studio. Open it in gb-printer-web under Import." + if (left > 0) " ${if (left == 1) "1 photo" else "$left photos"} left out: too wide for it." else "", SaveFx.Kind.PHOTO, fit, plain = true) {
+        Storage.saveDownload(ctx, "Handheld-Studio-gb-printer-web-${Storage.stamp()}.json", "application/json") { o -> o.bufferedWriter().let { w -> GbPrinterWeb.write(pics, palette, w); w.flush() } }
     }
 }
 
@@ -381,8 +381,8 @@ fun CamViewModel.saveAll(only: List<CameraSave.Photo>? = null) = viewModelScope.
         sfx(if (saved.isEmpty()) Sfx.CLICK else Sfx.SAVED)
         message = when {
             saved.isEmpty() -> "All of them were saved already."
-            skipped > 0 -> "Saved ${saved.size} new photos to Pictures/GBCam/$folder ($skipped already saved)."
-            else -> "Saved ${saved.size} photos to Pictures/GBCam/$folder."
+            skipped > 0 -> "Saved ${saved.size} new photos to Pictures/Handheld Studio/$folder ($skipped already saved)."
+            else -> "Saved ${saved.size} photos to Pictures/Handheld Studio/$folder."
         }
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } finally { busy = null; progress = null }
 }

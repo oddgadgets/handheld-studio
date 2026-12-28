@@ -84,7 +84,7 @@ internal fun CamViewModel.changeSongs(label: String, done: () -> String?, make: 
     }
 }
 
-/** Song files (.lsdsng), or every song of another save that isn't here yet, into free slots of the open save; with none open, kept in GBCam. */
+/** Song files (.lsdsng), or every song of another save that isn't here yet, into free slots of the open save; with none open, kept in Handheld Studio. */
 fun CamViewModel.addSongs(uris: List<Uri>) = viewModelScope.launch {
     val files = try { withContext(Dispatchers.IO) { uris.flatMap { u -> val b = bytes(u); if (LsdjSave.looksLike(b)) missing(LsdjSave(b)) else listOf(LsdjSave.readFile(b)) } } }
         catch (e: Exception) { sfx(Sfx.ERROR); message = "That isn't an LSDj song."; return@launch }
@@ -132,15 +132,15 @@ internal fun CamViewModel.putBackSong(f: LsdjRescue.Found) = if (!f.whole) addSo
 fun CamViewModel.deleteSong(slot: Int) { val n = lsdj?.name(slot) ?: return
     changeSongs("Deleting $n…", { "Deleted $n." }) { it.without(slot) to listOf(HEAD) } }
 
-fun CamViewModel.saveSong(f: LsdjSave.SongFile) = saveFile("Saved ${f.name} to Download/GBCam/LSDj.") { Storage.saveDownload(ctx, f.bytes(), f.fileName, "LSDj") }
+fun CamViewModel.saveSong(f: LsdjSave.SongFile) = saveFile("Saved ${f.name} to Download/Handheld Studio/LSDj.") { Storage.saveDownload(ctx, f.bytes(), f.fileName, "LSDj") }
 
 fun CamViewModel.saveAllSongs() { val s = lsdj ?: return
-    saveFile("Saved ${s.songs.size} songs to Download/GBCam/LSDj.") { s.songs.forEach { Storage.saveDownload(ctx, s.file(it.slot).bytes(), s.file(it.slot).fileName, "LSDj") } } }
+    saveFile("Saved ${s.songs.size} songs to Download/Handheld Studio/LSDj.") { s.songs.forEach { Storage.saveDownload(ctx, s.file(it.slot).bytes(), s.file(it.slot).fileName, "LSDj") } } }
 
 suspend fun CamViewModel.songUri(f: LsdjSave.SongFile): Uri? = forShare { Storage.uriOf(ctx, Storage.shareBytes(ctx, f.fileName, f.bytes())) }
 
 fun CamViewModel.backUpSongs() { val s = lsdj ?: return
-    saveFile("Backup saved to Download/GBCam/LSDj.") { Storage.saveDownload(ctx, s.bytes, "LSDj-${Storage.stamp()}.sav", "LSDj") } }
+    saveFile("Backup saved to Download/Handheld Studio/LSDj.") { Storage.saveDownload(ctx, s.bytes, "LSDj-${Storage.stamp()}.sav", "LSDj") } }
 
 suspend fun CamViewModel.keptCount() = withContext(Dispatchers.IO) { keptDir.listFiles { f -> f.extension == "lsdsng" }.orEmpty().size }
 fun CamViewModel.loadKept() = viewModelScope.launch {
@@ -240,7 +240,7 @@ fun CamViewModel.closeLsdj(keep: Boolean) {
         keepSongs(saved + LsdjSave.SongFile(edited.workingName ?: song.name, w.version, w.song))
     } else if (songsUri == null && !readerPresent) viewModelScope.launch {
         // No cartridge to write to: the work isn't lost.
-        try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, now, "LSDj-${Storage.stamp()}.sav", "LSDj") }; sfx(Sfx.WARNING); message = "No cartridge in. Saved a backup to Download/GBCam/LSDj." }
+        try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, now, "LSDj-${Storage.stamp()}.sav", "LSDj") }; sfx(Sfx.WARNING); message = "No cartridge in. Saved a backup to Download/Handheld Studio/LSDj." }
         catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
     } else changeSongs("Writing songs…", { if (songsUri != null) "Put on the backup." else "Put on the cartridge." }) { old ->
         // Only the parts that changed (512 bytes at a time).
@@ -267,9 +267,9 @@ internal suspend fun CamViewModel.fingerprints(files: List<StereoFile>) {
 fun CamViewModel.turnStereo(on: Boolean) { stereoOn = on; prefs.edit().putBoolean("stereoOn", on).apply(); MenuPages.stereo = stereoFound && on; if (!on) { camera3d = false; stereoOpen = null }; sfx(Sfx.CLICK) }
 /** A DS photo was opened or taken: its page is there, also when it had been turned off. */
 internal fun CamViewModel.findStereo() { if (MenuPages.stereo) return; stereoFound = true; stereoOn = true; MenuPages.stereo = true; prefs.edit().putBoolean("stereoOpen", true).putBoolean("stereoOn", true).apply() }
-/** How many 3D photos were taken with GBCam (Download/GBCam/3D) and how many were opened and copied in. */
+/** How many 3D photos were taken with Handheld Studio (Download/Handheld Studio/3D) and how many were opened and copied in. */
 suspend fun CamViewModel.stereoCounts(): Pair<Int, Int> = withContext(Dispatchers.IO) { Storage.taken3d(ctx).size to stereoDir.listFiles().orEmpty().count { it.isFile && !it.name.startsWith(".") } }
-/** GBCam's copies of opened 3D photos go, and the SD card's permission; with [taken] also the 3D photos it took. The card itself is left alone. */
+/** Handheld Studio's copies of opened 3D photos go, and the SD card's permission; with [taken] also the 3D photos it took. The card itself is left alone. */
 fun CamViewModel.wipeStereo(taken: Boolean) = viewModelScope.launch {
     stereoTree?.let { t -> runCatching { ctx.contentResolver.releasePersistableUriPermission(t, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
     stereoTree = null; stereoOpen = null; wifiForget()
@@ -278,7 +278,7 @@ fun CamViewModel.wipeStereo(taken: Boolean) = viewModelScope.launch {
     ownStereoFiles = emptyList(); cardStereo = emptyList(); sdOpen = false; prefs.edit().remove("stereoTree").apply()
     // Photos left to show keep the page.
     if (left == 0) { stereoFound = false; MenuPages.stereo = false; prefs.edit().remove("stereoOpen").apply() } else scanStereo()
-    if (taken && left > 0) { sfx(Sfx.ERROR); message = "Couldn't delete $left. They're in Download/GBCam/3D." } else { sfx(Sfx.DELETED); message = "3D photos' data is deleted." }
+    if (taken && left > 0) { sfx(Sfx.ERROR); message = "Couldn't delete $left. They're in Download/Handheld Studio/3D." } else { sfx(Sfx.DELETED); message = "3D photos' data is deleted." }
 }
 /**
  * A DS photo opened somewhere else (Add a picture…, Open a backup…): the 3D photos page opens up, it's how it's
@@ -298,7 +298,7 @@ internal suspend fun CamViewModel.dsPhoto(uri: Uri, flat: Boolean = false): Bool
     return false
 }
 internal fun CamViewModel.showStereo(go: Boolean = true) { findStereo(); if (go) wantPage = Page.STEREO }
-/** The picked SD card, opened on the Cartridge page: what's on it for GBCam (3D photos, games, LSDj). */
+/** The picked SD card, opened on the Cartridge page: what's on it for Handheld Studio (3D photos, games, LSDj). */
 fun CamViewModel.openCard() { sdOpen = true; wantPage = Page.ALBUM; scanStereo(); scanCard() }
 fun CamViewModel.cardChanged(mounted: Boolean) { cardWatch?.cancel(); cardWatch = cardEvent(mounted) }
 /** The phone can say a card is in more than once: only the last word counts ([cardWatch]). */
@@ -316,7 +316,7 @@ internal fun CamViewModel.cardEvent(mounted: Boolean) = viewModelScope.launch {
                 arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { true } }.getOrNull() == true }
         if (there && busy == null) break
     }
-    android.util.Log.i("GBCam", "SD card in: listed=$there busy=${busy != null} after ${waited} ms")
+    android.util.Log.i("Handheld Studio", "SD card in: listed=$there busy=${busy != null} after ${waited} ms")
     if (!there || busy != null) return@launch
     cardStereo = emptyList(); openCard()
 }
@@ -465,7 +465,7 @@ internal suspend fun CamViewModel.keepLsdjRom(b: ByteArray) {
     withContext(Dispatchers.IO) { lsdjRomFile.writeSafely(b) }; romHeld = null; kitsState = ""
     lsdjRomName = romTitle(b)
     if (!MenuPages.songs) { unlockSongs(); return }
-    pendingPlay?.let { (k, f) -> pendingPlay = null; playSong(k, f) } ?: run { if (kitsAfter) { kitsAfter = false; openKits() } else sfx(Sfx.SAVED); message = if (mine) "LSDj added. The one with your kits is in Download/GBCam/LSDj." else "LSDj added." }
+    pendingPlay?.let { (k, f) -> pendingPlay = null; playSong(k, f) } ?: run { if (kitsAfter) { kitsAfter = false; openKits() } else sfx(Sfx.SAVED); message = if (mine) "LSDj added. The one with your kits is in Download/Handheld Studio/LSDj." else "LSDj added." }
 }
 
 internal fun CamViewModel.romTitle(b: ByteArray) = String(b, 0x134, 15, Charsets.US_ASCII).trimEnd('\u0000', ' ').filter { it in ' '..'~' }
@@ -530,7 +530,7 @@ fun CamViewModel.stopSong() { playJob?.cancel(); playJob = null; playingSong = n
 /**
  * [f] as an audio file (M4A, or WAV with [wav]), played on the built-in Game Boy: once round ([seconds] 0: a looping
  * song stops where it starts over; 10 minutes at most), or for [seconds]. [apart]: each channel as a file of its own, all
- * as long as the song (without the hum; one that never plays is left out). Saved to Download/GBCam/LSDj, or handed to
+ * as long as the song (without the hum; one that never plays is left out). Saved to Download/Handheld Studio/LSDj, or handed to
  * [onShare]. The sound goes through files: ten minutes of it is more than a phone has memory for.
  */
 fun CamViewModel.songAudio(f: LsdjSave.SongFile, wav: Boolean, seconds: Int, apart: Boolean = false, /** Its notes instead, as a MIDI file ([SongMidi]). */ midi: Boolean = false, onShare: ((List<Uri>) -> Unit)? = null) {
@@ -545,7 +545,7 @@ fun CamViewModel.songAudio(f: LsdjSave.SongFile, wav: Boolean, seconds: Int, apa
                     val len = p.record(LsdjSave.empty(f.song).bytes, maxSeconds = if (seconds <= 0) 600 else seconds, onePass = seconds <= 0, progress = { audioProgress = it }, cancel = { !isActive }, notes = notes) { }
                     ensureActive(); notes.file(len.frames.toDouble() / p.rate - if (len.looped) len.fade else 0.0, name) } ?: throw java.io.IOException("$name makes no sound.")
                 if (onShare != null) onShare(listOf(Storage.uriOf(ctx, Storage.shareBytes(ctx, "$name.mid", file))))
-                else { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "$name.mid", "audio/midi", "LSDj") { it.write(file) } }; sfx(Sfx.SAVED); message = "Saved $name.mid to Download/GBCam/LSDj." }
+                else { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "$name.mid", "audio/midi", "LSDj") { it.write(file) } }; sfx(Sfx.SAVED); message = "Saved $name.mid to Download/Handheld Studio/LSDj." }
                 return@launch
             }
             val sounds = withContext(Dispatchers.Default) {
@@ -574,7 +574,7 @@ private val CHANNELS = listOf("PU1", "PU2", "WAV", "NOI")
 
 fun CamViewModel.cancelSongAudio() { audioJob?.cancel(); audioJob = null; audioProgress = null }
 
-/** [sounds] (each its file name without the ending) as M4A or WAV: shared through [onShare], else saved to Download/GBCam/LSDj. [what] names them together. */
+/** [sounds] (each its file name without the ending) as M4A or WAV: shared through [onShare], else saved to Download/Handheld Studio/LSDj. [what] names them together. */
 internal suspend fun CamViewModel.deliverAudio(sounds: List<Pair<String, SongAudio.Pcm>>, what: String, wav: Boolean, from: Float, onShare: ((List<Uri>) -> Unit)?) {
     val ending = if (wav) "wav" else "m4a"
     val dir = withContext(Dispatchers.IO) { if (onShare != null) Storage.shareDir(ctx) else java.io.File(ctx.cacheDir, "audio").apply { deleteRecursively(); mkdirs() } }
@@ -587,7 +587,7 @@ internal suspend fun CamViewModel.deliverAudio(sounds: List<Pair<String, SongAud
         }
         if (onShare != null) { onShare(files.map { Storage.uriOf(ctx, it) }); return }
         withContext(Dispatchers.IO) { files.forEach { f -> Storage.saveDownload(ctx, f.name, if (wav) "audio/x-wav" else "audio/mp4", "LSDj") { out -> f.inputStream().use { it.copyTo(out) } } } }
-        sfx(Sfx.SAVED); message = if (files.size == 1) "Saved ${files[0].name} to Download/GBCam/LSDj." else "Saved ${files.size} channels of $what to Download/GBCam/LSDj."
+        sfx(Sfx.SAVED); message = if (files.size == 1) "Saved ${files[0].name} to Download/Handheld Studio/LSDj." else "Saved ${files.size} channels of $what to Download/Handheld Studio/LSDj."
     } finally { if (onShare == null) dir.deleteRecursively() }
 }
 

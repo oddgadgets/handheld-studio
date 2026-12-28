@@ -76,7 +76,7 @@ suspend fun shareStereo(context: Context, vm: CamViewModel, photos: List<CameraS
     vm.stereoShareUris(photos).takeIf { it.isNotEmpty() }?.let { shareUris(context, it, vm.stereoShareMime(it)) }
 }
 
-/** The one place GBCam opens the share sheet: PNGs already prepared through the FileProvider. */
+/** The one place Handheld Studio opens the share sheet: PNGs already prepared through the FileProvider. */
 fun shareUris(context: Context, uris: ArrayList<android.net.Uri>, type: String = "image/png") {
     if (uris.isEmpty()) return
     val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])

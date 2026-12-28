@@ -28,7 +28,7 @@ private fun CamViewModel.onWifi(): Boolean { if (wifiAddresses().isNotEmpty()) r
 /** What came in before (name, size and date), so photos removed since don't come back. */
 private val CamViewModel.wifiSeen get() = File(ctx.filesDir, "wifi-seen.txt")
 
-/** While GBCam is open it looks for the console now and then, and gets what's new once each time it shows up. */
+/** While Handheld Studio is open it looks for the console now and then, and gets what's new once each time it shows up. */
 fun CamViewModel.wifiLook(on: Boolean) {
     wifiWatch?.cancel(); wifiWatch = null
     if (!on || wifiLogin == null || !wifiAuto) return
@@ -66,7 +66,7 @@ fun CamViewModel.wifiConnect(name: String, user: String, password: String, ftp: 
 fun CamViewModel.wifiForget() { wifiStop(); wifiLook(false); wifiLogin = null; wifiSays = null; wifiDone = false; prefs.edit().remove("wifiLogin").apply(); wifiSeen.delete() }
 fun CamViewModel.wifiStop() { wifiJob?.cancel() }
 
-/** The console's photos GBCam hasn't had yet, one at a time, newest first; [said] = someone asked, so it also says when there's nothing. */
+/** The console's photos Handheld Studio hasn't had yet, one at a time, newest first; [said] = someone asked, so it also says when there's nothing. */
 fun CamViewModel.wifiGet(said: Boolean) {
     val l = wifiLogin ?: return
     if (wifiJob?.isActive == true || busy != null) return
@@ -98,7 +98,7 @@ fun CamViewModel.wifiGet(said: Boolean) {
             withContext(Dispatchers.IO) { ConsoleShare.visit(at) { withContext(Dispatchers.Main) { bring(it, seen) } } }
         } catch (e: CancellationException) { wifiDone = true; wifiSays = if (n > 0) "Stopped after ${word(n)}." else "Stopped."
         } catch (e: ConsoleShare.Refused) { wifiDone = true; wifiSays = if (l.ftp && l.user.isBlank() && l.password.isEmpty()) "It asks for the login set in ftpd." else e.message; wifiRefused = true
-        } catch (e: Exception) { android.util.Log.w("GBCam", "3DS over Wi-Fi", e)
+        } catch (e: Exception) { android.util.Log.w("Handheld Studio", "3DS over Wi-Fi", e)
             // Not there (any more): the watch gets the rest the next time it shows up.
             wifiSays = if (n > 0) "The 3DS went away after ${word(n)}. The rest comes next time." else if (e.message == "Cut off." || progress != null) "The 3DS went away. Try again." else "Can't find it. Is ${if (l.ftp) "ftpd" else "microSD Management"} open?"
         }

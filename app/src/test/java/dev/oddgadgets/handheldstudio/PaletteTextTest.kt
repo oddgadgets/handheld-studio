@@ -13,6 +13,12 @@ class PaletteTextTest {
         assertEquals(c.reversed(), Palettes.read(Palettes.text(Palette("My palette 2", c.reversed())))!!.colors)
     }
 
+    @Test fun sharedBeforeTheRename() {
+        // Texts copied from GBCam (before 0.6.1) are ours too: name kept, colours as written, darkest first included.
+        val old = Palettes.read("GBCam palette \"Night walk\": #081820 #346856 #88C070 #E0F8D0")!!
+        assertEquals("Night walk" to c.reversed(), old.name to old.colors)
+    }
+
     @Test fun othersLightestFirst() {
         assertEquals(c, Palettes.read("081820\r\n346856\r\n88c070\r\ne0f8d0\r\n")!!.colors)
         assertEquals(c, Palettes.read("#e0f8d0, #88c070, #346856, #081820")!!.colors)

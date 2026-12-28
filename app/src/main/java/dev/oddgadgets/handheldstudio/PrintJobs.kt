@@ -5,9 +5,9 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/** The printers GBCam can talk to. All three listen on raw TCP port 9100 and announce `_pdl-datastream._tcp`. */
+/** The printers Handheld Studio can talk to. All three listen on raw TCP port 9100 and announce `_pdl-datastream._tcp`. */
 /**
- * How fast it prints, only for GBCam's own jobs (it goes along with each job; the printer's settings stay as they are).
+ * How fast it prints, only for Handheld Studio's own jobs (it goes along with each job; the printer's settings stay as they are).
  * Slower gives the dots more time: cleaner and a little darker. Stored by ordinal: add at the end.
  */
 enum class PrintSpeed(val label: String) { NORMAL("Normal"), SLOW("Slow"), FAST("Fast") }

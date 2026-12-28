@@ -25,9 +25,9 @@
 
     <application
         android:localeConfig="@xml/locales_config"
-        android:label="GBCam"
+        android:label="Handheld"
         android:icon="@drawable/ic_launcher_modern"
-        android:theme="@style/Theme.GBCam"
+        android:theme="@style/Theme.HandheldStudio"
         android:hasFragileUserData="true"
         android:largeHeap="true"
         android:allowBackup="false">

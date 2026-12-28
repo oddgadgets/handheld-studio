@@ -114,15 +114,15 @@ internal suspend fun <T> CamViewModel.forShare(tooBig: String = "Not enough memo
     catch (e: OutOfMemoryError) { sfx(Sfx.ERROR); message = tooBig; null }
     catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); null }
 
-fun CamViewModel.saveKept(l: List<KeptFrame>) = saveFile("Saved to Pictures/GBCam.") { l.forEach { f -> Storage.savePng(ctx, KeptFrames.picture(ctx, f.id) ?: error("That frame is gone."), "${f.name.replace(Regex("[^A-Za-z0-9 _-]"), "")}-${Storage.stamp()}", "") } }
+fun CamViewModel.saveKept(l: List<KeptFrame>) = saveFile("Saved to Pictures/Handheld Studio.") { l.forEach { f -> Storage.savePng(ctx, KeptFrames.picture(ctx, f.id) ?: error("That frame is gone."), "${f.name.replace(Regex("[^A-Za-z0-9 _-]"), "")}-${Storage.stamp()}", "") } }
 
-/** Copies the game's save in the reader to Download/GBCam/Saves. */
+/** Copies the game's save in the reader to Download/Handheld Studio/Saves. */
 fun CamViewModel.backUpGame() {
     if (!readerPresent) { sfx(Sfx.WARNING); message = "Plug in the reader first."; return }
     runOp("Copying the save…", onFile = false) { cart ->
         val (title, data) = (cart as CameraCart).readGameSave(CameraCart.Progress { d, t -> progress = d.toFloat() / t })
         withContext(Dispatchers.IO) { Storage.saveDownload(ctx, data, GameSaves.fileName(title, Storage.stamp()), "Saves") }
-        sfx(Sfx.SAVED); message = "Saved to Download/GBCam/Saves."
+        sfx(Sfx.SAVED); message = "Saved to Download/Handheld Studio/Saves."
     }
 }
 /** Writes a backup over the game's save, after copying the save that's there. */
@@ -135,7 +135,7 @@ fun CamViewModel.restoreGame(uri: Uri) {
             val (title, before) = cam.readGameSave(CameraCart.Progress { d, t -> progress = d.toFloat() / t / 3 })
             withContext(Dispatchers.IO) { Storage.saveDownload(ctx, before, GameSaves.fileName("$title before", Storage.stamp()), "Saves") }
             cam.writeGameSave(data, CameraCart.Progress { d, t -> progress = 1f / 3 + d.toFloat() / t * 2 / 3 })
-            sfx(Sfx.SAVED); message = "Written. The old save is in Download/GBCam/Saves."
+            sfx(Sfx.SAVED); message = "Written. The old save is in Download/Handheld Studio/Saves."
         }
     }
 }

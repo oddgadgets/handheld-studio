@@ -10,7 +10,7 @@ import java.io.IOException
 
 // [CamViewModel], part of it by subject: the sample kits in the user's own LSDj game file ([LsdjKits]). What it remembers stays in the class.
 
-/** Whether GBCam's copy of LSDj was changed here: "" no, "saved" the changes are in a file too, "new" they're only here. */
+/** Whether Handheld Studio's copy of LSDj was changed here: "" no, "saved" the changes are in a file too, "new" they're only here. */
 internal var CamViewModel.kitsState: String
     get() = prefs.getString("lsdjKits", "")!!
     set(v) { prefs.edit().putString("lsdjKits", v).apply(); kitsChanged = v.isNotEmpty() }
@@ -27,7 +27,7 @@ private suspend fun CamViewModel.showKits(rom: ByteArray) {
     val (k, by) = withContext(Dispatchers.Default) { LsdjKits.read(rom) to songs.flatMap { f -> LsdjKits.used(f.song).map { it to f.name.trim().ifEmpty { "(no name)" } } }.groupBy({ it.first }, { it.second }).mapValues { it.value.distinct() } }
     kits = k; kitSongs = by
 }
-/** Puts [rom] in place of GBCam's copy, whole or not at all. */
+/** Puts [rom] in place of Handheld Studio's copy, whole or not at all. */
 private suspend fun CamViewModel.putRom(rom: ByteArray) {
     withContext(Dispatchers.IO) { lsdjRomFile.writeSafely(rom) }
     romHeld = null; lsdjRomName = romTitle(rom); showKits(rom)
@@ -121,7 +121,7 @@ private fun java.io.InputStream.readNBytesOrLess(most: Int): ByteArray { val o =
 
 private fun CamViewModel.kitsFileName(rom: ByteArray) = "${romTitle(rom)} kits.gb"
 fun CamViewModel.saveLsdj() = viewModelScope.launch { val rom = lsdjRom() ?: return@launch
-    try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, rom, kitsFileName(rom), "LSDj") }; if (kitsState.isNotEmpty()) kitsState = "saved"; sfx(Sfx.SAVED); kitsSay = "In Download/GBCam/LSDj." }
+    try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, rom, kitsFileName(rom), "LSDj") }; if (kitsState.isNotEmpty()) kitsState = "saved"; sfx(Sfx.SAVED); kitsSay = "In Download/Handheld Studio/LSDj." }
     catch (e: Exception) { sfx(Sfx.ERROR); kitsSay = why(e) } }
 suspend fun CamViewModel.shareLsdj(): Uri? { val rom = lsdjRom() ?: return null; return forShare { Storage.uriOf(ctx, Storage.shareBytes(ctx, kitsFileName(rom), rom)) } }
 /** Beside the LSDj on the SD card, as a file of its own: the one there isn't touched. */

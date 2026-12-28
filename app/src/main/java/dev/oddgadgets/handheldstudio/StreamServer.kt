@@ -27,10 +27,10 @@ class StreamServer(private val frame: () -> Bitmap?, private val version: () -> 
         if (running) return
         val s = ServerSocket(port).also { it.reuseAddress = true }
         server = s; running = true
-        thread(name = "GBCam stream", isDaemon = true) {
+        thread(name = "Handheld Studio stream", isDaemon = true) {
             while (running) {
                 val client = try { s.accept() } catch (_: SocketException) { break }
-                thread(name = "GBCam stream client", isDaemon = true) { serve(client) }
+                thread(name = "Handheld Studio stream client", isDaemon = true) { serve(client) }
             }
         }
     }
@@ -85,10 +85,10 @@ class StreamServer(private val frame: () -> Bitmap?, private val version: () -> 
     companion object {
         const val PORT = 8080
         private const val BOUNDARY = "gbcamframe"
-        private val PAGE = """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width"><title>GBCam</title>
+        private val PAGE = """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width"><title>Handheld Studio</title>
 <style>html,body{margin:0;height:100%;background:#000;display:flex;align-items:center;justify-content:center}
 img{width:100vw;height:100vh;object-fit:contain;image-rendering:pixelated}</style></head>
-<body><img src="/stream" alt="GBCam"></body></html>"""
+<body><img src="/stream" alt="Handheld Studio"></body></html>"""
 
         /** This phone's address on the Wi-Fi (or any network it's on), for the link to show. */
         fun address(ctx: Context): String? {

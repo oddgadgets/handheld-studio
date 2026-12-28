@@ -89,16 +89,16 @@ internal fun CamViewModel.forgetCard(photos: List<CameraSave.Photo>) = viewModel
 }
 internal fun CamViewModel.cardBinOf(photos: List<CameraSave.Photo>) = cardBin.filter { b -> photos.any { it.stereo?.uri == b.f.uri } }.map { it.dir }
 
-/** To Download/GBCam/3D, where other apps find them (the ones GBCam took are there already). */
+/** To Download/Handheld Studio/3D, where other apps find them (the ones Handheld Studio took are there already). */
 fun CamViewModel.saveStereoFiles(photos: List<CameraSave.Photo>) = viewModelScope.launch {
     val t = photos.mapNotNull { it.stereo }.filter { f -> Storage.taken3d(ctx).none { it.uri == f.uri } }
-    if (t.isEmpty()) { sfx(Sfx.SAVED); message = "They're in Download/GBCam/3D."; return@launch }
+    if (t.isEmpty()) { sfx(Sfx.SAVED); message = "They're in Download/Handheld Studio/3D."; return@launch }
     val n = withContext(Dispatchers.IO) { t.count { f -> runCatching { Storage.saveDownload(ctx, f.name, "application/octet-stream", "3D") { stereoWrite(f, it) } }.isSuccess } }
     playSave(SaveFx.Kind.PHOTO, emptyList())
-    sfx(Sfx.SAVED); message = if (n < t.size) "Couldn't save ${t.size - n}." else "In Download/GBCam/3D."
+    sfx(Sfx.SAVED); message = if (n < t.size) "Couldn't save ${t.size - n}." else "In Download/Handheld Studio/3D."
     ownStereoFiles = withContext(Dispatchers.IO) { ownStereo() }
 }
-/** 3D photos and videos to share: one as itself, several as one `.zip` (GBCam opens it back into 3D photos). */
+/** 3D photos and videos to share: one as itself, several as one `.zip` (Handheld Studio opens it back into 3D photos). */
 suspend fun CamViewModel.stereoShareUris(photos: List<CameraSave.Photo>): ArrayList<Uri> = forShare {
     val dir = Storage.shareDir(ctx)
     val files = photos.mapNotNull { it.stereo }
@@ -163,9 +163,9 @@ internal suspend fun CamViewModel.readCardPhotosNow(found: List<StereoFile>) {
     settleCard()
 }
 internal suspend fun CamViewModel.settleCard() { kotlinx.coroutines.delay(loadFxWait + 400); cardLanding.clear() }
-/** A made 3D file to Pictures/GBCam/3D, with the save effect. */
+/** A made 3D file to Pictures/Handheld Studio/3D, with the save effect. */
 fun CamViewModel.saveStereo(data: ByteArray, fileName: String, mime: String, what: String) =
-    saveFile(if (mime.startsWith("video/")) "Saved $what to Movies/GBCam/3D." else "Saved $what to Pictures/GBCam/3D.", SaveFx.Kind.PHOTO) { Storage.saveImage(ctx, data, fileName, mime, "3D") }
+    saveFile(if (mime.startsWith("video/")) "Saved $what to Movies/Handheld Studio/3D." else "Saved $what to Pictures/Handheld Studio/3D.", SaveFx.Kind.PHOTO) { Storage.saveImage(ctx, data, fileName, mime, "3D") }
 suspend fun CamViewModel.stereoShareUri(data: ByteArray, fileName: String): Uri? = forShare { Storage.uriOf(ctx, Storage.shareBytes(ctx, fileName, data)) }
 
 /** The folder (an SD card) picked once: kept, then searched. */

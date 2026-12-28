@@ -5,7 +5,7 @@ import kotlin.math.pow
 
 /**
  * The Player theme's menu music: our own slow loop in D (wide held chords that swell in, sparse bell notes bouncing
- * left and right), written for GBCam in the spirit of a console's menu, not taken from one. About 1:36, seamless.
+ * left and right), written for Handheld Studio in the spirit of a console's menu, not taken from one. About 1:36, seamless.
  */
 internal object MenuMusic {
     const val RATE = PlayerSounds.RATE

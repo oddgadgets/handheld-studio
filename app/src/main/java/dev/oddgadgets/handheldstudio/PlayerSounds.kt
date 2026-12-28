@@ -8,7 +8,7 @@ import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
- * The Player theme's sounds, in stereo: GBCam's own notes in the way that console's menus sounded (studied from
+ * The Player theme's sounds, in stereo: Handheld Studio's own notes in the way that console's menus sounded (studied from
  * recordings, nothing taken from them). Round tones with a faint second harmonic, often a fifth or a chord on top;
  * soft swells for opening and choosing, short plucks for moving; the first hit in the middle and its echoes bouncing
  * left and right; glides that travel across; wide, slightly detuned pairs for confirming.

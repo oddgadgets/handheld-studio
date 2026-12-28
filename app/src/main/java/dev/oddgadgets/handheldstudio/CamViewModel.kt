@@ -31,8 +31,8 @@ const val ARRIVAL_WAIT_MS = 8000L
 const val LOAD_FX_MS = 650L
 /** How long a load-in effect plays: Fly in takes longer than the rest. */
 fun loadFxMs(e: LoadEffect) = when { e.flies -> FlyIn.MS; e == LoadEffect.PRESENT -> 1000L; else -> LOAD_FX_MS }
-/** The app's full name (top bar, docs). On the home screen it's just "GBCam". */
-const val APP_NAME = "GBCam Manager"
+/** The app's full name (top bar, docs). On the home screen it's just "Handheld Studio". */
+const val APP_NAME = "Handheld Studio"
 
 /** How photos appear while the camera is read. */
 /** How a photo appears while it's read. Stored by position, so new ones go at the end. */
@@ -115,7 +115,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var progress by mutableStateOf<Float?>(null); internal set
     /** Also what a restore did, told after the app started again ([restoreAll]). */
     var message by mutableStateOf(prefs.getString("restored", null)?.also { prefs.edit().remove("restored").apply() })
-    /** A backup of everything in GBCam ([AppBackup]) that was opened: asked about first. */
+    /** A backup of everything in Handheld Studio ([AppBackup]) that was opened: asked about first. */
     internal var restoreAsk by mutableStateOf<Pair<Uri, AppBackup.About>?>(null)
     /** Starts the app again: what it keeps is read once, at its start. */
     internal var restart: () -> Unit = {
@@ -228,7 +228,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
 
     // ----- LSDj itself (the owner's own ROM in MiniGb): the editor, 1:1 because it is the real thing -----
     var lsdjMachine by mutableStateOf<LsdjMachine?>(null); internal set
-    /** The song it was opened on alone (kept in GBCam afterwards), or null for the open save (written back to it). */
+    /** The song it was opened on alone (kept in Handheld Studio afterwards), or null for the open save (written back to it). */
     var machineSong by mutableStateOf<LsdjSave.SongFile?>(null); internal set
     internal var machineStart: ByteArray? = null
 
@@ -247,11 +247,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** LSDj as on a Game Boy Color: from the consoles that had colour. */
     internal var lsdjColorPick by mutableStateOf(if (prefs.contains("lsdjColor")) prefs.getBoolean("lsdjColor", false) else null)
     val lsdjColor: Boolean get() = lsdjColorPick ?: (gbMode && theme in listOf(IntroStyle.GBC, IntroStyle.GBA, IntroStyle.GBP, IntroStyle.CTR))
-    /** Work in LSDj while GBCam is in the background: Android may close the app there, and it would be gone. */
+    /** Work in LSDj while Handheld Studio is in the background: Android may close the app there, and it would be gone. */
     internal val parked get() = java.io.File(ctx.filesDir, "lsdj-open.sav")
     init { viewModelScope.launch {
         val b = withContext(Dispatchers.IO) { parked.takeIf { it.exists() }?.readBytes() } ?: return@launch
-        try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, b, "LSDj-${Storage.stamp()}.sav", "LSDj"); parked.delete() }; message = "LSDj was closed. Your work is in Download/GBCam/LSDj." }
+        try { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, b, "LSDj-${Storage.stamp()}.sav", "LSDj"); parked.delete() }; message = "LSDj was closed. Your work is in Download/Handheld Studio/LSDj." }
         catch (e: Exception) { message = why(e) }
     } }
 
@@ -272,7 +272,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var stereoTree by mutableStateOf((prefs.getString("stereoTree", null) ?: prefs.getString("lsdjTree", null))?.let(Uri::parse)); internal set
     /**
      * The SD card works like the cartridge: opened on the Cartridge page ([sdOpen]), its photos ([cardStereo]) are
-     * kept into 3D photos, GBCam's own ([ownStereo]: the library), and put back onto a card from there.
+     * kept into 3D photos, Handheld Studio's own ([ownStereo]: the library), and put back onto a card from there.
      */
     var cardStereo by mutableStateOf<List<StereoFile>>(emptyList()); internal set
     /** Game files on the card (a flash cart's, or an emulator's): offered for their frames and borders, read only when asked. */
@@ -302,7 +302,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal val freshDir get() = java.io.File(ctx.cacheDir, "shot3d")
     /** The one just taken, open and not kept yet. */
     var stereoFresh by mutableStateOf<StereoFile?>(null); internal set
-    // ----- The frames between a taken 3D photo's eyes, kept beside it in GBCam (the .MPO stays one a 3DS knows) -----
+    // ----- The frames between a taken 3D photo's eyes, kept beside it in Handheld Studio (the .MPO stays one a 3DS knows) -----
     internal val betweenDir get() = java.io.File(ctx.filesDir, "stereo-between").apply { mkdirs() }
     /** The wiggle goes through the frames in between, when there are any. */
     var smoothWiggle by mutableStateOf(prefs.getBoolean("smoothWiggle", false)); internal set
@@ -314,7 +314,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Own 3D photos in the bin: where each is (uri) → when it went in; gone for good after [binHours], as in the Library. */
     var stereoBin by mutableStateOf<Map<String, Long>>(emptyMap()); internal set
     internal val stereoBinFile get() = java.io.File(stereoDir, ".bin.txt")
-    /** The 3D photos tab: GBCam's own, numbered by their place (the bin included, as the Library's). */
+    /** The 3D photos tab: Handheld Studio's own, numbered by their place (the bin included, as the Library's). */
     val stereoPhotos: List<CameraSave.Photo> get() = ownStereoFiles.mapIndexed { i, f -> stereoPhoto(f, CameraSave.STEREO_BASE + i) }
     /** The SD card's photos, on the Cartridge page. */
     val cardPhotos: List<CameraSave.Photo> get() {
@@ -326,7 +326,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             .distinctBy { it.uri }.mapIndexed { i, f -> stereoPhoto(f, CameraSave.CARD3D_BASE + i, at[f.uri.toString()]) }
     }
     internal var stereoUndo: List<String>? = null
-    // ----- The SD card's bin: a deleted card photo's files (the 3DS's flat .JPG beside it too) are kept in GBCam for the
+    // ----- The SD card's bin: a deleted card photo's files (the 3DS's flat .JPG beside it too) are kept in Handheld Studio for the
     // bin's time (Settings → Library bin, the same for everything), shown marked deleted with Recover, as the cartridge's
     // and the Library's are (owner); Recover writes them back onto the card. With the bin on Instant only Undo, right after. -----
     class CardBinned(val dir: java.io.File, val f: StereoFile, val at: Long)
@@ -351,7 +351,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var glasses by mutableStateOf(Stereo.Glasses.entries.getOrElse(prefs.getInt("glasses", 0)) { Stereo.Glasses.RED_CYAN }); internal set
     /** The 3D viewer's **Export as** pick, kept (null = Wiggle GIF). */
     var stereoExportAs by mutableStateOf(prefs.getString("stereoExportAs", null)?.let { n -> Stereo.Layout.entries.firstOrNull { it.name == n } }); internal set
-    // ----- Each 3D photo's depth (the point that stays still), kept in GBCam: by name and size, so a kept copy has it too -----
+    // ----- Each 3D photo's depth (the point that stays still), kept in Handheld Studio: by name and size, so a kept copy has it too -----
     internal val depthFile get() = java.io.File(ctx.filesDir, "stereo-depth.txt")
     internal var depths by mutableStateOf(StereoBin.read(depthFile))
     /** The depth saved before the last change, per photo, for Undo (null inside = there was none). */
@@ -360,7 +360,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal val DEPTH_FRAME = 10_000_000_000L
     /** How many of the card's photos are read, newest first (0 = all): a full card can hold thousands. */
     var cardLimit by mutableStateOf(prefs.getInt("cardLimit", 100)); internal set
-    // ----- 3D photos kept in GBCam -----
+    // ----- 3D photos kept in Handheld Studio -----
     /** Photos opened one by one, copied here: where they came from may only be ours to read this once. */
     internal val stereoDir get() = java.io.File(ctx.filesDir, "stereo").apply { mkdirs() }
     /** A made file waiting for the share sheet (the screen opens it, then clears it). */
@@ -465,7 +465,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     fun updateScale(s: Int) { scale = s.coerceIn(1, 10); prefs.edit().putInt("scale", scale).apply() }
     fun updateFrame(f: FrameMode) { if (f == FrameMode.CUSTOM && around != 0L && tall(myPick)) pickAround(0L); frame = f; prefs.edit().putString("frame", f.name).apply() }
     /**
-     * GB mode: the Game Boy colours, the chiptune sounds and the start-up intro, all in one switch. Off, GBCam
+     * GB mode: the Game Boy colours, the chiptune sounds and the start-up intro, all in one switch. Off, Handheld Studio
      * looks like a plain app and opens with just the system splash. (It used to be two switches: either one on
      * turns it on.)
      */
@@ -519,7 +519,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleIntro() { introWanted = !introWanted; prefs.edit().putBoolean("introOn", introWanted).apply(); sfx(Sfx.CLICK) }
     /** The intro that plays: the theme's console, or Off. */
     val introStyle get() = if (introWanted) theme else IntroStyle.OFF
-    var introText by mutableStateOf(prefs.getString("introText", null) ?: "GBCam"); private set
+    var introText by mutableStateOf(prefs.getString("introText", null) ?: "Handheld"); private set
     /** When the showing intro started (uptime ms), or null: set at a cold start, or when played from Settings. */
     var introStartedAt by mutableStateOf<Long?>(null)
     /** The menu over the page is open, or on its way: the clock and battery are on it then. */
@@ -899,7 +899,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Its picture stamps ([CartPics]). */
     internal var cameraPics by mutableStateOf<List<Draw.Stamp>>(emptyList())
     /** Draw's stamps, by kind. */
-    val stamps: List<Pair<String, List<Draw.Stamp>>> get() = listOf("Faces" to cameraStamps, "Pictures" to cameraPics, "Symbols" to cameraSymbols, "Photo!" to photoIcons, "GBCam" to Draw.OWN).filter { it.second.isNotEmpty() }
+    val stamps: List<Pair<String, List<Draw.Stamp>>> get() = listOf("Faces" to cameraStamps, "Pictures" to cameraPics, "Symbols" to cameraSymbols, "Photo!" to photoIcons, "Handheld Studio" to Draw.OWN).filter { it.second.isNotEmpty() }
     /** Photo!'s little icons, from its main font ([VwfFont.icons]). */
     private val photoIcons: List<Draw.Stamp> by androidx.compose.runtime.derivedStateOf { photoFonts.firstOrNull()?.let(VwfFont::icons).orEmpty() }
     init { viewModelScope.launch { withContext(Dispatchers.IO) { cameraStamps = CartStamps.load(ctx); cameraPics = CartPics.load(ctx); cameraSymbols = CartSymbols.load(ctx) } } }
@@ -924,7 +924,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Its small letters and its kanji ([CartFont.findSmall], [CartFont.findKanji]), for Draw's Text too. */
     internal var cameraSmall by mutableStateOf<ByteArray?>(null); internal var cameraKanji by mutableStateOf<ByteArray?>(null)
     init { viewModelScope.launch { val (a, b) = withContext(Dispatchers.IO) { CartFont.load(ctx, CartFont.SMALL_FILE) to CartFont.load(ctx, CartFont.KANJI_FILE) }; cameraSmall = a; cameraKanji = b } }
-    /** Every font read so far besides GBCam's, by name, in the order Draw shows them ([LetterFonts]). */
+    /** Every font read so far besides Handheld Studio's, by name, in the order Draw shows them ([LetterFonts]). */
     val letterFonts: List<Pair<String, Map<Int, PxGlyph>>> by androidx.compose.runtime.derivedStateOf {
         (listOfNotNull(cameraFontData?.let { d -> CartFont.glyphs(d)?.let { "Camera" to it } }) +
             cameraMoreFonts.mapNotNull { (n, d) -> CartFont.glyphs(d)?.let { n to it } } +
@@ -987,7 +987,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Overwritten photos (Settings → Cartridge): photos the last read had (deleted ones too) whose pictures are gone
      * from this read of the same camera, because the Game Boy took new photos over them. Shown at the end of the
-     * Cartridge page with a "!", for [lostReads] reads (-1: until GBCam closes; 0: off), so they can still be kept
+     * Cartridge page with a "!", for [lostReads] reads (-1: until Handheld Studio closes; 0: off), so they can still be kept
      * or put back. Only in memory.
      */
     var lostReads by mutableIntStateOf(prefs.getInt("lostReads", 1)); internal set
@@ -1152,8 +1152,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         val turn = turnOf(photos[0])
         fun size() = photos.distinctBy { it.width to it.height }.map { p -> exportBitmap(p, turn).let { it.width to it.height } }.let { s -> s.minOf { it.first } to s.minOf { it.second } }
         if (!clips) return forShare(tooBig) { val (w, h) = size()
-            Storage.shareBytes(ctx, "GBCam-animation.gif", Merge.gif(photos.size, w, h, delayMs) { i -> IntArray(w * h).also { exportBitmap(photos[i], turn).getPixels(it, 0, w, 0, 0, w, h) } }) to "image/gif" }
-        return clip(tooBig, "GBCam-animation.mp4") { out, p -> val (w, h) = size(); Clip.loop(out, w, h, photos.size, delayMs, p) { exportBitmap(photos[it], turn) } }
+            Storage.shareBytes(ctx, "Handheld-Studio-animation.gif", Merge.gif(photos.size, w, h, delayMs) { i -> IntArray(w * h).also { exportBitmap(photos[i], turn).getPixels(it, 0, w, 0, 0, w, h) } }) to "image/gif" }
+        return clip(tooBig, "Handheld-Studio-animation.mp4") { out, p -> val (w, h) = size(); Clip.loop(out, w, h, photos.size, delayMs, p) { exportBitmap(photos[it], turn) } }
     }
     /** An MP4 in the share folder, through the busy bar: they take a while. */
     internal suspend fun clip(tooBig: String, name: String, make: (java.io.File, (Float) -> Unit) -> Unit): Pair<java.io.File, String>? {
@@ -1164,8 +1164,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun saveAnimation(photos: List<CameraSave.Photo>, delayMs: Int) = viewModelScope.launch {
         val (file, mime) = animationFile(photos, delayMs) ?: return@launch
-        saveFile(if (mime.startsWith("video/")) "Saved the animation to Movies/GBCam." else "Saved the animation to Pictures/GBCam.", SaveFx.Kind.PHOTO, photos) {
-            Storage.saveImage(ctx, file.readBytes(), "GBCam-animation-${Storage.stamp()}.${file.extension}", mime) }
+        saveFile(if (mime.startsWith("video/")) "Saved the animation to Movies/Handheld Studio." else "Saved the animation to Pictures/Handheld Studio.", SaveFx.Kind.PHOTO, photos) {
+            Storage.saveImage(ctx, file.readBytes(), "Handheld-Studio-animation-${Storage.stamp()}.${file.extension}", mime) }
     }
     /** Hands an animation to the share sheet. */
     fun shareAnimation(photos: List<CameraSave.Photo>, delayMs: Int) = viewModelScope.launch {
@@ -1346,7 +1346,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     val shotsNeeded get() = if (brightShot) 4 else 3
     /** A Take picture still being stored: more taps wait, so quick taps can't mix up the filter shots. */
     internal var snapping = false
-    /** The viewfinder streamed to the local network (see [StreamServer]); off by default, off when GBCam closes. */
+    /** The viewfinder streamed to the local network (see [StreamServer]); off by default, off when Handheld Studio closes. */
     var streamUrl by mutableStateOf<String?>(null); internal set
     internal val stream = StreamServer(
         frame = {
@@ -1590,5 +1590,5 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
 /** How long after LSDj last did something the menu music comes back. */
 private const val MUSIC_BACK_MS = 30_000L
 
-/** Game files whose frames and borders GBCam can read (Super Game Boy borders, Photo!'s frames, the Super Game Boy's own). */
+/** Game files whose frames and borders Handheld Studio can read (Super Game Boy borders, Photo!'s frames, the Super Game Boy's own). */
 internal val GAME_FILES = setOf("gb", "gbc", "sgb", "sfc", "smc")

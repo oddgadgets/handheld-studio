@@ -192,11 +192,11 @@ class CameraSave(val data: ByteArray, fromJapan: Boolean = false) {
         const val LAST_SEEN = 31
         /** Library photos are numbered from here, so they never clash with the camera's. */
         const val LIBRARY_BASE = 1000
-        /** GBCam's own 3D photos (in the library: kept, binned), by their place. */
+        /** Handheld Studio's own 3D photos (in the library: kept, binned), by their place. */
         const val STEREO_BASE = 1_000_000
         /** The SD card's photos (like the cartridge's: not in the library), by their place. */
         const val CARD3D_BASE = 2_000_000
-        /** Photos from an earlier read that the camera has written over since (kept while GBCam is open). */
+        /** Photos from an earlier read that the camera has written over since (kept while Handheld Studio is open). */
         const val LOST_BASE = 500
         /** The photo Settings plays effect previews on (and the two beside it for Combining colors). */
         const val PREVIEW = 490

@@ -1181,7 +1181,7 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
         private const val DAC_ATTACK_SPEED = 20000
         private const val MAX_CH_AMP = 0xFF0
         private const val CH_STEP = MAX_CH_AMP / 0xF / 8
-        /** SameBoy's output is at most about half scale: brought up to where GBCam's sound was (and the hum is set for). */
+        /** SameBoy's output is at most about half scale: brought up to where Handheld Studio's sound was (and the hum is set for). */
         private const val GAIN = 1.5
         private val DUTIES = intArrayOf(0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 0)
         private val READ_MASK = intArrayOf(0x80, 0x3F, 0x00, 0xFF, 0xBF, 0xFF, 0x3F, 0x00, 0xFF, 0xBF, 0x7F, 0xFF, 0x9F, 0xFF, 0xBF,

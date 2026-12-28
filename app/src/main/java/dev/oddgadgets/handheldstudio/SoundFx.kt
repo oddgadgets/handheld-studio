@@ -7,7 +7,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 
-/** GBCam's own little chiptune sounds, made from square waves and noise the way the Game Boy's sound chip does. */
+/** Handheld Studio's own little chiptune sounds, made from square waves and noise the way the Game Boy's sound chip does. */
 /** Sounds for parts of the UI that don't hold the view model (set by it); same rules as `vm.sfx`. */
 object UiSfx { @Volatile var play: (Sfx) -> Unit = {}; @Volatile var tick: (Float) -> Unit = {} }
 
@@ -173,12 +173,12 @@ class SoundFx {
     private var ladderTrack: AudioTrack? = null
 
     /**
-     * The Advance intro's ladder, GBCam's own: a quiet shimmer climbing two octaves for [ms], each rung a short glide
+     * The Advance intro's ladder, Handheld Studio's own: a quiet shimmer climbing two octaves for [ms], each rung a short glide
      * with a high sparkle after it, getting brighter towards the landing chime.
      */
     fun ladder(ms: Long) {
         runCatching {
-            // Harp-like: plucked notes climbing a major pentatonic (GBCam's own run), each ringing on under the next,
+            // Harp-like: plucked notes climbing a major pentatonic (Handheld Studio's own run), each ringing on under the next,
             // spread over the letters' flight so the last one rings as the last letter lands.
             val scale = intArrayOf(0, 2, 4, 7, 9)
             val plucks = (ms / 75).toInt().coerceIn(6, 16)
@@ -316,7 +316,7 @@ class SoundFx {
             Tone(70, 784.0, duty = 0.25, vol = 0.26, fade = 0.4),
             Tone(320, 1047.0, duty = 0.25, vol = 0.30, fade = 1.0),
         )
-        // Start-up chimes (GBCam's own): a two-note ping, a sparkly run, and a bright rising chord.
+        // Start-up chimes (Handheld Studio's own): a two-note ping, a sparkly run, and a bright rising chord.
         Sfx.BOOT_DMG -> listOf(
             Tone(90, 880.0, duty = 0.5, vol = 0.30, fade = 0.15),
             Tone(900, 1319.0, duty = 0.5, vol = 0.30, fade = 1.0),
@@ -340,7 +340,7 @@ class SoundFx {
      */
     /**
      * Advance: the "bling" as the sparkle crosses the name. A quick run of high bell notes over a soft chord that
-     * rings out. GBCam's own notes.
+     * rings out. Handheld Studio's own notes.
      */
     private fun bling() = mix(listOf(
         0 to render(listOf(Tone(55, 1568.0, duty = 0.25, vol = 0.20, fade = 0.3), Tone(55, 2093.0, duty = 0.25, vol = 0.20, fade = 0.3),
@@ -349,7 +349,7 @@ class SoundFx {
         110 to render(listOf(Tone(950, 784.0, duty = 0.5, vol = 0.07, fade = 1.0))),
     ))
 
-    /** Super: a scratchy glitter while the pen writes, then a warm two-part chord as the second line lights up. GBCam's own notes. */
+    /** Super: a scratchy glitter while the pen writes, then a warm two-part chord as the second line lights up. Handheld Studio's own notes. */
     private fun twinkle() = mix((0 until 14).map { i ->
         i * 85 to render(listOf(Tone(18, 0.0, noise = true, vol = 0.05), Tone(110, 1175.0 * Math.pow(2.0, intArrayOf(0, 7, 3, 10, 5, 12, 8)[i % 7] / 12.0), duty = 0.125, vol = 0.09, fade = 1.0)))
     } + listOf(392.0, 587.0, 988.0).mapIndexed { i, f -> 1300 + i * 70 to render(listOf(Tone(1100, f, duty = 0.5, vol = 0.12, fade = 1.0))) })

@@ -1,6 +1,6 @@
 # Privacy
 
-GBCam Manager doesn't collect anything. There is no account, no ads, no tracking and no server of ours.
+Handheld Studio doesn't collect anything. There is no account, no ads, no tracking and no server of ours.
 
 - **Photos, saves, songs and settings** stay on your phone, unless you save, share, print or stream them yourself.
 - **Camera**: only for taking photos on the Camera page. Android asks first.

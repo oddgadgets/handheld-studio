@@ -36,7 +36,7 @@ class LibraryTest {
     @Test fun libraryPhotosHaveTheirOwnNumbersAndNames() {
         val p = Library.Item(42L, 0L, "Photo 05", 128, 112, pixels).photo(3)
         assertEquals(true, p.inLibrary)
-        assertEquals("GBCam-library-42", p.fileStem)
+        assertEquals("Handheld-Studio-library-42", p.fileStem)
         assertEquals(true, p.title.startsWith("Photo 05 · "))
     }
 

@@ -121,7 +121,7 @@ os2 += struct.pack(">hhHHH", 4 * U, 7 * U, 0, 0x20, 0)
 
 def name_table():
     style = "Bold" if BOLD else "Regular"
-    recs = [(1, "GBCam Pixel"), (2, style), (3, "GBCam Pixel " + style), (4, "GBCam Pixel " + style), (5, "Version 1.0"), (6, "GBCamPixel-" + style)]
+    recs = [(1, "Handheld Studio Pixel"), (2, style), (3, "Handheld Studio Pixel " + style), (4, "Handheld Studio Pixel " + style), (5, "Version 1.0"), (6, "GBCamPixel-" + style)]
     data = b""; out = b""
     for nid, txt in recs:
         b = txt.encode("utf-16-be")

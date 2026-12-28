@@ -16,7 +16,7 @@ Brother PT-E550W
 Brother QL-710W
 Cursor
 Demichrome
-Download/GBCam
+Download/Handheld Studio
 EXIF too big
 English
 Epson TM-T70II
@@ -25,18 +25,18 @@ Exif{}{}
 FTP: can't read
 FTP: no {}
 FlashGBX
-GBCam
-GBCam Camera
-GBCam Manager
-GBCam palette
-GBCam palette "([^"]*)"
-GBCam palette "{}":
-GBCam {}
-GBCam-animation-{}
-GBCam-animation.gif
-GBCam-backup-{}.zip
-GBCam-library-{}
-GBCam:cart
+Handheld Studio
+Handheld Studio Camera
+Handheld Studio
+Handheld Studio palette
+Handheld Studio palette "([^"]*)"
+Handheld Studio palette "{}":
+Handheld Studio {}
+Handheld-Studio-animation-{}
+Handheld-Studio-animation.gif
+Handheld-Studio-backup-{}.zip
+Handheld-Studio-library-{}
+Handheld Studio:cart
 GBCamSlowReads
 GBCamUsb
 GBCamera-backup-{}
@@ -116,7 +116,7 @@ could not
 frame or border
 from the SD card?
 isn't a Game Boy Camera
-kept in GBCam
+kept in Handheld Studio
 longer than announced
 microSD Management
 no room
@@ -164,12 +164,15 @@ Game Boy Light (backlight)
 Game Boy Color: dark blue
 Game Boy Color: sepia
 Kirokaze Gameboy (Kirokaze)
-GBCam-gb-printer-web-{}.json
+Handheld-Studio-gb-printer-web-{}.json
 MissingPermission
 {}.mid
 MThd
 MTrk
 {}/blob/main/docs/privacy.md
-GBCam-animation.mp4
-GBCam-animation-{}.{}
+Handheld-Studio-animation.mp4
+Handheld-Studio-animation-{}.{}
 {}-wiggle.mp4
+Handheld
+(?:GBCam|Handheld Studio) palette "([^"]*)"
+GBCam palette

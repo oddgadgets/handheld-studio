@@ -522,7 +522,7 @@ fun CamScreen(vm: CamViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(action.text)
-                    if (action == ConfirmAction.EraseAll) CheckRow(eraseBackup, { eraseBackup = !eraseBackup }, "Save a backup to Download/GBCam first")
+                    if (action == ConfirmAction.EraseAll) CheckRow(eraseBackup, { eraseBackup = !eraseBackup }, "Save a backup to Download/Handheld Studio first")
                 }
             },
             confirmButton = {
@@ -543,13 +543,13 @@ fun CamScreen(vm: CamViewModel) {
  * A step that asks first. [careful]: one that can't be taken back later, unlike its look-alikes (an SD card's photos
  * go at once, while a cartridge's are only marked deleted; owner): Cancel is the big button and the step the small one.
  */
-/** Photos on the SD card (not kept in GBCam): deleting them takes them off the card at once. */
+/** Photos on the SD card (not kept in Handheld Studio): deleting them takes them off the card at once. */
 private fun List<CameraSave.Photo>.onCard() = any { it.stereo != null && !it.inLibrary }
 /** What deleting off the card does: into the bin for its time (Settings), or gone at once with the bin on Instant. */
 private val CARD_GONE get() = when (Library.binHours) {
     0 -> "Unlike the cartridge, the SD card doesn't mark them as deleted: they're gone at once. Undo only works right after."
-    -1 -> "Off the card now. GBCam keeps them in the bin to recover."
-    else -> "Off the card now. GBCam keeps them for ${binLabel(Library.binHours)} to recover."
+    -1 -> "Off the card now. Handheld Studio keeps them in the bin to recover."
+    else -> "Off the card now. Handheld Studio keeps them for ${binLabel(Library.binHours)} to recover."
 }
 
 internal sealed class ConfirmAction(val title: String, val text: String, val button: String, val careful: Boolean = false) {
@@ -778,7 +778,7 @@ private fun AppSnackbar(data: SnackbarData) {
     ) { Text(data.visuals.message) }
 }
 
-/** A backup of everything in GBCam: what's in it, and whether its settings come too. */
+/** A backup of everything in Handheld Studio: what's in it, and whether its settings come too. */
 @Composable
 private fun RestoreAsk(vm: CamViewModel, uri: android.net.Uri, about: AppBackup.About) {
     var settings by remember { mutableStateOf(true) }

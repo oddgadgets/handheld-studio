@@ -448,7 +448,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
         return
     }
     ChipRow {
-        // As with the cartridge's photos: off the card, Keep comes first; GBCam's own go back onto a card.
+        // As with the cartridge's photos: off the card, Keep comes first; Handheld Studio's own go back onto a card.
         if (!p.inLibrary) { val kept = vm.stereoKept(f)
             AppButton(shape = btnShape(), enabled = !kept, onClick = { vm.sfx(Sfx.CLICK); vm.keepStereo(listOf(f)) }) {
                 GbIcon(if (kept) Icons.Default.LibraryAddCheck else Icons.Default.LibraryAdd); Text(if (kept) "Kept" else "Keep") }
@@ -592,7 +592,7 @@ private fun layoutIcon(l: Stereo.Layout) = when (l) {
     Stereo.Layout.FLAT -> Icons.Default.Image
 }
 
-/** A picture as JPEG: the one helper for every 3D file GBCam writes. */
+/** A picture as JPEG: the one helper for every 3D file Handheld Studio writes. */
 internal fun jpeg(b: Bitmap, q: Int = 95): ByteArray = java.io.ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, q, it) }.toByteArray()
 
 /**

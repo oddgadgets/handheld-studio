@@ -54,7 +54,7 @@ object GbPrinterWeb {
             }
         } }
         out.append("\"state\":{\"images\":[").append(images.joinToString(",\n")).append("],\n\"palettes\":[{\"shortName\":${quote(short)},\"name\":${quote(palette.name)},\"palette\":[")
-            .append(palette.colors.joinToString(",") { "\"#%06x\"".format(Locale.US, it) }).append("],\"origin\":\"GBCam\",\"isPredefined\":false}],\"lastUpdateUTC\":${now / 1000}}}")
+            .append(palette.colors.joinToString(",") { "\"#%06x\"".format(Locale.US, it) }).append("],\"origin\":\"Handheld Studio\",\"isPredefined\":false}],\"lastUpdateUTC\":${now / 1000}}}")
     }
 
     /** Whether [data] could be such a file: only then is it worth reading as text. */

@@ -106,14 +106,14 @@ object ConsoleFonts {
             val key = "camera-$VERSION-" + camera.contentHashCode().toUInt().toString(16)
             built[key]?.let { return it }
             val glyphs = CartFont.glyphs(camera) ?: return family(ctx, kind, null)
-            val f = file(ctx, key) { PixelTtf.build(glyphs, em = 16, top = 13, name = "GBCam Camera", bold = false) }
+            val f = file(ctx, key) { PixelTtf.build(glyphs, em = 16, top = 13, name = "Handheld Studio Camera", bold = false) }
             return FontFamily(Font(f), Font(f, FontWeight.Bold)).also { built[key] = it }
         }
         if (kind == IntroStyle.DMG || kind == IntroStyle.OFF) return PixelFamily
         val key = "${kind.name.lowercase()}-$VERSION"
         built[key]?.let { return it }
-        val reg = file(ctx, key) { PixelTtf.build(glyphs(kind, false), em = 8, top = 7, name = "GBCam ${kind.label}", bold = false) }
-        val bold = file(ctx, "$key-bold") { PixelTtf.build(glyphs(kind, true), em = 8, top = 7, name = "GBCam ${kind.label}", bold = true) }
+        val reg = file(ctx, key) { PixelTtf.build(glyphs(kind, false), em = 8, top = 7, name = "Handheld Studio ${kind.label}", bold = false) }
+        val bold = file(ctx, "$key-bold") { PixelTtf.build(glyphs(kind, true), em = 8, top = 7, name = "Handheld Studio ${kind.label}", bold = true) }
         return FontFamily(Font(reg), Font(bold, FontWeight.Bold)).also { built[key] = it }
     }
 
@@ -128,7 +128,7 @@ object ConsoleFonts {
  * The Game Boy Camera's lettering, out of the user's own cartridge or ROM file (never shipped): bank 0x2E starts with
  * its big font, 16 × 16 pixels a letter, each four tiles (top left, top right, bottom left, bottom right): A–Z, accented
  * capitals, ' , . -, a–z, accented small letters, ! ? and 0–9. Kept in the app's files only. Letters it has no drawing
- * for come from GBCam's own 5×7 font, at two pixels a pixel.
+ * for come from Handheld Studio's own 5×7 font, at two pixels a pixel.
  */
 object CartFont {
     const val BANK = 0x2E

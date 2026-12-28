@@ -223,7 +223,7 @@ object Stereo {
     fun sway(n: Int): List<Int> = (0 until n).toList() + (n - 2 downTo 1)
 
     /**
-     * How to line the eyes up ([align]): on the point set in GBCam ([px], [py]), else at the depth the 3DS gave the
+     * How to line the eyes up ([align]): on the point set in Handheld Studio ([px], [py]), else at the depth the 3DS gave the
      * photo ([own], [CtrPhoto.depth]), else on the middle. A point is looked for round that depth: close-ups are
      * further apart than [align] looks from 0.
      */
@@ -375,7 +375,7 @@ class StereoFile(val name: String, val uri: android.net.Uri, val date: Long, val
     /** A 3DS's 3D video ([StereoVideo]). */
     val video get() = name.endsWith(".avi", ignoreCase = true)
 }
-/** What GBCam takes as a 3D file: a 3D photo (.MPO) or a 3DS video (.AVI). */
+/** What Handheld Studio takes as a 3D file: a 3D photo (.MPO) or a 3DS video (.AVI). */
 internal fun stereoName(n: String) = n.endsWith(".mpo", true) || n.endsWith(".avi", true)
 
 /** Own 3D photos in the bin: a line each, where it is (its uri), a tab, when it went in. */

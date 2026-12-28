@@ -10,7 +10,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /**
- * Everything GBCam keeps, in one file: photos, the bin, frames and borders, palettes, the camera's letters and stamps,
+ * Everything Handheld Studio keeps, in one file: photos, the bin, frames and borders, palettes, the camera's letters and stamps,
  * songs, 3D photos and the settings. Uninstalling the app takes all of that with it; this file stays in Download.
  * A zip: [MARK] first (what it is), then `settings.json`, then the app's own files under `files/`. New kinds of files
  * go in by themselves: only what [skipped] names stays out.

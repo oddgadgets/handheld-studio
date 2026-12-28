@@ -31,7 +31,7 @@ object Library {
             val day = SimpleDateFormat(tr("d MMM"), Words.locale).format(Date(savedAt))
             // In the bin: crossed out like a deleted photo on the cartridge, until it's gone for good.
             return CameraSave.Photo(CameraSave.LIBRARY_BASE + n, -1, width, height, pixels, deleted = binnedAt != null, empty = false,
-                label = "$from · $day", stem = "GBCam-library-$id", color = color, binnedAt = binnedAt, parts = parts, frameMs = frameMs, info = info)
+                label = "$from · $day", stem = "Handheld-Studio-library-$id", color = color, binnedAt = binnedAt, parts = parts, frameMs = frameMs, info = info)
         }
         fun samePicture(p: CameraSave.Photo) = p.width == width && p.height == height && p.pixels.contentEquals(pixels)
     }

@@ -11,13 +11,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Saves into the phone's shared Pictures/GBCam and Download/GBCam folders (no permission needed on Android 10+). */
+/** Saves into the phone's shared Pictures/Handheld Studio and Download/Handheld Studio folders (no permission needed on Android 10+). */
 object Storage {
-    const val FOLDER = "GBCam"
+    const val FOLDER = "Handheld Studio"
 
     fun stamp(): String = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
 
-    /** The names (without .png) of the pictures GBCam already saved, in any of its folders. */
+    /** The names (without .png) of the pictures Handheld Studio already saved, in any of its folders. */
     fun savedNames(context: Context): Set<String> = runCatching {
         context.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Images.Media.DISPLAY_NAME),
             "${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?", arrayOf("${Environment.DIRECTORY_PICTURES}/$FOLDER/%"), null)?.use { c ->
@@ -59,7 +59,7 @@ object Storage {
 
     fun saveSav(context: Context, data: ByteArray, name: String): Uri = saveDownload(context, data, "$name.sav")
 
-    /** [data] as [fileName] in Download/GBCam, or a folder in it ([sub]). */
+    /** [data] as [fileName] in Download/Handheld Studio, or a folder in it ([sub]). */
     fun saveDownload(context: Context, data: ByteArray, fileName: String, sub: String = "", mime: String = "application/octet-stream"): Uri =
         write(context, MediaStore.Downloads.EXTERNAL_CONTENT_URI, under(Environment.DIRECTORY_DOWNLOADS, sub), fileName, mime) { it.write(data) }
 
@@ -68,7 +68,7 @@ object Storage {
         write(context, MediaStore.Downloads.EXTERNAL_CONTENT_URI, under(Environment.DIRECTORY_DOWNLOADS, sub), fileName, mime, body)
 
     data class Taken(val name: String, val uri: Uri, val at: Long, val size: Long)
-    /** The 3D photos GBCam took (Download/GBCam/3D, `.MPO`): ones thrown away with another app are gone from it. */
+    /** The 3D photos Handheld Studio took (Download/Handheld Studio/3D, `.MPO`): ones thrown away with another app are gone from it. */
     fun taken3d(context: Context): List<Taken> = runCatching {
         val c = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         context.contentResolver.query(c, arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME, MediaStore.Downloads.DATE_ADDED, MediaStore.Downloads.SIZE),
@@ -77,7 +77,7 @@ object Storage {
                 if (n.endsWith(".mpo", true)) add(Taken(n, android.content.ContentUris.withAppendedId(c, q.getLong(0)), q.getLong(2) * 1000, q.getLong(3))) } } }
     }.getOrNull().orEmpty()
 
-    /** A file of GBCam's as a link another app can read (the share sheet's): the one place it's made. */
+    /** A file of Handheld Studio's as a link another app can read (the share sheet's): the one place it's made. */
     fun uriOf(context: Context, f: File): android.net.Uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", f)
 
     /** The one folder share sheets read from, emptied first: what was shared before goes. */
@@ -103,8 +103,8 @@ object Storage {
     }
 
     /**
-     * Picture bytes made elsewhere (a GIF, a JPEG) as [fileName] in Pictures/GBCam, or a folder in it ([sub]); a video
-     * (a `video/` [mime]) the same way in Movies/GBCam.
+     * Picture bytes made elsewhere (a GIF, a JPEG) as [fileName] in Pictures/Handheld Studio, or a folder in it ([sub]); a video
+     * (a `video/` [mime]) the same way in Movies/Handheld Studio.
      */
     fun saveImage(context: Context, data: ByteArray, fileName: String, mime: String, sub: String = ""): Uri {
         val video = mime.startsWith("video/")

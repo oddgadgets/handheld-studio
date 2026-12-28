@@ -124,7 +124,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
         RowAct("Audio", Icons.Default.MusicNote) { get { vm.sfx(Sfx.CLICK); audioOf = it } },
         RowAct("Save", Icons.Default.Download) { get { vm.saveSong(it) } },
         RowAct("Share", Icons.Default.Share) { get { share(it) } },
-        if (keep) RowAct("Keep in GBCam", Icons.Default.LibraryAdd) { get { vm.keepSongs(listOf(it)) } } else null)
+        if (keep) RowAct("Keep in Handheld Studio", Icons.Default.LibraryAdd) { get { vm.keepSongs(listOf(it)) } } else null)
     Scaffold(topBar = {
         TopAppBar(title = { BarTitle(vm, Page.SONGS.label) }, navigationIcon = { if (!vm.menuRight) NavButton(vm, onMenu) },
             actions = { if (vm.menuRight) NavButton(vm, onMenu) }, modifier = Modifier.gridCover().barEdge(), colors = gbBarColors(vm.gbTheme))
@@ -197,7 +197,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 }
             }
             if (vm.keptSongs.isNotEmpty()) {
-                item(key = "keptLabel") { GroupLabel("Kept in GBCam", movesOver(vm)) }
+                item(key = "keptLabel") { GroupLabel("Kept in Handheld Studio", movesOver(vm)) }
                 items(vm.keptSongs, key = { "kept${it.file.name}" }) { k ->
                     SongRow(vm, k.song.name.ifBlank { "(no name)" }, k.file.nameWithoutExtension.takeIf { it != k.song.name.trim() }, vm.playingSong == "kept:${k.file.name}",
                         { vm.playSong("kept:${k.file.name}", k.song, vm.keptSongs.map { "kept:${it.file.name}" to it.song }) },
@@ -224,7 +224,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     forgetting?.let { k ->
         AppDialog(onDismissRequest = { forgetting = null },
             title = { Text("Remove ${k.song.name.ifBlank { "this song" }}?") },
-            text = { Text("From GBCam.") },
+            text = { Text("From Handheld Studio.") },
             confirmButton = { AppButton(shape = btnShape(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 onClick = { forgetting = null; vm.forgetKept(k) }) { Text("Remove") } },
             dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); forgetting = null }) { Text("Cancel") } })

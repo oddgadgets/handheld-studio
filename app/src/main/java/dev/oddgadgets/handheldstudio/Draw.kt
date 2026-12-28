@@ -8,7 +8,7 @@ object Draw {
     enum class Tool(val label: String) { PEN("Pen"), FILL("Fill"), STAMP("Stamp"), TEXT("Text"), PAPER("Paper") }
 
     /**
-     * [text] in GBCam's own 5 × 7 letters as a stamp in [shade] (letters it hasn't got are left as a gap), with a
+     * [text] in Handheld Studio's own 5 × 7 letters as a stamp in [shade] (letters it hasn't got are left as a gap), with a
      * one-pixel edge in the opposite shade when [outline], so it reads on any part of a photo.
      */
     fun textStamp(text: String, shade: Int, outline: Boolean, font: Map<Int, PxGlyph>? = null, emojiMax: Int = Int.MAX_VALUE): Stamp? {
@@ -155,7 +155,7 @@ object Draw {
     private fun parse(vararg rows: String) = Stamp(rows[0].length, rows.size, IntArray(rows.size * rows[0].length) { i ->
         rows[i / rows[0].length][i % rows[0].length].let { if (it == '.') -1 else it - '0' } })
 
-    /** GBCam's own stamps, always there; the camera's own come first once read off a cartridge ([CartStamps]). */
+    /** Handheld Studio's own stamps, always there; the camera's own come first once read off a cartridge ([CartStamps]). */
     val OWN: List<Stamp> = listOf(
         parse(".33...33.", "3223.3223", "322232223", "322222223", ".3222223.", "..32223..", "...323...", "....3....", "........."),
         parse("....3....", "...313...", "..31113..", "333111333", ".3111113.", "..31113..", ".311.113.", ".31...13.", ".3.....3."),

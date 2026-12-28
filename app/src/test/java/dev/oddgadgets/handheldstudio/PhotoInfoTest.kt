@@ -46,7 +46,7 @@ class PhotoInfoTest {
         assertEquals(LiveCapture.exposureText(0x400), PhotoInfo.of(ByteArray(GbPicture.INFO_BYTES), photo, false)!!.line)
         val pxlr = white.copyOf().also { t -> for (r in 0xC8..0xF8 step 16) for (i in r until r + 8) t[i] = -1; t[0x20] = 0x10; t[0x30] = 1 }
         assertEquals(LiveCapture.exposureText(0x110), PhotoInfo.shotOf(pxlr))
-        // GBCam's own thumbnail has the camera's white rows.
+        // Handheld Studio's own thumbnail has the camera's white rows.
         assertEquals("", PhotoInfo.shotOf(GbPicture.thumbnail(ByteArray(128 * 112) { 3 })))
     }
     @Test fun readWithTheSaveAndKeptWithThePhoto() {

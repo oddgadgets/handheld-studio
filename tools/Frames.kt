@@ -630,7 +630,7 @@ abstract class AnimBase {
   fun matrixCTR() = matrix(IntroStyle.CTR)
   fun crtFull() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     start("gbMode" to true, "intro" to "GBP", "theme" to "GBP", "gbGrid" to true); hit("Later"); step(600); snap("crt"); board("crtFull", 1, 1) }
-  /** Wrong, damaged and huge files, opened from every place that takes one: what GBCam says (WRONG lines), and nothing crashes. */
+  /** Wrong, damaged and huge files, opened from every place that takes one: what Handheld Studio says (WRONG lines), and nothing crashes. */
   fun wrongFiles() { val app = RuntimeEnvironment.getApplication(); val d = File(app.cacheDir, "wrong").apply { deleteRecursively(); mkdirs() }
     val rnd = java.util.Random(4); fun noise(n: Int) = ByteArray(n).also { rnd.nextBytes(it) }
     val cam = save(6); val pic = jpeg(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888))
@@ -881,7 +881,7 @@ abstract class AnimBase {
       hit("Wiggle GIF"); step(300); hit("Smooth"); step(300); snap("smooth off"); hit("Smooth"); hit("Cross-eyed"); repeat(4) { Thread.sleep(40); step(100) }; snap("cross-eyed"); hit("Parallel"); repeat(4) { Thread.sleep(40); step(100) }; hit("Dots"); step(200); snap("parallel") }
     board("fresh${t.name}", 2, 4) }
   fun freshDMG() = fresh(IntroStyle.DMG); fun freshCTR() = fresh(IntroStyle.CTR)
-  /** Opened 3D photos are copied into GBCam: after a new look for photos (as at every start) they're still there, once each, also with the opened file gone. */
+  /** Opened 3D photos are copied into Handheld Studio: after a new look for photos (as at every start) they're still there, once each, also with the opened file gone. */
   fun stereoKeep() { val app = RuntimeEnvironment.getApplication(); start(); hit("Later"); val log = StringBuilder()
     fun eye(dx: Int) = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); c.drawColor(0xFF88AACC.toInt()); val p = android.graphics.Paint()
       for (i in 0 until 40) { p.color = 0xFF000000.toInt() or (i * 0x5A3C71 and 0xFFFFFF); c.drawRect((i * 53 % 300 + dx).toFloat(), (i * 37 % 220).toFloat(), (i * 53 % 300 + dx + 22).toFloat(), (i * 37 % 220 + 18).toFloat(), p) } }
@@ -1130,7 +1130,7 @@ abstract class AnimBase {
       r.runOnUiThread { vm.addToLibrary(photos.take(4)); vm.wantPage = Page.ALBUM }; step(1500); rows(n, { vm.showDeleted }, "Show deleted photos"); hit(photos[0].title, last = false); repeat(10) { Thread.sleep(40); step(80) }; unnamed("$n viewer"); snap("viewer $n")
       hit("Palette"); step(300); unnamed("$n palettes"); back(); hit("Close"); step(400) }
     board("names", 2, 6) }
-  /** GBCam as someone sees it who just installed it: every page and Settings page with nothing plugged in, kept or found. [looks]: which looks. */
+  /** Handheld Studio as someone sees it who just installed it: every page and Settings page with nothing plugged in, kept or found. [looks]: which looks. */
   fun fresh(vararg looks: String?) { for (t in looks) { val n = t ?: "plain"; start("nosave" to true, "gbMode" to (t != null), "intro" to (t ?: "OFF"), "theme" to (t ?: "DMG"), "phoneCamera" to true, "songsOn" to true, "stereoOn" to true)
       snap("first $n"); hit("Later")
       for (p in Page.entries) { r.runOnUiThread { vm.wantPage = p }; step(1300); snap("${p.name} $n") }
@@ -1371,7 +1371,7 @@ abstract class AnimBase {
       var at = 0; for (t in listOf(100, 250, 450)) { while (at < t) { Thread.sleep(15); step(25); at += 25 }; Thread.sleep(120); got += "$n $t" to front() }
       repeat(40) { Thread.sleep(40); step(60) }; snap("$n in"); r.runOnUiThread { vm.sdOpen = false } }
     board("cardLoad", 3, 4) }
-  /** The SD card's bin: a deleted card photo kept in GBCam (as a delete leaves it), shown marked with Show deleted photos, open with Recover; then the Delete question for a card photo. */
+  /** The SD card's bin: a deleted card photo kept in Handheld Studio (as a delete leaves it), shown marked with Show deleted photos, open with Recover; then the Delete question for a card photo. */
   fun cardBin() { val app = RuntimeEnvironment.getApplication()
     fun eye(dx: Int, k: Int) = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); c.drawColor(0xFF88AACC.toInt() + k * 0x203010); val p = Paint()
       for (i in 0 until 40) { p.color = 0xFF000000.toInt() or ((i + k) * 0x5A3C71 and 0xFFFFFF); c.drawRect((i * 53 % 300 + dx).toFloat(), (i * 37 % 220).toFloat(), (i * 53 % 300 + dx + 22).toFloat(), (i * 37 % 220 + 16).toFloat(), p) } }
@@ -1451,7 +1451,7 @@ abstract class AnimBase {
       r.runOnUiThread { vm.openSongsFile(android.net.Uri.parse("content://example/lsdj.sav"), sav.bytes) }; step(1500); snap("songs $gb")
       r.onAllNodes(androidx.compose.ui.test.hasContentDescription("More 01  FIRST")).onFirst().performClick(); step(500); snap("menu $gb")
       r.onAllNodes(androidx.compose.ui.test.hasContentDescription("Delete 01  FIRST")).onLast().performClick(); step(800); snap("delete $gb"); back(); step(300)
-      // Kept in GBCam: all of them, then one put back.
+      // Kept in Handheld Studio: all of them, then one put back.
       r.runOnUiThread { vm.keepSongs(vm.lsdj!!.songs.map { vm.lsdj!!.file(it.slot) }) }; for (k in 1..30) { Thread.sleep(100); step(100); if (vm.keptSongs.size == 3) break }; vm.message = null; step(300)
       r.runOnUiThread { vm.deleteSong(0) }; Thread.sleep(400); step(600); vm.message = null
       r.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onLast().performScrollToKey("keptLabel"); step(800); snap("kept $gb")
@@ -1534,7 +1534,7 @@ abstract class AnimBase {
    * LSDj songs to audio, with the owner's own ROM and songs (lsdj.gb and prj/ next to the output folder, never in the
    * repo): each played as the working song, written as lsdj_<file>.wav.
    */
-  /** LSDj in GBCam: opened on the save, a few keys, then leaving with a change (the question), in each look. */
+  /** LSDj in Handheld Studio: opened on the save, a few keys, then leaving with a change (the question), in each look. */
   fun lsdjEditor() { val rom = File(out, "../lsdj.gb"); val files = File(out, "../prj").listFiles()?.sortedBy { it.name }; if (rom.exists().not() || files.isNullOrEmpty()) { println("EDIT none"); return }
     val app = RuntimeEnvironment.getApplication()
     app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
@@ -1621,7 +1621,7 @@ abstract class AnimBase {
     }
   }
   fun epson() = vm.addPrinter(SavedPrinter(PrinterModel.EPSON, "Receipt printer", "192.0.2.10", 9100, PrinterModel.EPSON.media.first().id))
-  /** Settings → Backup of GBCam, and what a backup asks before it's put back. */
+  /** Settings → Backup of Handheld Studio, and what a backup asks before it's put back. */
   private fun backupIn(vararg p: Pair<String, Any>) { start(*p); hit("Later"); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(900); r.runOnUiThread { vm.openSettings("ABOUT") }; step(900); snap("page")
     vm.restoreAsk = android.net.Uri.parse("file:///none") to AppBackup.About(1_790_000_000_000, 312, 8, 3, 1); step(900); snap("ask"); vm.restoreAsk = null; step(700) }
   /** Whose work it builds on, and a licence. */
@@ -2443,7 +2443,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     for ((k, f) in roms.withIndex()) { r.runOnUiThread { vm.openGames(listOf(android.net.Uri.fromFile(f))) }; repeat(160) { Thread.sleep(25); step(50) }; println("STAMPS $k ${vm.stamps.map { it.first to it.second.size }}") }
     vm.message = null; r.runOnUiThread { vm.wantPage = Page.ALBUM; vm.pickAround(0L); vm.updateFrame(FrameMode.NONE) }; step(1500)
     hit("01"); repeat(8) { Thread.sleep(40); step(100) }; hit("Draw"); step(900); hit("Stamp"); step(400)
-    for (n in listOf("Faces", "Pictures", "Symbols", "GBCam")) { hit(n); step(400); got += n to allWindows() }
+    for (n in listOf("Faces", "Pictures", "Symbols", "Handheld Studio")) { hit(n); step(400); got += n to allWindows() }
     for (t in listOf(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)) { r.runOnUiThread { vm.pickTheme(t) }; repeat(8) { Thread.sleep(30); step(120) }; hit("Pictures"); step(400); got += t.name to allWindows() }
     board("stampKinds", 1, 7) }
   /** Print with copies, in every look; then to a pretend printer on this computer that counts what it gets. */
@@ -2784,7 +2784,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     val bm = Bitmap.createBitmap(200, stamps.size * 12 + 4, Bitmap.Config.ARGB_8888); bm.eraseColor(-1)
     stamps.forEachIndexed { k, st -> for (i in st.px.indices) if (st.px[i] >= 0 && 2 + i % st.w < 200) bm.setPixel(2 + i % st.w, 2 + k * 12 + i / st.w, intArrayOf(-1, 0xFFAAAAAA.toInt(), 0xFF555555.toInt(), 0xFF000000.toInt())[st.px[i]]) }
     File(out, "photoFonts.png").outputStream().use { Bitmap.createScaledBitmap(bm, bm.width * 4, bm.height * 4, false).compress(Bitmap.CompressFormat.PNG, 100, it) }
-    // A border as made up to 0.4.54 in each font (and GBCam's).
+    // A border as made up to 0.4.54 in each font (and Handheld Studio's).
     val named = fonts.mapIndexedNotNull { k, d -> VwfFont.glyphs(d)?.let { (if (k == 0) "Photo!" else "Photo! ${k + 1}") to it } }
     val borders = (listOf<Pair<String, Map<Int, PxGlyph>?>>("" to null) + named).map { (n, g) -> PhotoRenderer.madeFrame(FrameSpec(border = 1, top = "Hello, Photo! ❤️", bottom = "Summer 1998 ☀️", font = n), Palettes.builtIn[0], g) }
     val sheet = Bitmap.createBitmap(borders.size * 164, 144, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(sheet)

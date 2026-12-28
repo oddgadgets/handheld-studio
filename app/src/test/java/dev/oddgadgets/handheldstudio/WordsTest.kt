@@ -27,7 +27,7 @@ class WordsTest {
         assertEquals("カートリッジから写真3枚を削除しました。", ja.of("3 photos deleted from the cartridge."))
         assertEquals("12 de 30 fotos · leyendo el resto…", es.of("12 of 30 photos · reading the rest…"))
         assertEquals("MY SONG", es.of("MY SONG")); assertEquals("01", ja.of("01")); assertEquals(" ", es.of(" "))
-        assertEquals("\$5 (1) \\: guardado en Pictures/GBCam.", es.of("Saved \$5 (1) \\ to Pictures/GBCam."))
+        assertEquals("\$5 (1) \\: guardado en Pictures/Handheld Studio.", es.of("Saved \$5 (1) \\ to Pictures/Handheld Studio."))
     }
 
     /** Every text in the code that looks like it's meant to be read has a line, or stands in not-words.txt. */

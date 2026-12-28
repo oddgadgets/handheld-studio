@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
-/** 3D TV / VR files' layouts by name, and the 3DS-style video GBCam writes read back (the splitting is drawn by `sh tools/frames.sh stereoImport`). */
+/** 3D TV / VR files' layouts by name, and the 3DS-style video Handheld Studio writes read back (the splitting is drawn by `sh tools/frames.sh stereoImport`). */
 class StereoImportTest {
     @Test fun namesSayTheLayout() {
         assertEquals(StereoImport.Split.SIDE, StereoImport.splitOf("Trip.3D.HSBS.mp4"))

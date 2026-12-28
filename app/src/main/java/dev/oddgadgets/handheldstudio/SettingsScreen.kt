@@ -49,7 +49,7 @@ fun PaletteStrip(vm: CamViewModel) {
     }
 }
 
-/** Someone's palette, pasted: from GBCam's own Share, Lospec or gb-printer-web. */
+/** Someone's palette, pasted: from Handheld Studio's own Share, Lospec or gb-printer-web. */
 @Composable
 private fun AddPalette(vm: CamViewModel, onDone: () -> Unit) {
     var text by remember { mutableStateOf("") }; var flip by remember { mutableStateOf(false) }
@@ -434,7 +434,7 @@ internal fun SettingsScreen(
                     SettingsPage.ABOUT -> {
                         if (!BuildConfig.SELF_UPDATE) Group(vm, "Version", Icons.Default.Info) { Text(updater.installed) }
                         else Group(vm, "Updates", Icons.Default.SystemUpdate) {
-                            SettingRow("Look for updates", icon = Icons.Default.SystemUpdate, subtitle = "When GBCam opens") { PxSwitch(auto, { updater.setAutomatic(it) }) }
+                            SettingRow("Look for updates", icon = Icons.Default.SystemUpdate, subtitle = "When Handheld Studio opens") { PxSwitch(auto, { updater.setAutomatic(it) }) }
                             SettingRow("Version", icon = Icons.Default.Info, subtitle = updater.installed) {
                                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = !update.checking, onClick = { updater.check() }) {
                                     Text(if (update.checking) "Checking…" else "Check")
@@ -444,7 +444,7 @@ internal fun SettingsScreen(
                             update.newer?.let { r -> UpdateCard(vm, r, update.progress, onUpdate = updater::install) }
                         }
                         val openAll = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { it?.let(vm::openSaveFile) }
-                        Group(vm, "Backup of GBCam", Icons.Default.SaveAlt) {
+                        Group(vm, "Backup of Handheld Studio", Icons.Default.SaveAlt) {
                             Text("Photos, borders, songs, 3D and settings in one file.", style = MaterialTheme.typography.bodySmall)
                             ChipRow {
                                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.backUpAll() }) { Text("Back up") }
@@ -563,9 +563,9 @@ private fun ExtrasSettings(vm: CamViewModel) {
         AppDialog(onDismissRequest = { wipe = null },
             title = { Text(if (w == "songs") "Delete Songs' data?" else "Delete 3D photos' data?") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (w == "songs") { Text(listOfNotNull(songs.takeIf { it > 0 }?.let { n(it, "song") + " kept in GBCam" }, "LSDj's game file").joinToString(" and ").replaceFirstChar { it.uppercase() } + ". This can't be undone.")
-                    Text("Your cartridge and Download/GBCam stay.", style = MaterialTheme.typography.bodySmall) }
-                else { Text((if (counts.second > 0) n(counts.second, "opened photo") + " kept in GBCam" else "The link to the 3DS card") + ". This can't be undone.")
+                if (w == "songs") { Text(listOfNotNull(songs.takeIf { it > 0 }?.let { n(it, "song") + " kept in Handheld Studio" }, "LSDj's game file").joinToString(" and ").replaceFirstChar { it.uppercase() } + ". This can't be undone.")
+                    Text("Your cartridge and Download/Handheld Studio stay.", style = MaterialTheme.typography.bodySmall) }
+                else { Text((if (counts.second > 0) n(counts.second, "opened photo") + " kept in Handheld Studio" else "The link to the 3DS card") + ". This can't be undone.")
                     if (counts.first > 0) CheckRow(taken, { taken = it }, "Also " + (if (counts.first == 1) "the 3D photo I took" else "the ${counts.first} 3D photos I took"))
                     Text("The SD card stays as it is.", style = MaterialTheme.typography.bodySmall) }
             } },

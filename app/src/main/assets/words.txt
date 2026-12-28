@@ -44,10 +44,10 @@ No photos on the cartridge.|No hay fotos en el cartucho.|カートリッジに�
 Game Face|Game Face|ゲームフェイス|Game Face
 Last Seen Image|Última vista|最後の画像|Laatste beeld
 Photo {#}|Foto {}|写真 {}|Foto {}
-Save a backup to Download/GBCam first|Guardar antes una copia en Download/GBCam|先にDownload/GBCamへバックアップ|Eerst een back-up in Download/GBCam opslaan
+Save a backup to Download/Handheld Studio first|Guardar antes una copia en Download/Handheld Studio|先にDownload/Handheld Studioへバックアップ|Eerst een back-up in Download/Handheld Studio opslaan
 Unlike the cartridge, the SD card doesn't mark them as deleted: they're gone at once. Undo only works right after.|A diferencia del cartucho, la tarjeta SD no las marca como eliminadas: desaparecen al momento. Deshacer solo funciona justo después.|カートリッジと違い、SDカードからはすぐに消えます。元に戻せるのは直後だけです。|Anders dan op de cassette zijn ze op de SD-kaart meteen echt weg. Ongedaan maken kan alleen direct erna.
-Off the card now. GBCam keeps them in the bin to recover.|Salen ya de la tarjeta. GBCam las guarda en la papelera.|カードから消えます。GBCamのゴミ箱から復元できます。|Van de kaart af. GBCam houdt ze in de prullenbak, dus je kunt ze nog terughalen.
-Off the card now. GBCam keeps them for {} to recover.|Salen ya de la tarjeta. GBCam las guarda {} por si las quieres recuperar.|カードから消えます。GBCamで{}は復元できます。|Van de kaart af. GBCam bewaart ze nog {}, zodat je ze kunt terughalen.
+Off the card now. Handheld Studio keeps them in the bin to recover.|Salen ya de la tarjeta. Handheld Studio las guarda en la papelera.|カードから消えます。Handheld Studioのゴミ箱から復元できます。|Van de kaart af. Handheld Studio houdt ze in de prullenbak, dus je kunt ze nog terughalen.
+Off the card now. Handheld Studio keeps them for {} to recover.|Salen ya de la tarjeta. Handheld Studio las guarda {} por si las quieres recuperar.|カードから消えます。Handheld Studioで{}は復元できます。|Van de kaart af. Handheld Studio bewaart ze nog {}, zodat je ze kunt terughalen.
 Delete {} photos|Eliminar {} fotos|写真{}枚を削除|{} foto's verwijderen
 Delete {} photos?|¿Eliminar {} fotos?|写真{}枚を削除しますか?|{} foto's verwijderen?
 Delete {} from the SD card?|¿Eliminar {} de la tarjeta SD?|SDカードから{}を削除しますか?|{} van de SD-kaart verwijderen?
@@ -111,7 +111,7 @@ Blue filter|Filtro azul|青フィルター|Blauw filter
 No filter|Sin filtro|フィルターなし|Geen filter
 Game|Juego|ゲーム|Spel
 Game {#}|Juego {}|ゲーム {}|Spel {}
-LSDj was closed. Your work is in Download/GBCam/LSDj.|LSDj se cerró. Tu trabajo está en Download/GBCam/LSDj.|LSDjが閉じました。作業はDownload/GBCam/LSDjにあります。|LSDj is afgesloten. Je werk staat in Download/GBCam/LSDj.
+LSDj was closed. Your work is in Download/Handheld Studio/LSDj.|LSDj se cerró. Tu trabajo está en Download/Handheld Studio/LSDj.|LSDjが閉じました。作業はDownload/Handheld Studio/LSDjにあります。|LSDj is afgesloten. Je werk staat in Download/Handheld Studio/LSDj.
 Retro mode is on. Switch it off here.|El modo retro está activado. Desactívalo aquí.|レトロモードがオンです。ここでオフにできます。|Retromodus staat aan. Uitzetten kan hier.
 New: {} intro and theme.|Nuevo: intro y tema {}.|新登場: {}のイントロとテーマ。|Nieuw: intro en thema van {}.
 It's in the library.|Está en la biblioteca.|ライブラリにあります。|Het staat in de bibliotheek.
@@ -125,8 +125,8 @@ Sample|Muestra|サンプル|Sample
 Animation|Animación|アニメーション|Animatie
 Frame {#}|Marco {}|フレーム {}|Kader {}
 Split into photos.|Separada en fotos.|写真に分けました。|In losse foto's gesplitst.
-Saved the animation to Movies/GBCam.|Animación guardada en Movies/GBCam.|アニメーションをMovies/GBCamに保存しました。|Animatie opgeslagen in Movies/GBCam.
-Saved the animation to Pictures/GBCam.|Animación guardada en Pictures/GBCam.|アニメーションをPictures/GBCamに保存しました。|Animatie opgeslagen in Pictures/GBCam.
+Saved the animation to Movies/Handheld Studio.|Animación guardada en Movies/Handheld Studio.|アニメーションをMovies/Handheld Studioに保存しました。|Animatie opgeslagen in Movies/Handheld Studio.
+Saved the animation to Pictures/Handheld Studio.|Animación guardada en Pictures/Handheld Studio.|アニメーションをPictures/Handheld Studioに保存しました。|Animatie opgeslagen in Pictures/Handheld Studio.
 Too big for this phone. Pick a smaller size.|Demasiado grande para este teléfono. Elige un tamaño menor.|このスマホには大きすぎます。小さいサイズを選んでください。|Te groot voor deze telefoon. Kies een kleiner formaat.
 Backup, edited|Copia, editada|バックアップ (編集済み)|Back-up, bewerkt
 Read from cartridge|Leído del cartucho|カートリッジから読み込み|Van cassette gelezen
@@ -159,7 +159,7 @@ Deleting {} photos…|Eliminando {} fotos…|写真{}枚を削除中…|{} foto'
 Putting them back…|Devolviéndolas…|戻しています…|Terugzetten…
 Back on {}.|De vuelta en {}.|{}に戻しました。|Weer terug op {}.
 Erasing save data…|Borrando los datos…|セーブデータを消去中…|Savegegevens wissen…
-Erased. Backup in Download/GBCam.|Borrado. Copia en Download/GBCam.|消去しました。バックアップはDownload/GBCamです。|Gewist. Back-up in Download/GBCam.
+Erased. Backup in Download/Handheld Studio.|Borrado. Copia en Download/Handheld Studio.|消去しました。バックアップはDownload/Handheld Studioです。|Gewist. Back-up in Download/Handheld Studio.
 Save data erased.|Datos borrados.|セーブデータを消去しました。|Savegegevens gewist.
 Recovering {}…|Recuperando {}…|{}を復元中…|{} herstellen…
 Recovering {} photos…|Recuperando {} fotos…|写真{}枚を復元中…|{} foto's herstellen…
@@ -187,25 +187,25 @@ Couldn't make it 3D.|No se pudo hacer en 3D.|3Dにできませんでした。|Er
 Getting the borders…|Cogiendo los bordes…|ボーダーを取り出し中…|Randen ophalen…
 No borders or frames in that game.|No hay bordes ni marcos en ese juego.|そのゲームにボーダーやフレームはありません。|Geen randen of kaders in dat spel.
 Getting the border…|Cogiendo el borde…|ボーダーを取り出し中…|Rand ophalen…
-Backing up GBCam…|Haciendo copia de GBCam…|GBCamをバックアップ中…|Back-up van GBCam maken…
-Backup saved to Download/GBCam.|Copia guardada en Download/GBCam.|バックアップをDownload/GBCamに保存しました。|Back-up opgeslagen in Download/GBCam.
+Backing up Handheld Studio…|Haciendo copia de Handheld Studio…|Handheld Studioをバックアップ中…|Back-up van Handheld Studio maken…
+Backup saved to Download/Handheld Studio.|Copia guardada en Download/Handheld Studio.|バックアップをDownload/Handheld Studioに保存しました。|Back-up opgeslagen in Download/Handheld Studio.
 Wait until it's done, then try again.|Espera a que termine e inténtalo de nuevo.|終わるまで待ってから、もう一度どうぞ。|Wacht tot het klaar is en probeer het dan nog eens.
 Putting everything back…|Restaurando todo…|全部元に戻しています…|Alles terugzetten…
-Saved {} to Pictures/GBCam.|{}: guardado en Pictures/GBCam.|{}をPictures/GBCamに保存しました。|{} opgeslagen in Pictures/GBCam.
-Saved to Pictures/GBCam/Originals.|Guardada en Pictures/GBCam/Originals.|Pictures/GBCam/Originalsに保存しました。|Opgeslagen in Pictures/GBCam/Originals.
+Saved {} to Pictures/Handheld Studio.|{}: guardado en Pictures/Handheld Studio.|{}をPictures/Handheld Studioに保存しました。|{} opgeslagen in Pictures/Handheld Studio.
+Saved to Pictures/Handheld Studio/Originals.|Guardada en Pictures/Handheld Studio/Originals.|Pictures/Handheld Studio/Originalsに保存しました。|Opgeslagen in Pictures/Handheld Studio/Originals.
 There are no photos to save.|No hay fotos que guardar.|保存する写真がありません。|Er zijn geen foto's om op te slaan.
 Saving photos…|Guardando fotos…|写真を保存中…|Foto's opslaan…
 All of them were saved already.|Ya estaban todas guardadas.|全部保存済みです。|Ze waren allemaal al opgeslagen.
-Saved {} new photos to Pictures/GBCam/{} ({} already saved).|{} fotos nuevas guardadas en Pictures/GBCam/{} ({} ya lo estaban).|新しい写真{}枚をPictures/GBCam/{}に保存しました ({}枚は保存済み)。|{} nieuwe foto's opgeslagen in Pictures/GBCam/{} ({} stonden er al).
-Saved {} photos to Pictures/GBCam/{}.|{} fotos guardadas en Pictures/GBCam/{}.|写真{}枚をPictures/GBCam/{}に保存しました。|{} foto's opgeslagen in Pictures/GBCam/{}.
+Saved {} new photos to Pictures/Handheld Studio/{} ({} already saved).|{} fotos nuevas guardadas en Pictures/Handheld Studio/{} ({} ya lo estaban).|新しい写真{}枚をPictures/Handheld Studio/{}に保存しました ({}枚は保存済み)。|{} nieuwe foto's opgeslagen in Pictures/Handheld Studio/{} ({} stonden er al).
+Saved {} photos to Pictures/Handheld Studio/{}.|{} fotos guardadas en Pictures/Handheld Studio/{}.|写真{}枚をPictures/Handheld Studio/{}に保存しました。|{} foto's opgeslagen in Pictures/Handheld Studio/{}.
 Not enough memory to save that.|No hay memoria para guardar eso.|メモリ不足で保存できません。|Te weinig geheugen om dat op te slaan.
 Not enough memory to share that.|No hay memoria para compartir eso.|メモリ不足で共有できません。|Te weinig geheugen om dat te delen.
 Plug in the reader first.|Conecta antes el lector.|先にリーダーをつないでください。|Sluit eerst de lezer aan.
 Copying the save…|Copiando los datos…|セーブをコピー中…|Save kopiëren…
-Saved to Download/GBCam/Saves.|Guardado en Download/GBCam/Saves.|Download/GBCam/Savesに保存しました。|Opgeslagen in Download/GBCam/Saves.
+Saved to Download/Handheld Studio/Saves.|Guardado en Download/Handheld Studio/Saves.|Download/Handheld Studio/Savesに保存しました。|Opgeslagen in Download/Handheld Studio/Saves.
 Couldn't open that file.|No se pudo abrir ese archivo.|ファイルを開けませんでした。|Dat bestand ging niet open.
 Writing the save…|Escribiendo los datos…|セーブを書き込み中…|Save schrijven…
-Written. The old save is in Download/GBCam/Saves.|Escrito. Los datos anteriores están en Download/GBCam/Saves.|書き込みました。前のセーブはDownload/GBCam/Savesです。|Geschreven. De oude save staat in Download/GBCam/Saves.
+Written. The old save is in Download/Handheld Studio/Saves.|Escrito. Los datos anteriores están en Download/Handheld Studio/Saves.|書き込みました。前のセーブはDownload/Handheld Studio/Savesです。|Geschreven. De oude save staat in Download/Handheld Studio/Saves.
 {} has no Super Game Boy border.|{} no tiene borde de Super Game Boy.|{}にスーパーゲームボーイのボーダーはありません。|{} heeft geen Super Game Boy-rand.
 Couldn't find frames in {}.|No se encontraron marcos en {}.|{}にフレームが見つかりません。|Geen kaders gevonden in {}.
 You already have these.|Ya los tienes.|もう持っています。|Deze heb je al.
@@ -239,7 +239,7 @@ The last one was cut to fit.|El último se cortó para que cupiera.|最後のも
 The kit is full: {} left out.|El kit está lleno: {} fuera.|キットがいっぱいです: {}個は入りませんでした。|De kit is vol: {} paste niet meer.
 Moving your kits…|Moviendo tus kits…|キットを移動中…|Je kits overzetten…
 That isn't LSDj.|Eso no es LSDj.|LSDjではありません。|Dat is geen LSDj.
-In Download/GBCam/LSDj.|En Download/GBCam/LSDj.|Download/GBCam/LSDjにあります。|In Download/GBCam/LSDj.
+In Download/Handheld Studio/LSDj.|En Download/Handheld Studio/LSDj.|Download/Handheld Studio/LSDjにあります。|In Download/Handheld Studio/LSDj.
 Writing to the SD card…|Escribiendo en la tarjeta SD…|SDカードに書き込み中…|Naar de SD-kaart schrijven…
 On the SD card, next to the other one.|En la tarjeta SD, junto al otro.|SDカードの、元のファイルの隣にあります。|Op de SD-kaart, naast de andere.
 Couldn't write it. Is there room on the SD card?|No se pudo escribir. ¿Hay sitio en la tarjeta SD?|書き込めませんでした。SDカードに空きはありますか?|Schrijven lukte niet. Is er plek op de SD-kaart?
@@ -260,7 +260,7 @@ Couldn't start the stream.|No se pudo iniciar la emisión.|配信を始められ
 Phone camera|Cámara del teléfono|スマホのカメラ|Telefooncamera
 Live View|Vista en vivo|ライブビュー|Live View
 Taken. It's in the library.|Hecha. Está en la biblioteca.|撮りました。ライブラリにあります。|Gelukt! De foto staat in de bibliotheek.
-That file isn't a picture GBCam can open.|GBCam no puede abrir ese archivo como imagen.|GBCamで開ける画像ではありません。|Dat bestand is geen afbeelding die GBCam kan openen.
+That file isn't a picture Handheld Studio can open.|Handheld Studio no puede abrir ese archivo como imagen.|Handheld Studioで開ける画像ではありません。|Dat bestand is geen afbeelding die Handheld Studio kan openen.
 No space left on the phone.|No queda espacio en el teléfono.|スマホの空き容量がありません。|De telefoon is vol.
 That didn't work.|No ha funcionado.|うまくいきませんでした。|Dat lukte niet.
 Your picture|Tu imagen|あなたの画像|Je afbeelding
@@ -298,14 +298,14 @@ Off the card, in the bin.|Fuera de la tarjeta, en la papelera.|カードから�
 Couldn't put it back. Is the SD card in, with room on it?|No se pudo devolver. ¿Está la tarjeta SD puesta y con sitio?|戻せませんでした。SDカードは入っていて、空きはありますか?|Terugzetten lukte niet. Zit de SD-kaart erin, met genoeg ruimte?
 Couldn't put them back. Is the SD card in, with room on it?|No se pudieron devolver. ¿Está la tarjeta SD puesta y con sitio?|戻せませんでした。SDカードは入っていて、空きはありますか?|Ze terugzetten lukte niet. Zit de SD-kaart erin, met genoeg ruimte?
 Couldn't put {} back. Is there room on the SD card?|No se pudieron devolver {}. ¿Hay sitio en la tarjeta SD?|{}枚を戻せませんでした。SDカードに空きはありますか?|{} terugzetten lukte niet. Is er plek op de SD-kaart?
-They're in Download/GBCam/3D.|Están en Download/GBCam/3D.|Download/GBCam/3Dにあります。|Ze staan in Download/GBCam/3D.
+They're in Download/Handheld Studio/3D.|Están en Download/Handheld Studio/3D.|Download/Handheld Studio/3Dにあります。|Ze staan in Download/Handheld Studio/3D.
 Couldn't save {}.|No se pudo guardar {}.|{}を保存できませんでした。|{} opslaan lukte niet.
-In Download/GBCam/3D.|En Download/GBCam/3D.|Download/GBCam/3Dにあります。|In Download/GBCam/3D.
+In Download/Handheld Studio/3D.|En Download/Handheld Studio/3D.|Download/Handheld Studio/3Dにあります。|In Download/Handheld Studio/3D.
 Couldn't read those files.|No se pudieron leer esos archivos.|ファイルを読めませんでした。|Die bestanden zijn niet te lezen.
 Couldn't read {}.|No se pudo leer {}.|{}を読めませんでした。|{} lezen lukte niet.
 Reading the SD card…|Leyendo la tarjeta SD…|SDカードを読み込み中…|SD-kaart lezen…
-Saved {} to Movies/GBCam/3D.|{}: guardado en Movies/GBCam/3D.|{}をMovies/GBCam/3Dに保存しました。|{} opgeslagen in Movies/GBCam/3D.
-Saved {} to Pictures/GBCam/3D.|{}: guardado en Pictures/GBCam/3D.|{}をPictures/GBCam/3Dに保存しました。|{} opgeslagen in Pictures/GBCam/3D.
+Saved {} to Movies/Handheld Studio/3D.|{}: guardado en Movies/Handheld Studio/3D.|{}をMovies/Handheld Studio/3Dに保存しました。|{} opgeslagen in Movies/Handheld Studio/3D.
+Saved {} to Pictures/Handheld Studio/3D.|{}: guardado en Pictures/Handheld Studio/3D.|{}をPictures/Handheld Studio/3Dに保存しました。|{} opgeslagen in Pictures/Handheld Studio/3D.
 No LSDj saves there.|Ahí no hay datos de LSDj.|LSDjのセーブはありません。|Geen LSDj-saves gevonden.
 Couldn't open it. Is the card still in?|No se pudo abrir. ¿Sigue puesta la tarjeta?|開けませんでした。カードは入っていますか?|Openen lukte niet. Zit de kaart er nog in?
 Draw|Dibujar|描く|Tekenen
@@ -345,31 +345,31 @@ Renamed to {}.|Ahora se llama {}.|名前を{}に変えました。|Heet nu {}.
 Moving…|Moviendo…|移動中…|Verplaatsen…
 Putting it back…|Devolviéndola…|戻しています…|Terugzetten…
 Deleted {}.|{}: eliminada.|{}を削除しました。|{} verwijderd.
-Saved {} to Download/GBCam/LSDj.|{}: guardada en Download/GBCam/LSDj.|{}をDownload/GBCam/LSDjに保存しました。|{} opgeslagen in Download/GBCam/LSDj.
-Saved {} songs to Download/GBCam/LSDj.|{} canciones guardadas en Download/GBCam/LSDj.|{}曲をDownload/GBCam/LSDjに保存しました。|{} nummers opgeslagen in Download/GBCam/LSDj.
-Backup saved to Download/GBCam/LSDj.|Copia guardada en Download/GBCam/LSDj.|バックアップをDownload/GBCam/LSDjに保存しました。|Back-up opgeslagen in Download/GBCam/LSDj.
+Saved {} to Download/Handheld Studio/LSDj.|{}: guardada en Download/Handheld Studio/LSDj.|{}をDownload/Handheld Studio/LSDjに保存しました。|{} opgeslagen in Download/Handheld Studio/LSDj.
+Saved {} songs to Download/Handheld Studio/LSDj.|{} canciones guardadas en Download/Handheld Studio/LSDj.|{}曲をDownload/Handheld Studio/LSDjに保存しました。|{} nummers opgeslagen in Download/Handheld Studio/LSDj.
+Backup saved to Download/Handheld Studio/LSDj.|Copia guardada en Download/Handheld Studio/LSDj.|バックアップをDownload/Handheld Studio/LSDjに保存しました。|Back-up opgeslagen in Download/Handheld Studio/LSDj.
 Already kept.|Ya estaba conservada.|もう取り込んであります。|Al bewaard.
 Kept {}.|{}: conservada.|{}を取り込みました。|{} bewaard.
 Kept {} songs.|{} canciones conservadas.|{}曲を取り込みました。|{} nummers bewaard.
 Setting up LSDj…|Preparando LSDj…|LSDjを準備中…|LSDj klaarzetten…
-No cartridge in. Saved a backup to Download/GBCam/LSDj.|No hay cartucho. Copia guardada en Download/GBCam/LSDj.|カートリッジがないので、Download/GBCam/LSDjにバックアップしました。|Geen cassette. Er staat een back-up in Download/GBCam/LSDj.
+No cartridge in. Saved a backup to Download/Handheld Studio/LSDj.|No hay cartucho. Copia guardada en Download/Handheld Studio/LSDj.|カートリッジがないので、Download/Handheld Studio/LSDjにバックアップしました。|Geen cassette. Er staat een back-up in Download/Handheld Studio/LSDj.
 Writing songs…|Escribiendo canciones…|曲を書き込み中…|Nummers schrijven…
 Put on the backup.|Puesta en la copia.|バックアップに書き込みました。|In de back-up gezet.
 Put on the cartridge.|Puesta en el cartucho.|カートリッジに書き込みました。|Op de cassette gezet.
-Couldn't delete {}. They're in Download/GBCam/3D.|No se pudieron eliminar {}. Están en Download/GBCam/3D.|{}枚を削除できませんでした。Download/GBCam/3Dにあります。|{} verwijderen lukte niet. Ze staan in Download/GBCam/3D.
+Couldn't delete {}. They're in Download/Handheld Studio/3D.|No se pudieron eliminar {}. Están en Download/Handheld Studio/3D.|{}枚を削除できませんでした。Download/Handheld Studio/3Dにあります。|{} verwijderen lukte niet. Ze staan in Download/Handheld Studio/3D.
 3D photos' data is deleted.|Datos de fotos 3D eliminados.|3D写真のデータを削除しました。|De gegevens van 3D-foto's zijn verwijderd.
 Open your LSDj game file to see its songs.|Abre tu archivo de LSDj para ver sus canciones.|LSDjのゲームファイルを開くと曲が見えます。|Open je LSDj-spelbestand om de nummers te zien.
 Slide the phone while it shoots.|Desliza el teléfono mientras dispara.|撮影中にスマホを横に動かしてください。|Schuif de telefoon opzij tijdens het fotograferen.
 No depth: slide the phone, don't turn it.|Sin profundidad: desliza el teléfono, no lo gires.|奥行きがありません。回さずに横へ動かしてください。|Geen diepte: schuif de telefoon, draai hem niet.
 Slide the phone a bit further.|Desliza el teléfono un poco más.|もう少し横へ動かしてください。|Schuif de telefoon iets verder.
 Keep the phone straight as it slides.|Mantén el teléfono recto al deslizarlo.|まっすぐ保って動かしてください。|Houd de telefoon recht tijdens het schuiven.
-LSDj added. The one with your kits is in Download/GBCam/LSDj.|LSDj añadido. El que tiene tus kits está en Download/GBCam/LSDj.|LSDjを追加しました。キット入りのものはDownload/GBCam/LSDjにあります。|LSDj toegevoegd. Die met jouw kits staat in Download/GBCam/LSDj.
+LSDj added. The one with your kits is in Download/Handheld Studio/LSDj.|LSDj añadido. El que tiene tus kits está en Download/Handheld Studio/LSDj.|LSDjを追加しました。キット入りのものはDownload/Handheld Studio/LSDjにあります。|LSDj toegevoegd. Die met jouw kits staat in Download/Handheld Studio/LSDj.
 LSDj added.|LSDj añadido.|LSDjを追加しました。|LSDj toegevoegd.
 Pick your LSDj game file to play songs.|Elige tu archivo de LSDj para oír las canciones.|曲を再生するにはLSDjのゲームファイルを選んでください。|Kies je LSDj-spelbestand om nummers af te spelen.
 Couldn't play {}.|No se pudo reproducir {}.|{}を再生できませんでした。|{} afspelen lukte niet.
 {} makes no sound.|{} no suena.|{}は音が出ません。|{} maakt geen geluid.
 Couldn't make {}.|No se pudo crear {}.|{}を作れませんでした。|{} maken lukte niet.
-Saved {} channels of {} to Download/GBCam/LSDj.|{} canales de {} guardados en Download/GBCam/LSDj.|{2}の{1}チャンネルをDownload/GBCam/LSDjに保存しました。|{} kanalen van {} opgeslagen in Download/GBCam/LSDj.
+Saved {} channels of {} to Download/Handheld Studio/LSDj.|{} canales de {} guardados en Download/Handheld Studio/LSDj.|{2}の{1}チャンネルをDownload/Handheld Studio/LSDjに保存しました。|{} kanalen van {} opgeslagen in Download/Handheld Studio/LSDj.
 Couldn't make the recording.|No se pudo hacer la grabación.|録音できませんでした。|Opnemen lukte niet.
 No cartridge found|No hay cartucho|カートリッジなし|Geen cassette gevonden
 Can't read this cartridge|No se puede leer este cartucho|このカートリッジは読めません|Deze cassette is niet te lezen
@@ -463,9 +463,9 @@ Tap Start to look through the camera.|Toca Iniciar para ver por la cámara.|「�
 A Game Boy Camera save is 128 KiB, this file is {} bytes.|Los datos de Game Boy Camera ocupan 128 KiB; este archivo, {} bytes.|ポケットカメラのセーブは128 KiBですが、このファイルは{}バイトです。|Een save van de Game Boy Camera is 128 KiB, dit bestand is {} bytes.
 Working with the cartridge…|Trabajando con el cartucho…|カートリッジを処理中…|Bezig met de cassette…
 Working with the cartridge|Trabajando con el cartucho|カートリッジの処理|Bezig met de cassette
-While GBCam reads or writes the cartridge.|Mientras GBCam lee o escribe el cartucho.|GBCamがカートリッジを読み書きしている間。|Zolang GBCam de cassette leest of beschrijft.
+While Handheld Studio reads or writes the cartridge.|Mientras Handheld Studio lee o escribe el cartucho.|Handheld Studioがカートリッジを読み書きしている間。|Zolang Handheld Studio de cassette leest of beschrijft.
 Camera jobs done|Trabajos terminados|完了のお知らせ|Cameraklussen klaar
-When a read or Move all finishes while GBCam isn't on screen.|Cuando termina una lectura o Mover todo y GBCam no está en pantalla.|GBCamを見ていない間に読み込みや移動が終わったとき。|Als het lezen of Alles verplaatsen klaar is terwijl GBCam niet in beeld is.
+When a read or Move all finishes while Handheld Studio isn't on screen.|Cuando termina una lectura o Mover todo y Handheld Studio no está en pantalla.|Handheld Studioを見ていない間に読み込みや移動が終わったとき。|Als het lezen of Alles verplaatsen klaar is terwijl Handheld Studio niet in beeld is.
 Red|Rojo|赤|Rood
 Green|Verde|緑|Groen
 Blue|Azul|青|Blauw
@@ -660,7 +660,7 @@ Tags…|Etiquetas…|タグ…|Labels…
 {#} in 2D|{} en 2D|2D {}枚|{} in 2D
 {#} in the bin|{} en la papelera|ゴミ箱に{}枚|{} in de prullenbak
 SD card (taken out)|Tarjeta SD (fuera)|SDカード (取り外し済み)|SD-kaart (niet in de telefoon)
-Nothing for GBCam on this card|Nada para GBCam en esta tarjeta|このカードにGBCam用のものはありません|Niets voor GBCam op deze kaart
+Nothing for Handheld Studio on this card|Nada para Handheld Studio en esta tarjeta|このカードにHandheld Studio用のものはありません|Niets voor Handheld Studio op deze kaart
 {} on this phone|{} en este teléfono|このスマホに{}|{} op deze telefoon
 1 photo on this phone|1 foto en este teléfono|このスマホに写真1枚|1 foto op deze telefoon
 {#} photos on this phone|{} fotos en este teléfono|このスマホに写真{}枚|{} foto's op deze telefoon
@@ -697,7 +697,7 @@ Hum|Zumbido|ハム音|Brom
 Border: {}|Borde: {}|ボーダー: {}|Rand: {}
 LSDj stopped. Is it the right game file?|LSDj se ha parado. ¿Es el archivo correcto?|LSDjが止まりました。正しいゲームファイルですか?|LSDj is gestopt. Is het wel het juiste spelbestand?
 Keep your changes?|¿Conservar los cambios?|変更を取り込みますか?|Wijzigingen bewaren?
-Kept in GBCam.|Conservado en GBCam.|GBCamに取り込みます。|Bewaard in GBCam.
+Kept in Handheld Studio.|Conservado en Handheld Studio.|Handheld Studioに取り込みます。|Bewaard in Handheld Studio.
 Written to the backup.|Se escribe en la copia.|バックアップに書き込みます。|In de back-up gezet.
 Written to the cartridge.|Se escribe en el cartucho.|カートリッジに書き込みます。|Op de cassette gezet.
 Throw away|Descartar|捨てる|Weggooien
@@ -876,7 +876,7 @@ Dark grey|Gris oscuro|濃いグレー|Donkergrijs
 Print test strip|Imprimir tira de prueba|テスト印刷|Teststrook printen
 Print again|Imprimir otra vez|もう一度印刷|Nog eens printen
 No camera app found.|No hay app de cámara.|カメラアプリがありません。|Geen camera-app gevonden.
-Let GBCam look at the strip, flat and with all four corners in the photo.|Deja que GBCam vea la tira: plana y con las cuatro esquinas en la foto.|テスト紙を平らに置き、四隅を入れて撮ってください。|Laat GBCam naar de strook kijken: plat, met alle vier de hoeken op de foto.
+Let Handheld Studio look at the strip, flat and with all four corners in the photo.|Deja que Handheld Studio vea la tira: plana y con las cuatro esquinas en la foto.|テスト紙を平らに置き、四隅を入れて撮ってください。|Laat Handheld Studio naar de strook kijken: plat, met alle vier de hoeken op de foto.
 Take photo|Hacer foto|撮影|Foto maken
 Open photo…|Abrir foto…|写真を開く…|Foto openen…
 Your strip|Tu tira|テスト紙|Jouw strook
@@ -979,10 +979,10 @@ Sharing, film rolls, windows, switches, palettes|Compartir, carretes, ventanas, 
 More effects in Retro mode.|Más efectos en el modo retro.|レトロモードにはもっとあります。|Meer effecten in Retromodus.
 Updates|Actualizaciones|更新|Updates
 Look for updates|Buscar actualizaciones|更新を確認|Naar updates zoeken
-When GBCam opens|Al abrir GBCam|GBCamを開いたとき|Als GBCam opent
+When Handheld Studio opens|Al abrir Handheld Studio|Handheld Studioを開いたとき|Als Handheld Studio opent
 Version|Versión|バージョン|Versie
 Check|Comprobar|確認|Zoeken
-Backup of GBCam|Copia de GBCam|GBCamのバックアップ|Back-up van GBCam
+Backup of Handheld Studio|Copia de Handheld Studio|Handheld Studioのバックアップ|Back-up van Handheld Studio
 Photos, borders, songs, 3D and settings in one file.|Fotos, bordes, canciones, 3D y ajustes en un archivo.|写真、ボーダー、曲、3D、設定を1つのファイルに。|Foto's, randen, nummers, 3D en instellingen in één bestand.
 Back up|Hacer copia|バックアップ|Back-up maken
 Restore…|Restaurar…|復元…|Terugzetten…
@@ -1030,17 +1030,17 @@ Read from the 3DS card|Leer de la tarjeta de la 3DS|3DSのカードから読む�
 Newest first|Las más nuevas primero|新しい順|Nieuwste eerst
 Delete Songs' data?|¿Eliminar los datos de Canciones?|ソングのデータを削除しますか?|Gegevens van Nummers verwijderen?
 Delete 3D photos' data?|¿Eliminar los datos de Fotos 3D?|3D写真のデータを削除しますか?|Gegevens van 3D-foto's verwijderen?
-{} songs kept in GBCam|{} canciones conservadas en GBCam|GBCamに取り込んだ{}曲|{} nummers bewaard in GBCam
-{} song kept in GBCam|{} canción conservada en GBCam|GBCamに取り込んだ{}曲|{} nummer bewaard in GBCam
+{} songs kept in Handheld Studio|{} canciones conservadas en Handheld Studio|Handheld Studioに取り込んだ{}曲|{} nummers bewaard in Handheld Studio
+{} song kept in Handheld Studio|{} canción conservada en Handheld Studio|Handheld Studioに取り込んだ{}曲|{} nummer bewaard in Handheld Studio
 LSDj's game file|El archivo de LSDj|LSDjのゲームファイル|Het spelbestand van LSDj
 This can't be undone.|No se puede deshacer.|元に戻せません。|Dit kan niet ongedaan worden gemaakt.
-Your cartridge and Download/GBCam stay.|Tu cartucho y Download/GBCam no cambian.|カートリッジとDownload/GBCamはそのままです。|Je cassette en Download/GBCam blijven zoals ze zijn.
+Your cartridge and Download/Handheld Studio stay.|Tu cartucho y Download/Handheld Studio no cambian.|カートリッジとDownload/Handheld Studioはそのままです。|Je cassette en Download/Handheld Studio blijven zoals ze zijn.
 The link to the 3DS card|El enlace con la tarjeta de la 3DS|3DSのカードとのつながり|De koppeling met de 3DS-kaart
 The SD card stays as it is.|La tarjeta SD no cambia.|SDカードはそのままです。|De SD-kaart blijft zoals hij is.
 Photos|Fotos|写真|Foto's
 Open in LSDj|Abrir en LSDj|LSDjで開く|In LSDj openen
 Audio|Audio|オーディオ|Audio
-Keep in GBCam|Conservar en GBCam|GBCamに取り込む|In GBCam bewaren
+Keep in Handheld Studio|Conservar en Handheld Studio|Handheld Studioに取り込む|In Handheld Studio bewaren
 Put LSDj in the reader|Mete LSDj en el lector|LSDjをリーダーに入れてください|Stop LSDj in de lezer
 From the SD card|De la tarjeta SD|SDカードから|Van de SD-kaart
 A repaired copy|Una copia reparada|修復したコピー|Een herstelde kopie
@@ -1068,13 +1068,13 @@ Deleted, still there|Eliminada, sigue ahí|削除済み (まだ残っていま�
 Damaged|Dañada|破損|Beschadigd
 Deleted or damaged|Eliminadas o dañadas|削除済みか破損|Verwijderd of beschadigd
 Damaged, {}% read|Dañada, {}% leído|破損、{}%読み込み|Beschadigd, {}% gelezen
-Kept in GBCam|Conservadas en GBCam|GBCamに取り込み済み|Bewaard in GBCam
+Kept in Handheld Studio|Conservadas en Handheld Studio|Handheld Studioに取り込み済み|Bewaard in Handheld Studio
 Recording {}|Grabando {}|録音中 {}|Opname {}
 Song|Canción|曲|Nummer
 {} as audio|{} como audio|{}を音声に|{} als audio
 this song|esta canción|この曲|dit nummer
 Remove {}?|¿Quitar {}?|{}を取り除きますか?|{} weghalen?
-From GBCam.|De GBCam.|GBCamから。|Uit GBCam.
+From Handheld Studio.|De Handheld Studio.|Handheld Studioから。|Uit Handheld Studio.
 Delete {}?|¿Eliminar {}?|{}を削除しますか?|{} verwijderen?
 From the backup.|De la copia.|バックアップから。|Uit de back-up.
 From the cartridge.|Del cartucho.|カートリッジから。|Van de cassette.
@@ -1168,7 +1168,7 @@ You have the newest version.|Tienes la última versión.|最新バージョン�
 Update failed|La actualización falló|更新できませんでした|Bijwerken mislukt
 The download wasn't right, so it wasn't installed.|La descarga no era correcta; no se ha instalado.|ダウンロードに問題があったため、インストールしていません。|De download klopte niet, dus er is niets geïnstalleerd.
 The download failed. Try again.|La descarga falló. Inténtalo de nuevo.|ダウンロードできませんでした。もう一度どうぞ。|Downloaden mislukt. Probeer het nog eens.
-Android refused it. Uninstall GBCam, then install the new version.|Android la ha rechazado. Desinstala GBCam e instala la versión nueva.|Androidに拒否されました。GBCamを削除してから新しい版を入れてください。|Android weigerde het. Verwijder GBCam en installeer dan de nieuwe versie.
+Android refused it. Uninstall Handheld Studio, then install the new version.|Android la ha rechazado. Desinstala Handheld Studio e instala la versión nueva.|Androidに拒否されました。Handheld Studioを削除してから新しい版を入れてください。|Android weigerde het. Verwijder Handheld Studio en installeer dan de nieuwe versie.
 Not enough free space.|No hay espacio suficiente.|空き容量が足りません。|Te weinig vrije ruimte.
 Android couldn't install the update.|Android no pudo instalar la actualización.|Androidが更新をインストールできませんでした。|Android kon de update niet installeren.
 No cart reader found.|No se encontró ningún lector.|リーダーが見つかりません。|Geen cassettelezer gevonden.
@@ -1214,8 +1214,8 @@ Phone's|Auto|自動|Van telefoon
 {#} 3D photos|{} fotos 3D|3D写真{}枚|{} 3D-foto's
 1 file|1 archivo|ファイル1個|1 bestand
 {#} files|{} archivos|ファイル{}個|{} bestanden
-1 opened photo kept in GBCam|1 foto abierta conservada en GBCam|GBCamに取り込んだ写真1枚|1 geopende foto bewaard in GBCam
-{#} opened photos kept in GBCam|{} fotos abiertas conservadas en GBCam|GBCamに取り込んだ写真{}枚|{} geopende foto's bewaard in GBCam
+1 opened photo kept in Handheld Studio|1 foto abierta conservada en Handheld Studio|Handheld Studioに取り込んだ写真1枚|1 geopende foto bewaard in Handheld Studio
+{#} opened photos kept in Handheld Studio|{} fotos abiertas conservadas en Handheld Studio|Handheld Studioに取り込んだ写真{}枚|{} geopende foto's bewaard in Handheld Studio
 {#} min|{} min|{}分|{} min
 {} free|{} libres|残り {}|{} vrij
 No sound in that file.|Ese archivo no tiene sonido.|そのファイルに音はありません。|Geen geluid in dat bestand.
@@ -1226,7 +1226,7 @@ Reading|Lectura|読み込み|Lezen
 All of it was here already.|Ya estaba todo aquí.|全部そろっていました。|Alles stond hier al.
 Put back {}.|{}: de vuelta.|{}を戻しました。|Teruggezet: {}.
 {} deleted.|{}: eliminado.|{}を削除しました。|{} verwijderd.
-Saved to Pictures/GBCam.|Guardado en Pictures/GBCam.|Pictures/GBCamに保存しました。|Opgeslagen in Pictures/GBCam.
+Saved to Pictures/Handheld Studio.|Guardado en Pictures/Handheld Studio.|Pictures/Handheld Studioに保存しました。|Opgeslagen in Pictures/Handheld Studio.
 That frame is gone.|Ese marco ya no está.|そのフレームはもうありません。|Dat kader is er niet meer.
 {} saved.|{}: guardado.|{}を取り込みました。|{} opgeslagen.
 {} saved: {}.|{} de {2}: guardado.|{2}から{1}を取り込みました。|{} opgeslagen: {}.
@@ -1238,7 +1238,7 @@ Nothing to hear in it.|No se oye nada.|音がありません。|Er valt niets in
 Off the card, in the bin for {}.|Fuera de la tarjeta, en la papelera durante {}.|カードからゴミ箱へ。{}残ります。|Van de kaart af, nog {} in de prullenbak.
 {} off the card, in the bin for {}.|{} fuera de la tarjeta, en la papelera durante {}.|{}枚をカードからゴミ箱へ。{}残ります。|{} van de kaart af, nog {} in de prullenbak.
 {} picture|Imagen de {}|{}の画像|Beeld van {}
-Saved to {}/GBCam/3D.|Guardado en {}/GBCam/3D.|{}/GBCam/3Dに保存しました。|Opgeslagen in {}/GBCam/3D.
+Saved to {}/Handheld Studio/3D.|Guardado en {}/Handheld Studio/3D.|{}/Handheld Studio/3Dに保存しました。|Opgeslagen in {}/Handheld Studio/3D.
 Song too long.|La canción es demasiado larga.|曲が長すぎます。|Nummer te lang.
 Song runs off its block.|La canción se sale de su bloque.|曲がブロックからはみ出しています。|Het nummer loopt buiten zijn blok.
 Song blocks go round in a circle.|Los bloques de la canción dan vueltas.|曲のブロックがループしています。|De blokken van het nummer lopen in een kringetje.
@@ -1260,7 +1260,7 @@ No photos in that file.|No hay fotos en ese archivo.|このファイルに写真
 1 photo couldn't be read.|1 foto no se pudo leer.|写真1枚は読み込めませんでした。|1 foto kon niet gelezen worden.
 {#} photos couldn't be read.|{} fotos no se pudieron leer.|写真{}枚は読み込めませんでした。|{} foto's konden niet gelezen worden.
 Too wide for gb-printer-web.|Demasiado ancha para gb-printer-web.|gb-printer-webには幅が広すぎます。|Te breed voor gb-printer-web.
-In Download/GBCam. Open it in gb-printer-web under Import.|En Download/GBCam. Ábrelo en gb-printer-web, en Import.|Download/GBCamに保存しました。gb-printer-webのImportで開けます。|In Download/GBCam. Open het in gb-printer-web bij Import.
+In Download/Handheld Studio. Open it in gb-printer-web under Import.|En Download/Handheld Studio. Ábrelo en gb-printer-web, en Import.|Download/Handheld Studioに保存しました。gb-printer-webのImportで開けます。|In Download/Handheld Studio. Open het in gb-printer-web bij Import.
 {} left out: too wide for it.|Sin incluir: {} (demasiado ancho).|{}は幅が広すぎるため入れていません。|Niet meegenomen: {} (te breed).
 Time-lapse|Time-lapse|タイムラプス|Timelapse
 Start time-lapse|Empezar time-lapse|タイムラプス開始|Start timelapse
@@ -1273,7 +1273,7 @@ One moment…|Un momento…|お待ちください…|Een moment…
 Recording… {} s|Grabando… {} s|録音中… {}秒|Opnemen… {} s
 Needs microphone permission.|Necesita permiso de micrófono.|マイクの許可が必要です。|Heeft toestemming voor de microfoon nodig.
 The notes, for music software. Each channel is a track.|Las notas, para programas de música. Cada canal es una pista.|音楽ソフト用の音符データです。チャンネルごとに1トラック。|De noten, voor muzieksoftware. Elk kanaal is een spoor.
-Saved {}.mid to Download/GBCam/LSDj.|{}.mid guardado en Download/GBCam/LSDj.|{}.midをDownload/GBCam/LSDjに保存しました。|{}.mid opgeslagen in Download/GBCam/LSDj.
+Saved {}.mid to Download/Handheld Studio/LSDj.|{}.mid guardado en Download/Handheld Studio/LSDj.|{}.midをDownload/Handheld Studio/LSDjに保存しました。|{}.mid opgeslagen in Download/Handheld Studio/LSDj.
 Hotspots|Puntos activos|ピクトリップ|Hotspots
 1 hotspot|1 punto activo|ピクトリップ1か所|1 hotspot
 {#} hotspots|{} puntos activos|ピクトリップ{}か所|{} hotspots

@@ -25,7 +25,7 @@ internal fun CamViewModel.readPicture(uri: Uri): Bitmap {
         inJustDecodeBounds = true; open { android.graphics.BitmapFactory.decodeStream(it, null, this) }
         inSampleSize = 1; while (outWidth.toLong() / inSampleSize * (outHeight / inSampleSize) > 13_000_000) inSampleSize *= 2
         inJustDecodeBounds = false; open { android.graphics.BitmapFactory.decodeStream(it, null, this) }
-    } ?: throw java.io.IOException("That file isn't a picture GBCam can open.")
+    } ?: throw java.io.IOException("That file isn't a picture Handheld Studio can open.")
     val note = runCatching { open { android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1) } }.getOrDefault(1)
     if (note !in 2..8) return b
     // The eight notes: turned 0, 180, 90 or 270 degrees, four of them mirrored first.
