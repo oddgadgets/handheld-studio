@@ -65,7 +65,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                   starred: Boolean = false,
                   shove: () -> Offset = { Offset.Zero }, onPlaced: (Offset) -> Unit = {}, explodeDelay: Long = 0, reviving: Boolean = false, picked: Boolean = false, onLongClick: (() -> Unit)? = null,
                   /** Player: in its glass block ([PlayerLook.cube]), which moves, breaks and comes [near] as a whole. */
-                  cubed: Boolean = false, near: () -> Float = { 0f },
+                  cubed: Boolean = false, near: PlayerLook.Near? = null,
                   /** 3DS: in its print frame ([CtrControls.print]), which hops, jolts and drops with the picture. */
                   framed: Boolean = false,
                   /** A 3D photo's own picture (both eyes when its tile wiggles), instead of drawing [p]'s pixels. */
@@ -189,7 +189,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                 out == DeleteLook.SHRED && t > 0f -> PlayerLook.BlockPart(cells = { t <= crumbleAt(it) })
                 // The deleted one goes first.
                 g > 0f && g < 1f && back == ReviveLook.DEVELOP -> if (g < 0.1f) PlayerLook.BlockPart(alpha = 1f - g / 0.1f) else PlayerLook.BlockPart(cells = { g >= settleAt(it) }, slot = 1f - g)
-                else -> null } }, near = near) }))
+                else -> null } }, close = { near?.close?.value ?: 0f }, near = { near?.lit?.value ?: 0f }) }))
         .drawWithContent {
             drawContent()
             if (g > 0f && g < 1f && back == ReviveLook.DEVELOP && printed) {
@@ -372,19 +372,19 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
         }
     }
     // Player: a picked block comes near; tapped, it comes near and back as the photo opens.
-    val near = remember(p.index) { androidx.compose.animation.core.Animatable(if (picked) 1f else 0f) }
-    LaunchedEffect(picked) { near.animateTo(if (picked) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 300f)) }
+    val near = PlayerLook.rememberNear(p.index, picked); val nowPicked by androidx.compose.runtime.rememberUpdatedState(picked)
     // On its way: the photo itself is the one flying off, so its spot is empty meanwhile.
     // Waiting to arrive (just sent to the library): it shows once its envelope opens on the Library page.
     val sent by remember(p.index) { androidx.compose.runtime.derivedStateOf { vm.sending?.gone(p.index) == true } }
     val arriving by remember(p.index) { androidx.compose.runtime.derivedStateOf { p.index in vm.arrivingIdx } }
     val away = sent || arriving
     val wiped by remember(p.index) { androidx.compose.runtime.derivedStateOf { (vm.wiping?.rubbed?.get(p.index) ?: 0f) > 0f } }
-    Box(moves.zIndex(if (playful && boomAt >= 0) 1f else if (near.value > 0.01f) 2f else 0f).graphicsLayer { alpha = if (away) 0f else if (!playful) fadeAlpha.value else 1f }
+    Box(moves.zIndex(if (playful && boomAt >= 0) 1f else near.above).graphicsLayer { alpha = if (away) 0f else if (!playful) fadeAlpha.value else 1f }
         .turnsUp(vm, p).rubbedOut(vm, p.index)) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val tap: () -> Unit = if (!vm.playerLook) onClick else ({ onClick(); scope.launch { near.animateTo(1f, androidx.compose.animation.core.tween(160))
-        kotlinx.coroutines.delay(500); near.animateTo(if (picked) 1f else 0f, androidx.compose.animation.core.tween(400)) }; Unit })
+    val tap: () -> Unit = if (!vm.playerLook) onClick else ({ onClick()
+        // Tapped while selecting, it's picked or let go instead ([PlayerLook.Near.show]).
+        if (!picked) scope.launch { androidx.compose.runtime.withFrameNanos { }; if (!nowPicked) near.open() }; Unit })
     // Picked, or a copy went off: it hops up a few cells.
     val hop = rememberHop(p.index, picked, sent)
     val cellPx = (LocalScreenGrid.current?.cellPx ?: 1).toFloat()
@@ -396,17 +396,17 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
     if (vm.ctrLook) Box(with(CtrControls) { Modifier.buildBounce() }) { CtrThumb(vm, p, boomAt, playful, elsewhere, shove, hop, cellPx, onPlaced, picked, onLongClick, tap, near, pics) }
     else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, there = !away && !wiped, garbled = playful && vm.deleteLook == DeleteLook.CORRUPT, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
         onPlaced = onPlaced, explodeDelay = 60L * boomAt.coerceIn(0, 10), reviving = playful && p.index in vm.reviving,
-        picked = picked, onLongClick = onLongClick, onClick = tap, cubed = vm.playerLook, near = { near.value }, pictures = pics)
+        picked = picked, onLongClick = onLongClick, onClick = tap, cubed = vm.playerLook, near = near, pictures = pics)
     }
 }
 
 @Composable
 private fun CtrThumb(vm: CamViewModel, p: CameraSave.Photo, boomAt: Int, playful: Boolean, elsewhere: Boolean, shove: () -> Offset,
                      hop: () -> Float, cellPx: Float, onPlaced: (Offset) -> Unit, picked: Boolean,
-                     onLongClick: (() -> Unit)?, tap: () -> Unit, near: androidx.compose.animation.core.Animatable<Float, *>, pics: List<androidx.compose.ui.graphics.ImageBitmap>?) =
+                     onLongClick: (() -> Unit)?, tap: () -> Unit, near: PlayerLook.Near, pics: List<androidx.compose.ui.graphics.ImageBitmap>?) =
     Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
         onPlaced = onPlaced, explodeDelay = 60L * boomAt.coerceIn(0, 10), reviving = playful && p.index in vm.reviving,
-        picked = picked, onLongClick = onLongClick, onClick = tap, cubed = false, near = { near.value }, framed = true, pictures = pics)
+        picked = picked, onLongClick = onLongClick, onClick = tap, cubed = false, near = near, framed = true, pictures = pics)
 
 /** Thin lines in the screen's own colour between the pixels, like the Game Boy screen look's dot grid. */
 @Composable
@@ -493,6 +493,8 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
     val whole by remember(a) { androidx.compose.runtime.derivedStateOf { a.value >= 1f } }
     // A present: nothing on its place before it, and its frame and number come out with the photo ([drawPresent]).
     val wrapped = ctr && effect == LoadEffect.PRESENT && !(whole && p != null)
+    // Player: an empty block with a question mark until the photo's own is built in its place.
+    Box { if (cubed && !(whole && p != null)) with(PlayerLook) { EmptyCube(100 + index, asks = true) { 1f - a.value } }
     Box(Modifier.fillMaxWidth().aspectRatio(128f / 112f).noGrid(!cubed)
         .then(if (effect.flies || effect == LoadEffect.PARCEL) Modifier.onGloballyPositioned {
             val r = androidx.compose.ui.geometry.Rect(it.localToRoot(Offset.Zero), Size(it.size.width.toFloat(), it.size.height.toFloat()))
@@ -501,12 +503,12 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
         // Player: no block before its photo: it's built as the picture comes in, the same way.
         .then(with(PlayerLook) { Modifier.cube(cubed, index, part = { val v = a.value; when {
             p != null && v >= 1f -> null
-            p == null || effect == LoadEffect.PARCEL -> PlayerLook.BlockPart(alpha = 0f, photo = false, slot = 1f)
+            p == null || effect == LoadEffect.PARCEL -> PlayerLook.BlockPart(alpha = 0f, photo = false)
             effect.flies -> { val nth = IntArray(FlyIn.N); FlyIn.order(index, effect == LoadEffect.BITS).forEachIndexed { k, b -> nth[b] = k }
-                PlayerLook.BlockPart(cells = { v >= FlyIn.land(nth[it]) }, photo = false, slot = 1f - v) }
-            effect == LoadEffect.ROWS -> PlayerLook.BlockPart(from = 1f - (0 until 14).count { rowFall(v, it) >= 1f } / 14f, photo = false, slot = 1f - v)
-            effect == LoadEffect.SCANLINE -> PlayerLook.BlockPart(to = v, photo = false, slot = 1f - v)
-            else -> PlayerLook.BlockPart(alpha = v * v, photo = false, slot = 1f - v) } }) })
+                PlayerLook.BlockPart(cells = { v >= FlyIn.land(nth[it]) }, photo = false) }
+            effect == LoadEffect.ROWS -> PlayerLook.BlockPart(from = 1f - (0 until 14).count { rowFall(v, it) >= 1f } / 14f, photo = false)
+            effect == LoadEffect.SCANLINE -> PlayerLook.BlockPart(to = v, photo = false)
+            else -> PlayerLook.BlockPart(alpha = v * v, photo = false) } }) })
         // The same outline as the finished album's photos, so nothing changes when the album takes over: in 3DS the
         // same print frame, square (the owner saw rounded, frameless tiles until a read was done).
         .then(when { bare || cubed -> Modifier; ctr -> with(CtrControls) { Modifier.print(picked, film = false) { if (wrapped && !picked) 0f else 1f } }.then(if (effect == LoadEffect.PRESENT) Modifier else Modifier.clipToBounds())
@@ -751,7 +753,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
         // An album place's number; the card's 3D photos have none (as their finished tiles).
         if (number && !wrapped) TileNumber("%02d".format(index + 1), Modifier.align(Alignment.BottomEnd))
         if (picked) PickedMark(ring = !cubed && !ctr)
-    }
+    } }
 }
 
 /** How much deleted photos are darkened. */

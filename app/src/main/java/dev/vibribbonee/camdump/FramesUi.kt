@@ -75,11 +75,11 @@ internal fun frameChoices(vm: CamViewModel): List<FrameChoice> = buildList {
 internal fun FrameTile(label: String, sel: Boolean, picture: ImageBitmap?, ratio: Float, onClick: () -> Unit, modifier: Modifier = Modifier,
                        size: Modifier = Modifier.width(88.dp), onHold: (() -> Unit)? = null, marked: Boolean = false) { val hop = rememberHop(label, marked)
     // Player: a picked block comes toward you, as photos do.
-    val near = androidx.compose.animation.core.animateFloatAsState(if (marked && LocalPlayerLook.current) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 300f), label = "near")
+    val near = PlayerLook.rememberNear(label, marked && LocalPlayerLook.current)
     val cell = LocalScreenGrid.current?.cellPx ?: 4; val plain = !LocalGbLook.current && !LocalCtrLook.current && !LocalPlayerLook.current
     Column(
     // Picked to do something with ([marked]): as a photo in the library, it hops, shrinks a little (plain) and gets the check.
-    Modifier.zIndex(if (near.value > 0.01f) 2f else 0f).graphicsLayer { translationY = -kotlin.math.round(hop() * 3f) * cell; if (marked && plain) { scaleX = 0.86f; scaleY = 0.86f } }.then(
+    Modifier.zIndex(near.above).graphicsLayer { translationY = -kotlin.math.round(hop() * 3f) * cell; if (marked && plain) { scaleX = 0.86f; scaleY = 0.86f } }.then(
     // Player: no outline; the picture sits in a glass block like the photos, the chosen one named in gold.
     // 3DS: no outline either; the picture sits in a print frame like the photos (picked = its frame turns blue).
     (if (LocalPlayerLook.current || LocalCtrLook.current) Modifier else Modifier.clip(pxShape(10.dp))
@@ -88,12 +88,12 @@ internal fun FrameTile(label: String, sel: Boolean, picture: ImageBitmap?, ratio
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Box(Modifier.then(if (LocalCtrLook.current) with(CtrControls) { Modifier.padding(4.dp).print(sel, film = false) } else Modifier)
-        .fillMaxWidth().aspectRatio(ratio).then(with(PlayerLook) { Modifier.cube(LocalPlayerLook.current, label.hashCode()) { near.value } }).then(modifier), contentAlignment = Alignment.Center) {
+        .fillMaxWidth().aspectRatio(ratio).then(with(PlayerLook) { Modifier.cube(LocalPlayerLook.current, label.hashCode(), close = { near.close.value }) { near.lit.value } }).then(modifier), contentAlignment = Alignment.Center) {
         picture?.let { Image(it, null, (it.width.toFloat() / it.height).let { r -> if (r < ratio * 0.9f) Modifier.fillMaxHeight().aspectRatio(r, matchHeightConstraintsFirst = true) else Modifier.fillMaxWidth().aspectRatio(r) }.noGrid(), contentScale = ContentScale.FillBounds, filterQuality = FilterQuality.Low) }
         if (marked) PickedMark(ring = false)
     }
     Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 3, minLines = 2, color = if (sel && LocalPlayerLook.current) Color(0xFFF0D030) else Color.Unspecified, softWrap = ' ' in label, overflow = TextOverflow.Visible,
-        textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp).graphicsLayer { alpha = (1f - near.value).coerceIn(0f, 1f) })
+        textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp).graphicsLayer { alpha = (1f - (near.close.value - PlayerLook.HELD) * 2f).coerceIn(0f, 1f) })
 } }
 
 /** Where frame [id] lands when it was just read ([FramesOutOverlay]); it's not there until then. */

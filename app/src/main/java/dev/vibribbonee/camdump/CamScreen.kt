@@ -337,15 +337,17 @@ fun CamScreen(vm: CamViewModel) {
             }
             item(span = { GridItemSpan(maxLineSpan) }) { ReaderCard(vm, onOpenBackup = { openSav.launch(arrayOf("*/*")) }, onSdCard = { if (vm.stereoTree == null) pickCard.launch(null) else vm.openCard() }) }
 
-            val live = vm.live
-            if (live != null) {
+            // Player: the cartridge's 30 places from the start, each with a question mark until it's known what's there.
+            val live = vm.live; val all = if (vm.playerLook) 30 else 0; val blank = live == null && vm.finding && save == null && all > 0
+            if (live != null || blank) {
                 // Laid out exactly like the finished album's header, so nothing moves when the photos are in.
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    PhotosHeader(null, (if (picked.isNotEmpty()) "${picked.size} selected · " else "") + "${live.photos.size} of ${live.count} photos in…",
+                    PhotosHeader(null, (if (picked.isNotEmpty()) "${picked.size} selected · " else "") + (if (live == null) "Reading photos…" else "${live.photos.size} of ${live.count} photos in…"),
                         null, null, null, showDeleted = vm.showDeleted)
                 }
                 // Every square works from the start: open one before it's read and the viewer waits for it; hold to select.
-                items(live.count, key = { "live$it" }) { i ->
+                items(maxOf(all, live?.count ?: 0), key = { "live$it" }) { i ->
+                    if (live == null || i >= live.count) return@items with(PlayerLook) { EmptyCube(100 + i, asks = true) }
                     LiveThumb(i, live.photos[i], vm.palette, vm.effectFor(i), vm::loadSound, picked = i in picked, came = live.at[i],
                         onLongClick = { vm.sfx(Sfx.CLICK); held.value = i; picked = picked + i }) {
                         when {
@@ -399,7 +401,7 @@ fun CamScreen(vm: CamViewModel) {
                     }
                 }
                 // Player look: the free slots as empty glass blocks, so the page always shows the cartridge's 30.
-                if (vm.playerLook && !vm.partial && places.isNotEmpty()) items(maxOf(0, 30 - places.size), key = { "free$it" }) { i -> with(PlayerLook) { EmptyCube(100 + i) } }
+                if (vm.playerLook && places.isNotEmpty()) items(maxOf(0, 30 - places.size), key = { "free$it" }) { i -> with(PlayerLook) { EmptyCube(100 + i, asks = vm.partial) } }
                 // Written over since the last read: still here (with a "!") until they're kept, put back or time out.
                 if (!vm.partial) items(vm.lost, key = { "lost${it.index}" }) { p ->
                     GridThumb(vm, p, picked = p.index in picked, shove = { shove(centers[p.index]) }, onPlaced = { centers.place(p.index, it) },

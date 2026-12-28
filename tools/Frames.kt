@@ -1074,6 +1074,13 @@ abstract class AnimBase {
       try { r.onAllNodes(hasText("MP4")).onFirst().performScrollTo() } catch (e: Throwable) { missed += "scroll" }; step(400); hit("MP4"); snap("$t viewer"); println("\nCLIPS $t ${vm.clips}"); back(); step(600)
       vm.merging = photos.drop(3).take(3); step(900); hit("Animation"); step(500); snap("$t merge"); scen.close() }
     board("clipChoice", 2, 8) }
+  /** Player: a read from its first moment to its last, all 30 places there; then several picked. */
+  fun playerRead() { start("intro" to "GBP", "theme" to "GBP", "nosave" to true, "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later"); vm.pickLoadEffect(LoadEffect.FLY)
+    r.runOnUiThread { vm.finding = true }; step(500); snap("before the album"); val p = CameraSave(save(11)).photos.filter { !it.empty && !it.deleted }.take(11); val l = CamViewModel.LiveRead(p.size); r.runOnUiThread { vm.live = l; vm.finding = false }; step(300)
+    for ((i, q) in p.withIndex()) { r.runOnUiThread { l.photos[i] = q }; step(200); if (i % 3 == 1) got += "photo $i in" to front() }; step(2500); snap("all in")
+    r.runOnUiThread { vm.live = null; vm.partial = true; setter("setSave").invoke(vm, CameraSave(save(11))) }; step(200); snap("the rest"); r.runOnUiThread { vm.partial = false }; step(150); got += "just done" to front(); step(600); snap("done"); board("playerRead", 2, 8) }
+  fun playerPick() { start("intro" to "GBP", "theme" to "GBP", "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later"); hit("01", long = true); for (k in 0 until 4) { step(70); got += "picked $k" to front() }; step(700); snap("one"); hit("02"); step(120); got += "second" to front(); step(700)
+    hit("04"); hit("05"); step(900); snap("four"); hit("02"); step(800); snap("one let go"); board("playerPick", 2, 9) }
   /** A dozen photos on a day of another year: its heading keeps the whole count; all of them picked; one gone. */
   fun dayCount() { for (t in listOf("OFF", "DMG", "SGB", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
       val app = RuntimeEnvironment.getApplication(); Library.load(app).forEach { Library.remove(app, it.id) }; val day = 1_700_000_000_000L

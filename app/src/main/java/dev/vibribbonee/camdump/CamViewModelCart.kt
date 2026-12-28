@@ -142,6 +142,7 @@ fun CamViewModel.readCamera(auto: Boolean = false, dump: Boolean = false) = runO
     var order: List<CameraSave.Photo>? = null
     var lr: LiveRead? = null
     val ui = kotlinx.coroutines.CoroutineScope(Dispatchers.Main)
+    ui.launch { finding = lr == null }
     val data = try {
         // Album list first, then the banks with the album's photos (in album order), then everything else.
         val firstSlots = { bank0: ByteArray -> CameraSave(bank0).photos.filter { !it.deleted }.sortedBy { it.index }.map { it.slot } }
@@ -149,7 +150,7 @@ fun CamViewModel.readCamera(auto: Boolean = false, dump: Boolean = false) = runO
             if (order == null && isRead(CameraSave.ALBUM_END - 1)) {
                 order = CameraSave(buf.copyOf(), cam.japanese).photos.filter { !it.deleted }
                 val r = LiveRead(order!!.size).also { lr = it }
-                ui.launch { live = r }
+                ui.launch { live = r; finding = false }
             }
             val o = order ?: return@readSave
             val r = lr!!
@@ -171,14 +172,14 @@ fun CamViewModel.readCamera(auto: Boolean = false, dump: Boolean = false) = runO
             }
         }
     } catch (e: Exception) {
-        withContext(Dispatchers.Main) { live = null }; throw e
+        withContext(Dispatchers.Main) { live = null; finding = false }; throw e
     }
     val s = CameraSave(data, cam.japanese)
     // Let the last photos finish their entrance before the real album takes over.
     if (lr != null && !partial) settleIn()
     // An opened backup's photos were never on this read's cartridge: not "overwritten".
     val prev = save.takeIf { fileCart == null }
-    withContext(Dispatchers.Main) { updateLost(prev, s); letGo(); save = s; live = null; partial = false }
+    withContext(Dispatchers.Main) { updateLost(prev, s); letGo(); save = s; live = null; partial = false; finding = false }
     saveSource = sourceLabel
     // The first time: the cartridge's own frames come along (about a second), so they're there in the viewer.
     val newFrames = runCatching { fetchCartFrames(cam) }.getOrDefault(0)

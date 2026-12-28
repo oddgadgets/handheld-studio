@@ -3,6 +3,8 @@ package dev.vibribbonee.camdump
 import androidx.compose.runtime.setValue
 
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -382,11 +384,41 @@ object PlayerLook {
     }
 
     /**
-     * [near] (0..1, read while drawing): the block comes toward you, as the console's picked save does: bigger, swaying
-     * further and quicker, lit up light blue.
+     * A block that can be picked: [lit] and rocking for as long as it is, and how [close] it is. It comes right up to you,
+     * as the console's picked save does, but the console picks one at a time: here it goes back to where it just fills
+     * its place ([HELD]), so picked neighbours never lie across each other.
+     */
+    internal class Near(picked: Boolean) {
+        val lit = androidx.compose.animation.core.Animatable(if (picked) 1f else 0f)
+        val close = androidx.compose.animation.core.Animatable(if (picked) HELD else 0f)
+        /** Over its neighbours while it's bigger than its place. */
+        val above get() = if (close.value > HELD + 0.05f) 3f else if (lit.value > 0.01f) 2f else 0f
+        private val spring = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.5f, stiffness = 300f)
+        suspend fun show(picked: Boolean) = kotlinx.coroutines.coroutineScope {
+            launch { lit.animateTo(if (picked) 1f else 0f, spring) }
+            if (picked && close.value < HELD) close.animateTo(1f, androidx.compose.animation.core.tween(170, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            close.animateTo(if (picked) HELD else 0f, spring)
+        }
+        /** Tapped: near, and back as the photo opens. */
+        suspend fun open() { kotlinx.coroutines.coroutineScope { launch { lit.animateTo(1f, androidx.compose.animation.core.tween(160)) }; close.animateTo(1f, androidx.compose.animation.core.tween(160)) }
+            kotlinx.coroutines.delay(500)
+            kotlinx.coroutines.coroutineScope { launch { lit.animateTo(0f, androidx.compose.animation.core.tween(400)) }; close.animateTo(0f, androidx.compose.animation.core.tween(400)) } }
+    }
+    /** How close a picked block stays: with [CUBE_K], just short of its whole tile, rocking included. */
+    internal const val HELD = 0.13f
+    @androidx.compose.runtime.Composable
+    internal fun rememberNear(key: Any?, picked: Boolean): Near {
+        val n = androidx.compose.runtime.remember(key) { Near(picked) }
+        androidx.compose.runtime.LaunchedEffect(n, picked) { n.show(picked) }
+        return n
+    }
+
+    /**
+     * [near] (0..1, read while drawing): the block is picked, as the console's save is: swaying further and quicker, lit
+     * up light blue. [close]: how far it has come toward you, so how much bigger it is.
      */
     @androidx.compose.runtime.Composable
-    internal fun Modifier.cube(on: Boolean, seed: Int, part: () -> BlockPart? = { null }, near: () -> Float = { 0f }): Modifier {
+    internal fun Modifier.cube(on: Boolean, seed: Int, part: () -> BlockPart? = { null }, close: (() -> Float)? = null, near: () -> Float = { 0f }): Modifier {
         if (!on) return this
         // A clock to redraw picked blocks by, every frame they move; still ones don't read it.
         val t by androidx.compose.animation.core.rememberInfiniteTransition(label = "tilt").animateFloat(0f, 1f,
@@ -400,7 +432,7 @@ object PlayerLook {
             toCentre.value = Offset((root.width / 2f - mid.x) / (root.width / 2f), (root.height / 2f - mid.y) / (root.height / 2f))
         }.graphicsLayer {
             val n = near()
-            scaleX = k * (1f + 0.5f * n); scaleY = scaleX
+            scaleX = k * (1f + 0.5f * (close ?: near)()); scaleY = scaleX
             // Still, as on the console, until picked: then it rocks as the console's picked save does, about ±7° in its own
             // plane while turning a little on its upright, once every 1.6 s; all picked ones on one shared clock, each a
             // beat behind the one before it, so the motion flows through them as a wave.
@@ -442,13 +474,20 @@ object PlayerLook {
     /** Where a picked block is in its rocking (radians): one shared clock, once every 1.6 s, block [seed] a beat behind the one before. */
     private fun rock(seed: Int) = ((android.os.SystemClock.uptimeMillis() % 1600L) / 1600f - seed * 0.08f) * 2f * Math.PI.toFloat()
 
-    /** A free slot: an empty, dimmer glass block, as on the console's card screen. */
+    /**
+     * A free slot: an empty, dimmer glass block, as on the console's card screen. [asks]: with a question mark in it,
+     * while what's there still has to be read. [there]: how much of it (a photo's own block takes its place).
+     */
     @androidx.compose.runtime.Composable
-    fun EmptyCube(seed: Int) = androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().aspectRatio(128f / 112f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+    fun EmptyCube(seed: Int, asks: Boolean = false, there: () -> Float = { 1f }) = androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().aspectRatio(128f / 112f), contentAlignment = androidx.compose.ui.Alignment.Center) {
         // About two thirds of a full one, dark and mostly see-through: it mustn't call for attention like a photo.
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.66f).aspectRatio(128f / 112f).graphicsLayer { alpha = 0.42f }.cube(true, seed)) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth(0.66f).aspectRatio(128f / 112f).graphicsLayer { alpha = 0.42f * there() }.cube(true, seed)) {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0A1648), Color(0xFF040A24)))))
         }
+        val mark by androidx.compose.animation.core.animateFloatAsState(if (asks) 1f else 0f, androidx.compose.animation.core.tween(300), label = "asks")
+        // Off while it isn't asking: no text for a screen reader in 30 blocks either.
+        if (mark > 0.01f) Text("?", own = true, color = Color(0xFFA8C4FF), style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+            modifier = Modifier.clearAndSetSemantics { }.graphicsLayer { alpha = 0.85f * mark * there() })
     }
 
     /** A window (dialog, message): a glass panel that fades in, as the console's do. */

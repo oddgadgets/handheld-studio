@@ -766,6 +766,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         fun add(p: CameraSave.Photo) { at[p.index] = android.os.SystemClock.uptimeMillis(); photos[p.index] = p }
     }
     var live by mutableStateOf<LiveRead?>(null)
+    /** Reading, but its album isn't in yet: how many photos there are isn't known. */
+    var finding by mutableStateOf(false)
 
     private var lastLoadSound = 0L
     /** A read nobody tapped for (plugged in, app opened): photos come in silently, one chime when it's all done. */
