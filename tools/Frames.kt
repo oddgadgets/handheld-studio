@@ -2746,6 +2746,26 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     r.runOnUiThread { vm.merging = ps.take(3) }; step(1200); snap("$n merge"); back(); step(700)
     hit(photos[1].title); step(700); snap("$n viewer"); hit("Print"); step(700); snap("$n print"); back(); step(700); back(); step(700)
     r.runOnUiThread { vm.wantPage = Page.FRAMES }; step(2500); hit("Edit MADE UP GAME"); snap("$n name field"); hit("Draw a border"); step(700); snap("$n border editor"); board("windows$n", 3, 7) }
+  // The rest of the walk (2026-12-28): windows in other languages, the menu, Draw, Report.
+  private fun lang(code: String) { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putString("language", code).commit() }
+  fun windowsNL() { lang("nl"); windows(IntroStyle.GBC) }
+  fun windowsES() { lang("es"); windows(null) }
+  fun moreWinNL() { lang("nl"); moreWindows("NL", IntroStyle.SGB) }
+  fun moreWinES() { lang("es"); moreWindows("ES", IntroStyle.GBP) }
+  private fun rest(name: String, t: IntroStyle?, dark: Boolean = false) { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putString("ctrDark", if (dark) "DARK" else "LIGHT").commit()
+    withBorders("gbMode" to (t != null)); if (t != null) r.runOnUiThread { vm.pickTheme(t) }; step(1500); vm.message = null; step(300)
+    if (!vm.docked) { hit("MENU", last = false); step(900); snap("menu"); back(); step(700) }
+    hit(photos[1].title); step(700); snap("viewer"); hit("Draw"); step(900); snap("draw"); hit("Text"); step(500); snap("draw text"); back(); step(700); back(); step(700)
+    r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1500); r.runOnUiThread { vm.openSettings("ABOUT") }; step(1000); hit("Report a problem…"); step(800); snap("report"); back(); step(600)
+    r.runOnUiThread { vm.openSettings("PRINTERS") }; step(1200); snap("printers"); back(); step(600)
+    board("rest$name", 2, 6) }
+  fun restPlain() = rest("Plain", null)
+  fun restDMG() = rest("DMG", IntroStyle.DMG)
+  fun restGBA() = rest("GBA", IntroStyle.GBA)
+  fun restSGB() = rest("SGB", IntroStyle.SGB)
+  fun restGBP() = rest("GBP", IntroStyle.GBP)
+  fun restCTR() = rest("CTR", IntroStyle.CTR)
+  fun restCTRdark() = rest("CTRdark", IntroStyle.CTR, dark = true)
   /** What [windows] leaves out: the bar for picked photos, combine, animation, a photo with its palettes and frames, share. */
   private fun moreWindows(name: String, t: IntroStyle?, dark: Boolean = false) { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     withBorders("gbMode" to (t != null)); if (t != null) r.runOnUiThread { vm.pickTheme(t); vm.pickCtrDark(if (dark) CtrDark.DARK else CtrDark.LIGHT) }; step(1500); vm.message = null; step(300)

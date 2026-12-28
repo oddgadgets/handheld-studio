@@ -152,7 +152,7 @@ private fun PrinterCard(vm: CamViewModel, p: SavedPrinter, onRemove: () -> Unit)
         // Slow is cleaner; each speed has its own calibration.
         if (p.model.speeds.isNotEmpty()) {
             Text("Speed", style = MaterialTheme.typography.bodySmall)
-            ChipRow { p.model.speeds.forEach { s -> PxChip(speed == s, { vm.pickPrintSpeed(p, s) }, { Text(s.label) }) } }
+            ChipRow { p.model.speeds.sortedBy { listOf(PrintSpeed.SLOW, PrintSpeed.NORMAL, PrintSpeed.FAST).indexOf(it) }.forEach { s -> PxChip(speed == s, { vm.pickPrintSpeed(p, s) }, { Text(s.label) }) } }
         }
         line("Calibration", if (tone == PrintJobs.Tone(1.0)) "Not calibrated" else "Calibrated", if (tuning) "Done" else "Calibrate") { tuning = !tuning }
         if (tuning) PrinterCalibrate(vm, p, tone)

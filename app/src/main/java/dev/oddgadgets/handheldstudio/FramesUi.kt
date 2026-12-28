@@ -51,8 +51,10 @@ internal fun frameName(vm: CamViewModel): String = when (vm.frame) {
     else -> vm.frame.label
 }
 internal fun aroundName(vm: CamViewModel): String = vm.borders.firstOrNull { it.id == vm.around }?.name ?: "None"
-/** Both in one line, for the sizes and summaries. */
-internal fun frameLine(vm: CamViewModel): String = frameName(vm).lowercase() + if (vm.borders.any { it.id == vm.around }) " + ${aroundName(vm)}" else ""
+/** A kept frame's own name, as its owner wrote it (never translated or lowered). */
+private fun ownFrameName(vm: CamViewModel): String? = if (vm.frame == FrameMode.CUSTOM) vm.myFrames.firstOrNull { it.id == vm.myFrame }?.name else null
+/** Both in one line, for the sizes and summaries, in the app's language. */
+internal fun frameLine(vm: CamViewModel): String = (ownFrameName(vm) ?: tr(frameName(vm)).lowercase(Words.locale)) + if (vm.borders.any { it.id == vm.around }) " + ${aroundName(vm)}" else ""
 
 /** One frame to pick: [mode], and which one of that kind. */
 internal class FrameChoice(val label: String, val mode: FrameMode, val mine: KeptFrame? = null) {
