@@ -60,7 +60,7 @@ internal object LsdjRescue {
         val s = ByteArray(LsdjSave.SONG); fun none(from: Int, n: Int) = s.fill(0xFF.toByte(), from, from + n)
         none(0x0FF0, 0x40); none(0x1290, 0x400); none(0x2080, 0x800); none(0x7000, 0xFF0)
         for (k in 0 until 0x20) { s[0x1090 + k * 16] = 6; s[0x1091 + k * 16] = 6 }
-        for (k in 0 until 0x40) LsdjSave.DEFAULT_INSTRUMENT.copyInto(s, 0x3080 + k * 16)
+        for (k in 0 until 0x40) LsdjSave.DEFAULT_INSTRUMENT.copyInto(s, 0x3081 + k * 16)   // as it's packed: from the second byte on
         for (k in 0 until 0x100) LsdjSave.DEFAULT_WAVE.copyInto(s, 0x6000 + k * 16)
         s[0x3FB4] = 128.toByte(); s[FORMAT] = format
         for (m in MARKS) { s[m] = 'r'.code.toByte(); s[m + 1] = 'b'.code.toByte() }

@@ -166,3 +166,6 @@ Game Boy Color: sepia
 Kirokaze Gameboy (Kirokaze)
 GBCam-gb-printer-web-{}.json
 MissingPermission
+{}.mid
+MThd
+MTrk

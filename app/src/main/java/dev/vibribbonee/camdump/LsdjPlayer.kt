@@ -44,7 +44,7 @@ class LsdjPlayer(private val banks: Int, private val type: Int, /** Runs as a Ga
     fun press(gb: MiniGb, buttons: Int) { gb.held = buttons; run(gb, 0.12); gb.held = 0; run(gb, 0.12) }
 
     /** How much of what was handed over is the song, and how many seconds of its end fade out. */
-    class Length(val frames: Int, val fade: Double)
+    class Length(val frames: Int, val fade: Double, /** It went round: the fade is the start of the repeat. */ val looped: Boolean = false)
 
     /**
      * Plays [save]'s working song from the top for up to [maxSeconds], handing over the mix ([mix]) and, asked for, each
@@ -53,16 +53,16 @@ class LsdjPlayer(private val banks: Int, private val type: Int, /** Runs as a Ga
      * over 3 s); cut at the limit it fades too. [progress] gets 0..1; [cancel] stops it.
      */
     fun record(save: ByteArray, maxSeconds: Int = 180, quiet: Double = 3.0, progress: (Float) -> Unit = {}, cancel: () -> Boolean = { false }, hum: Boolean = false,
-               onePass: Boolean = false, apart: ((List<ShortArray>) -> Unit)? = null, mix: (ShortArray) -> Unit): Length {
+               onePass: Boolean = false, apart: ((List<ShortArray>) -> Unit)? = null, notes: SongMidi? = null, mix: (ShortArray) -> Unit): Length {
         val loops = if (onePass) LoopFinder(rate) else null; var looped: Int? = null
         var made = 0; var loud = 0
-        stream(save, maxSeconds, quiet, { cancel() || looped != null }, { hum }, apart) { pcm, t ->
+        stream(save, maxSeconds, quiet, { cancel() || looped != null }, { hum }, apart, notes) { pcm, t ->
             mix(pcm); progress((t / maxSeconds).toFloat())
             pcm.indexOfLast { kotlin.math.abs(it.toInt()) >= 300 }.let { if (it >= 0) loud = made + it / 2 + 1 }
             made += pcm.size / 2
             loops?.let { it.add(pcm); looped = it.passEnd() }
         }
-        looped?.let { return Length(minOf(made, it + rate * 3), 3.0) }
+        looped?.let { return Length(minOf(made, it + rate * 3), 3.0, looped = true) }
         // Leave off the silence at the end, but keep a short tail.
         val frames = minOf(made, loud + rate / 2)
         return Length(frames, if (frames >= (maxSeconds - 0.5) * rate) 2.0 else 0.0)
@@ -81,16 +81,20 @@ class LsdjPlayer(private val banks: Int, private val type: Int, /** Runs as a Ga
      * after [NOTHING_S].
      */
     fun stream(save: ByteArray, maxSeconds: Int = 600, quiet: Double = 3.0, cancel: () -> Boolean = { false }, hum: () -> Boolean = { false },
-               /** Each channel by itself too, just before the mix of that stretch. */ apart: ((List<ShortArray>) -> Unit)? = null, onChunk: (ShortArray, Double) -> Unit) {
+               /** Each channel by itself too, just before the mix of that stretch. */ apart: ((List<ShortArray>) -> Unit)? = null, /** Hears the notes. */ notes: SongMidi? = null, onChunk: (ShortArray, Double) -> Unit) {
         val buzz = Hum(rate)
         val gb = boot(save, cancel = cancel, apart = apart != null)
         if (cancel()) return
         gb.apu!!.drain()
-        press(gb, START)
-        gb.apu!!.drain()
-        val chunk = 0.25; var played = false; var silent = 0.0; var t = 0.0
+        val zero = gb.clock; fun now() = (gb.clock - zero) / second.toDouble()
+        if (notes != null) gb.apu!!.onWrite = { r, v -> notes.write(now(), r, v) }
+        fun go(seconds: Double): Boolean { if (notes == null) return run(gb, seconds)
+            val steps = Math.round(seconds / 0.005).toInt(); for (i in 0 until steps) { if (!run(gb, seconds / steps)) return false; notes.look(now()) { gb.apu!!.level(it) } }; return true }
+        // The song starts 0.04 s into the press: that's part of it.
+        gb.held = START; go(0.12); gb.held = 0; go(0.12)
+        val chunk = 0.25; var played = false; var silent = 0.0; var t = now()
         while (t < maxSeconds && !cancel()) {
-            if (!run(gb, chunk)) break
+            if (!go(chunk)) break
             apart?.invoke(gb.apu!!.drainApart())
             val pcm = gb.apu!!.drain()
             val peak = pcm.maxOfOrNull { kotlin.math.abs(it.toInt()) } ?: 0

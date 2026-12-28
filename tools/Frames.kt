@@ -404,6 +404,20 @@ abstract class AnimBase {
         println("AUDIO wav=$wav progress=${vm.audioProgress} message=${vm.message}") }
       back() }
     board("songAudio", 2, 4) }
+  /** The export window on MIDI in six looks, then real songs as .mid files (lsdj.gb and prj/ next to the output folder). */
+  fun songMidi() { val rom = File(out, "../lsdj.gb"); val files = File(out, "../prj").listFiles()?.sortedBy { it.name }; if (!rom.exists() || files.isNullOrEmpty()) { println("MIDI none"); return }
+    val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "nl", "en")
+    for ((i, t) in listOf(null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR).withIndex()) { val n = t?.name ?: "plain"; rom.copyTo(File(app.filesDir, "lsdj.gb"), overwrite = true)
+      app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+      start("nosave" to true, "gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG"), "language" to lang[i]); hit("Later")
+      r.runOnUiThread { vm.openSongsFile(Uri.parse("content://example/lsdj.sav"), LsdjSave.empty(LsdjSave.readFile(files[0].readBytes()).song).bytes) }; step(1500)
+      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Not saved yet"), substring = true) and androidx.compose.ui.test.hasContentDescription(tr("More"), substring = true)).onLast().performClick(); step(400)
+      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Not saved yet"), substring = true) and androidx.compose.ui.test.hasContentDescription(tr("Audio"), substring = true)).onLast().performClick(); step(800); hit("MIDI"); step(400); snap("midi $n")
+      if (t == null) for (f in files) { val song = LsdjSave.readFile(f.readBytes()); val got = ArrayList<android.net.Uri>(); val t0 = System.nanoTime(); vm.message = null; r.runOnUiThread { vm.songAudio(song, false, 0, midi = true) { got += it } }; var k = 0; while (got.isEmpty() && vm.message == null && k++ < 1500) { Thread.sleep(20); step(20) }
+        println("\nMIDI ${f.name} tempo ${SongMidi.tempo(song.song)} in ${(System.nanoTime() - t0) / 1_000_000} ms ${vm.message} $got"); File(app.cacheDir, "share").listFiles()?.filter { it.extension == "mid" }?.forEach { it.copyTo(File(out, "../${f.nameWithoutExtension}.mid"), true) } }
+      if (t == IntroStyle.DMG) { r.runOnUiThread { vm.songAudio(LsdjSave.readFile(files[0].readBytes()), false, 60, midi = true) }; repeat(400) { if (vm.message == null) { Thread.sleep(20); step(20) } }; println("\nMIDI saved: ${vm.message}"); snap("saved") }
+      back() }
+    board("songMidi", 2, 4) }
   /** Record on the music bar: play, record across a skip, stop, the take's window, save it as WAV. */
   fun songRecord() { val rom = File(out, "../lsdj.gb"); val files = File(out, "../prj").listFiles()?.sortedBy { it.name }; if (!rom.exists() || files.isNullOrEmpty()) { println("REC none"); return }
     val app = RuntimeEnvironment.getApplication()

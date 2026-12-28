@@ -533,13 +533,21 @@ fun CamViewModel.stopSong() { playJob?.cancel(); playJob = null; playingSong = n
  * as long as the song (without the hum; one that never plays is left out). Saved to Download/GBCam/LSDj, or handed to
  * [onShare]. The sound goes through files: ten minutes of it is more than a phone has memory for.
  */
-fun CamViewModel.songAudio(f: LsdjSave.SongFile, wav: Boolean, seconds: Int, apart: Boolean = false, onShare: ((List<Uri>) -> Unit)? = null) {
+fun CamViewModel.songAudio(f: LsdjSave.SongFile, wav: Boolean, seconds: Int, apart: Boolean = false, /** Its notes instead, as a MIDI file ([SongMidi]). */ midi: Boolean = false, onShare: ((List<Uri>) -> Unit)? = null) {
     if (audioJob?.isActive == true) return
     audioJob = viewModelScope.launch {
         val rom = lsdjRom() ?: run { message = "Pick your LSDj game file first."; lsdjRomWanted = true; return@launch }
         audioProgress = 0f
         val dir = java.io.File(ctx.cacheDir, "song"); val name = f.name.ifBlank { "song" }
         try {
+            if (midi) {
+                val file = withContext(Dispatchers.Default) { val p = lsdjPlayer(rom); val notes = SongMidi(SongMidi.tempo(f.song))
+                    val len = p.record(LsdjSave.empty(f.song).bytes, maxSeconds = if (seconds <= 0) 600 else seconds, onePass = seconds <= 0, progress = { audioProgress = it }, cancel = { !isActive }, notes = notes) { }
+                    ensureActive(); notes.file(len.frames.toDouble() / p.rate - if (len.looped) len.fade else 0.0, name) } ?: throw java.io.IOException("$name makes no sound.")
+                if (onShare != null) onShare(listOf(Storage.uriOf(ctx, Storage.shareBytes(ctx, "$name.mid", file))))
+                else { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "$name.mid", "audio/midi", "LSDj") { it.write(file) } }; sfx(Sfx.SAVED); message = "Saved $name.mid to Download/GBCam/LSDj." }
+                return@launch
+            }
             val sounds = withContext(Dispatchers.Default) {
                 dir.deleteRecursively(); dir.mkdirs()
                 val p = lsdjPlayer(rom)

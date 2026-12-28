@@ -173,7 +173,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             }
             if (s != null) {
                 item(key = "workingLabel") { GroupLabel("Working on") }
-                item(key = "working") { SongRow(vm, s.workingName?.ifBlank { null } ?: "Not saved yet", null, vm.playingSong == "working", { vm.playSong("working", s.working(), queue()) },
+                item(key = "working") { SongRow(vm, s.workingName?.ifBlank { null } ?: tr("Not saved yet"), null, vm.playingSong == "working", { vm.playSong("working", s.working(), queue()) },
                     listOf(RowAct("Open in LSDj", Icons.Default.VideogameAsset) { vm.openLsdj() }) + common({ it(s.working()) })) }
                 item(key = "savedLabel") { GroupLabel("Saved songs") }
                 if (s.songs.isEmpty()) item(key = "none") { Text("None yet.", style = MaterialTheme.typography.bodyMedium) }
@@ -215,10 +215,10 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     // A finished recording: share, save or throw away.
     vm.take?.let { t -> val secs = t.size / 2 / 44100
         AudioDialog(vm, "Recording %d:%02d".format(secs / 60, secs % 60), lengths = false, drop = "Delete",
-            make = { wav, _, _, share -> vm.keepTake(wav, if (share) ::shareAudio else null) }, onDrop = { vm.dropTake() }) }
+            make = { wav, _, _, _, share -> vm.keepTake(wav, if (share) ::shareAudio else null) }, onDrop = { vm.dropTake() }) }
     // A song as an audio file.
     audioOf?.let { f -> AudioDialog(vm, "${f.name.ifBlank { "Song" }} as audio", lengths = true, drop = "Cancel",
-        make = { wav, minutes, apart, share -> if (share) vm.songAudio(f, wav, minutes * 60, apart) { u -> shareAudio(u); audioOf = null } else { vm.songAudio(f, wav, minutes * 60, apart); audioOf = null } },
+        make = { wav, minutes, apart, midi, share -> if (share) vm.songAudio(f, wav, minutes * 60, apart, midi) { u -> shareAudio(u); audioOf = null } else { vm.songAudio(f, wav, minutes * 60, apart, midi); audioOf = null } },
         onDrop = { audioOf = null }) }
     naming?.let { (old, rename) -> NameDialog(old, LsdjSave.NAME, { naming = null; rename(it) }) { vm.sfx(Sfx.CLOSE); naming = null } }
     forgetting?.let { k ->
@@ -243,13 +243,14 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
 
 /**
  * Sound as a file, one dialog for a song and a recording: its length (a song's: once round or a few minutes), M4A or
- * WAV, then Share or Save ([make] with the length in minutes, 0 = once); [drop] ends it ([onDrop]), or cancels while making.
+ * WAV (a song also as MIDI: its notes), then Share or Save ([make] with the length in minutes, 0 = once); [drop] ends it ([onDrop]), or cancels while making.
  */
 @Composable
-private fun AudioDialog(vm: CamViewModel, title: String, lengths: Boolean, drop: String, make: (wav: Boolean, minutes: Int, apart: Boolean, share: Boolean) -> Unit, onDrop: () -> Unit) {
+private fun AudioDialog(vm: CamViewModel, title: String, lengths: Boolean, drop: String, make: (wav: Boolean, minutes: Int, apart: Boolean, midi: Boolean, share: Boolean) -> Unit, onDrop: () -> Unit) {
     var minutes by remember { mutableStateOf(0) }
     var wav by remember { mutableStateOf(false) }
     var apart by remember { mutableStateOf(false) }
+    var midi by remember { mutableStateOf(false) }
     val making = vm.audioProgress
     AppDialog(onDismissRequest = { if (making == null && lengths) { vm.sfx(Sfx.CLOSE); onDrop() } },
         title = { Text(title) },
@@ -259,16 +260,20 @@ private fun AudioDialog(vm: CamViewModel, title: String, lengths: Boolean, drop:
                 if (lengths) {
                     Text("Length", style = MaterialTheme.typography.titleSmall)
                     ChipRow { listOf(0, 1, 3, 5, 10).forEach { m -> PxChip(minutes == m, { vm.sfx(Sfx.CLICK); minutes = m }, { Text(if (m == 0) "Once" else "$m min") }) } }
-                    Text("Sound", style = MaterialTheme.typography.titleSmall)
-                    ChipRow { PxChip(!apart, { vm.sfx(Sfx.CLICK); apart = false }, { Text("Whole song") }); PxChip(apart, { vm.sfx(Sfx.CLICK); apart = true }, { Text("Each channel") }) }
                     Text("Format", style = MaterialTheme.typography.titleSmall)
                 }
-                ChipRow { PxChip(!wav, { vm.sfx(Sfx.CLICK); wav = false }, { Text("M4A") }); PxChip(wav, { vm.sfx(Sfx.CLICK); wav = true }, { Text("WAV") }) }
+                ChipRow { PxChip(!wav && !midi, { vm.sfx(Sfx.CLICK); wav = false; midi = false }, { Text("M4A") }); PxChip(wav && !midi, { vm.sfx(Sfx.CLICK); wav = true; midi = false }, { Text("WAV") })
+                    if (lengths) PxChip(midi, { vm.sfx(Sfx.CLICK); midi = true }, { Text("MIDI") }) }
+                if (midi) Text("The notes, for music software. Each channel is a track.", style = MaterialTheme.typography.bodySmall)
+                else if (lengths) {
+                    Text("Sound", style = MaterialTheme.typography.titleSmall)
+                    ChipRow { PxChip(!apart, { vm.sfx(Sfx.CLICK); apart = false }, { Text("Whole song") }); PxChip(apart, { vm.sfx(Sfx.CLICK); apart = true }, { Text("Each channel") }) }
+                }
             }
         } },
         confirmButton = { if (making == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { make(wav, minutes, apart, true) }) { Text("Share") }
-            AppButton(shape = btnShape(), onClick = { make(wav, minutes, apart, false) }) { Text("Save") }
+            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { make(wav, minutes, apart, midi, true) }) { Text("Share") }
+            AppButton(shape = btnShape(), onClick = { make(wav, minutes, apart, midi, false) }) { Text("Save") }
         } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); if (making != null) vm.cancelSongAudio() else onDrop() }) { Text(if (making != null) "Cancel" else drop) } })
 }
@@ -324,7 +329,7 @@ internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Bool
                 AppMenu(open, { open = false }) {
                     more.forEach { a ->
                         androidx.compose.material3.DropdownMenuItem(text = { Text(a.label) }, leadingIcon = { SmallIcon(a.icon) },
-                            onClick = { open = false; a.onClick() }, modifier = Modifier.semantics { contentDescription = tr("${a.label} $name") })
+                            onClick = { open = false; a.onClick() }, modifier = Modifier.semantics { contentDescription = "${tr(a.label)} $name" })
                     }
                 }
             }

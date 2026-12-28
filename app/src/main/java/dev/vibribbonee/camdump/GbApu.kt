@@ -855,7 +855,12 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
         if (!cgb && glitchBit && !newBit) noiseFeedbackLatch = lfsrFeedback()
     }
 
+    /** How loud channel [i] is set now, 0..15. */
+    fun level(i: Int): Int = if (!isActive[i] || !dacEnabled(i)) 0 else if (i == WAVE) when (r(NR32) shr 5 and 3) { 1 -> 15; 2 -> 8; 3 -> 4; else -> 0 } else volume[if (i == 3) 2 else i]
+    /** Told of every write (register, value), before it's done: for [SongMidi]. */
+    var onWrite: ((Int, Int) -> Unit)? = null
     fun write(reg: Int, valueIn: Int) {
+        onWrite?.invoke(reg, valueIn and 0xFF)
         var value = valueIn and 0xFF
         run(true)
         if (!globalEnable && reg != NR52 && reg < 0x30 && (cgb || (reg != NR11 && reg != NR21 && reg != NR31 && reg != NR41))) return
