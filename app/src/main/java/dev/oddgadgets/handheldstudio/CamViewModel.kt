@@ -1268,8 +1268,13 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     fun plugChime(l: PlugLook) { when (l) {
         PlugLook.RING -> { if (sounds) fx.play(Sfx.DETECTED); if (haptics) buzz.hit() }
         PlugLook.BLINK -> { if (sounds) fx.play(Sfx.POP); if (haptics) buzz.swell(300) }
+        // These three have a moment they are about: the buzz swells up to it, the sound lands on it.
+        PlugLook.CIRCUIT -> { if (haptics) buzz.swell(CIRCUIT_MEETS.toLong() - 60); plugMoment(CIRCUIT_MEETS, Sfx.DETECTED) }
+        PlugLook.PLUG -> { if (sounds) fx.play(Sfx.SWISH); plugMoment(PLUG_SLAMS, Sfx.STAMP) }
+        PlugLook.BUBBLE -> { if (sounds) fx.play(Sfx.POP); plugMoment(BUBBLE_CLICKS, Sfx.DETECTED) }
         else -> { if (sounds) fx.play(Sfx.HEAVENLY); if (haptics) buzz.swell(700) }
     } }
+    private fun plugMoment(ms: Float, s: Sfx) { viewModelScope.launch { kotlinx.coroutines.delay(ms.toLong()); if (sounds) fx.play(s); if (haptics) buzz.hit() } }
     /** Bonked off the port: a slam and a hard double buzz. */
     fun sendBonk() { if (sounds) { fx.play(Sfx.STAMP); fx.play(Sfx.ERROR) }; if (haptics) { buzz.hit(); viewModelScope.launch { kotlinx.coroutines.delay(90); buzz.hit() } } }
     fun sendHit() { if (sounds) fx.play(Sfx.LAND); if (haptics) buzz.hit() }

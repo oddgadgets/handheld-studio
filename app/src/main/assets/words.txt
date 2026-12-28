@@ -825,6 +825,9 @@ Sparkles|Chispas|キラキラ|Sterretjes|Funkeln|Étincelles|Faíscas|Scintille
 Bump|Golpe|ドン|Stoot|Stoß|Choc|Impacto|Urto
 Ring|Anillo|リング|Ring|Ring|Anneau|Anel|Anello
 Blink|Parpadeo|点滅|Knipperen|Blinken|Clignoter|Piscar|Lampeggio
+Circuit|Circuito|回路|Stroomkring|Stromkreis|Circuit|Circuito|Circuito
+Plug|Enchufe|プラグ|Stekker|Stecker|Prise|Plugue|Spina
+Bubble|Bocadillo|ふきだし|Tekstballon|Sprechblase|Bulle|Balão|Fumetto
 Print {}|Imprimir {}|{}を印刷|{} printen|{} drucken|Imprimer {}|Imprimir {}|Stampa {}
 Print {} photos|Imprimir {} fotos|写真{}枚を印刷|{} foto's printen|{} Fotos drucken|Imprimer {} photos|Imprimir {} fotos|Stampa {} foto
 No printer yet.|Aún no hay impresora.|プリンターがありません。|Nog geen printer.|Noch kein Drucker.|Pas encore d'imprimante.|Nenhuma impressora ainda.|Ancora nessuna stampante.

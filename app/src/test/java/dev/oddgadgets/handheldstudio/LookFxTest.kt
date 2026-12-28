@@ -47,6 +47,8 @@ class LookFxTest {
         assertTrue("$t page", f.page in PageLook.shown)
     }
 
+    @Test fun everyLookPlugsInItsOwnWay() { val l = (IntroStyle.entries - IntroStyle.OFF).map { LookFx.of(it).plug }; assertEquals(l.toString(), l.size, l.toSet().size) }
+
     @Test fun burstIsForPlayerOnly() = IntroStyle.entries.forEach { t ->
         assertEquals("$t", t == IntroStyle.GBP, CombineLook.BURST in CombineLook.shownIn(t == IntroStyle.GBP, t == IntroStyle.CTR))
     }

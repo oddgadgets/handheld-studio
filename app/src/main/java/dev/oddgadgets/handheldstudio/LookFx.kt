@@ -23,16 +23,16 @@ internal class LookFx(
         private val GBC = LookFx(LoadEffect.DISSOLVE, PlugLook.SPARKLES, SendLook.FULL, BundleLook.HOP, CombineLook.PAINT,
             SaveStyle.BOOK, DeleteLook.TEAR, EraseLook.WIPE, PageLook.CURTAIN, LibraryHit.BOUNCE)
         /** Advance: sprites that turn and scale: photos shrink onto the phone's screen, and leave for good as a beam of light. */
-        private val GBA = LookFx(LoadEffect.ZOOM, PlugLook.RING, SendLook.FULL, BundleLook.GULP, CombineLook.SPIN,
+        private val GBA = LookFx(LoadEffect.ZOOM, PlugLook.CIRCUIT, SendLook.FULL, BundleLook.GULP, CombineLook.SPIN,
             SaveStyle.PHONE, DeleteLook.ZOOM, EraseLook.WARP, PageLook.FADE, LibraryHit.BOUNCE)
         /** Super: always moving. A TV, the mosaic, a vacuum and a scoop for the photos; they bounce onto a pile and go in a puff of smoke, or a cartoon bang for good. */
-        private val SGB = LookFx(LoadEffect.MOSAIC, PlugLook.RING, SendLook.VACUUM, BundleLook.SCOOP, CombineLook.PILE,
+        private val SGB = LookFx(LoadEffect.MOSAIC, PlugLook.PLUG, SendLook.VACUUM, BundleLook.SCOOP, CombineLook.PILE,
             SaveStyle.FOLDER, DeleteLook.POOF, EraseLook.EXPLODE, PageLook.MOSAIC, LibraryHit.WIGGLE)
         /** Player: shows off its cubes: they fly in and build the photo, crash and burst into a new one, and it breaks back into them. */
         private val GBP = LookFx(LoadEffect.FLY, PlugLook.RING, SendLook.BITS, BundleLook.SCOOP, CombineLook.BURST,
             SaveStyle.FOLDER, DeleteLook.SHRED, EraseLook.EXPLODE, PageLook.SLIDE, LibraryHit.WIGGLE)
         /** 3DS: playful but smooth: presents, prints flying up out of the screen into one, and tipping over. Prints are paper: for good is the shredder. */
-        private val CTR = LookFx(LoadEffect.PRESENT, PlugLook.RING, SendLook.FULL, BundleLook.HOP, CombineLook.POP,
+        private val CTR = LookFx(LoadEffect.PRESENT, PlugLook.BUBBLE, SendLook.FULL, BundleLook.HOP, CombineLook.POP,
             SaveStyle.BOOK, DeleteLook.FALL, EraseLook.SHRED, PageLook.SLIDE, LibraryHit.BOUNCE)
 
         fun of(t: IntroStyle) = when (t) {

@@ -697,6 +697,15 @@ abstract class AnimBase {
       for (l in listOf(PlugLook.SPARKLES, PlugLook.RING)) { r.runOnUiThread { vm.pickPlugLook(l) }; val was = vm.unplugCount; var w = 0; while (vm.unplugCount == was && w++ < 400) step(16)
         for (k in 0 until 8) { step(if (k == 0) 60 else 96); got += "${t.label} ${l.label} ${60 + k * 96}" to front() }; step(1200) } }
     board("unplugs", 4, 8) }
+  /** Circuit, Plug and Bubble in and out, each at home; then in the looks that draw them otherwise. */
+  fun plugFilm(name: String, l: List<Pair<String, PlugLook>>) { many(3)
+    for ((look, p) in l) { r.runOnUiThread { vm.pickTheme(IntroStyle.valueOf(look)) }; step(900); r.runOnUiThread { vm.plugFx.set(p); vm.plugCount++ }
+      for (k in 0 until 12) { step(if (k == 0) 90 else 96); got += "$look ${p.label} ${90 + k * 96}" to front() }
+      step(600); r.runOnUiThread { vm.unplugCount++ }
+      for (k in 0 until 12) { step(if (k == 0) 90 else 96); got += "out ${90 + k * 96}" to front() }; step(900) }
+    board(name, 4, 12) }
+  fun plugHome() = plugFilm("plugHome", listOf("GBA" to PlugLook.CIRCUIT, "SGB" to PlugLook.PLUG, "CTR" to PlugLook.BUBBLE))
+  fun plugAway() = plugFilm("plugAway", listOf("GBP" to PlugLook.PLUG, "CTR" to PlugLook.PLUG, "DMG" to PlugLook.BUBBLE, "GBP" to PlugLook.CIRCUIT))
   /** Blink's unplug: the screen switching off, in the Game Boy and 3DS looks. */
   fun unplugBlink() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for (look in listOf("DMG", "CTR")) { start("gbMode" to true, "intro" to look, "theme" to look); hit("Later"); step(500)
