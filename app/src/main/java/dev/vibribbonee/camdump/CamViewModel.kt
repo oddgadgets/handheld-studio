@@ -1273,6 +1273,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var liveSharpen by mutableStateOf(prefs.getBoolean("liveSharpen", true)); internal set
     /** The camera cart's exposure ([LiveCapture]): the one in use, and whether it stays there instead of following the light. */
     var liveExposure by mutableStateOf(prefs.getInt("liveExposure", 0x1000)); internal set
+    /** By hand with colour filters: each shot's own, as a filter takes away its own share of the light (0 = [liveExposure]). */
+    internal var shotExposures by mutableStateOf(prefs.getString("shotExposures", null).orEmpty().split(':').let { l -> List(4) { l.getOrNull(it)?.toIntOrNull() ?: 0 } })
     var exposureHeld by mutableStateOf(prefs.getBoolean("exposureHeld", false)); internal set
     internal var liveJob: kotlinx.coroutines.Job? = null
     /** Time-lapse ([snapLive]): seconds between its pictures, 0 = off; how many it has while it runs, null when it doesn't. */

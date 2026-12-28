@@ -130,10 +130,10 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 ChipRow { PxChip(!held, { vm.holdExposure(false) }, { Text("Auto") }); PxChip(held, { vm.holdExposure(true) }, { Text("Manual") }) } }
             if (held) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { GroupLabel(LiveCapture.exposureText(vm.liveExposure)) }
-                    for (up in listOf(false, true)) AppIconButton(if (up) "A bit lighter" else "A bit darker", onClick = { vm.sfx(Sfx.CLICK); vm.updateExposure(LiveCapture.finer(vm.liveExposure, up)) }, enabled = vm.liveExposure != if (up) LiveCapture.LONGEST else LiveCapture.SHORTEST) { SmallIcon(if (up) Icons.Default.Add else Icons.Default.Remove) }
+                    Box(Modifier.weight(1f)) { GroupLabel(LiveCapture.exposureText(vm.exposureNow).let { e -> vm.exposureShot?.let { k -> "${listOf("Red", "Green", "Blue", "No filter")[k]} · $e" } ?: e }) }
+                    for (up in listOf(false, true)) AppIconButton(if (up) "A bit lighter" else "A bit darker", onClick = { vm.sfx(Sfx.CLICK); vm.updateExposure(LiveCapture.finer(vm.exposureNow, up)) }, enabled = vm.exposureNow != if (up) LiveCapture.LONGEST else LiveCapture.SHORTEST) { SmallIcon(if (up) Icons.Default.Add else Icons.Default.Remove) }
                 }
-                Level("Exposure", LiveCapture.levelOf(vm.liveExposure)) { if (it != LiveCapture.levelOf(vm.liveExposure)) vm.updateExposure(LiveCapture.ofLevel(it)) }
+                Level("Exposure", LiveCapture.levelOf(vm.exposureNow)) { if (it != LiveCapture.levelOf(vm.exposureNow)) vm.updateExposure(LiveCapture.ofLevel(it)) }
             } else {
             LevelLabel("Brightness ${vm.liveBrightness}", vm.liveBrightness != GbPicture.DEFAULT_BRIGHTNESS) { vm.sfx(Sfx.CLICK); vm.updateLiveBrightness(GbPicture.DEFAULT_BRIGHTNESS) }
             Level("Brightness", vm.liveBrightness) { vm.updateLiveBrightness(it) }

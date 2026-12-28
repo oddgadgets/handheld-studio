@@ -179,6 +179,29 @@ abstract class AnimBase {
     vm.merging = v; step(600); r.onAllNodes(hasText("Panorama", ignoreCase = true) and hasClickAction()).onLast().performClick(); Thread.sleep(1200); step(600); val w = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
     val b = Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888); w.draw(android.graphics.Canvas(b)); File(out, "rm-merge.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     vm.merging = null; step(400) }
+  /** Google Play's icon (512 x 512) and banner (1024 x 500): the app's own icon, and a made-up panorama with the name on it. */
+  fun storeArt() { start(); fun keep(n: String, b: Bitmap) = File(out, "store-$n.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    val icon = act.getDrawable(R.drawable.ic_launcher_modern) as android.graphics.drawable.AdaptiveIconDrawable
+    fun layers(c: android.graphics.Canvas, x: Int, y: Int, side: Int, back: Boolean) { for (d in listOfNotNull(icon.background.takeIf { back }, icon.foreground)) { val m = side / 4; d.setBounds(x - m, y - m, x + side + m, y + side + m); d.draw(c) } }
+    val b = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888); layers(android.graphics.Canvas(b), 0, 0, 512, true); keep("icon", b)
+    val v = cuts(); val sizes = v.map { Triple(it.pixels, it.width, it.height) }; val (px, w, h) = Merge.panorama(sizes, false, sizes.zipWithNext { q, z -> Merge.bestJoin(q, z, false) })
+    val pal = vm.palette; val k = 5; val o = Bitmap.createBitmap(1024, 500, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(o); val p = Paint()
+    for (y in 0 until 100) for (x in 0..1024 / k) { p.color = 0xFF000000.toInt() or pal.colors[px[(y + h - 100).coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)].toInt()]; c.drawRect(x * k * 1f, y * k * 1f, (x + 1) * k * 1f, (y + 1) * k * 1f, p) }
+    fun words(t: String, y: Int, size: Int) { val tw = PixelFont.width(t, 1) * size; val x0 = (1024 - tw) / 2
+      p.color = 0xFF000000.toInt() or pal.colors[3]; c.drawRect(x0 - 5f * size, y - 4f * size, x0 + tw + 5f * size, y + 11f * size, p); p.color = 0xFF000000.toInt() or pal.colors[0]
+      PixelFont.draw(t, 0, 0, 1) { x, fy -> c.drawRect(x0 + x * size * 1f, y + fy * size * 1f, x0 + (x + 1f) * size, y + (fy + 1f) * size, p) } }
+    words("GBCAM MANAGER", 150, 9); words("PHOTOS OFF YOUR CARTRIDGE", 330, 4); keep("banner", o) }
+  /** Google Play's screenshots, 1079 x 2152 (at most twice as high as wide). Only made-up photos in them. */
+  fun storeShots() { fun shot(n: String) { val f = front(); File(out, "store-$n.png").outputStream().use { f.compress(Bitmap.CompressFormat.PNG, 100, it) }; got += n to f }
+    org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h820dp-420dpi"); inLook(IntroStyle.DMG, 12); shot("1-cartridge")
+    r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(900); vm.addToLibrary(photos.filter { !it.empty }.take(9)); repeat(20) { Thread.sleep(40); step(300) }
+    val v = cuts(); val sizes = v.map { Triple(it.pixels, it.width, it.height) }; val joins = sizes.zipWithNext { a, b -> Merge.bestJoin(a, b, false) }
+    val (ppx, pw, ph) = Merge.panorama(sizes, false, joins); val now = System.currentTimeMillis()
+    Library.addMerged(act, ppx, pw, ph, "Panorama", v, now = now + 9000); Library.addColor(act, shots(), now = now + 9500)
+    setter("setLibrary").invoke(vm, Library.load(act)); vm.message = null; repeat(20) { Thread.sleep(40); step(400) }; vm.message = null; step(600); shot("2-library")
+    vm.merging = v; step(600); hit("Panorama"); Thread.sleep(1200); step(900); shot("3-panorama"); vm.merging = null; step(600)
+    for ((i, t) in listOf(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR).withIndex()) { r.runOnUiThread { vm.pickTheme(t) }; repeat(16) { Thread.sleep(30); step(200) }; vm.message = null; step(400); shot("${4 + i}-${t.label.lowercase()}") }
+    board("storeShots", 3, 6) }
   fun readmePlain() { start("gbMode" to false); step(500); full("plain") }
   /** A colour picture coming apart into its shots, and an animation into its photos. */
   fun splitColor() { libPage(2); val c = shots(); vm.keepColor(c); step(4000); vm.splitColor(vm.library.first { it.color != null }.id); sheet("splitColor", 24, 70) }
@@ -1028,6 +1051,12 @@ abstract class AnimBase {
       r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1500); if (t == "OFF" || t == "DMG") snap("auto $t"); hit("Manual"); step(400); snap("by hand $t")
       if (t == "OFF") { val was = vm.liveExposure; hit("A bit lighter"); step(100); val up = vm.liveExposure; repeat(3) { hit("A bit darker"); step(80) }; println("\nEXPOSURE $was up $up down ${vm.liveExposure} ${LiveCapture.exposureText(vm.liveExposure)}"); repeat(12) { hit("A bit darker"); step(60) }; snap("shortest"); println("\nEXPOSURE shortest ${vm.liveExposure}"); hit("Auto"); step(200); println("\nEXPOSURE held ${vm.exposureHeld}") } }
     board("exposure", 2, 4) }
+  /** Manual exposure with the colour filters: each shot keeps its own; without colour the usual one is untouched. */
+  fun filterExposure() { for (t in listOf("DMG", "CTR")) { start("gbMode" to true, "intro" to t, "theme" to t, "exposureHeld" to true, "liveExposure" to 0x400, "liveColor" to true, "brightShot" to true, "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
+      r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1500); val seen = ArrayList<Int>()
+      for (k in 0..3) { r.runOnUiThread { setter("setRgbShots").invoke(vm, List(k) { photos[it].pixels }) }; step(300); repeat(k + 1) { hit("A bit lighter") }; seen += vm.exposureNow; snap("$t shot ${k + 1}") }
+      r.runOnUiThread { setter("setRgbShots").invoke(vm, emptyList<ByteArray>()) }; step(300); println("\nFILTERS $seen back to red ${vm.exposureNow} usual ${vm.liveExposure}"); r.runOnUiThread { vm.toggleLiveColor() }; step(300); println("\nFILTERS off ${vm.exposureNow}"); scen.close() }
+    board("filterExposure", 2, 8) }
   /** Combine colors with a fourth shot, each way to lay it over; kept, opened again. MIX lines say what was kept. */
   fun colorMix() { for (t in listOf("OFF", "DMG", "GBP", "CTR")) { start("gbMode" to (t != "OFF"), "intro" to t, "theme" to (if (t == "OFF") "DMG" else t), "unlocked" to IntroStyle.entries.drop(1).map { it.name }.toSet()); hit("Later")
       val px = (0..3).map { k -> ByteArray(128 * 112) { i -> val x = i % 128; val y = i / 128; val d = kotlin.math.hypot(x - 40.0 - k * 22, y - 56.0); (if (k == 3) (x + y) / 61 else if (d < 34) 0 else if (d < 44) 1 else 3).coerceIn(0, 3).toByte() } }

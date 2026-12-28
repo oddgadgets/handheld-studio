@@ -14,7 +14,15 @@ fun CamViewModel.updateLiveBrightness(v: Int) { liveBrightness = v.coerceIn(1, 1
 fun CamViewModel.updateLiveContrast(v: Int) { liveContrast = v.coerceIn(1, 16); prefs.edit().putInt("liveContrast", liveContrast).apply() }
 /** Held, the exposure starts from what the camera had picked. */
 fun CamViewModel.holdExposure(on: Boolean) { if (on == exposureHeld) return; exposureHeld = on; prefs.edit().putBoolean("exposureHeld", on).putInt("liveExposure", liveExposure).apply(); sfx(Sfx.CLICK) }
-fun CamViewModel.updateExposure(v: Int) { liveExposure = v.coerceIn(LiveCapture.SHORTEST, LiveCapture.LONGEST); prefs.edit().putInt("liveExposure", liveExposure).apply() }
+/** The filter shot whose exposure is set by hand now, or null: one for everything. */
+val CamViewModel.exposureShot: Int? get() = if (exposureHeld && guided && !phoneSource) rgbShots.size.coerceAtMost(3) else null
+/** The exposure in use. */
+val CamViewModel.exposureNow: Int get() = exposureShot?.let { shotExposures[it] }?.takeIf { it > 0 } ?: liveExposure
+fun CamViewModel.updateExposure(v: Int) {
+    val to = v.coerceIn(LiveCapture.SHORTEST, LiveCapture.LONGEST); val k = exposureShot
+    if (k == null) { liveExposure = to; prefs.edit().putInt("liveExposure", to).apply(); return }
+    shotExposures = shotExposures.mapIndexed { i, e -> if (i == k) to else e }; prefs.edit().putString("shotExposures", shotExposures.joinToString(":")).apply()
+}
 fun CamViewModel.toggleLiveSharpen() { liveSharpen = !liveSharpen; prefs.edit().putBoolean("liveSharpen", liveSharpen).apply(); sfx(Sfx.CLICK) }
 fun CamViewModel.startLive() {
     if (liveJob != null || busy != null || cartBusy) return
@@ -31,7 +39,7 @@ fun CamViewModel.startLive() {
                         cam.start()
                         var last = System.nanoTime()
                         while (isActive) {
-                            val px = cam.capture(liveBrightness, liveContrast, liveSharpen, if (exposureHeld) liveExposure else null)
+                            val px = cam.capture(liveBrightness, liveContrast, liveSharpen, if (exposureHeld) exposureNow else null)
                             val t = System.nanoTime(); val fps = 1e9f / (t - last).coerceAtLeast(1); last = t
                             withContext(Dispatchers.Main) {
                                 if (!liveRunning) sfx(Sfx.DETECTED)
