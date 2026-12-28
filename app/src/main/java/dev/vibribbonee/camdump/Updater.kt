@@ -90,12 +90,17 @@ class Updater private constructor(private val context: Context) {
 
     private fun busy() = _status.value.run { checking || progress != null }
 
+    /** The newest release, from the account's new name or, until it's there, the old one. */
     private fun latest(): Release? {
-        val c = open(LATEST)
-        try {
-            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
-            return parse(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) })
-        } finally { c.disconnect() }
+        for ((i, repo) in REPOS.withIndex()) {
+            val c = open("https://api.github.com/repos/$repo/releases/latest")
+            try {
+                if (c.responseCode == 404 && i < REPOS.lastIndex) continue
+                if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}")
+                return parse(c.inputStream.use { String(it.readBytes(), Charsets.UTF_8) })
+            } finally { c.disconnect() }
+        }
+        return null
     }
 
     /** The checked file. */
@@ -164,9 +169,12 @@ class Updater private constructor(private val context: Context) {
 
     companion object {
         private const val TAG = "Updater"
-        private const val REPO = "vibribbonee/gbcam-android"
-        private const val LATEST = "https://api.github.com/repos/$REPO/releases/latest"
-        const val WEBSITE = "https://github.com/$REPO"
+        /**
+         * Where releases are: the account's new name first, then its old one. After a rename GitHub hands out the
+         * new name's download links, so both have to be accepted, by versions released before the rename too.
+         */
+        internal val REPOS = listOf("oddgadgets/gbcam-android", "vibribbonee/gbcam-android")
+        const val WEBSITE = "https://github.com/vibribbonee/gbcam-android"
         const val PRIVACY = "$WEBSITE/blob/main/docs/privacy.md"
         private const val HALF_DAY = 12 * 3600_000L
 
@@ -183,7 +191,7 @@ class Updater private constructor(private val context: Context) {
             val files = r.optJSONArray("assets") ?: return null
             val apk = (0 until files.length()).map { files.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk") } ?: return null
             val url = apk.optString("browser_download_url"); val sum = apk.optString("digest")
-            if (!url.startsWith("$WEBSITE/releases/download/") || !sum.startsWith("sha256:")) return null
+            if (REPOS.none { url.startsWith("https://github.com/$it/releases/download/") } || !sum.startsWith("sha256:")) return null
             return Release(r.optString("tag_name").removePrefix("v"), plain(r.optString("body")), url, apk.optLong("size"), sum.removePrefix("sha256:").lowercase())
         }
 
