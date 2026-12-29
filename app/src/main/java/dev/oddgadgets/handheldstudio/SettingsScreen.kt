@@ -560,7 +560,7 @@ private fun ExtrasSettings(vm: CamViewModel) {
         }
         wipeButton("songs")
     }
-    if (vm.stereoUnlocked) Group(vm, "3D", Icons.Default.ViewInAr) {
+    Group(vm, "3D", Icons.Default.ViewInAr) {
         SettingRow("Show 3D", icon = Icons.Default.ViewInAr, subtitle = "3D camera and 3D photos") { PxSwitch(vm.stereoOn, { vm.turnStereo(!vm.stereoOn) }) }
         if (vm.stereoOn) SettingRow("Wiggle 3D tiles", icon = Icons.Default.ViewInAr, subtitle = "Both eyes in turn") { PxSwitch(vm.stereoWiggle, { vm.turnStereoWiggle(!vm.stereoWiggle) }) }
         if (vm.stereoOn) SettingRow("Play 3D video tiles", icon = Icons.Default.Videocam, subtitle = "A few moments of each") { PxSwitch(vm.stereoPlay, { vm.turnStereoPlay(!vm.stereoPlay) }) }

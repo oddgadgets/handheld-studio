@@ -24,7 +24,7 @@ fun CamViewModel.keepFresh() = viewModelScope.launch {
                 java.io.File(freshDir, betweenName(f)).let { b -> if (b.exists()) b.copyTo(java.io.File(betweenDir, b.name), overwrite = true) } } }
         val kept = StereoFile(f.name, uri, f.date, size = f.size)
         ownStereoFiles = listOf(kept) + ownStereoFiles
-        sfx(Sfx.SAVED); showStereo(go = false); stereoOpen = kept; unlock(IntroStyle.CTR)
+        sfx(Sfx.SAVED); showStereo(go = false); stereoOpen = kept
     } catch (e: Exception) { stereoFresh = f; sfx(Sfx.ERROR); message = "Couldn't keep it." }
 }
 fun CamViewModel.dropFresh() { stereoFresh = null; viewModelScope.launch(Dispatchers.IO) { freshDir.deleteRecursively() } }
@@ -202,8 +202,14 @@ fun CamViewModel.openStereoFiles(uris: List<Uri>) = viewModelScope.launch {
     ownStereoFiles = kept + ownStereoFiles.filter { o -> kept.none { it.uri == o.uri } }
     showStereo()
     if (kept.size == 1) kept.first().let { if (it.flat) startConvert(it.uri) else stereoOpen = it }
-    if (kept.any { !it.flat }) unlock(IntroStyle.CTR)
+    // Only a photo a 3DS took brings its theme (the phone's own 3D shots and other pictures don't).
+    if (withContext(Dispatchers.IO) { got.any { stereoName(it.name) && ctrMade(it) } }) unlock(IntroStyle.CTR)
 }
+/** A photo a 3DS took: its camera details say so (the first 64 KB are enough). */
+internal fun ctrMade(f: java.io.File): Boolean = runCatching { f.inputStream().use { s ->
+    val b = ByteArray(65536); var n = 0
+    while (n < b.size) { val r = s.read(b, n, b.size - n); if (r < 0) break; n += r }
+    CtrPhoto.fromCtr(b.copyOf(n)) } }.getOrDefault(false)
 /**
  * Every `.MPO` in the folder (4 levels down, so DCIM/100NIN03 on a 3DS card), newest first; and the `.JPG`s in a
  * DS camera's folders (`…NIN0x`: DSi and 3DS), except the flat copy a 3DS keeps next to each `.MPO`. Handheld Studio's own
@@ -218,7 +224,7 @@ fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
     if (old.isNotEmpty()) { val gone = removeStereoFiles(own.filter { it.uri.toString() in old }); own = own.filter { it !in gone } }
     putStereoBin(bin - old)
     if (tree == null) cardGames = emptyList()
-    var reached = true
+    var reached = true; var fromCtr = false
     val found = if (tree == null) emptyList() else withContext(Dispatchers.IO) {
         val r = ctx.contentResolver; val out = ArrayList<StereoFile>(); var seen = 0; val games = ArrayList<Uri>()
         fun walk(doc: String, depth: Int, ds: Boolean) {
@@ -234,7 +240,7 @@ fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
                     if (c.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) { if (!name.startsWith(".") && depth < 4) dirs += id to DsFiles.folder(name); continue }
                     val flat = ds && DsFiles.flat(name)
                     if (name.substringAfterLast('.', "").lowercase() in GAME_FILES) games += android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                    if (DsFiles.photo(name, ds)) out += StereoFile(name, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id), c.getLong(3), flat, if (c.isNull(4)) 0L else c.getLong(4))
+                    if (DsFiles.photo(name, ds)) { out += StereoFile(name, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id), c.getLong(3), flat, if (c.isNull(4)) 0L else c.getLong(4)); if (ds && !flat) fromCtr = true }
                 }
             }
             dirs.forEach { (d, nin) -> walk(d, depth + 1, nin) }
@@ -255,8 +261,8 @@ fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
     // 3D photos on the card open their page up, as opening one does.
     if (found.isNotEmpty()) findStereo()
     if (said) message = null
-    // 3D photos from a 3DS bring its theme.
-    if (found.any { !it.flat }) unlock(IntroStyle.CTR)
+    // A 3DS's card (3D photos or videos in its own folders) brings its theme.
+    if (fromCtr) unlock(IntroStyle.CTR)
 }
 /**
  * Card photos into 3D photos (Handheld Studio's own copies), as Keep does with the cartridge's; ones kept already stay
@@ -269,7 +275,6 @@ fun CamViewModel.keepStereo(files: List<StereoFile>) = viewModelScope.launch {
     if (got.isEmpty()) return@launch
     ownStereoFiles = withContext(Dispatchers.IO) { ownStereo() }; fingerprints(ownStereoFiles + cardStereo)
     sfx(Sfx.SAVED); if (got.size == files.size) message = if (got.size == 1) "Kept in 3D photos." else "${got.size} kept in 3D photos."
-    if (got.any { stereoName(it.name) }) unlock(IntroStyle.CTR)
 }
 /** Whether [f] is on the picked SD card already. */
 fun CamViewModel.onCard(f: StereoFile): Boolean = stereoTree?.let { f.uri.toString().startsWith(it.toString()) } == true

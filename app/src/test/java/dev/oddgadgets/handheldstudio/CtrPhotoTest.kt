@@ -92,6 +92,14 @@ class CtrPhotoTest {
     }
 
     /** The depth goes into the 3DS's own note in each Exif block, little-endian at 0x28, and nowhere else. */
+    /** Only a 3DS's own photo brings its theme ([ctrMade] reads a file's first 64 KB, whatever its size). */
+    @Test fun toldFromAFileOnDisk() {
+        val big = CtrPhoto.build(jpeg(1, 120_000), jpeg(2, 120_000), jpeg(3, 30), jpeg(4, 30), "2026:12:22 12:00:00", null).mpo
+        val f = java.io.File.createTempFile("HNI_", ".MPO").apply { deleteOnExit(); writeBytes(big) }
+        val plain = java.io.File.createTempFile("other", ".MPO").apply { deleteOnExit(); writeBytes(jpeg(1, 120_000)) }
+        assertTrue(big.size > 65536); assertTrue(ctrMade(f)); assertFalse(ctrMade(plain)); assertFalse(ctrMade(java.io.File("/no/such/file")))
+    }
+
     @Test fun writesTheDepth() {
         fun exif(note: ByteArray): ByteArray { val body = "Exif\u0000\u0000".toByteArray(Charsets.ISO_8859_1) + ByteArray(10) + note
             return byteArrayOf(0xFF.toByte(), 0xE1.toByte(), ((body.size + 2) shr 8).toByte(), (body.size + 2).toByte()) + body }

@@ -1,6 +1,11 @@
 # Handheld Studio
 
-Get the photos off your Game Boy Camera and onto your Android phone, with a USB cartridge reader.
+Your handheld's photos, songs and saves on your Android phone.
+
+- **Game Boy Camera:** get the photos off, keep them, edit, print, and put them back on the cartridge
+- **LSDj:** play, edit and back up your songs, and add your own sample kits
+- **DSi and 3DS:** their photos, and the 3DS's 3D photos and videos, from the SD card or over Wi-Fi
+- **Other Game Boy games:** back up and restore their saves
 
 ![The cartridge's photos, the library, one photo, and joining a panorama](docs/app.png)
 
@@ -8,20 +13,22 @@ Get the photos off your Game Boy Camera and onto your Android phone, with a USB 
 
 ## What you need
 
-- A Game Boy Camera, or a backup of one (a `.sav` file)
-- A **GBxCart RW** (v1.4 or newer) with [Lesserkuma's firmware](https://github.com/Lesserkuma/FlashGBX). FlashGBX on a computer installs it. GBFlash and Joey Jr should work too, but nobody has tried them yet
-- An Android 10+ phone and a USB OTG cable
+- An Android 10+ phone
+- **For cartridges:** a **GBxCart RW** (v1.4 or newer) with [Lesserkuma's firmware](https://github.com/Lesserkuma/FlashGBX) and a USB OTG cable. FlashGBX on a computer installs the firmware. GBFlash and Joey Jr should work too, but nobody has tried them yet. No reader? Backups (`.sav`) work too
+- **For LSDj:** your own LSDj game file (`.gb`), to play and edit songs
+- **For DSi and 3DS:** the console's SD card in the phone or a card reader, or a New 3DS or homebrew 3DS on the same Wi-Fi
 
 ## Start
 
 1. Install the APK from [Releases](../../releases/latest). It updates itself after that.
-2. Plug in the reader with the camera in it, and allow USB.
-3. Your photos appear. Tap one to view, save or share it. Hold one and slide to pick more.
+2. Plug in the reader with a cartridge in it, and allow USB. Or open a backup, a DSi or 3DS photo or your LSDj game file with **Open a backup…**.
+3. What's on it appears. Tap a photo to view, save or share it. Hold one and slide to pick more.
 
 **Coming from GBCam 0.5.4 or older?** In the old app, Settings → Version & backup → Back up. Then Restore… in this one.
 
 ## What it does
 
+**Game Boy Camera**
 - **Photos:** all 30, the Game Face, deleted photos and ones the camera just wrote over. Save or share them up to 10× with sharp pixels, in any palette, frame or border.
 - **The camera's album:** delete, recover and undo; put photos back on the cartridge; write comments and hotspots; turn any picture into a camera photo.
 - **Library:** keep photos on the phone, so you can empty the cartridge and shoot again. Tags, favorites, and a bin with undo.
@@ -29,13 +36,25 @@ Get the photos off your Game Boy Camera and onto your Android phone, with a USB 
 - **Draw:** pen, fill, text and stamps in four shades, on a photo or a border of your own.
 - **Live camera:** see what the camera sees, on your phone. Take pictures, HDR and time-lapses, or stream it to OBS.
 - **Print:** Brother QL and PT label printers and the Epson TM-T70II, over Wi-Fi or USB, calibrated for your paper. Only the QL-710W has been tried so far.
-- **Backups:** open, edit and write back `.sav` files, back up other games' saves, and back up the whole app.
 - **gb-printer-web:** export to it and import from it.
-- **LSDj:** play, edit and back up songs, save them as audio, add your own sample kits.
-- **3D photos** from a DS or 3DS: view them, export them for VR, a 3D TV or glasses, or take your own.
-- **Eight languages:** English, Spanish, Dutch, German, French, Portuguese, Italian and Japanese.
 
-Some of this shows up only once you've used what it's for. There's more to find.
+**LSDj**
+- List, save, add, rename and delete songs on the cartridge, a backup or a flash cart's SD card.
+- Play them as LSDj does, and save them as M4A, WAV, MIDI or one file per channel.
+- Run your own LSDj in the app with on-screen buttons, and edit songs as on the console.
+- Put your own samples into its kits, from a sound file or the microphone.
+- Bring back deleted songs and repair damaged saves.
+
+**DSi and 3DS**
+- 3D photos and videos as a wiggle, for VR, cross-eyed, a 3D TV or 3D glasses.
+- Read them off the SD card, or over Wi-Fi from a New 3DS or a 3DS with homebrew.
+- Take your own 3D photos with the phone, and put any 3D picture on the card for a 3DS to show.
+
+**And**
+- Open, edit and write back `.sav` backups; back up and restore other games' saves; back up the whole app.
+- Eight languages: English, Spanish, Dutch, German, French, Portuguese, Italian and Japanese.
+
+The Songs page shows up once you've opened your LSDj game file, and 3D photos once you have some. There's more to find.
 
 ## Is it safe?
 

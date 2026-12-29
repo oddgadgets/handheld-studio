@@ -98,7 +98,7 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
             }
             PhoneCameraFeed(vm.phoneOn, vm.phoneFront, vm::onPhoneFrame, vm::onPhoneCamera, vm::onPhoneError, unprocessed = vm.phoneRaw) { ns, iso -> vm.phoneExposure = ns to iso }
             // Which camera looks: the cartridge or the phone (only once the phone camera is turned on in Settings).
-            // 3D: found with the first 3DS photo, then there in every look.
+            // 3D: there from the start, in every look (Settings → Extras → Show 3D hides it).
             val in3d = vm.camera3d && vm.has3d
             if (vm.phoneCamera || vm.has3d) ChipRow {
                 PxChip(!vm.phoneSource && !in3d, { vm.pickSource(false) }, { Text("Camera cart") }, icon = Icons.Default.VideogameAsset)

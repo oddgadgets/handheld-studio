@@ -1274,6 +1274,10 @@ abstract class AnimBase {
     fun shot(n: String) { println("POINT $n on=${vm.stereoPoint}"); snap(n) }
     shot("opened"); tap(); shot("tapped"); hit("Set point"); step(300); shot("set"); tap(); shot("tapped again"); hit("Cancel"); step(300); shot("cancelled"); hit("Point"); step(300); shot("Point"); hit("Point"); step(300); shot("Point off")
     r.runOnUiThread { vm.pickStereoExport(Stereo.Layout.CROSS) }; step(500); Thread.sleep(300); step(300); shot("cross-eyed"); r.runOnUiThread { vm.stereoFresh = vm.stereoFiles.first() }; step(500); shot("just taken"); board("stereoPoint", 2, 5) }
+  /** A fresh install (nothing unlocked, phone features off): the Camera page offers 3D at once, and a shot doesn't bring the 3DS theme. */
+  fun cam3dFresh() { start("gbMode" to false); hit("Later"); r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1500); snap("camera")
+    println("CAM3D has3d=${vm.has3d} unlocked=${vm.unlocked}"); hit("3D"); step(1200); snap("3D"); println("CAM3D in3d=${vm.camera3d} unlocked=${vm.unlocked}")
+    r.runOnUiThread { vm.wantPage = Page.SETTINGS; vm.openSettings("EXTRAS") }; step(1200); snap("extras"); board("cam3dFresh", 3, 3) }
   /** Camera tapped again and again: cartridge, phone, 3D, round. */
   fun camTap() { val all = IntroStyle.entries.drop(1).map { it.name }.toSet(); RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", all).commit()
     start("gbMode" to false, "phoneCamera" to true); hit("Later"); r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1500); snap("first")

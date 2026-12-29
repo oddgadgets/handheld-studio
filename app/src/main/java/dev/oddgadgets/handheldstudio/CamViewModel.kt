@@ -291,7 +291,6 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Settings → Extras: off hides 3D photos and the 3D camera; nothing is lost. */
     var stereoOn by mutableStateOf(prefs.getBoolean("stereoOn", true)); internal set
     init { MenuPages.stereo = stereoFound && stereoOn }
-    val stereoUnlocked: Boolean get() = stereoFound || IntroStyle.CTR in unlocked
     /**
      * A card reader or SD card put in or taken out (MainActivity watches the phone's storage, as it does USB): the card
      * picked before opens by itself and its photos come in with the load-in, as a cartridge is read when plugged in
@@ -1325,9 +1324,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
      */
     /** Phone features: the phone's camera on the Camera page and pictures from the phone into the library. */
     var phoneCamera by mutableStateOf(prefs.getBoolean("phoneCamera", false)); internal set
-    /** The Camera page shows the 3D camera (3DS theme only, [StereoShootPanel]). */
-    /** The Camera page's 3D: in every theme and in plain mode, once a 3D photo from a 3DS was opened. */
-    val has3d: Boolean get() = stereoOn && (IntroStyle.CTR in unlocked || ctrLook)
+    /** The Camera page's 3D ([StereoShootPanel]): there from the start, in every look, until Show 3D is off. A real 3DS brings its theme, not this. */
+    val has3d: Boolean get() = stereoOn
     var camera3d by mutableStateOf(false); internal set
     /** A 3-2-1 before the 3D camera starts shooting (on unless turned off). */
     var stereoCountdown by mutableStateOf(prefs.getBoolean("stereoCountdown", true)); internal set
