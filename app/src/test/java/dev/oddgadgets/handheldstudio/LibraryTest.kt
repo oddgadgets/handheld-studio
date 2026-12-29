@@ -93,4 +93,17 @@ class LibraryTest {
         val stills = back.photo(0).stills
         assertTrue(stills[0].color != null); assertNull(stills[1].color)
     }
+
+    @Test fun `what is drawn on a colour photo is kept, and files without a drawing stay as they were`() {
+        val px = ByteArray(128 * 112) { (it % 4).toByte() }; val c = ColorCombine.Layers(128, 112, listOf(px, px, px, null))
+        val over = IntArray(128 * 112).also { it[5] = 0xFF12AB34.toInt(); it[9000] = 0xFFFFFFFF.toInt() }; val drawn = c.drawn(over)
+        fun file(l: ColorCombine.Layers, parts: List<CameraSave.Part>? = null) = Library.encode(Library.Item(5L, 6L, "Drawing", 128, 112, l.grey(), l, parts = parts, info = PhotoInfo("ANN", "HELLO")))
+        val back = Library.decode(file(drawn))!!
+        assertArrayEquals(over, back.color!!.over); assertArrayEquals(px, back.color!!.layers[0]); assertEquals("HELLO", back.info!!.comment)
+        // As a part of an animation or merge too, next to one without.
+        val parts = Library.decode(file(c, listOf(CameraSave.Part(128, 112, px, drawn), CameraSave.Part(128, 112, px, c), CameraSave.Part(128, 112, px))))!!
+        assertArrayEquals(over, parts.parts!![0].color!!.over); assertNull(parts.parts!![1].color!!.over); assertNull(parts.parts!![2].color); assertNull(parts.color!!.over)
+        assertEquals(5, file(c)[4].toInt()); assertEquals(6, file(drawn)[4].toInt()); assertNull(Library.decode(file(c))!!.color!!.over)
+        assertNull(Library.decode(file(drawn).let { it.copyOf(it.size / 2) }))
+    }
 }

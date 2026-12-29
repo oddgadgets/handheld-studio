@@ -71,16 +71,16 @@ internal fun frameChoices(vm: CamViewModel): List<FrameChoice> = buildList {
     vm.myFrames.forEach { add(FrameChoice(it.name, FrameMode.CUSTOM, mine = it)) }
 }
 
-/** A tile in a row of frames: its picture with the name under it. */
+/** A tile in a row of frames: its picture with the name under it. Picked ([sel]), it answers as a picked photo does; [marked] = picked to do something with, so it gets the check too. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FrameTile(label: String, sel: Boolean, picture: ImageBitmap?, ratio: Float, onClick: () -> Unit, modifier: Modifier = Modifier,
-                       size: Modifier = Modifier.width(88.dp), onHold: (() -> Unit)? = null, marked: Boolean = false) { val hop = rememberHop(label, marked)
+                       size: Modifier = Modifier.width(88.dp), onHold: (() -> Unit)? = null, marked: Boolean = false) { val hop = rememberHop(label, sel)
     // Player: a picked block comes toward you, as photos do.
-    val near = PlayerLook.rememberNear(label, marked && LocalPlayerLook.current)
+    val near = PlayerLook.rememberNear(label, sel && LocalPlayerLook.current)
     val cell = LocalScreenGrid.current?.cellPx ?: 4; val plain = !LocalGbLook.current && !LocalCtrLook.current && !LocalPlayerLook.current
     Column(
-    // Picked to do something with ([marked]): as a photo in the library, it hops, shrinks a little (plain) and gets the check.
+    // Picked: it hops as a photo in the library does; marked, it also shrinks a little (plain) and gets the check.
     Modifier.zIndex(near.above).graphicsLayer { translationY = -kotlin.math.round(hop() * 3f) * cell; if (marked && plain) { scaleX = 0.86f; scaleY = 0.86f } }.then(
     // Player: no outline; the picture sits in a glass block like the photos, the chosen one named in gold.
     // 3DS: no outline either; the picture sits in a print frame like the photos (picked = its frame turns blue).

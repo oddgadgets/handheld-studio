@@ -356,8 +356,8 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     }
                     showButton()
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = onPrint) { GbIcon(Icons.Default.Print); Text("Print") }
-                    // Drawing and stamps, on a copy: grey photos only.
-                    if (p.color == null && p.parts == null && !p.empty) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { onDismiss(); vm.sfx(Sfx.OPEN); vm.drawPhoto(p) }) {
+                    // Drawing and stamps, on a copy: one photo, grey or colour.
+                    if (p.color?.complete != false && p.parts == null && !p.empty) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { onDismiss(); vm.sfx(Sfx.OPEN); vm.drawPhoto(p) }) {
                         GbIcon(Icons.Default.Brush); Text("Draw")
                     }
                     TagsButton(vm, p)

@@ -31,7 +31,7 @@ class LineUp(count: Int) {
     fun apply(photos: List<CameraSave.Photo>): List<CameraSave.Photo> = photos.mapIndexed { i, p ->
         val (dx, dy) = of(i)
         if (dx == 0 && dy == 0) p else CameraSave.Photo(p.index, p.slot, p.width, p.height, ColorCombine.shift(p.pixels, p.width, p.height, dx, dy), deleted = false, empty = false, label = p.label,
-            color = p.color?.let { c -> ColorCombine.Layers(c.width, c.height, c.layers.map { l -> l?.let { ColorCombine.shift(it, c.width, c.height, dx, dy) } }, c.gains, c.mix) })
+            color = p.color?.moved(dx, dy))
     }
     companion object { const val FAR = 16 }
 }

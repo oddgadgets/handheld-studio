@@ -42,11 +42,11 @@ import kotlinx.coroutines.withContext
 
 /** One sideways-scrolling row of palettes; tapping one recolors the album right away. */
 @Composable
-fun PaletteStrip(vm: CamViewModel) {
+fun PaletteStrip(vm: CamViewModel, picked: Int = vm.paletteIndex, onPick: (Int) -> Unit = { vm.washPalette(it) }) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Palette: ${vm.palette.name}", style = MaterialTheme.typography.titleSmall)
+        Text("Palette: ${vm.palettes.getOrElse(picked) { vm.palette }.name}", style = MaterialTheme.typography.titleSmall)
         val order = vm.paletteOrder
-        PaletteTiles(order.map { vm.palettes[it].let { p -> p.short to p.colors } }, order.indexOf(vm.paletteIndex)) { vm.sfx(Sfx.CLICK); vm.washPalette(order[it]) }
+        PaletteTiles(order.map { vm.palettes[it].let { p -> p.short to p.colors } }, order.indexOf(picked)) { vm.sfx(Sfx.CLICK); onPick(order[it]) }
     }
 }
 

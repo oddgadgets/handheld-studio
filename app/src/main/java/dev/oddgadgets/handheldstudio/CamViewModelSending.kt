@@ -88,7 +88,7 @@ fun CamViewModel.towardRight(): Boolean = if (!docked) menuRight else dockIcons[
 fun CamViewModel.dockAt(p: Page): androidx.compose.ui.geometry.Offset? = dockIcons[p]?.takeIf { docked && it.isAttached }
     ?.let { it.localToRoot(androidx.compose.ui.geometry.Offset(it.size.width / 2f, it.size.height / 2f)) }
 fun CamViewModel.shotLanded(slot: Int? = null, onto: Long? = null) { if (onto != null) arrivals.remove(onto); if (slot != null || onto != null) { sfx(Sfx.LAND); sendTick(0.6f); return }; if (docked) { dockHitPage = Page.LIBRARY; dockHit++ } else menuHit++; sfx(Sfx.LAND); sendTick(0.4f) }
-fun CamViewModel.drawPhoto(p: CameraSave.Photo) { drawing = Draw.Job(p.width, p.height, p.pixels, "Draw", "Keep in library") { keepDrawing(p, it) } }
+fun CamViewModel.drawPhoto(p: CameraSave.Photo) { drawing = Draw.Job(p.width, p.height, p.pixels, "Draw", "Keep in library", color = p.color) { px, over -> keepDrawing(p, px, over) } }
 /**
  * Draw a border in the four shades: a new one (thin, the photo's own 160 × 144, or wide like a Super Game Boy's),
  * one drawn before (changed in place), or any other frame or border (drawn on a copy, turned into four shades).
@@ -113,7 +113,7 @@ internal suspend fun CamViewModel.borderJob(title: String, src: Bitmap?, around:
         Draw.clear(ByteArray(w * h) { i -> if (src == null) 1 else argb[i].let { c -> if (c ushr 24 < 128) 0 else
             (3 - (((c shr 16 and 255) * 3 + (c shr 8 and 255) * 6 + (c and 255)) / 10 + 42) / 85).coerceIn(0, 3) }.toByte() }, w, hole)
     }
-    return Draw.Job(w, h, px, title, "Keep", hole, size, others) { keepDrawnBorder(it, w, h, hole, player, mine, around) }
+    return Draw.Job(w, h, px, title, "Keep", hole, size, others) { made, _ -> keepDrawnBorder(made, w, h, hole, player, mine, around) }
 }
 internal fun CamViewModel.keepDrawnBorder(px: ByteArray, w: Int, h: Int, hole: android.graphics.Rect, player: Boolean, replaces: KeptFrame?, around: Boolean) = viewModelScope.launch {
     // Greys like a cartridge's frames ([PhotoRenderer.recolor] draws them in the palette); the screen's place see-through.
@@ -184,11 +184,12 @@ internal suspend fun CamViewModel.keepStamps(two: ByteArray, name: String) {
     cameraStamps = f; cameraPics = p; prefs.edit().putBoolean("cameraStamps:$name", true).apply()
 }
 /** A drawing kept as a new photo; it flies from the drawing onto its tile (or the menu). */
-internal fun CamViewModel.keepDrawing(src: CameraSave.Photo, px: ByteArray) = viewModelScope.launch {
-    val p = CameraSave.Photo(98, -1, src.width, src.height, px, deleted = false, empty = false, label = "Drawing")
+internal fun CamViewModel.keepDrawing(src: CameraSave.Photo, px: ByteArray, over: IntArray?) = viewModelScope.launch {
+    val c = src.color?.drawn(over)
+    val p = CameraSave.Photo(98, -1, src.width, src.height, c?.grey() ?: px, deleted = false, empty = false, label = "Drawing", color = c)
     try {
         val had = library.mapTo(HashSet()) { it.id }
-        library = withContext(Dispatchers.IO) { Library.add(ctx, p); Library.load(ctx) }
+        library = withContext(Dispatchers.IO) { if (c != null) Library.addColor(ctx, c, name = p.title) else Library.add(ctx, p); Library.load(ctx) }
         sfx(Sfx.SAVED); flyShot(p, drawAt, onto = library.firstOrNull { it.id !in had }?.id); message = "It's in the library."
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }

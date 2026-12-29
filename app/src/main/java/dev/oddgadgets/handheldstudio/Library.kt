@@ -40,38 +40,48 @@ object Library {
     /** 1: grey photos. 2: adds the colour layers (a count, then per layer: channel, strength, pixels).
      *  3: adds the parts of an animation or merge (a count, then ms per frame (0 = merge), each part's size and pixels).
      *  4: after each part, its colour layers like in 2.
-     *  5: ends with what the camera wrote down with it (owner, comment, how long it took, whether it was traded), empty if nothing. */
-    private const val VERSION = 5
+     *  5: ends with what the camera wrote down with it (owner, comment, how long it took, whether it was traded), empty if nothing.
+     *  6: after each colour layers, what's drawn on them (its packed size, 0 = nothing). Only written when something is. */
+    private const val VERSION = 6
+    const val COLOR = "Color photo"
     /** The largest side a kept picture can have (a long panorama). */
     const val MAX_SIDE = 8192
 
-    private fun DataOutputStream.color(c: ColorCombine.Layers?) {
+    private fun DataOutputStream.color(c: ColorCombine.Layers?, version: Int) {
         val layers = c?.layers?.withIndex()?.filter { it.value != null }.orEmpty()
         writeByte(layers.size)
         for ((ch, px) in layers) { writeByte(if (ch == 3) 3 or (c!!.mix.ordinal shl 4) else ch); writeFloat(c!!.gains[ch]); write(pack(px!!)) }
+        if (version < 6 || layers.isEmpty()) return
+        val o = c!!.over ?: run { writeInt(0); return }
+        val packed = ByteArrayOutputStream().also { b -> DataOutputStream(java.util.zip.DeflaterOutputStream(b)).use { d -> o.forEach(d::writeInt) } }.toByteArray()
+        writeInt(packed.size); write(packed)
     }
     private fun DataInputStream.pixels(n: Int): ByteArray {
         val packed = ByteArray((n + 3) / 4).also { readFully(it) }
         return ByteArray(n) { k -> ((packed[k / 4].toInt() shr ((k % 4) * 2)) and 3).toByte() }
     }
-    private fun DataInputStream.color(w: Int, h: Int): ColorCombine.Layers? {
+    private fun DataInputStream.color(w: Int, h: Int, version: Int): ColorCombine.Layers? {
         val n = readUnsignedByte(); if (n == 0) return null
         val layers = arrayOfNulls<ByteArray>(4); val gains = FloatArray(4) { 1f }; var mix = ColorCombine.Mix.BRIGHTNESS
         // The brightness photo's number also says how it goes in; versions before 0.4.67 take it as plain brightness.
         repeat(n) { val b = readUnsignedByte(); val ch = (b and 15).coerceIn(0, 3); ColorCombine.Mix.entries.getOrNull(b shr 4)?.let { if (ch == 3) mix = it }; gains[ch] = readFloat(); layers[ch] = pixels(w * h) }
-        return ColorCombine.Layers(w, h, layers.toList(), gains, mix)
+        val size = if (version >= 6) readInt() else 0
+        val over = if (size <= 0) null else DataInputStream(java.util.zip.InflaterInputStream(ByteArray(size.also { require(it <= available()) }).also { readFully(it) }.inputStream())).use { d -> IntArray(w * h) { d.readInt() } }
+        return ColorCombine.Layers(w, h, layers.toList(), gains, mix, over)
     }
 
     fun encode(item: Item): ByteArray = ByteArrayOutputStream().also { bytes ->
         DataOutputStream(bytes).use { o ->
-            o.writeBytes(MAGIC); o.writeByte(VERSION)
+            // Without a drawing the file stays one that versions before 0.6.14 read too.
+            val version = if (item.color?.over != null || item.parts.orEmpty().any { it.color?.over != null }) 6 else 5
+            o.writeBytes(MAGIC); o.writeByte(version)
             o.writeLong(item.id); o.writeLong(item.savedAt); o.writeUTF(item.from)
             o.writeShort(item.width); o.writeShort(item.height)
             o.write(pack(item.pixels))
-            o.color(item.color)
+            o.color(item.color, version)
             val f = item.parts.orEmpty()
             o.writeShort(f.size)
-            if (f.isNotEmpty()) { o.writeShort(item.frameMs); f.forEach { o.writeShort(it.width); o.writeShort(it.height); o.write(pack(it.pixels)); o.color(it.color) } }
+            if (f.isNotEmpty()) { o.writeShort(item.frameMs); f.forEach { o.writeShort(it.width); o.writeShort(it.height); o.write(pack(it.pixels)); o.color(it.color, version) } }
             val about = item.info ?: PhotoInfo()
             o.writeUTF(about.owner); o.writeUTF(about.comment); o.writeUTF(about.shot); o.writeBoolean(about.copy)
         }
@@ -86,7 +96,7 @@ object Library {
             val w = i.readUnsignedShort(); val h = i.readUnsignedShort()
             if (w !in 1..MAX_SIDE || h !in 1..MAX_SIDE) return null
             val px = i.pixels(w * h)
-            val color = if (version >= 2) i.color(w, h) else null
+            val color = if (version >= 2) i.color(w, h, version) else null
             var parts: List<CameraSave.Part>? = null; var ms = 0
             if (version >= 3) {
                 val n = i.readUnsignedShort()
@@ -95,7 +105,7 @@ object Library {
                     parts = List(n) {
                         val pw = i.readUnsignedShort(); val ph = i.readUnsignedShort()
                         if (pw !in 1..MAX_SIDE || ph !in 1..MAX_SIDE) return null
-                        CameraSave.Part(pw, ph, i.pixels(pw * ph), if (version >= 4) i.color(pw, ph) else null)
+                        CameraSave.Part(pw, ph, i.pixels(pw * ph), if (version >= 4) i.color(pw, ph, version) else null)
                     }
                 }
             }
@@ -156,8 +166,8 @@ object Library {
     }
 
     /** A colour picture: kept with its layers, [Item.pixels] its grey version. Same [id] replaces it. */
-    fun addColor(ctx: Context, layers: ColorCombine.Layers, id: Long? = null, now: Long = System.currentTimeMillis(), savedAt: Long = now): Item {
-        val item = Item(id ?: (now * 100 + 97), savedAt, "Color photo", layers.width, layers.height, layers.grey(), layers)
+    fun addColor(ctx: Context, layers: ColorCombine.Layers, id: Long? = null, now: Long = System.currentTimeMillis(), savedAt: Long = now, name: String = COLOR): Item {
+        val item = Item(id ?: (now * 100 + 97), savedAt, name, layers.width, layers.height, layers.grey(), layers)
         put(ctx, item)
         return item
     }

@@ -41,7 +41,7 @@ object GbPrinterWeb {
             // An animation's pictures a thousandth of a second apart, so they stay in order.
             fun common(hash: String) = "\"hash\":${quote(hash)},\"created\":${quote(date.format(Date(pic.at + k)))},\"title\":${quote(title)},\"frame\":null," +
                 "\"tags\":[${tags.joinToString(",", transform = ::quote)}],\"lockFrame\":false,\"rotation\":${pic.turn and 3},\"mirror\":0,\"meta\":${if (meta.isEmpty()) "null" else meta.joinToString(",", "{", "}")}"
-            val c = p.color
+            val c = p.color?.flat()
             images += if (c == null || !c.complete) {
                 val (hash, n) = tiles(p.pixels, p.width, p.height)
                 "{\"type\":\"mono\",${common(hash)},\"lines\":$n,\"palette\":${quote(short)},\"invertPalette\":false,\"framePalette\":null,\"invertFramePalette\":false}"

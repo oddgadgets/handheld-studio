@@ -308,6 +308,30 @@ abstract class AnimBase {
       r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1000); got += "library" to front()
       r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); got += "settings" to front()
       for (p in listOf("LOOK", "EFFECTS", "CARTRIDGE", "ABOUT")) { r.runOnUiThread { vm.openSettings(p) }; step(900); got += p to front() }; scen.close() }; board("words-$code-${looks[0]}", 3, 7) }
+  /** Tapping a border and a frame on the Frames page: the picked tile answers in every look. */
+  private fun framePick(vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    for (l in looks) { withBorders("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name); vm.pickAround(0L); r.runOnUiThread { vm.wantPage = Page.FRAMES }; step(2500); repeat(6) { Thread.sleep(60); step(60) }
+      got += "${l?.name ?: "plain"} before" to front(); now("MADE UP GAME 2"); for (k in 1..5) { step(if (k == 5) 900 else 60); got += "$k" to front() }; println("PICK ${l?.name}: around ${vm.around} missed $missed"); scen.close() }
+    board("framePick${looks[0]}", 4, 6) }
+  fun framePickA() = framePick(IntroStyle.GBP, IntroStyle.DMG)
+  fun framePickB() = framePick(null, IntroStyle.CTR)
+  /** Stamps, text and pen on a colour photo, each in a palette of its own; kept, read again, changed in Colors, put on a cartridge. */
+  private fun drawColor(vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    for (l in looks) { val n = l?.name ?: "plain"; start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); Library.load(app).forEach { Library.remove(app, it.id) }; Library.addColor(app, shots()); setter("setLibrary").invoke(vm, Library.load(app))
+      r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1200); r.onAllNodes(hasClickAction() and hasContentDescription(vm.libraryPhotos[0].title)).onFirst().performClick(); Thread.sleep(300); step(900); hit("Draw"); step(300)
+      val pals = vm.paletteOrder.map { vm.palettes[it] }; fun ink(k: Int) { r.onAllNodes(hasText(pals[k].short) and hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); step(200) }
+      fun at(x: Float, y: Float) { r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * x, height * y)); up() }; step(200) }
+      ink(1); r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.1f, height * 0.9f)); moveTo(androidx.compose.ui.geometry.Offset(width * 0.9f, height * 0.8f)); up() }; step(200)
+      hit("Stamp"); hit("×3"); ink(2); at(0.25f, 0.3f); ink(3); at(0.7f, 0.3f); got += "$n stamps" to front()
+      hit("Text"); hit("×2"); r.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput("HI"); step(200); ink(4); at(0.5f, 0.6f); got += "text" to front()
+      hit("Keep in library"); repeat(20) { Thread.sleep(50); step(150) }; val d = Library.load(app).first { it.from == "Drawing" }; val o = d.color!!.over!!
+      val used = o.toSet() - 0; println("COLOR $n: pens ${(1..4).map { k -> (0..3).count { pals[k].argb(it) in used } }} photo kept ${d.color!!.layers.zip(shots().layers).all { (a, b) -> a.contentEquals(b) }} on cartridge ${vm.forCartridge(listOf(d.photo(0))).size} missed $missed")
+      vm.message = null; got += "library" to front(); r.runOnUiThread { vm.keepColor(ColorCombine.Layers(128, 112, d.color!!.layers, floatArrayOf(1f, 0.5f, 1f, 1f), over = o), d.id) }; repeat(10) { Thread.sleep(50); step(150) }
+      println("COLOR $n edited: ${Library.load(app).first { it.id == d.id }.let { it.from + " " + it.color!!.over.contentEquals(o) }}")
+      vm.message = null; step(400); r.onAllNodes(hasClickAction() and hasContentDescription(vm.libraryPhotos.first { it.title.startsWith("Drawing") }.title)).onFirst().performClick(); Thread.sleep(300); step(900); got += "viewer" to front(); missed.clear(); scen.close() }
+    board("drawColor${looks[0]}", 3, 4) }
+  fun drawColorA() = drawColor(null, IntroStyle.DMG, IntroStyle.SGB)
+  fun drawColorB() = drawColor(IntroStyle.GBP, IntroStyle.CTR, IntroStyle.GBA)
   /** Kits: Play on a sample in every theme, with the menu music on: nothing of the app's own may be heard over it. */
   fun kitsQuiet() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("songsUnlocked", true).commit()
     for (l in listOf("plain") + IntroStyle.entries.filter { it != IntroStyle.OFF }.map { it.name }) { start("gbMode" to (l != "plain"), "theme" to (if (l == "plain") "DMG" else l), "gbSounds" to true, "menuMusic" to true); hit("Later"); missed.clear(); r.runOnUiThread { vm.wantPage = Page.SONGS }; step(900)
@@ -863,7 +887,7 @@ abstract class AnimBase {
     hit("Old saved"); wait(8); snap("old saved"); println("\nBORDER picked ${frameName(vm)} left ${RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).all.keys.filter { "order" in it || it == "frameSpec" }}")
     r.runOnUiThread { vm.drawPicked() }; wait(6); snap("drawn on"); hit("Stamp"); tap(0.05f, 0.5f); hit("Keep"); wait(12); snap("replaced"); println("\nBORDER after ${vm.frame} choices ${frameChoices(vm).map { it.label }}"); board("border$t", 2, 4) }
   /** Draw: a stamp put down, dragged away again from its edge, Undo puts it back, a pen line fixes it. */
-  fun stampMove() { inLook(IntroStyle.DMG, 2); var kept: ByteArray? = null; r.runOnUiThread { vm.drawing = Draw.Job(128, 112, ByteArray(128 * 112), "Draw", "Keep", null) { kept = it } }; step(400); hit("Stamp"); step(200)
+  fun stampMove() { inLook(IntroStyle.DMG, 2); var kept: ByteArray? = null; r.runOnUiThread { vm.drawing = Draw.Job(128, 112, ByteArray(128 * 112), "Draw", "Keep", null) { px, _ -> kept = px } }; step(400); hit("Stamp"); step(200)
     val pic = r.onNodeWithContentDescription("Drawing"); fun at(f: Float, g: Float) = androidx.compose.ui.geometry.Offset(pic.fetchSemanticsNode().size.width * f, pic.fetchSemanticsNode().size.height * g)
     fun drag(a: Pair<Float, Float>, b: Pair<Float, Float>) { pic.performTouchInput { down(at(a.first, a.second)); moveTo(at((a.first + b.first) / 2, (a.second + b.second) / 2)); moveTo(at(b.first, b.second)); up() }; step(200) }
     drag(0.2f to 0.2f, 0.25f to 0.25f); snap("placed"); drag(0.27f to 0.27f, 0.72f to 0.72f); snap("moved"); drag(0.2f to 0.75f, 0.2f to 0.8f); snap("second"); drag(0.7f to 0.7f, 0.5f to 0.4f); snap("first again")
@@ -2282,7 +2306,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   private fun opensMore(vararg l: IntroStyle) { fun shots(name: String, n: Int, ms: Long) { for (k in 1..n) { step(ms); got += "$name $k" to front() } }
     fun go(vararg t: String) { for (x in t) if (runCatching { now(x) }.isSuccess) return; println("\nOPENS no ${t.toList()}") }
     for (t in l) { inLook(t, 6); r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1500); go("Manual"); shots("$t by hand", 3, 60); step(600); go("Auto"); shots("$t auto", 2, 60); step(600)
-      r.runOnUiThread { vm.drawing = Draw.Job(128, 112, ByteArray(128 * 112), "Draw", "Keep", null) { } }; step(900); go("Text"); shots("$t text", 3, 60); r.runOnUiThread { vm.drawing = null }; step(600)
+      r.runOnUiThread { vm.drawing = Draw.Job(128, 112, ByteArray(128 * 112), "Draw", "Keep", null) { _, _ -> } }; step(900); go("Text"); shots("$t text", 3, 60); r.runOnUiThread { vm.drawing = null }; step(600)
       if (vm.printers.isEmpty()) r.runOnUiThread { vm.addPrinter(SavedPrinter(PrinterModel.QL, "Label printer", "192.0.2.11", 9100, PrinterModel.QL.media.first().id)) }
       r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); go("Printers"); step(900); go("Change"); shots("$t paper", 3, 60); step(500); back(); step(300) }
     board("opensMore" + l[0].name, 4, 11) }
@@ -2874,7 +2898,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     stamps.forEachIndexed { k, st -> for (i in st.px.indices) if (st.px[i] >= 0 && 2 + i % st.w < 300) bm.setPixel(2 + i % st.w, 2 + k * 20 + i / st.w, 0xFF000000.toInt()) }
     File(out, "camSigns.png").outputStream().use { Bitmap.createScaledBitmap(bm, bm.width * 3, bm.height * 3, false).compress(Bitmap.CompressFormat.PNG, 100, it) }
     inLook(IntroStyle.DMG, 2); roms.firstOrNull()?.let { b -> r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.keepSmallAndKanji(b(CartFont.SMALL_BANK), b(CartFont.BANK), b(CartFont.MORE_BANK)) } } }
-    repeat(10) { Thread.sleep(40); step(100) }; r.runOnUiThread { vm.drawing = Draw.Job(160, 144, ByteArray(160 * 144) { 1 }, "Draw", "Keep") {} }; step(900); hit("Text"); step(300); hit("Kanji"); step(300); hit("四"); hit("五"); step(200)
+    repeat(10) { Thread.sleep(40); step(100) }; r.runOnUiThread { vm.drawing = Draw.Job(160, 144, ByteArray(160 * 144) { 1 }, "Draw", "Keep") { _, _ -> } }; step(900); hit("Text"); step(300); hit("Kanji"); step(300); hit("四"); hit("五"); step(200)
     fun tap(f: Float, g: Float) { r.onNodeWithContentDescription("Drawing").performTouchInput { down(androidx.compose.ui.geometry.Offset(width * f, height * g)); up() }; step(200) }
     tap(0.5f, 0.3f); snap("kanji"); hit("Small"); step(300); tap(0.5f, 0.7f); snap("small"); board("camLetters", 2, 2) }
   /** The camera's own pictures ([CartAlbum]) of each camera ROM next to the output folder (never in the repo). */

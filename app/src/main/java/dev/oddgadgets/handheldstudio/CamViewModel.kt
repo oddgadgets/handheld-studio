@@ -1063,7 +1063,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     private fun given(item: Library.Item?) = item?.from?.takeIf { n -> Merge.Mode.entries.none { it.label == n } }
     /** Photos that can go into a merge: the library's, then the cartridge's (each picture once; animations can't). */
     fun mergeChoices(): List<CameraSave.Photo> = (libraryPhotos.filter { !it.deleted && it.frameMs == 0 } + bulkPhotos().filter { !it.deleted })
-        .distinctBy { p -> Triple(p.width, p.pixels.contentHashCode(), p.color != null) }
+        .distinctBy { p -> listOf(p.width, p.pixels.contentHashCode(), p.color != null, p.color?.over.contentHashCode()) }
     /** After keeping an edited merge: the old entry goes. */
     private fun dropEdited(): Long? = mergeEditing.also { mergeEditing = null; pickDone++ }
 
@@ -1127,7 +1127,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             val now = withContext(Dispatchers.IO) {
                 var n = 0
                 parts.forEachIndexed { i, part ->
-                    library.firstOrNull { it.binnedAt == null && it.parts == null && (it.color == null) == (part.color == null) && it.width == part.width && it.pixels.contentEquals(part.pixels) }
+                    library.firstOrNull { it.binnedAt == null && it.parts == null && (it.color == null) == (part.color == null) && it.color?.over.contentEquals(part.color?.over) && it.width == part.width && it.pixels.contentEquals(part.pixels) }
                         ?.let { new += it to -1; return@forEachIndexed }
                     val now = System.currentTimeMillis() + n++
                     if (part.color != null) { new += Library.addColor(ctx, part.color, id = now * 100 + 80 + i % 10, savedAt = now) to -1; return@forEachIndexed }

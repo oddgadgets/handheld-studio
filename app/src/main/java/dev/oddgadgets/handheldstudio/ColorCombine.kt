@@ -59,11 +59,26 @@ object ColorCombine {
     /**
      * A colour picture kept as what it's made of: the photo for each channel (red, green, blue, and optionally
      * brightness; same size), each channel's strength (1.0 = as taken) and how the brightness goes in ([mix]). Can be re-tweaked or split again.
+     * [over]: what was drawn on it, in full colour (ARGB; 0 = the photo shows). The photos under it stay as they were.
      */
-    class Layers(val width: Int, val height: Int, val layers: List<ByteArray?>, val gains: FloatArray = FloatArray(4) { 1f }, val mix: Mix = Mix.BRIGHTNESS) {
+    class Layers(val width: Int, val height: Int, val layers: List<ByteArray?>, val gains: FloatArray = FloatArray(4) { 1f }, val mix: Mix = Mix.BRIGHTNESS, val over: IntArray? = null) {
         init { require(layers.size == 4 && gains.size == 4) }
         val complete get() = layers[0] != null && layers[1] != null && layers[2] != null
-        fun argb(): IntArray = combine(layers[0]!!, layers[1]!!, layers[2]!!, layers[3], gains, mix)
+        fun argb(): IntArray = combine(layers[0]!!, layers[1]!!, layers[2]!!, layers[3], gains, mix).also { px -> over?.forEachIndexed { i, c -> if (c != 0) px[i] = c } }
+        fun drawn(over: IntArray?) = Layers(width, height, layers, gains, mix, over?.takeIf { o -> o.any { it != 0 } })
+        /** Moved like [shift]; what's drawn moves along, nothing where it came from. */
+        fun moved(dx: Int, dy: Int) = Layers(width, height, layers.map { l -> l?.let { shift(it, width, height, dx, dy) } }, gains, mix,
+            over?.let { o -> IntArray(o.size) { i -> val x = i % width - dx; val y = i / width - dy; if (x in 0 until width && y in 0 until height) o[y * width + x] else 0 } })
+        /** The part inside [b] (left, top, right, bottom). */
+        fun cut(b: IntArray): Layers { val w = b[2] - b[0]; val h = b[3] - b[1]
+            return Layers(w, h, layers.map { l -> l?.let { Merge.cut(it, width, b) } }, gains, mix, over?.let { o -> IntArray(w * h) { i -> o[(b[1] + i / w) * width + b[0] + i % w] } }) }
+        /**
+         * With what's drawn worked into the three photos (the nearest of their 64 colours), for where only those go: the
+         * cartridge, merges, gb-printer-web, Split. Itself when nothing is drawn.
+         */
+        fun flat(): Layers { val o = over ?: return this; val px = argb()
+            return Layers(width, height, listOf(16, 8, 0).map { s -> ByteArray(px.size) { i -> val v = 3 - (px[i] shr s and 255) / 85f
+                if (o[i] != 0) Math.round(v).toByte() else Merge.dither(v, i % width, i / width) } } + null) }
         /** The picture's brightness in the camera's four shades: for prints and for putting it on the camera. */
         fun grey(): ByteArray = argb().let { px -> ByteArray(px.size) { i ->
             val c = px[i]; val y = (299 * (c shr 16 and 255) + 587 * (c shr 8 and 255) + 114 * (c and 255)) / 1000
@@ -77,7 +92,7 @@ object ColorCombine {
      * Null when none of them is a colour picture. Photos set to different strengths get theirs worked in first.
      */
     fun perChannel(photos: List<CameraSave.Photo>, each: (List<ByteArray>) -> Triple<ByteArray, Int, Int>?): Layers? {
-        val cs = photos.map { p -> p.color?.takeIf { it.complete } }
+        val cs = photos.map { p -> p.color?.takeIf { it.complete }?.flat() }
         val first = cs.firstNotNullOfOrNull { it } ?: return null
         val alike = cs.all { it != null && it.gains.contentEquals(first.gains) }
         val mix = cs.firstOrNull { it?.layers?.get(3) != null }?.mix ?: Mix.BRIGHTNESS

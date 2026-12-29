@@ -57,4 +57,18 @@ class ColorCombineTest {
         org.junit.Assert.assertEquals(3 to -2, ColorCombine.bestShift(brighter, ref, w, h))
         org.junit.Assert.assertEquals(0 to 0, ColorCombine.bestShift(ref, ref, w, h))
     }
+
+    @Test fun `a drawing covers the photo, moves with it and goes into merges`() {
+        val px = ByteArray(16) { (it % 4).toByte() }; val c = ColorCombine.Layers(4, 4, listOf(px, px, px, null)); val red = 0xFFFF0000.toInt()
+        val d = c.drawn(IntArray(16).also { it[5] = red })
+        for (i in 0 until 16) assertEquals(if (i == 5) red else c.argb()[i], d.argb()[i])
+        assertEquals(null, c.drawn(IntArray(16)).over); assertEquals(true, c.flat() === c)
+        assertEquals(red, d.moved(1, 1).argb()[10]); assertEquals(1, d.moved(1, 1).over!!.count { it != 0 }); assertEquals(0, d.moved(3, 0).over!!.count { it != 0 })
+        assertEquals(listOf(red, 0, 0, 0), d.cut(intArrayOf(1, 1, 3, 3)).over!!.toList())
+        // Only the three photos: red is one of their colours, the rest is as it was.
+        val f = d.flat(); assertEquals(null, f.over); assertEquals(d.argb().toList(), f.argb().toList())
+        fun photo(l: ColorCombine.Layers) = CameraSave.Photo(0, -1, 4, 4, l.grey(), deleted = false, empty = false, color = l)
+        val both = ColorCombine.perChannel(listOf(photo(d), photo(c))) { l -> Triple(l[0], 4, 4) }!!
+        assertEquals(red, both.argb()[5])
+    }
 }

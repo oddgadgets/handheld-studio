@@ -90,7 +90,7 @@ internal fun CamViewModel.freeSlots(shown: CameraSave): List<Int> {
  */
 fun CamViewModel.forCartridge(list: List<CameraSave.Photo>): List<CameraSave.Photo> = list.flatMap { p ->
     if (p.frames != null) return@flatMap p.stills
-    val layers = p.color ?: return@flatMap listOf(p)
+    val layers = p.color?.flat() ?: return@flatMap listOf(p)
     layers.layers.mapIndexedNotNull { ch, px -> px?.let {
         CameraSave.Photo(p.index, -1, layers.width, layers.height, it, deleted = false, empty = false,
             label = ColorCombine.Channel.entries[ch].name.lowercase().replaceFirstChar { c -> c.uppercase() }, stem = p.fileStem + "-$ch", info = p.info)

@@ -54,7 +54,11 @@ object Draw {
      */
     class Job(val w: Int, val h: Int, val px: ByteArray, val title: String, val keepLabel: String, val hole: android.graphics.Rect? = null,
               /** A new border comes in more than one [size]: this one's name, and the [others] to switch to. */
-              val size: String = "", val others: List<Job> = emptyList(), val keep: (ByteArray) -> Unit)
+              val size: String = "", val others: List<Job> = emptyList(),
+              /** A colour photo: drawn over in full colour, each stamp, text and stroke in a palette of its own. */
+              val color: ColorCombine.Layers? = null,
+              /** The shades, and for a colour photo what's drawn over it. */
+              val keep: (ByteArray, IntArray?) -> Unit)
 
     /** [hole] back to the lightest shade (nothing is drawn where the screen goes). */
     fun clear(px: ByteArray, w: Int, hole: android.graphics.Rect?): ByteArray = if (hole == null) px else clear(px, w, hole.left, hole.top, hole.right, hole.bottom)
@@ -67,28 +71,30 @@ object Draw {
     class Stamp(val w: Int, val h: Int, val px: IntArray)
 
     /** A square of [size] around (x, y). */
-    fun dot(px: ByteArray, w: Int, h: Int, x: Int, y: Int, size: Int, shade: Int) {
+    private inline fun dot(w: Int, h: Int, x: Int, y: Int, size: Int, put: (Int) -> Unit) {
         val o = (size - 1) / 2
         for (dy in 0 until size) for (dx in 0 until size) {
             val a = x - o + dx; val b = y - o + dy
-            if (a in 0 until w && b in 0 until h) px[b * w + a] = shade.toByte()
+            if (a in 0 until w && b in 0 until h) put(b * w + a)
         }
     }
 
     /** A pen stroke from (x0, y0) to (x1, y1), no gaps however fast the finger moved. */
-    fun line(px: ByteArray, w: Int, h: Int, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, shade: Int): ByteArray {
+    fun line(px: ByteArray, w: Int, h: Int, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, shade: Int): ByteArray { line(w, h, x0, y0, x1, y1, size) { px[it] = shade.toByte() }; return px }
+    /** The same in full colour. */
+    fun line(px: IntArray, w: Int, h: Int, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, argb: Int): IntArray { line(w, h, x0, y0, x1, y1, size) { px[it] = argb }; return px }
+    private inline fun line(w: Int, h: Int, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, put: (Int) -> Unit) {
         var x = x0; var y = y0
         val dx = kotlin.math.abs(x1 - x0); val dy = -kotlin.math.abs(y1 - y0)
         val sx = if (x0 < x1) 1 else -1; val sy = if (y0 < y1) 1 else -1
         var err = dx + dy
         while (true) {
-            dot(px, w, h, x, y, size, shade)
+            dot(w, h, x, y, size, put)
             if (x == x1 && y == y1) break
             val e2 = 2 * err
             if (e2 >= dy) { err += dy; x += sx }
             if (e2 <= dx) { err += dx; y += sy }
         }
-        return px
     }
 
     /**
@@ -122,13 +128,15 @@ object Draw {
     }
 
     /** [s] centred on (x, y), each of its pixels [scale] × [scale]. */
-    fun stamp(px: ByteArray, w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int = 1): ByteArray {
+    fun stamp(px: ByteArray, w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int = 1): ByteArray { stamp(w, h, s, x, y, scale) { i, v -> px[i] = v.toByte() }; return px }
+    /** The same in full colour, in the colours of [pal]. */
+    fun stamp(px: IntArray, w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int, pal: Palette): IntArray { stamp(w, h, s, x, y, scale) { i, v -> px[i] = pal.argb(v) }; return px }
+    private inline fun stamp(w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int, put: (Int, Int) -> Unit) {
         val l = x - s.w * scale / 2; val t = y - s.h * scale / 2
         for (j in 0 until s.h * scale) for (i in 0 until s.w * scale) {
             val v = s.px[j / scale * s.w + i / scale]; val a = l + i; val b = t + j
-            if (v >= 0 && a in 0 until w && b in 0 until h) px[b * w + a] = v.toByte()
+            if (v >= 0 && a in 0 until w && b in 0 until h) put(b * w + a, v)
         }
-        return px
     }
 
     /** The left half mirrored onto the right ([across]), or the top half onto the bottom. */

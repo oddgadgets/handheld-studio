@@ -83,13 +83,15 @@ internal fun ConvertDialog(vm: CamViewModel, src: android.graphics.Bitmap) {
 internal class Combine(val photos: List<CameraSave.Photo>, val picks: List<ColorCombine.Channel>? = null,
                       val gains: FloatArray? = null, val editing: Long? = null, val mix: ColorCombine.Mix = ColorCombine.Mix.BRIGHTNESS,
                       /** Just taken: the shots aren't in the library. */
-                      val fresh: Boolean = false) {
+                      val fresh: Boolean = false,
+                      /** What's drawn on it. */
+                      val over: IntArray? = null) {
     companion object {
         /** A library colour picture opened again: its layers as photos, in channel order. */
         fun edit(id: Long, c: ColorCombine.Layers): Combine {
             val used = c.layers.withIndex().filter { it.value != null }
             return Combine(used.map { (ch, px) -> CameraSave.Photo(90 + ch, -1, c.width, c.height, px!!, deleted = false, empty = false,
-                label = ColorCombine.Channel.entries[ch].label) }, used.map { ColorCombine.Channel.entries[it.index] }, c.gains.copyOf(), id, c.mix)
+                label = ColorCombine.Channel.entries[ch].label) }, used.map { ColorCombine.Channel.entries[it.index] }, c.gains.copyOf(), id, c.mix, over = c.over)
         }
     }
 }
@@ -115,7 +117,7 @@ internal fun CombineDialog(vm: CamViewModel, job: Combine, onDismiss: () -> Unit
     val layers = remember(picks, levels, shifts, mix) {
         ColorCombine.Layers(w, h, order.map { ch -> picks.indexOf(ch).takeIf { it >= 0 }?.let { k ->
             photos.getOrNull(k)?.pixels?.let { ColorCombine.shift(it, w, h, shifts[k].first, shifts[k].second) } } },
-            FloatArray(4) { levels[it] / 8f }, mix)
+            FloatArray(4) { levels[it] / 8f }, mix, job.over)
     }
     val color = remember(layers) {
         if (!layers.complete) null else android.graphics.Bitmap.createBitmap(layers.argb(), w, h, android.graphics.Bitmap.Config.ARGB_8888)

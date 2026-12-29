@@ -127,4 +127,11 @@ class DrawTest {
         val sky = ByteArray(w * h) { ((it % w + it / w) % 4).toByte() }; val night = ByteArray(w * h) { 3 }
         assertEquals(listOf(lined, upright, calendar).map { it.contentHashCode() }, CartAlbum.pages(listOf(lined, face, doodle, upright, sky, calendar, night, ByteArray(w * h))).map { it.contentHashCode() })
     }
+
+    @Test fun `in full colour it lands on the same pixels as in shades`() {
+        val pal = Palette("x", listOf(0x111111, 0x222222, 0x333333, 0x444444)); val s = Draw.OWN[2]
+        val grey = Draw.line(Draw.stamp(ByteArray(900) { 9 }, 30, 30, s, 12, 14, 2), 30, 30, 1, 28, 27, 20, 3, 1)
+        val color = Draw.line(Draw.stamp(IntArray(900), 30, 30, s, 12, 14, 2, pal), 30, 30, 1, 28, 27, 20, 3, pal.argb(1))
+        for (i in grey.indices) assertEquals(if (grey[i].toInt() == 9) 0 else pal.argb(grey[i].toInt()), color[i])
+    }
 }

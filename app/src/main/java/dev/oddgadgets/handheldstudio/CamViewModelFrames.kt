@@ -381,15 +381,15 @@ fun CamViewModel.keepColor(layers: ColorCombine.Layers, editing: Long? = null, f
             CameraSave.Photo(97, -1, layers.width, layers.height, grey, deleted = false, empty = false, color = layers), CombineMix.LIGHT)
     } else null
     landing(shown, if (editing != null) "Updated." else "It's in the library.") {
-        val at = library.firstOrNull { it.id == editing }?.savedAt ?: System.currentTimeMillis()
-        library = withContext(Dispatchers.IO) { Library.addColor(ctx, layers, editing, savedAt = at); Library.load(ctx) }
+        val was = library.firstOrNull { it.id == editing }; val at = was?.savedAt ?: System.currentTimeMillis()
+        library = withContext(Dispatchers.IO) { Library.addColor(ctx, layers, editing, savedAt = at, name = was?.from ?: Library.COLOR); Library.load(ctx) }
     }
 }
 
 /** A colour picture back into its photos (those not in the library already), and the colour entry removed. */
 fun CamViewModel.splitColor(id: Long) = viewModelScope.launch {
     val item = library.firstOrNull { it.id == id } ?: return@launch
-    val c = item.color ?: return@launch
+    val c = item.color?.flat() ?: return@launch
     try {
         val new = ArrayList<Pair<Library.Item, Int>>()
         val now = withContext(Dispatchers.IO) {

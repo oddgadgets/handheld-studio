@@ -233,7 +233,7 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                 val pieces = if (mode != Merge.Mode.MONTAGE) null else layout.parts.mapIndexed { k, (_, part) ->
                     val p = lined[from.getOrElse(k) { k } % lined.size]; val b = Merge.box(part, w, h)
                     CameraSave.Photo(p.index, p.slot, b[2] - b[0], b[3] - b[1], Merge.cut(p.pixels, w, b), deleted = false, empty = false,
-                        color = p.color?.let { c -> ColorCombine.Layers(b[2] - b[0], b[3] - b[1], c.layers.map { l -> l?.let { Merge.cut(it, w, b) } }, c.gains, c.mix) }) to (b[0] to b[1])
+                        color = p.color?.cut(b)) to (b[0] to b[1])
                 }
                 onDismiss(); vm.keepMerged(resultColor?.grey() ?: px, rw, rh, mode.label, photos, resultColor, when (mode) {
                     Merge.Mode.PANORAMA -> if (vertical) CombineMix.STACKED else CombineMix.BESIDE

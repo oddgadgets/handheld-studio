@@ -52,20 +52,23 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 
 /** The drawing at one moment: how it looks, and the stamps on top that can still be moved, over [base]. */
-private class Drawn(val px: ByteArray, val base: ByteArray = px, val laid: List<Laid> = emptyList())
-/** A stamp or a text put down with its middle at [x], [y]. */
-private class Laid(val s: Draw.Stamp, val x: Int, val y: Int, val scale: Int) {
+private class Drawn(val px: ByteArray, val base: ByteArray = px, val laid: List<Laid> = emptyList(),
+                    /** On a colour photo: what's drawn over it, and that without the stamps that can still be moved. */
+                    val over: IntArray? = null, val overBase: IntArray? = over)
+/** A stamp or a text put down with its middle at [x], [y]; on a colour photo in the colours of [pal]. */
+private class Laid(val s: Draw.Stamp, val x: Int, val y: Int, val scale: Int, val pal: Palette) {
     fun hit(a: Int, b: Int, slack: Int) = kotlin.math.abs(a - x) <= s.w * scale / 2 + slack && kotlin.math.abs(b - y) <= s.h * scale / 2 + slack
 }
 
 /** One [Draw.Job] being worked on, with its undo and redo. */
 private class Sheet(val job: Draw.Job) {
-    var now by mutableStateOf(Drawn(job.px.copyOf()))
+    var now by mutableStateOf(Drawn(job.px.copyOf(), over = job.color?.let { it.over ?: IntArray(job.w * job.h) }))
     val undo = ArrayList<Drawn>(); val redo = ArrayList<Drawn>()
 }
 
 /**
  * Draw on a grey photo or a border ([Draw.Job]): pen, fill (plain or a pattern), stamps, text, mirror; undo and redo.
+ * On a colour photo ([Draw.Job.color]) pen, stamps and text go over it, each in the palette picked for it.
  * A border shows a photo where the screen goes, and nothing is drawn there. This is the one place borders are made.
  */
 @Composable
@@ -92,13 +95,17 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     val kinds = vm.stamps
     var kind by remember { mutableIntStateOf(0) }
     val stamps = kinds.getOrElse(kind) { kinds[0] }.second
-    val pal = vm.palette
+    // A colour photo has no palette of its own: what's drawn next is in the one picked here.
+    val color = job.color
+    var ink by remember { mutableIntStateOf(vm.paletteIndex) }
+    val pal = if (color != null) vm.palettes.getOrElse(ink) { vm.palette } else vm.palette
     // Read through [steps], so the buttons follow the lists.
     val canUndo = steps >= 0 && undo.isNotEmpty(); val canRedo = steps >= 0 && redo.isNotEmpty()
     fun push() { undo += sheet.now; if (undo.size > 50) undo.removeAt(0); redo.clear(); steps++ }
     val sample = remember(hole, pal) { hole?.let { PhotoRenderer.render(vm.effectPhoto, pal) } }
-    val bmp = remember(px, pal) {
-        val b = PhotoRenderer.render(CameraSave.Photo(97, -1, w, h, px, deleted = false, empty = false), pal).copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+    val over = sheet.now.over
+    val bmp = remember(px, over, if (color != null) null else pal) {
+        val b = PhotoRenderer.render(CameraSave.Photo(97, -1, w, h, px, deleted = false, empty = false, color = color?.drawn(over)), pal).copy(android.graphics.Bitmap.Config.ARGB_8888, true)
         if (hole != null && sample != null) android.graphics.Canvas(b).drawBitmap(sample, hole.exactCenterX() - sample.width / 2f, hole.exactCenterY() - sample.height / 2f, null)
         evenPixels(b).asImageBitmap()
     }
@@ -114,7 +121,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     // A line just outside it: a border as light as the window would have no edge.
                     .drawBehind { drawRect(edge, Offset(-1.dp.toPx(), -1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 2.dp.toPx(), size.height + 2.dp.toPx())) }
                     .onGloballyPositioned { vm.drawAt = it.boundsInRoot() }
-                    .pointerInput(sheet, tool, shade, pen, picked, stamps, wordStamp, pattern) {
+                    .pointerInput(sheet, tool, shade, pen, picked, stamps, wordStamp, pattern, pal) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); down.consume()
                             fun at(o: Offset) = (o.x / size.width * w).toInt().coerceIn(0, w - 1) to (o.y / size.height * h).toInt().coerceIn(0, h - 1)
@@ -129,8 +136,10 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                             // Text goes to the very middle when it's nearly there.
                             fun mid(x: Int) = if (tool == Draw.Tool.TEXT && kotlin.math.abs(x - w / 2) <= 2) w / 2 else x
                             fun put(x: Int, y: Int) {
-                                sheet.now = if (stamping) (rest + (caught?.let { Laid(it.s, mid(x + offX), y + offY, it.scale) } ?: Laid(new!!, mid(x), y, pen))).let { l ->
+                                sheet.now = if (stamping) (rest + (caught?.let { Laid(it.s, mid(x + offX), y + offY, it.scale, it.pal) } ?: Laid(new!!, mid(x), y, pen, pal))).let { l ->
+                                    if (color != null) Drawn(was.px, was.px, l, l.fold(was.overBase!!.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale, t.pal) }, was.overBase) else
                                     Drawn(Draw.clear(l.fold(was.base.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale) }, w, hole), was.base, l) }
+                                else if (color != null) Drawn(was.px, over = Draw.line(sheet.now.over!!.copyOf(), w, h, lx, ly, x, y, pen, pal.argb(shade)))
                                 else Drawn(Draw.clear(if (tool == Draw.Tool.PEN) Draw.line(sheet.now.px.copyOf(), w, h, lx, ly, x, y, pen, shade) else Draw.fill(was.px.copyOf(), w, h, x, y, shade, pattern), w, hole))
                                 lx = x; ly = y
                             }
@@ -151,16 +160,16 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                         vm.sfx(Sfx.CLICK); undo += sheet.now; sheet.now = redo.removeAt(redo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Redo); Text("Redo") }
                     hole?.let { r -> AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); push(); sheet.now = Drawn(Draw.around(px.copyOf(), w, h, r, shade)) }) {
                         GbIcon(Icons.Default.CropFree); Text("Line round photo") } }
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); sheet.now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, true), w, hole)) }) {
+                    if (color == null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); sheet.now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, true), w, hole)) }) {
                         GbIcon(Icons.Default.Flip); Text("Mirror")
                     }
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); sheet.now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, false), w, hole)) }) {
+                    if (color == null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); sheet.now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, false), w, hole)) }) {
                         GbIcon(Icons.Default.Flip); Text("Mirror down")
                     }
                 }
                 ChipRow {
-                    // A border has a photo in the middle instead.
-                    Draw.Tool.entries.filter { it != Draw.Tool.PAPER || hole == null }.forEach { t ->
+                    // A border has a photo in the middle instead of paper; fill and paper work in the four shades only.
+                    Draw.Tool.entries.filter { if (color != null) it != Draw.Tool.FILL && it != Draw.Tool.PAPER else it != Draw.Tool.PAPER || hole == null }.forEach { t ->
                         PxChip(tool == t, { vm.sfx(Sfx.CLICK); tool = t }, { Text(t.label) }, icon = when (t) {
                             Draw.Tool.PEN -> Icons.Default.Brush; Draw.Tool.FILL -> Icons.Default.FormatColorFill; Draw.Tool.STAMP -> Icons.Default.EmojiEmotions; Draw.Tool.TEXT -> Icons.Default.TextFields; Draw.Tool.PAPER -> Icons.Default.Description })
                     }
@@ -175,6 +184,8 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                                 sheet.now = Drawn(l.fold(page.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale) }, page, l) }, filterQuality = FilterQuality.Low)
                     }
                 }
+                // On a colour photo: the palette of the next stroke, stamp or text.
+                if (color != null) PaletteStrip(vm, ink) { ink = it }
                 // The four shades of the photo's palette.
                 if (tool != Draw.Tool.PAPER) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     (0..3).forEach { s ->
@@ -217,7 +228,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                 } }
             }
         },
-        confirmButton = { AppButton(shape = btnShape(), enabled = canUndo, onClick = { job.keep(px); onDismiss() }) { Text(job.keepLabel) } },
+        confirmButton = { AppButton(shape = btnShape(), enabled = canUndo, onClick = { job.keep(px, over); onDismiss() }) { Text(job.keepLabel) } },
         dismissButton = { AppTextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
