@@ -5,7 +5,7 @@ package dev.oddgadgets.handheldstudio
  * sizes, a fill, stamps, and mirror tricks. Works on a copy of the photo's pixels; [DrawDialog] keeps the result.
  */
 object Draw {
-    enum class Tool(val label: String) { PEN("Pen"), FILL("Fill"), STAMP("Stamp"), TEXT("Text"), PAPER("Paper") }
+    enum class Tool(val label: String) { MOVE("Move"), PEN("Pen"), FILL("Fill"), STAMP("Stamp"), TEXT("Text"), PAPER("Paper") }
 
     /**
      * [text] in Handheld Studio's own 5 × 7 letters as a stamp in [shade] (letters it hasn't got are left as a gap), with a

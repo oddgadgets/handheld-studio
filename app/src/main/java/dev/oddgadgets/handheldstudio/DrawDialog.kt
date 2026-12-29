@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.material.icons.filled.CropFree
 import androidx.compose.foundation.Image
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.TextFields
@@ -55,10 +57,19 @@ import androidx.compose.ui.unit.dp
 private class Drawn(val px: ByteArray, val base: ByteArray = px, val laid: List<Laid> = emptyList(),
                     /** On a colour photo: what's drawn over it, and that without the stamps that can still be moved. */
                     val over: IntArray? = null, val overBase: IntArray? = over)
-/** A stamp or a text put down with its middle at [x], [y]; on a colour photo in the colours of [pal]. */
-private class Laid(val s: Draw.Stamp, val x: Int, val y: Int, val scale: Int, val pal: Palette) {
-    fun hit(a: Int, b: Int, slack: Int) = kotlin.math.abs(a - x) <= s.w * scale / 2 + slack && kotlin.math.abs(b - y) <= s.h * scale / 2 + slack
+/**
+ * A stamp or a text ([word]) put down with its middle at [x], [y]; on a colour photo in the colours of [pal]. Pen strokes drawn
+ * there after a stamp lie between them as [ink], so the stamp under them can still be moved and recoloured.
+ */
+private class Laid(val s: Draw.Stamp, val x: Int, val y: Int, val scale: Int, val pal: Palette, val word: Boolean = false, val ink: IntArray? = null) {
+    fun to(x: Int = this.x, y: Int = this.y, pal: Palette = this.pal) = Laid(s, x, y, scale, pal, word)
+    fun hit(a: Int, b: Int, slack: Int) = ink == null && kotlin.math.abs(a - x) <= s.w * scale / 2 + slack && kotlin.math.abs(b - y) <= s.h * scale / 2 + slack
 }
+
+private val NO_STAMP = Draw.Stamp(0, 0, IntArray(0))
+/** What's drawn over a colour photo with [l] lying on [base]. */
+private fun Drawn.over(base: IntArray, l: List<Laid>, w: Int, h: Int) = Drawn(px, px, l, l.fold(base.copyOf()) { b, t ->
+    t.ink?.let { ink -> for (i in ink.indices) if (ink[i] != 0) b[i] = ink[i]; b } ?: Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale, t.pal) }, base)
 
 /** One [Draw.Job] being worked on, with its undo and redo. */
 private class Sheet(val job: Draw.Job) {
@@ -69,6 +80,8 @@ private class Sheet(val job: Draw.Job) {
 /**
  * Draw on a grey photo or a border ([Draw.Job]): pen, fill (plain or a pattern), stamps, text, mirror; undo and redo.
  * On a colour photo ([Draw.Job.color]) pen, stamps and text go over it, each in the palette picked for it.
+ * Stamp and Text always put a new one down, so they stack; Move picks one up: tapped it takes the next palette (colour
+ * photos), dragged it moves, tapped again the one under it is picked. None of them changes the order they lie in.
  * A border shows a photo where the screen goes, and nothing is drawn there. This is the one place borders are made.
  */
 @Composable
@@ -99,6 +112,10 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     val color = job.color
     var ink by remember { mutableIntStateOf(vm.paletteIndex) }
     val pal = if (color != null) vm.palettes.getOrElse(ink) { vm.palette } else vm.palette
+    val palNow by androidx.compose.runtime.rememberUpdatedState(pal)
+    // The stamp or text picked with Move, and whether there's another under the same finger.
+    var tapped by remember(sheet) { mutableStateOf<Laid?>(null) }; var stacked by remember(sheet) { mutableStateOf(false) }
+    val held = tapped?.takeIf { tool == Draw.Tool.MOVE && it in sheet.now.laid }; val heldNow by androidx.compose.runtime.rememberUpdatedState(held)
     // Read through [steps], so the buttons follow the lists.
     val canUndo = steps >= 0 && undo.isNotEmpty(); val canRedo = steps >= 0 && redo.isNotEmpty()
     fun push() { undo += sheet.now; if (undo.size > 50) undo.removeAt(0); redo.clear(); steps++ }
@@ -120,37 +137,54 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                 Image(bmp, tr("Drawing"), Modifier.fillMaxWidth().pictureSize(w / h.toFloat()).noGrid()
                     // A line just outside it: a border as light as the window would have no edge.
                     .drawBehind { drawRect(edge, Offset(-1.dp.toPx(), -1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 2.dp.toPx(), size.height + 2.dp.toPx())) }
+                    // Round the tapped one: light on dark, so it shows on any photo.
+                    .drawWithContent { drawContent(); held?.let { t -> val c = size.width / w; val m = 1.dp.toPx()
+                        val at = Offset((t.x - t.s.w * t.scale / 2) * c, (t.y - t.s.h * t.scale / 2) * c); val s = androidx.compose.ui.geometry.Size(t.s.w * t.scale * c, t.s.h * t.scale * c)
+                        for ((ink, wide) in listOf(Color.Black to 4 * m, Color.White to 2 * m)) drawRect(ink, at, s, style = androidx.compose.ui.graphics.drawscope.Stroke(wide)) } }
                     .onGloballyPositioned { vm.drawAt = it.boundsInRoot() }
-                    .pointerInput(sheet, tool, shade, pen, picked, stamps, wordStamp, pattern, pal) {
+                    .pointerInput(sheet, tool, shade, pen, picked, stamps, wordStamp, pattern) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); down.consume()
                             fun at(o: Offset) = (o.x / size.width * w).toInt().coerceIn(0, w - 1) to (o.y / size.height * h).toInt().coerceIn(0, h - 1)
                             var (lx, ly) = at(down.position); val was = sheet.now
-                            // One that's there already is picked up (the top one); it stays under the finger where it was caught.
-                            val stamping = tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT
-                            val caught = if (stamping) was.laid.lastOrNull { it.hit(lx, ly, 3) } else null
-                            val new = if (tool == Draw.Tool.STAMP) stamps.getOrNull(picked) else wordStamp
+                            // Move picks up the one picked already, else the top one; it stays under the finger where it was caught.
+                            val moving = tool == Draw.Tool.MOVE; val stamping = moving || tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT
+                            val here = if (moving) was.laid.filter { it.hit(lx, ly, 3) }.asReversed() else emptyList(); val again = heldNow?.takeIf { it in here }
+                            val caught = again ?: here.firstOrNull()
+                            fun pick(t: Laid?) { tapped = t; if (t != null && color != null) vm.palettes.indexOf(t.pal).takeIf { it >= 0 }?.let { ink = it } }
+                            if (moving) { stacked = here.size > 1; pick(caught); if (caught == null) return@awaitEachGesture }
+                            val new = if (tool == Draw.Tool.STAMP) stamps.getOrNull(picked) else if (moving) null else wordStamp
                             if (tool == Draw.Tool.PAPER || stamping && caught == null && new == null) return@awaitEachGesture
-                            push()
-                            val rest = was.laid - setOfNotNull(caught); val offX = (caught?.x ?: lx) - lx; val offY = (caught?.y ?: ly) - ly
+                            // One caught only counts as changed once it moves.
+                            var moved = caught == null; if (moved) push()
+                            // The pen's stroke: with the one before it, or on top of the stamps.
+                            val top = was.laid.lastOrNull(); val stroke = if (color == null || stamping) null else (if (top == null) was.overBase!! else top.ink ?: IntArray(w * h)).copyOf()
+                            val offX = (caught?.x ?: lx) - lx; val offY = (caught?.y ?: ly) - ly
                             // Text goes to the very middle when it's nearly there.
-                            fun mid(x: Int) = if (tool == Draw.Tool.TEXT && kotlin.math.abs(x - w / 2) <= 2) w / 2 else x
+                            fun mid(x: Int) = if ((caught?.word ?: (tool == Draw.Tool.TEXT)) && kotlin.math.abs(x - w / 2) <= 2) w / 2 else x
                             fun put(x: Int, y: Int) {
-                                sheet.now = if (stamping) (rest + (caught?.let { Laid(it.s, mid(x + offX), y + offY, it.scale, it.pal) } ?: Laid(new!!, mid(x), y, pen, pal))).let { l ->
-                                    if (color != null) Drawn(was.px, was.px, l, l.fold(was.overBase!!.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale, t.pal) }, was.overBase) else
+                                val put = if (!stamping) null else caught?.to(mid(x + offX), y + offY) ?: Laid(new!!, mid(x), y, pen, palNow, word = tool == Draw.Tool.TEXT)
+                                if (caught != null) tapped = put
+                                sheet.now = if (put != null) (if (caught == null) was.laid + put else was.laid.map { if (it === caught) put else it }).let { l ->
+                                    if (color != null) was.over(was.overBase!!, l, w, h) else
                                     Drawn(Draw.clear(l.fold(was.base.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale) }, w, hole), was.base, l) }
-                                else if (color != null) Drawn(was.px, over = Draw.line(sheet.now.over!!.copyOf(), w, h, lx, ly, x, y, pen, pal.argb(shade)))
+                                else if (stroke != null) { Draw.line(stroke, w, h, lx, ly, x, y, pen, palNow.argb(shade))
+                                    if (top == null) was.over(stroke, emptyList(), w, h) else was.over(was.overBase!!, (if (top.ink != null) was.laid.dropLast(1) else was.laid) + Laid(NO_STAMP, 0, 0, 1, palNow, ink = stroke), w, h) }
                                 else Drawn(Draw.clear(if (tool == Draw.Tool.PEN) Draw.line(sheet.now.px.copyOf(), w, h, lx, ly, x, y, pen, shade) else Draw.fill(was.px.copyOf(), w, h, x, y, shade, pattern), w, hole))
                                 lx = x; ly = y
                             }
-                            put(lx, ly); vm.sfx(Sfx.CLICK)
+                            if (moved) put(lx, ly); vm.sfx(Sfx.CLICK)
                             // A pen draws along; a stamp moves with the finger until let go.
                             if (tool != Draw.Tool.FILL) while (true) {
                                 val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                                 if (!c.pressed) break
-                                c.consume(); val (x, y) = at(c.position); if (x != lx || y != ly) put(x, y)
+                                c.consume(); val (x, y) = at(c.position)
+                                // A finger tapping is never quite still.
+                                if (!moved && maxOf(kotlin.math.abs(x - lx), kotlin.math.abs(y - ly)) > 1) { moved = true; push() }
+                                if (moved && (x != lx || y != ly)) put(x, y)
                             }
-                            if (stamping) vm.sfx(Sfx.LAND)
+                            if (stamping && moved) vm.sfx(Sfx.LAND)
+                            else if (again != null) pick(here[(here.indexOf(again) + 1) % here.size])
                         }
                     }, filterQuality = FilterQuality.Low)
                 ChipRow {
@@ -169,9 +203,9 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                 }
                 ChipRow {
                     // A border has a photo in the middle instead of paper; fill and paper work in the four shades only.
-                    Draw.Tool.entries.filter { if (color != null) it != Draw.Tool.FILL && it != Draw.Tool.PAPER else it != Draw.Tool.PAPER || hole == null }.forEach { t ->
+                    Draw.Tool.entries.filter { if (it == Draw.Tool.MOVE) tool == it || sheet.now.laid.any { l -> l.ink == null } else if (color != null) it != Draw.Tool.FILL && it != Draw.Tool.PAPER else it != Draw.Tool.PAPER || hole == null }.forEach { t ->
                         PxChip(tool == t, { vm.sfx(Sfx.CLICK); tool = t }, { Text(t.label) }, icon = when (t) {
-                            Draw.Tool.PEN -> Icons.Default.Brush; Draw.Tool.FILL -> Icons.Default.FormatColorFill; Draw.Tool.STAMP -> Icons.Default.EmojiEmotions; Draw.Tool.TEXT -> Icons.Default.TextFields; Draw.Tool.PAPER -> Icons.Default.Description })
+                            Draw.Tool.PEN -> Icons.Default.Brush; Draw.Tool.FILL -> Icons.Default.FormatColorFill; Draw.Tool.STAMP -> Icons.Default.EmojiEmotions; Draw.Tool.TEXT -> Icons.Default.TextFields; Draw.Tool.PAPER -> Icons.Default.Description; Draw.Tool.MOVE -> Icons.Default.OpenWith })
                     }
                 }
                 // An empty page instead of what's drawn so far; the stamps and texts that can still be moved stay on it.
@@ -185,19 +219,21 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     }
                 }
                 // On a colour photo: the palette of the next stroke, stamp or text.
-                if (color != null) PaletteStrip(vm, ink) { ink = it }
+                if (color != null) PaletteStrip(vm, ink) { i -> ink = i
+                    held?.takeIf { it.pal != vm.palettes[i] }?.let { t -> val new = t.to(pal = vm.palettes[i])
+                        push(); val now = sheet.now; sheet.now = now.over(now.overBase!!, now.laid.map { if (it === t) new else it }, w, h); tapped = new } }
+                if (tool == Draw.Tool.MOVE) Text(if (held != null && stacked) "Tap again for the one under it." else if (color != null) "Tap to recolor, drag to move." else "Drag to move.", style = MaterialTheme.typography.bodySmall)
                 // The four shades of the photo's palette.
-                if (tool != Draw.Tool.PAPER) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (tool != Draw.Tool.PAPER && tool != Draw.Tool.MOVE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     (0..3).forEach { s ->
                         Box(Modifier.size(40.dp, 28.dp).background(Color(pal.argb(s))).noGrid()
                             .border(if (shade == s) 3.dp else 1.dp, MaterialTheme.colorScheme.primary)
                             .clickable { vm.sfx(Sfx.CLICK); shade = s }.semantics { if (shade == s) contentDescription = tr("Picked") }, contentAlignment = Alignment.Center) {
                             if (shade == s) CheckMark(Color(pal.argb(if (Color(pal.argb(s)).luminance() > 0.45f) 3 else 0))) }
                     }
-                    if (sheet.now.laid.isNotEmpty() && (tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT)) Text("Drag to move.", style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
                 if (tool == Draw.Tool.FILL) ChipRow { FramePattern.entries.forEach { p -> PxChip(pattern == p, { vm.sfx(Sfx.CLICK); pattern = p }, { Text(p.label) }) } }
-                else if (tool != Draw.Tool.PAPER) ChipRow {
+                else if (tool != Draw.Tool.PAPER && tool != Draw.Tool.MOVE) ChipRow {
                     (1..3).forEach { n -> PxChip(pen == n, { vm.sfx(Sfx.CLICK); pen = n }, { Text(if (tool == Draw.Tool.PEN) "$n px" else "×$n") }) }
                     if (tool == Draw.Tool.TEXT) PxChip(outline, { vm.sfx(Sfx.CLICK); outline = !outline }, { Text("Outline") })
                 }

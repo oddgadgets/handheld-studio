@@ -330,6 +330,17 @@ abstract class AnimBase {
       println("COLOR $n edited: ${Library.load(app).first { it.id == d.id }.let { it.from + " " + it.color!!.over.contentEquals(o) }}")
       vm.message = null; step(400); r.onAllNodes(hasClickAction() and hasContentDescription(vm.libraryPhotos.first { it.title.startsWith("Drawing") }.title)).onFirst().performClick(); Thread.sleep(300); step(900); got += "viewer" to front(); missed.clear(); scen.close() }
     board("drawColor${looks[0]}", 3, 4) }
+  /** On a colour photo: two stamps on one spot and a pen stroke over them; Move: the top one tapped, tapped again for the one under it, that recoloured, dragged out from under, and undone. */
+  fun recolor() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    for (l in listOf(null, IntroStyle.GBP, IntroStyle.DMG)) { val n = l?.name ?: "plain"; start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); missed.clear(); var kept: IntArray? = null; val zero = shots()
+      r.runOnUiThread { vm.drawing = Draw.Job(128, 112, zero.grey(), "Draw", "Keep", color = zero) { _, o -> kept = o } }; step(900); val pals = vm.paletteOrder.map { vm.palettes[it] }
+      fun ink(k: Int) { r.onAllNodes(hasText(pals[k].short) and hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); step(200) }
+      fun go(vararg p: Pair<Float, Float>) { r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst().performTouchInput { p.forEachIndexed { i, (x, y) -> androidx.compose.ui.geometry.Offset(width * x, height * y).let { if (i == 0) down(it) else moveTo(it) } }; up() }; step(200) }
+      hit("Stamp"); hit("×3"); ink(2); go(0.25f to 0.3f); ink(3); go(0.32f to 0.36f); hit("Pen"); ink(1); go(0.1f to 0.3f, 0.4f to 0.3f); got += "$n placed" to front()
+      hit("Move"); go(0.28f to 0.36f); got += "tapped" to front(); go(0.28f to 0.36f); got += "again" to front(); ink(4); got += "recolored" to front(); go(0.28f to 0.36f, 0.4f to 0.5f, 0.7f to 0.75f); got += "moved" to front()
+      hit("Undo"); got += "undo" to front(); hit("Undo"); got += "undo 2" to front(); hit("Redo"); hit("Redo"); hit("Keep"); val used = kept!!.toSet() - 0
+      println("RECOLOR $n: of each palette's own colors ${(1..4).map { k -> (0..3).count { c -> pals[k].argb(c).let { it in used && (1..4).none { o -> o != k && it in (0..3).map(pals[o]::argb) } } } }} missed $missed"); missed.clear(); scen.close() }
+    board("recolor", 3, 7) }
   fun drawColorA() = drawColor(null, IntroStyle.DMG, IntroStyle.SGB)
   fun drawColorB() = drawColor(IntroStyle.GBP, IntroStyle.CTR, IntroStyle.GBA)
   /** Kits: Play on a sample in every theme, with the menu music on: nothing of the app's own may be heard over it. */
@@ -890,7 +901,7 @@ abstract class AnimBase {
   fun stampMove() { inLook(IntroStyle.DMG, 2); var kept: ByteArray? = null; r.runOnUiThread { vm.drawing = Draw.Job(128, 112, ByteArray(128 * 112), "Draw", "Keep", null) { px, _ -> kept = px } }; step(400); hit("Stamp"); step(200)
     val pic = r.onNodeWithContentDescription("Drawing"); fun at(f: Float, g: Float) = androidx.compose.ui.geometry.Offset(pic.fetchSemanticsNode().size.width * f, pic.fetchSemanticsNode().size.height * g)
     fun drag(a: Pair<Float, Float>, b: Pair<Float, Float>) { pic.performTouchInput { down(at(a.first, a.second)); moveTo(at((a.first + b.first) / 2, (a.second + b.second) / 2)); moveTo(at(b.first, b.second)); up() }; step(200) }
-    drag(0.2f to 0.2f, 0.25f to 0.25f); snap("placed"); drag(0.27f to 0.27f, 0.72f to 0.72f); snap("moved"); drag(0.2f to 0.75f, 0.2f to 0.8f); snap("second"); drag(0.7f to 0.7f, 0.5f to 0.4f); snap("first again")
+    drag(0.2f to 0.2f, 0.25f to 0.25f); snap("placed"); hit("Move"); drag(0.27f to 0.27f, 0.72f to 0.72f); snap("moved"); hit("Stamp"); drag(0.2f to 0.75f, 0.2f to 0.8f); snap("second"); hit("Move"); drag(0.7f to 0.7f, 0.5f to 0.4f); snap("first again")
     hit("Undo"); step(200); snap("undo"); hit("Pen"); drag(0.1f to 0.5f, 0.9f to 0.5f); hit("Stamp"); drag(0.7f to 0.7f, 0.4f to 0.2f); snap("fixed by pen, new one"); hit("Keep"); println("\nSTAMP kept ${kept?.count { it > 0 }}"); board("stampMove", 2, 3) }
   /** A 3D photo from a made-up slide (three depths, 21 frames): opens as a preview, asks when closed, Retake leaves nothing, Keep keeps it with its frames in between; the wiggle, its GIF, Cross-eyed and Parallel. */
   private fun fresh(t: IntroStyle) { inLook(t, 3); r.runOnUiThread { vm.wantPage = Page.CAMERA }; repeat(8) { Thread.sleep(40); step(120) }

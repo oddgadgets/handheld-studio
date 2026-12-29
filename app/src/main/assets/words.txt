@@ -566,6 +566,9 @@ Mirror down|Espejo vertical|上下反転|Ondersteboven spiegelen|Vertikal spiege
 Blank|En blanco|白紙|Leeg|Leer|Vide|Vazio|Vuoto
 Page {#}|Página {}|ページ {}|Pagina {}|Seite {}|Page {}|Página {}|Pagina {}
 Picked|Elegido|選択中|Gekozen|Ausgewählt|Choisi|Escolhido|Scelto
+Tap to recolor, drag to move.|Toca para cambiar el color, arrastra para mover.|タップで色変更、ドラッグで移動。|Tik om te kleuren, sleep om te verplaatsen.|Tippen zum Umfärben, ziehen zum Verschieben.|Touche pour changer la couleur, glisse pour déplacer.|Toque para mudar a cor, arraste para mover.|Tocca per cambiare colore, trascina per spostare.
+Tap again for the one under it.|Toca otra vez para el de debajo.|もう一度タップで下のものを選択。|Tik nog eens voor die eronder.|Nochmal tippen für das darunter.|Touche encore pour celui du dessous.|Toque de novo para o de baixo.|Tocca ancora per quello sotto.
+Move|Mover|移動|Verplaatsen|Verschieben|Déplacer|Mover|Sposta
 Drag to move.|Arrastra para mover.|ドラッグで移動。|Sleep om te verplaatsen.|Zum Verschieben ziehen.|Fais glisser pour déplacer.|Arraste para mover.|Trascina per spostare.
 Outline|Contorno|ふち取り|Omlijning|Umriss|Contour|Contorno|Contorno
 Stamp {#}|Sello {}|スタンプ {}|Stempel {}|Stempel {}|Tampon {}|Carimbo {}|Timbro {}
