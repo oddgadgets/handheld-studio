@@ -825,7 +825,7 @@ abstract class AnimBase {
     for ((n, look) in listOf("gb" to "DMG", "plain" to null, "3ds" to "CTR")) { put(); File(app.filesDir, "lsdj.gb").writeBytes(ByteArray(64))
       p.edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("songsUnlocked", true).putBoolean("stereoOpen", true).commit()
       start("gbMode" to (look != null), "theme" to (look ?: "DMG")); hit("Later"); hit("Settings"); if (missed.lastOrNull() == "Settings") { hit("Menu"); hit("Settings") }; step(600); snap("$n settings")
-      r.runOnUiThread { vm.openSettings("EXTRAS") }; step(1500); snap("$n extras"); say("$n start")
+      r.runOnUiThread { vm.openSettings("STEREO") }; step(1500); snap("$n extras"); say("$n start")
       if (n == "gb") { r.runOnUiThread { vm.turnSongs(false); vm.turnStereo(false) }; step(400); say("off"); r.runOnUiThread { vm.turnSongs(true); vm.turnStereo(true) }; step(400); say("on again") }
       hit("Delete data…", last = false); step(500); snap("$n delete songs"); hit("Delete"); repeat(10) { Thread.sleep(50); step(50) }; say("songs deleted")
       hit("Delete data…"); step(500); snap("$n delete 3d"); hit("Delete"); repeat(10) { Thread.sleep(50); step(50) }; say("3d deleted"); snap("$n after"); scen.close() }
@@ -1277,7 +1277,7 @@ abstract class AnimBase {
   /** A fresh install (nothing unlocked, phone features off): the Camera page offers 3D at once, and a shot doesn't bring the 3DS theme. */
   fun cam3dFresh() { start("gbMode" to false); hit("Later"); r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1500); snap("camera")
     println("CAM3D has3d=${vm.has3d} unlocked=${vm.unlocked}"); hit("3D"); step(1200); snap("3D"); println("CAM3D in3d=${vm.camera3d} unlocked=${vm.unlocked}")
-    r.runOnUiThread { vm.wantPage = Page.SETTINGS; vm.openSettings("EXTRAS") }; step(1200); snap("extras"); board("cam3dFresh", 3, 3) }
+    r.runOnUiThread { vm.wantPage = Page.SETTINGS; vm.openSettings("STEREO") }; step(1200); snap("3D settings"); board("cam3dFresh", 3, 3) }
   /** Camera tapped again and again: cartridge, phone, 3D, round. */
   fun camTap() { val all = IntroStyle.entries.drop(1).map { it.name }.toSet(); RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", all).commit()
     start("gbMode" to false, "phoneCamera" to true); hit("Later"); r.runOnUiThread { vm.wantPage = Page.CAMERA }; step(1500); snap("first")
@@ -1675,12 +1675,12 @@ abstract class AnimBase {
     hit("Restore"); repeat(40) { Thread.sleep(50); step(50) }
     println("\nRESTORE had $had asked $asked back ${lib.list()?.count { it.endsWith(".gbcl") }} restarts $again says ${act.getSharedPreferences("settings", 0).getString("restored", null)}")
     board("backupAll", 3, 5) }
-  fun settings() { start("phoneCamera" to true); hit("Later"); toPage("SETTINGS"); for (n in listOf("Look", "Sound & feel", "Effects", "Palettes", "Cartridge", "Version & backup")) { hit(n); snap(n); back() }; board("settings", 3, 6) }
+  fun settings() { start("phoneCamera" to true); hit("Later"); toPage("SETTINGS"); for (n in listOf("Language", "Look", "Palettes", "Sound & feel", "Effects", "Photos & library", "Cartridge", "3D", "About")) { hit(n); snap(n); back() }; board("settings", 3, 9) }
   fun popups() { start(*oldBorders); hit("Later"); epson(); step(200); hit(photos[0].title, last = false); snap("viewer"); hit("Frame"); snap("frames"); hit("My border"); hit("Edit border"); snap("border"); hit("Cancel"); hit("Palette"); snap("palettes")
     hit("Print"); Thread.sleep(500); snap("print"); back(); back(); back()
     hit("Save all"); snap("save all"); back(); for (i in 0..2) if (i == 0) hit(photos[i].title, false, true) else hit(photos[i].title, false); snap("selected"); hit("Combine colors"); snap("combine"); back()
     hit("Delete"); snap("delete"); back(); hit("Merge…"); snap("merge"); hit("Animation"); snap("animation"); back(); back(); hit("Share all"); snap("share"); board("popups", 3, 6) }
-  fun more() { start("phoneCamera" to true); vm.addToLibrary(photos.take(4)); step(3000); toPage("SETTINGS"); hit("Cartridge"); hit("Erase all save data…"); snap("erase"); back(); hit("Restore a backup…"); snap("write"); back()
+  fun more() { start("phoneCamera" to true); vm.addToLibrary(photos.take(4)); step(3000); hit("MENU", last = false); step(900); hit("Erase the cartridge…"); step(700); snap("erase"); back(); hit("MENU", last = false); step(900); hit("Put a backup on the cartridge…"); snap("write"); back()
     toPage("Camera"); hit("Phone camera"); snap("phone camera"); toPage("Library"); step(3000); hit("From printer…"); snap("from printer"); back(); hit(vm.libraryPhotos[0].title, false); snap("library viewer"); hit("More"); snap("more"); back(); back()
     hit(vm.libraryPhotos[1].title, false, true); snap("library selected"); board("more", 3, 6) }
   /** A backup being written: its photos hop into the port. */
@@ -2137,7 +2137,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       hit(photos[1].title, last = false, long = true); snap("picked $dark"); hit("Cancel")
       for (p in listOf(Page.LIBRARY, Page.CAMERA, Page.FRAMES, Page.SETTINGS)) { r.runOnUiThread { vm.wantPage = p }; step(1800); if (p == Page.SETTINGS) { r.runOnUiThread { vm.openSettings("CARTRIDGE") }; step(900) }
         if (p == Page.LIBRARY) hit(vm.libraryPhotos[1].title, last = false, long = true); snap("$p $dark"); if (p == Page.LIBRARY) hit("Cancel") }
-      hit("Erase all save data…"); snap("erase $dark"); hit("Cancel"); r.runOnUiThread { vm.openSettings(null) }; step(500) }
+      r.runOnUiThread { vm.openSettings(null) }; step(500); hit("Menu", last = false); step(900); hit("Erase the cartridge…"); step(700); snap("erase $dark"); hit("Cancel"); step(500) }
     board("ctrButtons", 2, 6) }
   /** Every window on screen drawn over each other where it stands, pop-up menus too ([front] only has the dialog). */
   private fun allWindows(): Bitmap { val b = frame().copy(Bitmap.Config.ARGB_8888, true); val c = android.graphics.Canvas(b)
@@ -2617,7 +2617,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.pickTheme(t); vm.pickCtrDark(if (dark) CtrDark.DARK else CtrDark.LIGHT); vm.wantPage = Page.SETTINGS; vm.openSettings(null) }; step(1200)
       r.runOnUiThread { vm.openSettings("CARTRIDGE") }; step(1000)
       repeat(2) { r.onAllNodes(isRoot()).onLast().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.2f, durationMillis = 300) }; step(700) }
-      vm.message = null; got += "${t.label} settings" to front(); hit("Erase all save data…"); step(700); got += "${t.label} confirm" to front(); hit("Cancel"); step(700) }
+      vm.message = null; got += "${t.label} settings" to front(); r.runOnUiThread { vm.openSettings(null) }; step(800); hit("Menu", last = false); step(900); hit("Erase the cartridge…"); step(700); got += "${t.label} confirm" to front(); hit("Cancel"); step(700) }
     board("redButtons", 3, 10) }
   /** Every page of the app in one look ([t] null = Retro mode off): the main pages, the menu, an open photo, selecting, Settings. */
   fun tour(name: String, t: IntroStyle?, dark: Boolean = false) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet())

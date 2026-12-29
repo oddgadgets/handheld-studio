@@ -55,7 +55,7 @@ import kotlinx.coroutines.withContext
 internal fun ScreenChips(vm: CamViewModel, l: LcdSpec, onPick: (LcdSpec) -> Unit) = ChipRow {
     PxChip(!l.enabled, { onPick(l.copy(enabled = false)) }, { Text("Off") })
     ConsoleScreens.shown(vm.unlocked).forEach { k ->
-        PxChip(l.enabled && !l.crt && l.screen == k, { onPick(l.copy(enabled = true, crt = false, screen = k)) }, { Text(k.chip) }, icon = k.icon)
+        PxChip(l.enabled && !l.crt && l.screen == k, { onPick(l.copy(enabled = true, crt = false, screen = k)) }, { Text(k.chip, own = k == ScreenKind.LIGHT) }, icon = k.icon)
     }
     // One CRT: a monitor or a living-room TV is its Cable and Glass (the owner: not two buttons).
     PxChip(l.enabled && l.crt, { onPick(l.copy(enabled = true, crt = true)) }, { Text("CRT") }, icon = Icons.Default.Tv)

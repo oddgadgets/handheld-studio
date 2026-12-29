@@ -3,7 +3,7 @@ That backup is damaged. Nothing changed.|Esa copia está dañada. No ha cambiado
 Can't open that file.|No se puede abrir ese archivo.|そのファイルは開けません。|Dat bestand gaat niet open.|Diese Datei lässt sich nicht öffnen.|Impossible d'ouvrir ce fichier.|Não dá para abrir esse arquivo.|Impossibile aprire quel file.
 Scoop|Pala|すくう|Scheppen|Schaufeln|Pelle|Pá|Paletta
 Gulp|Engullir|パクッ|Opslokken|Schlucken|Gober|Engolir|Boccone
-Hop in|Saltar dentro|飛びこむ|Instappen|Reinhüpfen|Sauter dedans|Pular dentro|Salto dentro
+Hop in|Saltar dentro|飛びこむ|Erin springen|Reinhüpfen|Sauter dedans|Pular dentro|Salto dentro
 Undo|Deshacer|元に戻す|Ongedaan maken|Rückgängig|Annuler|Desfazer|Annulla
 Not a camera. {} save.|No es una cámara. Datos de {}.|カメラではありません。セーブ {}。|Geen camera. Save van {}.|Keine Kamera. Spielstand: {}.|Pas une caméra. Sauvegarde : {}.|Não é uma câmera. Save: {}.|Non è una fotocamera. Salvataggio: {}.
 Not a camera.|No es una cámara.|カメラではありません。|Geen camera.|Keine Kamera.|Pas une caméra.|Não é uma câmera.|Non è una fotocamera.
@@ -15,7 +15,7 @@ Write over {}'s save?|¿Sobrescribir los datos de {}?|{}のセーブを上書き
 The save on it is copied first.|Antes se copian los datos que tiene.|先に今のセーブをコピーします。|De save die erop staat wordt eerst gekopieerd.|Der Spielstand darauf wird vorher gesichert.|La sauvegarde dessus est d'abord copiée.|O save que está nele é copiado antes.|Il salvataggio che contiene viene prima copiato.
 Write|Escribir|書き込む|Schrijven|Schreiben|Écrire|Gravar|Scrivi
 Cancel|Cancelar|キャンセル|Annuleren|Abbrechen|Annuler|Cancelar|Annulla
-Open a backup…|Abrir copia…|バックアップ…|Back-up openen…|Backup öffnen…|Ouvrir copie…|Abrir backup…|Apri backup…
+Open a backup…|Abrir copia…|バックアップを開く…|Back-up openen…|Backup öffnen…|Ouvrir copie…|Abrir backup…|Apri backup…
 Back up cartridge|Copiar el cartucho|カートリッジをバックアップ|Back-up van cassette|Modul sichern|Copier la cartouche|Backup do cartucho|Backup della cartuccia
 Print all photos…|Imprimir todas las fotos…|全部印刷…|Alle foto's printen…|Alle Fotos drucken…|Imprimer toutes les photos…|Imprimir todas as fotos…|Stampa tutte le foto…
 Copy all to the library|Copiar todo a la biblioteca|全部ライブラリへコピー|Alles naar bibliotheek kopiëren|Alle in die Bibliothek kopieren|Tout copier dans la bibliothèque|Copiar tudo para a biblioteca|Copia tutto nella libreria
@@ -95,7 +95,7 @@ Mosaic|Mosaico|モザイク|Mozaïek|Mosaik|Mosaïque|Mosaico|Mosaico
 Dissolve|Disolver|ディゾルブ|Oplossen|Auflösen|Dissolution|Dissolver|Dissolvenza
 Fade|Fundido|フェード|Vervagen|Blende|Fondu|Esmaecer|Sfuma
 Scanline|Línea a línea|走査線|Beeldlijn|Abtastzeile|Balayage|Varredura|Scansione
-Fade in|Fundido de entrada|フェードイン|Invagen|Einblenden|Apparition|Surgir|Comparsa
+Fade in|Fundido de entrada|フェードイン|Opkomen|Einblenden|Apparition|Surgir|Comparsa
 Spiral|Espiral|らせん|Spiraal|Spirale|Spirale|Espiral|Spirale
 Blinds|Persiana|ブラインド|Jaloezie|Jalousie|Stores|Persiana|Tapparella
 Random per photo|Al azar por foto|写真ごとにランダム|Willekeurig per foto|Zufällig pro Foto|Au hasard par photo|Aleatório por foto|A caso per foto
@@ -123,7 +123,7 @@ Japanese|Japonés|日本語|Japans|Japanisch|Japonais|Japonês|Giapponese
 Kanji|Kanji|漢字|Kanji|Kanji|Kanji|Kanji|Kanji
 Sample|Muestra|サンプル|Sample|Beispiel|Exemple|Exemplo|Esempio
 Animation|Animación|アニメーション|Animatie|Animation|Animation|Animação|Animazione
-Frame {#}|Marco {}|フレーム {}|Kader {}|Bild {}|Image {}|Quadro {}|Fotogramma {}
+Frame {#}|Fotograma {}|コマ {}|Beeldje {}|Bild {}|Image {}|Quadro {}|Fotogramma {}
 Split into photos.|Separada en fotos.|写真に分けました。|In losse foto's gesplitst.|In Fotos aufgeteilt.|Séparée en photos.|Separada em fotos.|Divisa in foto.
 Saved the animation to Movies/Handheld Studio.|Animación guardada en Movies/Handheld Studio.|アニメーションをMovies/Handheld Studioに保存しました。|Animatie opgeslagen in Movies/Handheld Studio.|Animation in Movies/Handheld Studio gespeichert.|Animation enregistrée dans Movies/Handheld Studio.|Animação salva em Movies/Handheld Studio.|Animazione salvata in Movies/Handheld Studio.
 Saved the animation to Pictures/Handheld Studio.|Animación guardada en Pictures/Handheld Studio.|アニメーションをPictures/Handheld Studioに保存しました。|Animatie opgeslagen in Pictures/Handheld Studio.|Animation in Pictures/Handheld Studio gespeichert.|Animation enregistrée dans Pictures/Handheld Studio.|Animação salva em Pictures/Handheld Studio.|Animazione salvata in Pictures/Handheld Studio.
@@ -145,7 +145,7 @@ Done: {}.|Hecho: {}.|完了: {}。|Klaar: {}.|Fertig: {}.|Terminé : {}.|Pronto:
 Moving all: reading photos…|Moviendo todo: leyendo fotos…|全部移動: 写真を読み込み中…|Alles verplaatsen: foto's lezen…|Alles verschieben: Fotos werden gelesen…|Tout déplacer : lecture des photos…|Movendo tudo: lendo as fotos…|Sposto tutto: lettura delle foto…
 Reading photos…|Leyendo fotos…|写真を読み込み中…|Foto's lezen…|Fotos werden gelesen…|Lecture des photos…|Lendo as fotos…|Lettura delle foto…
 Photos are in. Reading the rest…|Fotos leídas. Leyendo el resto…|写真は完了。残りを読み込み中…|De foto's zijn binnen. Nu de rest nog…|Die Fotos sind da. Der Rest wird gelesen…|Les photos sont là. Lecture du reste…|As fotos chegaram. Lendo o resto…|Le foto ci sono. Lettura del resto…
-Saved its {} frames too.|También se guardaron sus {} marcos.|フレーム{}個も保存しました。|De {} losse beeldjes zijn ook opgeslagen.|Auch die {} Rahmen davon gespeichert.|Ses {} cadres sont enregistrés aussi.|As {} molduras dele também foram salvas.|Salvate anche le sue {} cornici.
+Kept its {} frames too.|También se conservaron sus {} marcos.|フレーム{}個も取り込みました。|De {} kaders zijn ook bewaard.|Auch die {} Rahmen davon behalten.|Ses {} cadres sont gardés aussi.|As {} molduras dele também foram guardadas.|Tenute anche le sue {} cornici.
 Read {} photo from the cartridge.|{} foto leída del cartucho.|カートリッジから写真{}枚を読み込みました。|{} foto van de cassette gelezen.|{} Foto vom Modul gelesen.|{} photo lue sur la cartouche.|{} foto lida do cartucho.|{} foto letta dalla cartuccia.
 Read {} photos from the cartridge.|{} fotos leídas del cartucho.|カートリッジから写真{}枚を読み込みました。|{} foto's van de cassette gelezen.|{} Fotos vom Modul gelesen.|{} photos lues sur la cartouche.|{} fotos lidas do cartucho.|{} foto lette dalla cartuccia.
 Moving all: keeping {} photos…|Moviendo todo: conservando {} fotos…|全部移動: 写真{}枚を取り込み中…|Alles verplaatsen: {} foto's bewaren…|Alles verschieben: {} Fotos werden behalten…|Tout déplacer : {} photos à garder…|Movendo tudo: guardando {} fotos…|Sposto tutto: tengo {} foto…
@@ -323,7 +323,7 @@ Overwritten {}|Sobrescrita {}|上書き前 {}|Overschreven {}|{}, überschrieben
 LSDj unlocked Songs.|LSDj ha desbloqueado Canciones.|LSDjでソングが使えるようになりました。|LSDj heeft Nummers vrijgespeeld.|LSDj hat Songs freigeschaltet.|LSDj a débloqué Morceaux.|O LSDj liberou as Músicas.|LSDj ha sbloccato Brani.
 Songs is back on.|Canciones vuelve a estar activado.|ソングをオンに戻しました。|Nummers staat weer aan.|Songs ist wieder an.|Morceaux est de retour.|Músicas está ligado de novo.|Brani è di nuovo attivo.
 Songs' data is deleted.|Datos de Canciones eliminados.|ソングのデータを削除しました。|De gegevens van Nummers zijn verwijderd.|Die Daten von Songs sind gelöscht.|Les données de Morceaux sont supprimées.|Dados de Músicas apagados.|Dati di Brani eliminati.
-That's LSDj. Songs is off in Settings → Extras.|Es LSDj. Canciones está desactivado en Ajustes → Extras.|LSDjです。ソングは設定 → その他でオフになっています。|Dat is LSDj. Nummers staat uit bij Instellingen → Extra's.|Das ist LSDj. Songs ist aus, unter Einstellungen → Extras.|C'est LSDj. Morceaux est désactivé dans Réglages → Extras.|É o LSDj. Músicas está desligado em Ajustes → Extras.|È LSDj. Brani è disattivato in Impostazioni → Extra.
+That's LSDj. Songs is off in Settings → Songs.|Es LSDj. Canciones está desactivado en Ajustes → Canciones.|LSDjです。ソングは設定 → ソングでオフになっています。|Dat is LSDj. Nummers staat uit bij Instellingen → Nummers.|Das ist LSDj. Songs ist aus, unter Einstellungen → Songs.|C'est LSDj. Morceaux est désactivé dans Réglages → Morceaux.|É o LSDj. Músicas está desligado em Ajustes → Músicas.|È LSDj. Brani è disattivato in Impostazioni → Brani.
 That's LSDj. Open its game file (.gb) here to see its songs.|Es LSDj. Abre aquí su archivo (.gb) para ver sus canciones.|LSDjです。ゲームファイル (.gb) を開くと曲が見えます。|Dat is LSDj. Open hier het spelbestand (.gb) om de nummers te zien.|Das ist LSDj. Öffne hier die Spieldatei (.gb), um die Songs zu sehen.|C'est LSDj. Ouvre ici son fichier de jeu (.gb) pour voir ses morceaux.|É o LSDj. Abra aqui o arquivo de jogo (.gb) para ver as músicas.|È LSDj. Apri qui il suo file di gioco (.gb) per vedere i brani.
 Reading songs…|Leyendo canciones…|曲を読み込み中…|Nummers lezen…|Songs werden gelesen…|Lecture des morceaux…|Lendo as músicas…|Leggo i brani…
 No songs on "{}" yet. Save one on the Game Boy first.|Aún no hay canciones en "{}". Guarda antes una en el Game Boy.|「{}」に曲がありません。先にゲームボーイで保存してください。|Nog geen nummers op "{}". Sla er eerst een op de Game Boy op.|Noch keine Songs auf "{}". Speicher erst einen auf dem Game Boy.|Pas encore de morceau sur "{}". Enregistres-en un sur le Game Boy.|Ainda não há músicas em "{}". Salve uma no Game Boy antes.|Ancora nessun brano su "{}". Prima salvane uno sul Game Boy.
@@ -470,8 +470,8 @@ Red|Rojo|赤|Rood|Rot|Rouge|Vermelho|Rosso
 Green|Verde|緑|Groen|Grün|Vert|Verde|Verde
 Blue|Azul|青|Blauw|Blau|Bleu|Azul|Blu
 Multiply|Multiplicar|乗算|Vermenigvuldigen|Multiplizieren|Produit|Multiplicar|Moltiplica
-Screen|Pantalla|スクリーン|Bleken|Aufhellend|Superposer clair|Clarear|Scolora
-Overlay|Superponer|オーバーレイ|Bedekken|Überlagern|Incrustation|Sobrepor|Sovrapponi
+Screen|Trama|スクリーン|Bleken|Negativ multiplizieren|Superposition|Tela|Scolora
+Overlay|Superponer|オーバーレイ|Bedekken|Ineinanderkopieren|Incrustation|Sobrepor|Sovrapponi
 Soft light|Luz suave|ソフトライト|Zwak licht|Weiches Licht|Lumière douce|Luz suave|Luce soffusa
 The photos must be the same size.|Las fotos deben tener el mismo tamaño.|同じサイズの写真を選んでください。|De foto's moeten even groot zijn.|Die Fotos müssen gleich groß sein.|Les photos doivent avoir la même taille.|As fotos precisam ter o mesmo tamanho.|Le foto devono avere la stessa misura.
 Your picture as a Game Boy Camera photo. Pinch to zoom, drag to move it.|Tu imagen como foto de Game Boy Camera. Pellizca para ampliar, arrastra para moverla.|ポケットカメラ風の画像。つまんで拡大、ドラッグで移動。|Je afbeelding als Game Boy Camera-foto. Knijp om te zoomen, sleep om te schuiven.|Dein Bild als Game-Boy-Camera-Foto. Zoom mit zwei Fingern, verschieb es durch Ziehen.|Ton image en photo Game Boy Camera. Pince pour zoomer, fais glisser pour la déplacer.|Sua imagem como foto da Game Boy Camera. Use dois dedos para o zoom e arraste para mover.|La tua immagine come foto di Game Boy Camera. Pizzica per lo zoom, trascina per spostarla.
@@ -492,7 +492,7 @@ Discard|Descartar|破棄|Weggooien|Verwerfen|Jeter|Descartar|Scarta
 Collide|Chocar|ぶつかる|Botsen|Zusammenstoß|Collision|Colidir|Scontro
 Stack|Apilar|重ねる|Stapelen|Stapeln|Empiler|Empilhar|Impila
 Spin in|Girar|回って集まる|Indraaien|Eindrehen|Arrivée en vrille|Chegar girando|Arrivo rotante
-Off|No|オフ|Uit|Aus|Non|Não|No
+Off|Desactivado|オフ|Uit|Aus|Désactivé|Desativado|Disattivato
 Jostle|Empujones|押し合い|Verdringen|Gerangel|Bousculade|Empurra-empurra|Spintoni
 Layers|Capas|レイヤー|Lagen|Ebenen|Couches|Camadas|Strati
 Pile up|Amontonar|積み上げる|Ophopen|Auftürmen|Entassement|Amontoar|Ammucchia
@@ -552,7 +552,7 @@ Composite|Compuesto|コンポジット|Composiet|Composite|Composite|Composto|Co
 Stripes|Rayas|ストライプ|Strepen|Streifen|Rayures|Listras|Strisce
 Slots|Ranuras|スロット|Sleuven|Schlitze|Fentes|Fendas|Fessure
 Dots|Puntos|ドット|Stippen|Punkte|Points|Pontos|Punti
-On|Sí|オン|Aan|An|Oui|Sim|Sì
+On|Activado|オン|Aan|An|Activé|Ativado|Attivato
 Dark|Oscuro|ダーク|Donker|Dunkel|Sombre|Escuro|Scuro
 Pen|Lápiz|ペン|Pen|Stift|Stylo|Caneta|Penna
 Fill|Rellenar|塗る|Vullen|Füllen|Remplir|Preencher|Riempi
@@ -562,7 +562,7 @@ Paper|Papel|紙|Papier|Papier|Papier|Papel|Carta
 Redo|Rehacer|やり直す|Opnieuw|Wiederholen|Refaire|Refazer|Ripeti
 Line round photo|Línea en torno a la foto|写真のまわりの線|Lijn om de foto|Linie ums Foto|Trait autour de la photo|Linha em volta da foto|Linea attorno alla foto
 Mirror|Espejo|左右反転|Spiegelen|Spiegeln|Miroir|Espelhar|Specchia
-Mirror down|Espejo vertical|上下反転|Ondersteboven spiegelen|Nach unten spiegeln|Miroir vers le bas|Espelhar para baixo|Specchia in basso
+Mirror down|Espejo vertical|上下反転|Ondersteboven spiegelen|Vertikal spiegeln|Miroir vertical|Espelhar na vertical|Specchia in verticale
 Blank|En blanco|白紙|Leeg|Leer|Vide|Vazio|Vuoto
 Page {#}|Página {}|ページ {}|Pagina {}|Seite {}|Page {}|Página {}|Pagina {}
 Picked|Elegido|選択中|Gekozen|Ausgewählt|Choisi|Escolhido|Scelto
@@ -570,14 +570,14 @@ Drag to move.|Arrastra para mover.|ドラッグで移動。|Sleep om te verplaat
 Outline|Contorno|ふち取り|Omlijning|Umriss|Contour|Contorno|Contorno
 Stamp {#}|Sello {}|スタンプ {}|Stempel {}|Stempel {}|Tampon {}|Carimbo {}|Timbro {}
 Explode|Explotar|爆発|Ontploffen|Explodieren|Explosion|Explodir|Esplodi
-Wipe|Barrido|ワイプ|Wegvegen|Wischen|Essuyer|Limpar|Cancellino
+Wipe|Barrido|ワイプ|Wegvegen|Wischen|Volet|Limpar|Cancellino
 Shredder|Trituradora|シュレッダー|Versnipperaar|Schredder|Broyeur|Triturador|Tritacarta
 Glitch|Glitch|グリッチ|Glitch|Glitch|Glitch|Glitch|Glitch
 Falls off|Se cae|落ちる|Eraf vallen|Abfallen|Chute|Cair|Caduta
 Poof|Puf|ボワン|Poef|Puff|Pouf|Puf|Puff
 Corrupt|Corromper|データ化け|Corrupt|Datenfehler|Corrompu|Corromper|Corrotto
 Tear|Rasgar|ちぎれる|Scheuren|Zerreißen|Déchirer|Rasgar|Strappo
-Glow|Brillo|光る|Gloed|Leuchten|Lueur|Brilho|Bagliore
+Glow|Resplandor|光る|Gloed|Leuchten|Lueur|Brilho|Bagliore
 Develop|Revelar|現像|Ontwikkelen|Entwickeln|Développer|Revelar|Sviluppo
 Previous|Anterior|前へ|Vorige|Vorheriges|Précédent|Anterior|Precedente
 Preview of a saved picture. Tap for the next photo.|Vista previa de una imagen guardada. Toca para la siguiente.|保存画像のプレビュー。タップで次の写真。|Voorbeeld van een opgeslagen foto. Tik voor de volgende.|Vorschau eines gespeicherten Bildes. Tipp für das nächste Foto.|Aperçu d'une image enregistrée. Touche pour la photo suivante.|Prévia de uma imagem salva. Toque para a próxima foto.|Anteprima di un'immagine salvata. Tocca per la foto successiva.
@@ -607,8 +607,8 @@ Repeat|Repetir|くり返し|Herhalen|Wiederholen|Répéter|Repetir|Ripeti
 Zoom ×{#}|Zoom ×{}|ズーム ×{}|Zoom ×{}|Zoom ×{}|Zoom ×{}|Zoom ×{}|Zoom ×{}
 Left / right|Izquierda / derecha|左右|Links / rechts|Links / rechts|Gauche / droite|Esquerda / direita|Sinistra / destra
 Up / down|Arriba / abajo|上下|Omhoog / omlaag|Hoch / runter|Haut / bas|Cima / baixo|Su / giù
-ON|SÍ|オン|AAN|AN|OUI|SIM|SÌ
-OFF|NO|オフ|UIT|AUS|NON|NÃO|NO
+ON|ON|オン|AAN|AN|ON|ON|ON
+OFF|OFF|オフ|UIT|AUS|OFF|OFF|OFF
 Phosphor|Fósforo|蛍光体|Fosfor|Phosphor|Phosphore|Fósforo|Fosforo
 Scanlines|Líneas de barrido|走査線|Beeldlijnen|Bildzeilen|Lignes|Linhas|Linee
 Theme|Tema|テーマ|Thema|Design|Thème|Tema|Tema
@@ -637,7 +637,7 @@ Put on SD card|Poner en la tarjeta SD|SDカードへ書き込む|Op SD-kaart zet
 Share|Compartir|共有|Delen|Teilen|Partager|Compartilhar|Condividi
 1 sample|1 muestra|サンプル1個|1 sample|1 Sample|1 sample|1 sample|1 sample
 {#} samples|{} muestras|サンプル{}個|{} samples|{} Samples|{} samples|{} samples|{} sample
-Add samples…|Añadir muestras…|サンプルを追加…|Toevoegen…|Samples hinzufügen…|Ajouter des samples…|Adicionar samples…|Aggiungi sample…
+Add samples…|Añadir muestras…|サンプルを追加…|Samples toevoegen…|Samples hinzufügen…|Ajouter des samples…|Adicionar samples…|Aggiungi sample…
 Rename|Cambiar nombre|名前を変更|Naam wijzigen|Umbenennen|Renommer|Renomear|Rinomina
 Delete kit|Eliminar kit|キットを削除|Kit verwijderen|Kit löschen|Supprimer le kit|Apagar kit|Elimina kit
 Normal|Normal|普通|Normaal|Normal|Normal|Normal|Normale
@@ -696,12 +696,12 @@ Console:|Consola:|本体:|Console:|Konsole:|Console :|Console:|Console:
 Hum|Zumbido|ハム音|Brom|Brummen|Ronflement|Zumbido|Ronzio
 Border: {}|Borde: {}|ボーダー: {}|Rand: {}|Rahmen: {}|Cadre : {}|Moldura: {}|Cornice: {}
 LSDj stopped. Is it the right game file?|LSDj se ha parado. ¿Es el archivo correcto?|LSDjが止まりました。正しいゲームファイルですか?|LSDj is gestopt. Is het wel het juiste spelbestand?|LSDj hat angehalten. Ist es die richtige Spieldatei?|LSDj s'est arrêté. Est-ce le bon fichier de jeu ?|O LSDj parou. É o arquivo de jogo certo?|LSDj si è fermato. È il file di gioco giusto?
-Keep your changes?|¿Conservar los cambios?|変更を取り込みますか?|Wijzigingen bewaren?|Änderungen behalten?|Garder tes changements ?|Guardar as mudanças?|Tenere le modifiche?
+Keep your changes?|¿Conservar los cambios?|変更を残しますか?|Wijzigingen bewaren?|Änderungen behalten?|Garder tes changements ?|Guardar as mudanças?|Tenere le modifiche?
 Kept in Handheld Studio.|Conservado en Handheld Studio.|Handheld Studioに取り込みます。|Bewaard in Handheld Studio.|In Handheld Studio behalten.|Gardé dans Handheld Studio.|Guardado no Handheld Studio.|Tenuto in Handheld Studio.
 Written to the backup.|Se escribe en la copia.|バックアップに書き込みます。|In de back-up gezet.|Ins Backup geschrieben.|Écrit dans la copie.|Gravado no backup.|Scritto nel backup.
 Written to the cartridge.|Se escribe en el cartucho.|カートリッジに書き込みます。|Op de cassette gezet.|Aufs Modul geschrieben.|Écrit sur la cartouche.|Gravado no cartucho.|Scritto sulla cartuccia.
 Throw away|Descartar|捨てる|Weggooien|Wegwerfen|Jeter|Jogar fora|Butta via
-No media|Sin papel|用紙なし|Geen papier|Kein Material|Pas de papier|Sem papel|Senza carta
+No media|Sin papel|用紙なし|Geen papier|Kein Papier|Pas de papier|Sem papel|Senza carta
 Double exposure|Doble exposición|二重露光|Dubbele belichting|Doppelbelichtung|Double exposition|Dupla exposição|Doppia esposizione
 Panorama|Panorama|パノラマ|Panorama|Panorama|Panorama|Panorama|Panorama
 Montage|Montaje|モンタージュ|Montage|Montage|Montage|Montagem|Montaggio
@@ -766,7 +766,7 @@ The phone's camera couldn't start.|La cámara del teléfono no pudo iniciarse.|�
 Keep this photo?|¿Conservar esta foto?|この写真を取り込みますか?|Deze foto bewaren?|Dieses Foto behalten?|Garder cette photo ?|Guardar esta foto?|Tenere questa foto?
 Coming off the cart…|Saliendo del cartucho…|カートリッジから取り出し中…|Komt van de cassette…|Kommt vom Modul…|Elle arrive de la cartouche…|Saindo do cartucho…|In arrivo dalla cartuccia…
 {} (deleted)|{} (eliminada)|{} (削除済み)|{} (verwijderd)|{} (gelöscht)|{} (supprimée)|{} (apagada)|{} (eliminata)
-Slide show|Pase de fotos|スライドショー|Diavoorstelling|Diashow|Diaporama|Slides|Presentazione
+Slide show|Pase de fotos|スライドショー|Diavoorstelling|Diashow|Diaporama|Apresentação de slides|Presentazione
 {}. Pinch or double-tap to zoom, swipe for the next photo.|{}. Pellizca o toca dos veces para ampliar, desliza para la siguiente.|{}。つまむかダブルタップで拡大、スワイプで次の写真。|{}. Knijp of dubbeltik om te zoomen, veeg voor de volgende foto.|{}. Zoom mit zwei Fingern oder Doppeltipp, wisch zum nächsten Foto.|{}. Pince ou touche deux fois pour zoomer, glisse pour la photo suivante.|{}. Use dois dedos ou toque duas vezes para o zoom, deslize para a próxima foto.|{}. Pizzica o tocca due volte per lo zoom, scorri per la foto successiva.
 Picture|Imagen|画像|Afbeelding|Bild|Image|Imagem|Immagine
 Palette|Paleta|パレット|Palet|Palette|Palette|Paleta|Palette
@@ -826,7 +826,7 @@ Bump|Golpe|ドン|Stoot|Stoß|Choc|Impacto|Urto
 Ring|Anillo|リング|Ring|Ring|Anneau|Anel|Anello
 Blink|Parpadeo|点滅|Knipperen|Blinken|Clignoter|Piscar|Lampeggio
 Circuit|Circuito|回路|Stroomkring|Stromkreis|Circuit|Circuito|Circuito
-Plug|Enchufe|プラグ|Stekker|Stecker|Prise|Plugue|Spina
+Plug|Enchufe|プラグ|Stekker|Stecker|Fiche|Plugue|Spina
 Bubble|Bocadillo|ふきだし|Tekstballon|Sprechblase|Bulle|Balão|Fumetto
 Print {}|Imprimir {}|{}を印刷|{} printen|{} drucken|Imprimer {}|Imprimir {}|Stampa {}
 Print {} photos|Imprimir {} fotos|写真{}枚を印刷|{} foto's printen|{} Fotos drucken|Imprimer {} photos|Imprimir {} fotos|Stampa {} foto
@@ -841,7 +841,7 @@ Printer has "{}"|La impresora tiene "{}"|プリンターの用紙:「{}」|In de
 Change|Cambiar|変更|Wijzigen|Ändern|Changer|Mudar|Cambia
 Print preview. Pinch or double-tap to zoom.|Vista de impresión. Pellizca o toca dos veces para ampliar.|印刷プレビュー。つまむかダブルタップで拡大。|Printvoorbeeld. Knijp of dubbeltik om te zoomen.|Druckvorschau. Zoom mit zwei Fingern oder Doppeltipp.|Aperçu avant impression. Pince ou touche deux fois pour zoomer.|Prévia da impressão. Use dois dedos ou toque duas vezes para o zoom.|Anteprima di stampa. Pizzica o tocca due volte per lo zoom.
 Copies|Copias|部数|Aantal|Kopien|Copies|Cópias|Copie
-Darkness|Oscuridad|濃さ|Donkerte|Schwärze|Noirceur|Intensidade|Scurezza
+Darkness|Intensidad|濃さ|Donkerte|Schwärze|Intensité|Intensidade|Scurezza
 Fill width|Llenar el ancho|幅いっぱい|Hele breedte|Breite füllen|Toute la largeur|Largura toda|Tutta la larghezza
 No shadow|Sin sombra|影なし|Geen schaduw|Kein Schatten|Sans ombre|Sem sombra|Senza ombra
 Soft shadow|Sombra suave|弱い影|Zachte schaduw|Weicher Schatten|Ombre douce|Sombra suave|Ombra leggera
@@ -909,7 +909,7 @@ Paste its four colors, like #E0F8D0.|Pega sus cuatro colores, como #E0F8D0.|4色
 Light and dark swapped|Claros y oscuros invertidos|明暗を反転|Licht en donker omgewisseld|Hell und Dunkel vertauscht|Clair et sombre inversés|Claro e escuro trocados|Chiaro e scuro scambiati
 Look|Aspecto|見た目|Uiterlijk|Aussehen|Apparence|Aparência|Aspetto
 Theme, intro, menu|Tema, intro, menú|テーマ、イントロ、メニュー|Thema, intro, menu|Design, Intro, Menü|Thème, intro, menu|Tema, intro, menu|Tema, intro, menu
-Sound & feel|Sonido y tacto|音と感触|Geluid en trillen|Ton & Gefühl|Son et toucher|Som e toque|Suoni e tatto
+Sound & feel|Sonido y tacto|音と感触|Geluid en trillen|Ton & Haptik|Son et toucher|Som e toque|Suoni e tatto
 Sounds and haptics|Sonidos y vibración|音と振動|Geluidjes en trillingen|Töne und Vibration|Sons et vibrations|Sons e vibração|Suoni e vibrazione
 Effects|Efectos|エフェクト|Effecten|Effekte|Effets|Efeitos|Effetti
 What every action looks like|Cómo se ve cada acción|それぞれの動きの見え方|Hoe elke actie eruitziet|Wie jede Aktion aussieht|L'aspect de chaque action|O visual de cada ação|L'aspetto di ogni azione
@@ -945,7 +945,7 @@ Player and Dual themes|Temas Player y Dual|プレーヤーとデュアルのテ�
 Dual|Dual|デュアル|Dual|Dual|Dual|Dual|Dual
 Sounds in silent mode|Sonidos en modo silencio|マナーモードでも鳴らす|Geluid in stille modus|Töne auch bei Stummschaltung|Sons en mode silencieux|Sons no modo silencioso|Suoni in modalità silenziosa
 Four sound channels|Cuatro canales de sonido|4チャンネル音源|Vier geluidskanalen|Vier Tonkanäle|Quatre canaux sonores|Quatro canais de som|Quattro canali audio
-Feel|Tacto|感触|Trillen|Gefühl|Toucher|Toque|Tatto
+Feel|Tacto|感触|Trillen|Haptik|Toucher|Toque|Tatto
 Haptics|Vibración|振動|Trillingen|Vibration|Vibrations|Vibração|Vibrazione
 Use {} for all|Usar {} en todo|全部{}にする|Overal {} gebruiken|{} für alles nehmen|{} pour tout|{} para tudo|{} per tutto
 Plugging in|Al conectar|つないだとき|Aansluiten|Einstecken|Au branchement|Ao conectar|Al collegamento
@@ -984,11 +984,11 @@ Updates|Actualizaciones|更新|Updates|Updates|Mises à jour|Atualizações|Aggi
 Look for updates|Buscar actualizaciones|更新を確認|Naar updates zoeken|Nach Updates suchen|Chercher les mises à jour|Procurar atualizações|Cerca aggiornamenti
 When Handheld Studio opens|Al abrir Handheld Studio|Handheld Studioを開いたとき|Als Handheld Studio opent|Wenn Handheld Studio startet|À l'ouverture de Handheld Studio|Ao abrir o Handheld Studio|All'apertura di Handheld Studio
 Version|Versión|バージョン|Versie|Version|Version|Versão|Versione
-Check|Comprobar|確認|Zoeken|Prüfen|Vérifier|Verificar|Controlla
+Check|Comprobar|確認|Controleren|Prüfen|Vérifier|Verificar|Controlla
 Backup of Handheld Studio|Copia de Handheld Studio|Handheld Studioのバックアップ|Back-up van Handheld Studio|Backup von Handheld Studio|Copie de Handheld Studio|Backup do Handheld Studio|Backup di Handheld Studio
 Photos, borders, songs, 3D and settings in one file.|Fotos, bordes, canciones, 3D y ajustes en un archivo.|写真、ボーダー、曲、3D、設定を1つのファイルに。|Foto's, randen, nummers, 3D en instellingen in één bestand.|Fotos, Rahmen, Songs, 3D und Einstellungen in einer Datei.|Photos, cadres, morceaux, 3D et réglages en un fichier.|Fotos, molduras, músicas, 3D e ajustes num só arquivo.|Foto, cornici, brani, 3D e impostazioni in un solo file.
-Back up|Hacer copia|バックアップ|Back-up maken|Sichern|Copier|Fazer backup|Fai backup
-Restore…|Restaurar…|復元…|Terugzetten…|Zurückspielen…|Restaurer…|Restaurar…|Ripristina…
+Back up|Hacer copia|バックアップ|Back-up maken|Sichern|Sauvegarder|Fazer backup|Fai backup
+Restore…|Restaurar…|復元…|Terugzetten…|Wiederherstellen…|Restaurer…|Restaurar…|Ripristina…
 Based on FlashGBX by Lesserkuma, with work by many others.|Basado en FlashGBX de Lesserkuma, con trabajo de muchos más.|LesserkumaのFlashGBXと、多くの人の成果をもとにしています。|Gebaseerd op FlashGBX van Lesserkuma, met werk van vele anderen.|Beruht auf FlashGBX von Lesserkuma, mit der Arbeit vieler anderer.|Basé sur FlashGBX de Lesserkuma, avec le travail de bien d'autres.|Baseado no FlashGBX, de Lesserkuma, com o trabalho de muitos outros.|Basato su FlashGBX di Lesserkuma, con il lavoro di molti altri.
 Not affiliated with Nintendo, insideGadgets or Lesserkuma.|Sin relación con Nintendo, insideGadgets ni Lesserkuma.|Nintendo、insideGadgets、Lesserkumaとは関係ありません。|Niet verbonden aan Nintendo, insideGadgets of Lesserkuma.|Keine Verbindung zu Nintendo, insideGadgets oder Lesserkuma.|Sans lien avec Nintendo, insideGadgets ou Lesserkuma.|Sem ligação com Nintendo, insideGadgets ou Lesserkuma.|Non affiliato a Nintendo, insideGadgets o Lesserkuma.
 Everyone and licenses|Todos y licencias|全員とライセンス|Iedereen en licenties|Alle und Lizenzen|Contributeurs et licences|Todos e licenças|Tutti e licenze
@@ -1005,8 +1005,8 @@ Fast reading|Lectura rápida|高速読み込み|Snel lezen|Schnelles Lesen|Lectu
 Turn off if reads act up|Desactívala si la lectura falla|読み込みが不安定ならオフに|Zet uit als het lezen hapert|Ausschalten, wenn das Lesen spinnt|À couper si la lecture déraille|Desligue se a leitura falhar|Disattiva se la lettura fa i capricci
 Keeping photos|Conservar fotos|写真の保管|Foto's bewaren|Fotos aufheben|Garder les photos|Guardar fotos|Conservare le foto
 Overwritten photos|Fotos sobrescritas|上書きされた写真|Overschreven foto's|Überschriebene Fotos|Photos remplacées|Fotos substituídas|Foto sovrascritte
-1 read|1 lectura|1回分|1 keer lezen|1-mal lesen|1 lecture|1 leitura|1 lettura
-3 reads|3 lecturas|3回分|3 keer lezen|3-mal lesen|3 lectures|3 leituras|3 letture
+1 read|1 lectura|1回分|1 leesbeurt|1 Lesevorgang|1 lecture|1 leitura|1 lettura
+3 reads|3 lecturas|3回分|3 leesbeurten|3 Lesevorgänge|3 lectures|3 leituras|3 letture
 Until closed|Hasta cerrar|閉じるまで|Tot sluiten|Bis zum Schließen|Jusqu'à la fermeture|Até fechar|Fino alla chiusura
 Bin|Papelera|ゴミ箱|Prullenbak|Papierkorb|Corbeille|Lixeira|Cestino
 Removed photos are gone at once, no Undo.|Las fotos quitadas desaparecen al momento, sin Deshacer.|取り除くとすぐに消え、元に戻せません。|Weggehaalde foto's zijn meteen weg, zonder Ongedaan maken.|Entfernte Fotos sind sofort weg, ohne Rückgängig.|Les photos retirées disparaissent aussitôt, sans Annuler.|As fotos tiradas somem na hora, sem Desfazer.|Le foto tolte spariscono subito, senza Annulla.
@@ -1136,7 +1136,7 @@ Hold still|Quieto|動かさないで|Houd stil|Stillhalten|Ne bouge plus|Fique p
 {} shots|{} tomas|{}枚|{} opnames|{} Aufnahmen|{} vues|{} tomadas|{} scatti
 Hold it level|Mantenlo recto|水平に持って|Houd hem recht|Gerade halten|Tiens-le droit|Segure reto|Tieni dritto
 Shoot, then slide right|Dispara y desliza a la derecha|撮ったら右へ動かす|Maak een foto en schuif naar rechts|Auslösen, dann nach rechts schieben|Déclenche, puis glisse à droite|Dispare e deslize para a direita|Scatta, poi scorri a destra
-Shoot|Disparar|撮影|Foto|Auslösen|Déclencher|Disparar|Scatta
+Shoot|Disparar|撮影|Foto maken|Auslösen|Déclencher|Disparar|Scatta
 Aim at something with detail|Apunta a algo con detalle|細かい模様のある物に向けて|Richt op iets met details|Ziel auf etwas mit Details|Vise quelque chose de détaillé|Mire em algo com detalhes|Punta qualcosa di dettagliato
 Don't turn it, slide it|No lo gires, deslízalo|回さずに横へ|Niet draaien, schuiven|Nicht drehen, schieben|Sans tourner, glisse|Não gire, deslize|Non girare, scorri
 Keep it level|Mantenlo recto|水平に保って|Houd hem recht|Gerade lassen|Garde-le droit|Mantenha reto|Tienilo dritto
@@ -1231,8 +1231,8 @@ Put back {}.|{}: de vuelta.|{}を戻しました。|Teruggezet: {}.|Zurückgeleg
 {} deleted.|{}: eliminado.|{}を削除しました。|{} verwijderd.|{} gelöscht.|{} : supprimée.|Apagado: {}.|Eliminato: {}.
 Saved to Pictures/Handheld Studio.|Guardado en Pictures/Handheld Studio.|Pictures/Handheld Studioに保存しました。|Opgeslagen in Pictures/Handheld Studio.|In Pictures/Handheld Studio gespeichert.|Enregistré dans Pictures/Handheld Studio.|Salvo em Pictures/Handheld Studio.|Salvato in Pictures/Handheld Studio.
 That frame is gone.|Ese marco ya no está.|そのフレームはもうありません。|Dat kader is er niet meer.|Dieser Rahmen ist weg.|Ce cadre n'est plus là.|Essa moldura sumiu.|Quella cornice non c'è più.
-{} saved.|{}: guardado.|{}を取り込みました。|{} opgeslagen.|{} gespeichert.|{} : enregistré.|Salvo: {}.|Salvato: {}.
-{} saved: {}.|{} de {2}: guardado.|{2}から{1}を取り込みました。|{} opgeslagen: {}.|{} gespeichert: {}.|{} : enregistré, {}.|Salvo: {}, {}.|Salvato: {}, {}.
+{} kept.|{}: conservado.|{}を取り込みました。|{} bewaard.|{} behalten.|{} : gardé.|Guardado: {}.|Tenuto: {}.
+{} kept: {}.|{} de {2}: conservado.|{2}から{1}を取り込みました。|{} bewaard: {}.|{} behalten: {}.|{} : gardé, {}.|Guardado: {}, {}.|Tenuto: {}, {}.
 {} tall {}|{} alto {}|{} 縦長 {}|{} hoog, {}|{}, hoch {}|{}, haut {}|{} alto {}|{} alto {}
 Now {}, with your {} kits, fonts and palettes.|Ahora {}, con tus {} kits, letras y paletas.|{}に変えました。キット{}個、フォント、パレットも移しました。|Nu {}, met je {} kits, lettertypes en paletten.|Jetzt {}, mit deinen {} Kits, Schriften und Paletten.|Maintenant {}, avec tes {} kits, polices et palettes.|Agora {}, com seus {} kits, fontes e paletas.|Ora {}, con i tuoi {} kit, caratteri e palette.
 Now {}, with your {} kits.|Ahora {}, con tus {} kits.|{}に変えました。キット{}個も移しました。|Nu {}, met je {} kits.|Jetzt {}, mit deinen {} Kits.|Maintenant {}, avec tes {} kits.|Agora {}, com seus {} kits.|Ora {}, con i tuoi {} kit.
@@ -1308,3 +1308,18 @@ Swing|Balanceo|スイング|Zwaaien|Schwung|Balancement|Balanço|Oscillazione
 From top to bottom|De arriba abajo|上から下へ|Van boven naar beneden|Von oben nach unten|De haut en bas|De cima para baixo|Dall'alto in basso
 Rewind|Rebobinar|巻き戻し|Terugspoelen|Zurückspulen|Rembobiner|Rebobinar|Riavvolgi
 Warp|Teletransporte|ワープ|Warp|Warp|Téléportation|Teleporte|Teletrasporto
+Put a backup on the cartridge…|Poner una copia en el cartucho…|バックアップをカートリッジに書き込む…|Back-up op de cassette zetten…|Backup aufs Modul spielen…|Mettre une copie sur la cartouche…|Colocar um backup no cartucho…|Metti un backup sulla cartuccia…
+Erase the cartridge…|Borrar el cartucho…|カートリッジを消去…|Cassette wissen…|Modul löschen…|Effacer la cartouche…|Apagar o cartucho…|Cancella la cartuccia…
+Theme, screen, intro|Tema, pantalla, intro|テーマ、画面、イントロ|Thema, scherm, intro|Design, Bildschirm, Intro|Thème, écran, intro|Tema, tela, intro|Tema, schermo, intro
+Photos & library|Fotos y biblioteca|写真とライブラリ|Foto's en bibliotheek|Fotos & Bibliothek|Photos et bibliothèque|Fotos e biblioteca|Foto e libreria
+Bin, color sets, phone|Papelera, series de color, teléfono|ゴミ箱、カラーセット、スマホ|Prullenbak, kleurensets, telefoon|Papierkorb, Farbreihen, Handy|Corbeille, séries couleur, téléphone|Lixeira, séries de cor, celular|Cestino, serie a colori, telefono
+Reading and the reader|Lectura y lector|読み込みとリーダー|Lezen en de lezer|Lesen und Lesegerät|Lecture et lecteur|Leitura e leitor|Lettura e lettore
+About|Acerca de|情報|Over|Über|À propos|Sobre|Informazioni
+Updates, backup, credits|Actualizaciones, copia, créditos|更新、バックアップ、クレジット|Updates, back-up, met dank aan|Updates, Backup, Mitwirkende|Mises à jour, copie, crédits|Atualizações, backup, créditos|Aggiornamenti, backup, crediti
+Moving photos|Al mover fotos|写真の移動|Foto's verplaatsen|Fotos verschieben|Déplacement des photos|Mover fotos|Spostamento delle foto
+Combining|Al combinar|合成|Combineren|Kombinieren|Mélange|Combinar|Combinazione
+Around the app|Por la app|アプリのあちこち|Overal in de app|In der ganzen App|Dans l'appli|Pelo app|In giro per l'app
+Plugging in and reading|Al conectar y leer|つないで読み込むとき|Aansluiten en lezen|Einstecken und Lesen|Branchement et lecture|Ao conectar e ler|Collegamento e lettura
+Deleting and recovering|Al eliminar y recuperar|削除と復元|Verwijderen en herstellen|Löschen und Wiederherstellen|Suppression et récupération|Apagar e recuperar|Eliminazione e recupero
+3D camera and photos|Cámara y fotos 3D|3Dカメラと3D写真|3D-camera en foto's|3D-Kamera und Fotos|Caméra et photos 3D|Câmera e fotos 3D|Fotocamera e foto 3D
+Fly away|Salir volando|飛んでいく|Wegvliegen|Wegfliegen|S'envoler|Sair voando|Vola via

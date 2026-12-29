@@ -35,7 +35,7 @@ fun CamViewModel.wipeSongs() = viewModelScope.launch {
 }
 internal fun CamViewModel.showSongs(s: LsdjSave, uri: Uri?, go: Boolean) {
     lsdj = s; songsUri = uri
-    if (!MenuPages.songs) message = if (songsUnlocked) "That's LSDj. Songs is off in Settings → Extras." else "That's LSDj. Open its game file (.gb) here to see its songs."
+    if (!MenuPages.songs) message = if (songsUnlocked) "That's LSDj. Songs is off in Settings → Songs." else "That's LSDj. Open its game file (.gb) here to see its songs."
     else if (go) wantPage = Page.SONGS
 }
 

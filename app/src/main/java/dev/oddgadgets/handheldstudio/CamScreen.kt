@@ -210,6 +210,9 @@ fun CamScreen(vm: CamViewModel) {
         NavAction("Copy all to the library", Icons.Default.LibraryAdd, enabled = vm.save != null && !vm.partial) { vm.addToLibrary(vm.bulkPhotos()) },
         // Read, keep everything in the library, free the camera: back to shooting in seconds.
         NavAction("Move all to the library", Icons.Default.MoveToInbox, enabled = vm.readerPresent && vm.busy == null) { askNotify { vm.quickDump() } },
+        // These change the whole cartridge at once: actions, not settings, and each asks first.
+        NavAction("Put a backup on the cartridge…", Icons.Default.Download, enabled = vm.busy == null) { restoreSav.launch(arrayOf("*/*")) },
+        NavAction("Erase the cartridge…", Icons.Default.Warning, enabled = vm.busy == null) { confirm = ConfirmAction.EraseAll },
     ) + listOfNotNull(
         // An SD card opens on the Cartridge page like a cartridge: 3D photos, games, LSDj.
         NavAction(if (vm.sdOpen) "Close SD card" else "Open SD card…", Icons.Default.SdCard) {
@@ -231,7 +234,7 @@ fun CamScreen(vm: CamViewModel) {
         SettingsScreen(
             vm, centers = centers, onMenu = { navOpen = true },
             onEditColor = { editColor = it },
-            onPrinters = { managePrinters = true }, onConfirm = { confirm = it }, onWriteSav = { restoreSav.launch(arrayOf("*/*")) },
+            onPrinters = { managePrinters = true },
         )
     }
     Page.LIBRARY -> {

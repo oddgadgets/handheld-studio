@@ -183,7 +183,7 @@ fun CamViewModel.readCamera(auto: Boolean = false, dump: Boolean = false) = runO
     saveSource = sourceLabel
     // The first time: the cartridge's own frames come along (about a second), so they're there in the viewer.
     val newFrames = runCatching { fetchCartFrames(cam) }.getOrDefault(0)
-    val framesNote = if (newFrames > 0) " Saved its $newFrames frames too." else ""
+    val framesNote = if (newFrames > 0) " Kept its $newFrames frames too." else ""
     unlock(IntroStyle.DMG)
     sfx(Sfx.SHUTTER)
     if (!dump) { message = "Read ${s.activeCount} photo${if (s.activeCount == 1) "" else "s"} from the cartridge.$framesNote"; return@runOp }

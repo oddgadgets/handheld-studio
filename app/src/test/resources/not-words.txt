@@ -131,7 +131,7 @@ yyyy:MM:dd HH:mm:ss
 {} moved to the library, cartridge free.{}
 {} off the card, in the bin for
 {} px
-{} saved
+{} kept
 {} selected ·
 {} {} · firmware R{}+{}{}
 {} {}.lsdsng

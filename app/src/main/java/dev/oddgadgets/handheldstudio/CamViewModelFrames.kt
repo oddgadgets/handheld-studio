@@ -188,7 +188,7 @@ internal suspend fun CamViewModel.framesKept(got: Kept, name: String?, bare: Int
     fun n(k: Int, what: String) = if (k == 1) "1 $what" else "$k ${what}s"
     val what = listOfNotNull(n(borders, "border").takeIf { borders > 0 }, n(frames, "frame").takeIf { frames > 0 }).joinToString(" and ")
     sfx(Sfx.SAVED)
-    val said = (if (what.isEmpty()) "You already have these." else "$what saved" + (name?.let { ": $it." } ?: ".")) +
+    val said = (if (what.isEmpty()) "You already have these." else "$what kept" + (name?.let { ": $it." } ?: ".")) +
         (if (bare > 0) " ${n(bare, "file")} had none." else "")
     message = said
     val l = got.new.ifEmpty { got.all }

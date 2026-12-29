@@ -86,7 +86,7 @@ internal fun PaletteTiles(items: List<Pair<String, List<Int>?>>, picked: Int, on
                 if (colors != null) Row(Modifier.fillMaxWidth().height(18.dp).clip(pxShape(4.dp)).border(1.dp, MaterialTheme.colorScheme.outline, pxShape(4.dp))) {
                     colors.forEach { c -> Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF000000 or c.toLong()))) }
                 } else Box(Modifier.height(18.dp))
-                Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 2, minLines = 2,
+                Text(name, style = MaterialTheme.typography.labelSmall, maxLines = 2, minLines = 2, own = name == ScreenKind.LIGHT.chip,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
             }
         }
@@ -94,20 +94,24 @@ internal fun PaletteTiles(items: List<Pair<String, List<Int>?>>, picked: Int, on
 }
 
 private enum class SettingsPage(val title: String, val summary: String, val icon: ImageVector) {
-    LOOK("Look", "Theme, intro, menu", Icons.Default.VideogameAsset),
+    /** First, so it's found by someone who can't read the rest; its line says the language in use. */
+    LANGUAGE("Language", "", Icons.Default.Language),
+    LOOK("Look", "Theme, screen, intro", Icons.Default.VideogameAsset),
+    PICTURES("Palettes", "Make your own colors", Icons.Default.Palette),
     SOUND("Sound & feel", "Sounds and haptics", Icons.Default.MusicNote),
     EFFECTS("Effects", "What every action looks like", Icons.Default.AutoAwesome),
-    PICTURES("Palettes", "Make your own colors", Icons.Default.Palette),
+    PHOTOS("Photos & library", "Bin, color sets, phone", Icons.Default.PhotoLibrary),
+    CARTRIDGE("Cartridge", "Reading and the reader", Icons.Default.Usb),
+    /** Listed once LSDj's game file was opened ([CamViewModel.songsUnlocked]). */
+    SONGS("Songs", "LSDj", Icons.Default.MusicNote),
+    STEREO("3D", "3D camera and photos", Icons.Default.ViewInAr),
     /** Not a page: opens printer setup straight away. */
     PRINTERS("Printers", "Set up printers", Icons.Default.Print),
-    CARTRIDGE("Cartridge", "Reading and backups", Icons.Default.Usb),
-    /** The phone camera, and what was found (songs, 3D) once it is. */
-    EXTRAS("Extras", "Phone camera, songs, 3D", Icons.Default.ViewInAr),
-    ABOUT("Version & backup", "Version, backup, credits", Icons.Default.Info);
+    ABOUT("About", "Updates, backup, credits", Icons.Default.Info);
     /** Its colour in the 3DS theme: the list's icons and the page's rows, as its settings screens colour each part. */
     val ctrTint get() = when (this) {
-        LOOK -> Color(0xFFF59A23); SOUND -> Color(0xFFD45AB0); EFFECTS -> Color(0xFF8AC43A); PICTURES -> Color(0xFFE8504A)
-        PRINTERS -> Color(0xFF2AA6E0); CARTRIDGE -> Color(0xFF3DB8A8); EXTRAS -> Color(0xFF8A6FE0); ABOUT -> Color(0xFF7A86A0)
+        LANGUAGE -> Color(0xFF4A90D9); LOOK -> Color(0xFFF59A23); SOUND -> Color(0xFFD45AB0); EFFECTS -> Color(0xFF8AC43A); PICTURES -> Color(0xFFE8504A)
+        PHOTOS -> Color(0xFFE0A030); PRINTERS -> Color(0xFF2AA6E0); CARTRIDGE -> Color(0xFF3DB8A8); SONGS -> Color(0xFFB06FE0); STEREO -> Color(0xFF8A6FE0); ABOUT -> Color(0xFF7A86A0)
     }
 }
 
@@ -124,8 +128,6 @@ internal fun SettingsScreen(
     onMenu: () -> Unit,
     onEditColor: (Int) -> Unit,
     onPrinters: () -> Unit,
-    onConfirm: (ConfirmAction) -> Unit,
-    onWriteSav: () -> Unit,
 ) {
     val askNotify = rememberAskNotify()
     val page = vm.settingsPage?.let { n -> SettingsPage.entries.firstOrNull { it.name == n } }
@@ -158,7 +160,7 @@ internal fun SettingsScreen(
                     // 3DS: each a big pill on the grey page, as its System Settings lists them.
                     val ctr = LocalCtrLook.current
                     if (ctr) androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                    SettingsPage.entries.forEach { pg ->
+                    SettingsPage.entries.filter { it != SettingsPage.SONGS || vm.songsUnlocked }.forEach { pg ->
                         fun go() { vm.sfx(Sfx.CLICK); if (pg == SettingsPage.PRINTERS) onPrinters() else vm.openSettings(pg.name) }
                         Row(
                             Modifier.fillMaxWidth().then(if (ctr) with(CtrControls) { Modifier.padding(horizontal = 14.dp, vertical = 5.dp).buildBounce().pressPill(false) { go() } } else Modifier.clickable { go() }).padding(horizontal = 16.dp, vertical = 18.dp),
@@ -167,7 +169,8 @@ internal fun SettingsScreen(
                             androidx.compose.runtime.CompositionLocalProvider(LocalRowTint provides if (ctr) pg.ctrTint else null) { RowIcon(pg.icon) }
                             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(pg.title, style = MaterialTheme.typography.titleMedium)
-                                Text(pg.summary, style = MaterialTheme.typography.bodySmall)
+                                if (pg == SettingsPage.LANGUAGE) Text("${vm.language.flag} ${tr(vm.language.label)}", style = MaterialTheme.typography.bodySmall, own = true)
+                                else Text(pg.summary, style = MaterialTheme.typography.bodySmall)
                             }
                             Text(">", style = MaterialTheme.typography.titleMedium)
                         }
@@ -207,8 +210,11 @@ internal fun SettingsScreen(
                         key(vm.savedPalettes.size) { PaletteStrip(vm) }
                     }
                     SettingsPage.PRINTERS -> {}
+                    // One under the other, so all of them show at once.
+                    SettingsPage.LANGUAGE -> Language.entries.forEach { l -> PxChip(vm.language == l, { vm.pickLanguage(l) }, label = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(l.flag, Modifier.clearAndSetSemantics { }); Text(l.label) } }) }
                     SettingsPage.LOOK -> {
-                        Group(vm, "Look", Icons.Default.Palette) {
+                        Group(vm, "Theme", Icons.Default.Palette) {
                             if (vm.retroShown) Spot(vm, "retro") { SettingRow("Retro mode", icon = Icons.Default.VideogameAsset, subtitle = null) { PxSwitch(vm.gbMode, { vm.switchGbMode() }) } }
                             // Each unlocked console's colours; Game Boy = the palette.
                             if (vm.unlocked.size > 1 || vm.unlocked.any { it != IntroStyle.DMG }) Spot(vm, "theme") {
@@ -236,11 +242,6 @@ internal fun SettingsScreen(
                                     PxChip(vm.cameraFont == null, { vm.pickCameraFont(null) }, label = { Text("Theme") }, modifier = Modifier.chosen(vm.cameraFont == null))
                                     vm.cameraFonts.forEach { (n, _) -> PxChip(vm.cameraFont == n, { vm.pickCameraFont(n) }, label = { Text(n) }, modifier = Modifier.chosen(vm.cameraFont == n)) }
                                 }
-                            }
-                            Column {
-                                SettingRow("Language", icon = Icons.Default.Language, subtitle = null) {}
-                                ChipRow { Language.entries.forEach { l -> PxChip(vm.language == l, { vm.pickLanguage(l) }, modifier = Modifier.chosen(vm.language == l), label = {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(l.flag, Modifier.clearAndSetSemantics { }); Text(l.label) } }) } }
                             }
                             // Super and Player have their menu along the bottom: no side to pick.
                             if (!vm.docked) SettingRow("Menu on the right", icon = Icons.Default.Menu, subtitle = null) { PxSwitch(vm.menuRight, { vm.toggleMenuSide() }) }
@@ -289,7 +290,7 @@ internal fun SettingsScreen(
                     }
                     SettingsPage.EFFECTS -> {
                         if (vm.gbMode && vm.fxPicked) PxChip(false, { vm.clearFxPicks() }, { Text("Use ${vm.theme.label} for all") })
-                        Group(vm, "Cartridge", Icons.Default.SdCard) {
+                        Group(vm, "Plugging in and reading", Icons.Default.SdCard) {
                             var plugs by remember { mutableIntStateOf(0) }
                             Text("Plugging in", style = MaterialTheme.typography.titleSmall)
                             if (vm.gbMode) FxRow(vm, vm.plugFx, PlugLook.shown, { it.label }) { vm.pickPlugLook(it); plugs++ }
@@ -321,7 +322,7 @@ internal fun SettingsScreen(
                                 Text(if (picked.random) "${shown.label}. Tap the photo for another." else "Tap the photo to play it again.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
-                        if (vm.gbMode) Group(vm, "Deleting", Icons.Default.Delete) {
+                        if (vm.gbMode) Group(vm, "Deleting and recovering", Icons.Default.Delete) {
                             // Your photo goes (or comes back) the way that was picked last.
                             var plays by remember { mutableIntStateOf(0) }
                             var last by remember { androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null) }
@@ -343,7 +344,7 @@ internal fun SettingsScreen(
                         }
                         var moveAt by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
                         var sendAt by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-                        if (vm.gbMode) Group(vm, "Library", Icons.Default.PhotoLibrary) {
+                        if (vm.gbMode) Group(vm, "Moving photos", Icons.Default.PhotoLibrary) {
                             if (vm.gbMode) Text("Sending photos", style = MaterialTheme.typography.titleSmall)
                             // Picking an effect plays it on your photo, starting from the row you tapped.
                             if (vm.gbMode) FxRow(vm, vm.sendFx, SendLook.shownIn(vm.playerLook), { it.labelIn(vm.playerLook) }, Modifier.onGloballyPositioned { sendAt = it.boundsInRoot().center }) {
@@ -388,7 +389,9 @@ internal fun SettingsScreen(
                             if (vm.gbMode && vm.sendLookNow != SendLook.OFF) SettingRow("Stay wrapped", icon = Icons.Default.Mail, subtitle = "Until you open the Library") {
                                 PxSwitch(vm.stayWrapped, { vm.toggleStayWrapped() })
                             }
-                            if (vm.gbMode) Text("Combining colors", style = MaterialTheme.typography.titleSmall)
+                        }
+                        if (vm.gbMode) Group(vm, "Combining", Icons.Default.Layers) {
+                            Text("Combining colors", style = MaterialTheme.typography.titleSmall)
                             var combineAt by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
                             // Three shots side by side above the row, as if picked in a grid.
                             fun showCombine() {
@@ -399,7 +402,7 @@ internal fun SettingsScreen(
                             if (vm.gbMode) FxRow(vm, vm.combineFx, CombineLook.shownIn(vm.playerLook, vm.ctrLook), { it.label }, Modifier.onGloballyPositioned { combineAt = it.boundsInRoot() }) { vm.pickCombineLook(it); showCombine() }
                             if (vm.gbMode && vm.combineLookNow == CombineLook.POP) SettingRow("Swing", icon = Icons.Default.SwapVert, subtitle = "From top to bottom") { PxSwitch(vm.popSwing, { vm.togglePopSwing(); showCombine() }) }
                         }
-                        if (vm.gbMode) Group(vm, "Pages and photos", Icons.Default.PhotoLibrary) {
+                        if (vm.gbMode) Group(vm, "Around the app", Icons.Default.Apps) {
                             // Player moves between pages with its dock only, as on the console; the 3DS has its own bounce
                             // (CamViewModel.turnPage): neither offers a choice that wouldn't do anything.
                             if (!vm.playerLook && !vm.ctrLook) Text("Switching pages", style = MaterialTheme.typography.titleSmall)
@@ -407,7 +410,7 @@ internal fun SettingsScreen(
                             Text("Taking a picture", style = MaterialTheme.typography.titleSmall)
                             var shotAt by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
                             ChipRow(Modifier.onGloballyPositioned { shotAt = it.boundsInRoot().let { r -> androidx.compose.ui.geometry.Rect(r.center, r.width / 6f) } }) {
-                                PxChip(vm.shotLook, { vm.pickShotLook(true); vm.previewShot(shotAt) }, { Text("Print") })
+                                PxChip(vm.shotLook, { vm.pickShotLook(true); vm.previewShot(shotAt) }, { Text("Fly away") })
                                 PxChip(!vm.shotLook, { vm.sfx(Sfx.CLICK); vm.pickShotLook(false) }, { Text("Off") })
                             }
                             var growAt by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
@@ -433,7 +436,25 @@ internal fun SettingsScreen(
                         }
                         if (!vm.gbMode && vm.retroShown) Text("More effects in Retro mode.", style = MaterialTheme.typography.bodySmall)
                     }
-                    SettingsPage.EXTRAS -> ExtrasSettings(vm)
+                    SettingsPage.SONGS -> FoundSettings(vm, songs = true)
+                    SettingsPage.STEREO -> FoundSettings(vm, songs = false)
+                    SettingsPage.PHOTOS -> {
+                        Group(vm, "Library", Icons.Default.Collections) {
+                            SettingRow("Bin", icon = Icons.Default.Delete, subtitle = null) {}
+                            ChipRow {
+                                Library.BIN_HOURS.forEach { h -> PxChip(vm.binHours == h, { vm.pickBinHours(h) }, label = { Text(binLabel(h)) }) }
+                            }
+                            if (vm.binHours == 0) Text("Removed photos are gone at once, no Undo.", color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall)
+                            SettingRow("Find color sets", icon = Icons.Default.Palette, subtitle = "Filter shots that go together") {
+                                PxSwitch(vm.findSets, { vm.toggleFindSets() })
+                            }
+                        }
+                        // The phone's own camera and pictures: an extra, not part of the cartridge.
+                        Group(vm, "Phone", Icons.Default.PhotoCamera) {
+                            SettingRow("Phone features", icon = Icons.Default.PhotoCamera, subtitle = "Phone camera and pictures") { PxSwitch(vm.phoneCamera, { vm.togglePhoneCamera() }) }
+                        }
+                    }
                     SettingsPage.ABOUT -> {
                         if (!BuildConfig.SELF_UPDATE) Group(vm, "Version", Icons.Default.Info) { Text(updater.installed) }
                         else Group(vm, "Updates", Icons.Default.SystemUpdate) {
@@ -481,10 +502,11 @@ internal fun SettingsScreen(
                                 subtitle = "Then frees the cartridge") {
                                 PxSwitch(vm.autoDump, { askNotify { vm.toggleAutoDump() } })
                             }
-                        }
-                        Group(vm, "Color sets", Icons.Default.Palette) {
-                            SettingRow("Find color sets", icon = Icons.Default.Palette, subtitle = "Filter shots that go together") {
-                                PxSwitch(vm.findSets, { vm.toggleFindSets() })
+                            SettingRow("Overwritten photos", icon = Icons.Default.Restore, subtitle = null) {}
+                            ChipRow {
+                                listOf(0 to "Off", 1 to "1 read", 3 to "3 reads", -1 to "Until closed").forEach { (n, l) ->
+                                    PxChip(vm.lostReads == n, { vm.pickLostReads(n) }, label = { Text(l) })
+                                }
                             }
                         }
                         Group(vm, "Reader", Icons.Default.Usb) {
@@ -492,42 +514,8 @@ internal fun SettingsScreen(
                                 PxSwitch(vm.fastReads, { vm.toggleFastReads() })
                             }
                         }
-                        Group(vm, "Keeping photos", Icons.Default.Collections) {
-                            SettingRow("Overwritten photos", icon = Icons.Default.Restore, subtitle = null) {}
-                            ChipRow {
-                                listOf(0 to "Off", 1 to "1 read", 3 to "3 reads", -1 to "Until closed").forEach { (n, l) ->
-                                    PxChip(vm.lostReads == n, { vm.pickLostReads(n) }, label = { Text(l) })
-                                }
-                            }
-                            SettingRow("Bin", icon = Icons.Default.Delete, subtitle = null) {}
-                            ChipRow {
-                                Library.BIN_HOURS.forEach { h -> PxChip(vm.binHours == h, { vm.pickBinHours(h) }, label = { Text(binLabel(h)) }) }
-                            }
-                            if (vm.binHours == 0) Text("Removed photos are gone at once, no Undo.", color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall)
-                        }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.readRolls() }) {
                             GbIcon(Icons.Default.PhotoLibrary); Text("Photo! rolls to the library")
-                        }
-                        // Kept apart from the switches above, in a box marked as risky, so nobody taps one by accident.
-                        val err = MaterialTheme.colorScheme.error
-                        androidx.compose.material3.OutlinedCard(Modifier.fillMaxWidth().padding(top = 16.dp), shape = pxShape(12.dp),
-                            border = BorderStroke(2.dp, err)) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    SmallIcon(Icons.Default.Warning, err)
-                                    Text("Changes what's on the cartridge", style = MaterialTheme.typography.titleSmall, color = err, modifier = Modifier.padding(start = 8.dp))
-                                }
-                                Text("Each one asks first.",
-                                    style = MaterialTheme.typography.bodySmall)
-                                val danger = ButtonDefaults.outlinedButtonColors(contentColor = err)
-                                val dangerBorder = BorderStroke(2.dp, err)
-                                AppOutlinedButton(shape = btnShape(), border = dangerBorder, colors = danger, enabled = vm.busy == null,
-                                    onClick = onWriteSav, modifier = Modifier.fillMaxWidth()) { GbIcon(Icons.Default.Download); Text("Restore a backup…") }
-                                // The one that can't be undone gets the strongest look.
-                                AppButton(shape = btnShape(), colors = ButtonDefaults.buttonColors(containerColor = err, contentColor = MaterialTheme.colorScheme.onError),
-                                    enabled = vm.busy == null, onClick = { onConfirm(ConfirmAction.EraseAll) }, modifier = Modifier.fillMaxWidth()) { GbIcon(Icons.Default.Warning); Text("Erase all save data…") }
-                            }
                         }
                     }
                 }
@@ -539,20 +527,16 @@ internal fun SettingsScreen(
     }
 }
 
-/** Settings → Extras: what was unlocked, each with a switch that only hides it, and a way to delete what it keeps on the phone. */
+/** Settings → Songs or 3D: a switch that only hides it, its settings, and a way to delete what it keeps on the phone. */
 @Composable
-private fun ExtrasSettings(vm: CamViewModel) {
+private fun FoundSettings(vm: CamViewModel, songs: Boolean) {
     var wipe by remember { mutableStateOf<String?>(null) }
-    var counts by remember { mutableStateOf(0 to 0) }; var songs by remember { mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(vm.stereoFiles, wipe) { counts = vm.stereoCounts(); songs = vm.keptCount() }
+    var counts by remember { mutableStateOf(0 to 0) }; var kept by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(vm.stereoFiles, wipe) { counts = vm.stereoCounts(); kept = vm.keptCount() }
     val err = MaterialTheme.colorScheme.error
     @Composable fun wipeButton(what: String) = AppOutlinedButton(shape = btnShape(), border = BorderStroke(2.dp, err), colors = ButtonDefaults.outlinedButtonColors(contentColor = err),
         onClick = { vm.sfx(Sfx.WARNING); wipe = what }) { GbIcon(Icons.Default.Delete); Text(if (what == "songs") "Delete Songs' data…" else "Delete 3D photos' data…") }
-    // The phone's own camera and pictures: an extra like the others, not part of the cartridge.
-    Group(vm, "Phone camera", Icons.Default.PhotoCamera) {
-        SettingRow("Phone features", icon = Icons.Default.PhotoCamera, subtitle = "Phone camera and pictures") { PxSwitch(vm.phoneCamera, { vm.togglePhoneCamera() }) }
-    }
-    if (vm.songsUnlocked) Group(vm, "Songs", Icons.Default.MusicNote) {
+    if (songs) Group(vm, "Songs", Icons.Default.MusicNote) {
         SettingRow("Show Songs", icon = Icons.Default.MusicNote, subtitle = null) { PxSwitch(vm.songsOn, { vm.turnSongs(!vm.songsOn) }) }
         val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.useLsdjRom(u) }
         SettingRow("LSDj game file", icon = Icons.Default.VideogameAsset, subtitle = vm.lsdjRomName ?: "To play songs") {
@@ -560,7 +544,7 @@ private fun ExtrasSettings(vm: CamViewModel) {
         }
         wipeButton("songs")
     }
-    Group(vm, "3D", Icons.Default.ViewInAr) {
+    if (!songs) Group(vm, "3D", Icons.Default.ViewInAr) {
         SettingRow("Show 3D", icon = Icons.Default.ViewInAr, subtitle = "3D camera and 3D photos") { PxSwitch(vm.stereoOn, { vm.turnStereo(!vm.stereoOn) }) }
         if (vm.stereoOn) SettingRow("Wiggle 3D tiles", icon = Icons.Default.ViewInAr, subtitle = "Both eyes in turn") { PxSwitch(vm.stereoWiggle, { vm.turnStereoWiggle(!vm.stereoWiggle) }) }
         if (vm.stereoOn) SettingRow("Play 3D video tiles", icon = Icons.Default.Videocam, subtitle = "A few moments of each") { PxSwitch(vm.stereoPlay, { vm.turnStereoPlay(!vm.stereoPlay) }) }
@@ -574,7 +558,7 @@ private fun ExtrasSettings(vm: CamViewModel) {
         AppDialog(onDismissRequest = { wipe = null },
             title = { Text(if (w == "songs") "Delete Songs' data?" else "Delete 3D photos' data?") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (w == "songs") { Text(listOfNotNull(songs.takeIf { it > 0 }?.let { n(it, "song") + " kept in Handheld Studio" }, "LSDj's game file").joinToString(" and ").replaceFirstChar { it.uppercase() } + ". This can't be undone.")
+                if (w == "songs") { Text(listOfNotNull(kept.takeIf { it > 0 }?.let { n(it, "song") + " kept in Handheld Studio" }, "LSDj's game file").joinToString(" and ").replaceFirstChar { it.uppercase() } + ". This can't be undone.")
                     Text("Your cartridge and Download/Handheld Studio stay.", style = MaterialTheme.typography.bodySmall) }
                 else { Text((if (counts.second > 0) n(counts.second, "opened photo") + " kept in Handheld Studio" else "The link to the 3DS card") + ". This can't be undone.")
                     if (counts.first > 0) CheckRow(taken, { taken = it }, "Also " + (if (counts.first == 1) "the 3D photo I took" else "the ${counts.first} 3D photos I took"))

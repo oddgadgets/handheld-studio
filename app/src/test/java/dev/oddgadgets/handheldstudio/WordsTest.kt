@@ -32,7 +32,7 @@ class WordsTest {
 
     @Test fun valuesSentencesAndParts() {
         assertEquals("Biblioteca", es.of("Library")); assertEquals("9 fotos leídas del cartucho.", es.of("Read 9 photos from the cartridge."))
-        assertEquals("9 fotos leídas del cartucho. También se guardaron sus 3 marcos.", es.of("Read 9 photos from the cartridge. Saved its 3 frames too."))
+        assertEquals("9 fotos leídas del cartucho. También se conservaron sus 3 marcos.", es.of("Read 9 photos from the cartridge. Kept its 3 frames too."))
         assertEquals("カートリッジから写真 05を削除しました。", ja.of("Photo 05 deleted from the cartridge."))
         assertEquals("カートリッジから写真3枚を削除しました。", ja.of("3 photos deleted from the cartridge."))
         assertEquals("12 de 30 fotos · leyendo el resto…", es.of("12 of 30 photos · reading the rest…"))
@@ -67,11 +67,11 @@ class WordsTest {
         assertEquals("2 seleccionadas · 5 de 30 fotos leídas…", es.of("2 selected · 5 of 30 photos in…"))
         assertEquals("512 × 448 px · sin marco", es.of("512 × 448 px · no frame")); assertEquals("Paleta: Color (Japón)", es.of("Palette: Color (JPN)")); assertEquals("Game Boy Color", es.of("Game Boy Color"))
         assertEquals("Foto 02", es.of("Photo 02")); assertEquals("Photo! Gold", es.of("Photo! Gold"))
-        assertEquals("9 foto's van de cassette gelezen. De 3 losse beeldjes zijn ook opgeslagen.", nl.of("Read 9 photos from the cartridge. Saved its 3 frames too."))
+        assertEquals("9 foto's van de cassette gelezen. De 3 kaders zijn ook bewaard.", nl.of("Read 9 photos from the cartridge. Kept its 3 frames too."))
         assertEquals("Teruggezet: 12 foto's, 1 kader of rand en 3 nummers.", nl.of("Put back 12 photos, 1 frame or border and 3 songs."))
         assertEquals("Van de kaart af, nog 7 dagen in de prullenbak.", nl.of("Off the card, in the bin for 7 days."))
         assertEquals("Zoom ×1,5", nl.of("Zoom ×1,5")); assertEquals("8,0 per seconde", nl.of("8,0 per second"))
-        assertEquals("9 Fotos vom Modul gelesen. Auch die 3 Rahmen davon gespeichert.", de.of("Read 9 photos from the cartridge. Saved its 3 frames too."))
+        assertEquals("9 Fotos vom Modul gelesen. Auch die 3 Rahmen davon behalten.", de.of("Read 9 photos from the cartridge. Kept its 3 frames too."))
         assertEquals("3 Fotos vom Modul gelöscht.", de.of("3 photos deleted from the cartridge.")); assertEquals("Foto 05 ist wieder auf dem Modul.", de.of("Photo 05 is back on the cartridge."))
         assertEquals("9 Fotos ×2 gesendet an: Brother QL-710W.", de.of("Sent 9 photos ×2 to the Brother QL-710W."))
         assertEquals("3 photos supprimées de la cartouche.", fr.of("3 photos deleted from the cartridge.")); assertEquals("Photo 05 : de retour sur la cartouche.", fr.of("Photo 05 is back on the cartridge."))

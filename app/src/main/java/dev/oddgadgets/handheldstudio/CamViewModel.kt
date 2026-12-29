@@ -218,7 +218,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal var lsdjNext: Boolean? = null
     /** The Songs page is hidden until the owner opens their LSDj game file (owner's wish), and stays from then on. */
     var songsUnlocked by mutableStateOf(prefs.getBoolean("songsUnlocked", false) || lsdjRomFile.exists()); internal set
-    /** Settings → Extras: off hides the page; nothing is lost. */
+    /** Settings → Songs: off hides the page; nothing is lost. */
     var songsOn by mutableStateOf(prefs.getBoolean("songsOn", true)); internal set
     init { MenuPages.songs = songsUnlocked && songsOn }
     // ----- kept songs: song files in the app's own files, played, shared or put back from there -----
@@ -288,7 +288,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal val printOf = java.util.concurrent.ConcurrentHashMap<String, Long>()
     var stereoOpen by mutableStateOf<StereoFile?>(null)
     internal var stereoFound by mutableStateOf(prefs.getBoolean("stereoOpen", false))
-    /** Settings → Extras: off hides 3D photos and the 3D camera; nothing is lost. */
+    /** Settings → 3D: off hides 3D photos and the 3D camera; nothing is lost. */
     var stereoOn by mutableStateOf(prefs.getBoolean("stereoOn", true)); internal set
     init { MenuPages.stereo = stereoFound && stereoOn }
     /**
@@ -979,7 +979,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     val tryPhoto: CameraSave.Photo get() = tryPhotos.let { it[previewPhoto.mod(it.size)] }
     /** So many fly at most; the rest is just there. */
     internal val FRAMES_FLY get() = 24
-    /** Settings → Cartridge → Find color sets: points out photos that look like the filter shots of one picture ([ColorSets]). */
+    /** Settings → Photos & library → Find color sets: points out photos that look like the filter shots of one picture ([ColorSets]). */
     var findSets by mutableStateOf(prefs.getBoolean("findSets", true)); internal set
     /** The mode Merge… opens on when it isn't an edit (HDR for a found bracket). */
     var mergeStart by mutableStateOf<Merge.Mode?>(null)
