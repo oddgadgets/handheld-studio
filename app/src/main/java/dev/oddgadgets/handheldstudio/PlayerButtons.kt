@@ -150,9 +150,9 @@ fun AppSlider(label: String, value: Float, onValueChange: (Float) -> Unit, modif
     else androidx.compose.material3.Slider(value, onValueChange, modifier, valueRange = valueRange, steps = steps)
 }
 
-/** Every button that's only an icon: a small pill on the 3DS, metal on the Player, on the Game Boys the bare pixels, which move a cell when pressed. */
+/** Every button that's only an icon: a small pill on the 3DS, metal on the Player, on the Game Boys the bare pixels, which move a cell when pressed. [quiet]: it plays something to listen to, so no click of its own. */
 @Composable
-fun AppIconButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
+fun AppIconButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, quiet: Boolean = false, content: @Composable () -> Unit) {
     @Suppress("NAME_SHADOWING") val modifier = modifier.semantics { contentDescription = tr(label) }
     val player = LocalPlayerLook.current; val ctr = LocalCtrLook.current
     if (!player && !ctr && !LocalGbLook.current) { androidx.compose.material3.IconButton(onClick, modifier, enabled, content = content); return }
@@ -160,7 +160,7 @@ fun AppIconButton(label: String, onClick: () -> Unit, modifier: Modifier = Modif
     val src = remember { MutableInteractionSource() }
     val face = if (ctr) with(CtrControls) { modifier.padding(3.dp).defaultMinSize(38.dp, 38.dp).pressPill(false, enabled, onClick = onClick) }
         else modifier.presses(src).defaultMinSize(if (player) 42.dp else 44.dp, if (player) 38.dp else 44.dp).then(if (player) Modifier.padding(3.dp).metal(false, enabled) else Modifier)
-            .clickable(src, null, enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = clicked(onClick, player))
+            .clickable(src, null, enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = clicked(onClick, player && !quiet))
     Box(face, contentAlignment = androidx.compose.ui.Alignment.Center) {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (enabled) ink else ink.copy(alpha = 0.38f), content = content)
     }

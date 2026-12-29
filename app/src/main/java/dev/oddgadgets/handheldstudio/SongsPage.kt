@@ -292,11 +292,11 @@ private fun NowPlaying(vm: CamViewModel) {
                 Text("%d:%02d".format(t / 60, t % 60), style = MaterialTheme.typography.bodyMedium)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                @Composable fun act(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) =
-                    AppIconButton(label, onClick = onClick, enabled = enabled) { GbIcon(icon) }
-                act("Previous", Icons.Default.SkipPrevious) { vm.skipSong(-1) }
+                @Composable fun act(label: String, icon: ImageVector, enabled: Boolean = true, quiet: Boolean = false, onClick: () -> Unit) =
+                    AppIconButton(label, onClick = onClick, enabled = enabled, quiet = quiet) { GbIcon(icon) }
+                act("Previous", Icons.Default.SkipPrevious, quiet = true) { vm.skipSong(-1) }
                 act("Stop", Icons.Default.Stop) { vm.sfx(Sfx.CLOSE); if (vm.recording) vm.toggleRecord(); vm.stopSong() }
-                act("Next", Icons.Default.SkipNext, vm.canSkip) { vm.skipSong(1) }
+                act("Next", Icons.Default.SkipNext, vm.canSkip, quiet = true) { vm.skipSong(1) }
                 act(if (vm.recording) "Stop recording" else "Record", if (vm.recording) Icons.Default.StopCircle else Icons.Default.FiberManualRecord) { vm.toggleRecord() }
                 Text("Hum", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(start = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 Spacer(Modifier.width(8.dp))
@@ -319,11 +319,11 @@ internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Bool
                 Text(name, own = name != "(no name)", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            @Composable fun act(label: String, icon: ImageVector, onClick: () -> Unit) =
-                AppIconButton("${tr(label)} $name", onClick = onClick, modifier = Modifier.size(40.dp)) { SmallIcon(icon) }
+            @Composable fun act(label: String, icon: ImageVector, quiet: Boolean = false, onClick: () -> Unit) =
+                AppIconButton("${tr(label)} $name", onClick = onClick, modifier = Modifier.size(40.dp), quiet = quiet) { SmallIcon(icon) }
             // Add first, so Play and ⋮ line up down the page.
-            add?.let { act(it.label, it.icon, it.onClick) }
-            act(if (playing) "Stop" else "Play", if (playing) Icons.Default.Stop else Icons.Default.PlayArrow, onPlay)
+            add?.let { act(it.label, it.icon, onClick = it.onClick) }
+            act(if (playing) "Stop" else "Play", if (playing) Icons.Default.Stop else Icons.Default.PlayArrow, quiet = !playing, onClick = onPlay)
             Box {
                 act("More", Icons.Default.MoreVert) { vm.sfx(Sfx.CLICK); open = true }
                 AppMenu(open, { open = false }) {

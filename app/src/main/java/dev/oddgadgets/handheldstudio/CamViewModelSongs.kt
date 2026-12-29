@@ -474,7 +474,6 @@ fun CamViewModel.forgetLsdjRom() { stopSong(); kitsState = ""; lsdjRomFile.delet
 /** Next (+1) or previous (-1) song of the list; at the start of a song, previous plays it again. */
 fun CamViewModel.skipSong(by: Int) {
     val i = playQueue.indexOfFirst { it.first == playingSong }; if (i < 0 || playQueue.isEmpty()) return
-    sfx(Sfx.CLICK)
     val j = if (by < 0 && playedSecs > 3) i else Math.floorMod(i + by, playQueue.size)
     val (k, f) = playQueue[j]; stopSong(); playSong(k, f)
 }

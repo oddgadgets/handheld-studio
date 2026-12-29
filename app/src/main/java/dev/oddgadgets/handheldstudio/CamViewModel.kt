@@ -632,7 +632,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             val chunk = MenuMusic.RATE / 10 * 2; val buf = ShortArray(chunk)
             try {
                 while (isActive) {
-                    if (playingSong != null || recording || micOn || audioProgress != null) lsdjTouched()
+                    if (playingSong != null || recording || micOn || kitOpen != null || audioProgress != null) lsdjTouched()
                     val want = musicWanted
                     if (!want && gain <= 0.0) ctr.reset()
                     if (!want && gain <= 0.0) { if (track?.playState == android.media.AudioTrack.PLAYSTATE_PLAYING) track.pause(); kotlinx.coroutines.delay(250); continue }

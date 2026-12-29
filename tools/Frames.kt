@@ -308,6 +308,11 @@ abstract class AnimBase {
       r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1000); got += "library" to front()
       r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); got += "settings" to front()
       for (p in listOf("LOOK", "EFFECTS", "CARTRIDGE", "ABOUT")) { r.runOnUiThread { vm.openSettings(p) }; step(900); got += p to front() }; scen.close() }; board("words-$code-${looks[0]}", 3, 7) }
+  /** Kits: Play on a sample in every theme, with the menu music on: nothing of the app's own may be heard over it. */
+  fun kitsQuiet() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("songsUnlocked", true).commit()
+    for (l in listOf("plain") + IntroStyle.entries.filter { it != IntroStyle.OFF }.map { it.name }) { start("gbMode" to (l != "plain"), "theme" to (if (l == "plain") "DMG" else l), "gbSounds" to true, "menuMusic" to true); hit("Later"); missed.clear(); r.runOnUiThread { vm.wantPage = Page.SONGS }; step(900)
+      org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(40)); val before = vm.musicWanted; r.runOnUiThread { vm.kits = listOf(LsdjKits.Kit(0, "DRUMS", listOf(LsdjKits.Sample("KCK", ByteArray(4000) { (it / 20 % 2 * 15).toByte() })))); vm.kitOpen = 0 }; step(300); val t0 = System.nanoTime(); while (vm.musicWanted && System.nanoTime() - t0 < 20_000_000_000) Thread.sleep(50); val took = (System.nanoTime() - t0) / 1000000  // the Player's music is made first, seconds here
+      val asked = mutableListOf<Sfx>(); vm.heard = { asked += it }; hit("Play KCK"); println("QUIET $l: heard $asked, music $before -> ${vm.musicWanted} after $took ms, missed $missed"); vm.heard = null; missed.clear(); scen.close() } }
   /** Kits: recording a sample (a made-up microphone), said no to first. */
   fun kitsMic() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("songsUnlocked", true).commit()
     File(app.filesDir, "lsdj.gb").writeBytes(File(out, "../lsdj.gb").readBytes()); var at = 0; org.robolectric.shadows.ShadowAudioRecord.setSourceProvider { object : org.robolectric.shadows.ShadowAudioRecord.AudioRecordSource {
