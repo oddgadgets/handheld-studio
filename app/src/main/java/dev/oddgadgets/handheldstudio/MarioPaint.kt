@@ -1,13 +1,14 @@
 package dev.oddgadgets.handheldstudio
 
 /**
- * Mario Paint's save (32 KB, one of each: the drawing, an animation, a song), as a flash cart or emulator keeps it (.srm).
+ * Mario Paint's save (32 KB, one of each: the drawing, an animation, a song), as a flash cart or emulator keeps it (.srm, .sav),
+ * and what its game file has for Draw and the library: stamps, letters, the pages of its colouring book.
  * All of it is packed together: at 0x7FE the size, then a Huffman tree of 1024 words, then the bits, which make copies and
  * plain runs. Worked out by HertzDevil and B00daW (NESdev), the places in it by ansbaradigeidfran's Art Extractor.
  */
 object MarioPaint {
     /** What's in a save: null or empty where nothing was made. [ms]: how long a picture of the animation stays. */
-    class Save(val drawing: ColorCombine.Layers?, val frames: List<ColorCombine.Layers>, val ms: Int)
+    class Save(val drawing: ColorCombine.Layers?, val frames: List<ColorCombine.Layers>, val ms: Int) { val empty get() = drawing == null && frames.isEmpty() }
 
     private const val SIZE_AT = 0x7FE; private const val TREE_AT = 0x800; private const val BITS_AT = 0x1000
     private const val ANIM = 0; private const val LAYOUT = 0x5FF8; private const val SPEED = 0x5FFE; private const val DRAWING = 0x6000; private const val SONG = 0xB800
@@ -17,7 +18,7 @@ object MarioPaint {
     /** Its fifteen colours; 0 is paper. */
     private val COLORS = intArrayOf(0, 0xFF0000, 0xFF8300, 0xFFFF00, 0x00FF00, 0x008341, 0x00FFFF, 0x0000FF, 0xC54120, 0x836200, 0xFFC583, 0xC500C5, 0xFFFFFF, 0x000000, 0x838383, 0xC5C5C5)
 
-    fun looksLike(data: ByteArray) = data.size in 0x8000..0x20000 && unpack(data) != null
+    fun looksLike(data: ByteArray) = unpack(data) != null
 
     fun read(data: ByteArray): Save? {
         val d = unpack(data) ?: return null
@@ -32,19 +33,86 @@ object MarioPaint {
     /** [w] × [h] tiles from tile [x0], [y0] of the sheet at [at], without the edge: drawn over white. Null when it's empty. */
     private fun picture(d: ByteArray, at: Int, x0: Int, y0: Int, w: Int, h: Int): ColorCombine.Layers? {
         val pw = w * 8 - 2 * EDGE; val ph = h * 8 - 2 * EDGE
-        val over = IntArray(pw * ph) { i -> val x = x0 * 8 + EDGE + i % pw; val y = y0 * 8 + EDGE + i / pw
-            val t = at + (y / 8 * ACROSS + x / 8) * 32 + y % 8 * 2; val bit = 7 - x % 8
-            fun plane(o: Int) = d[t + o].toInt() shr bit and 1
-            val c = plane(0) or (plane(1) shl 1) or (plane(16) shl 2) or (plane(17) shl 3)
-            if (c == 0) 0 else 0xFF000000.toInt() or COLORS[c] }
+        val over = IntArray(pw * ph) { i -> argb(color(d, at, ACROSS, x0 * 8 + EDGE + i % pw, y0 * 8 + EDGE + i / pw)) }
         if (over.all { it == 0 }) return null
         val paper = ByteArray(pw * ph)
         return ColorCombine.Layers(pw, ph, listOf(paper, paper, paper, null), over = over)
     }
 
-    /** The whole save unpacked, or null when it isn't one. */
-    internal fun unpack(data: ByteArray): ByteArray? {
-        if (data.size < 0x8000) return null
+    private fun argb(c: Int) = if (c == 0) 0 else 0xFF000000.toInt() or COLORS[c]
+    /** The colour of dot [x], [y] on a sheet of tiles at [at], [across] tiles wide. */
+    private fun color(d: ByteArray, at: Int, across: Int, x: Int, y: Int): Int = SgbBorder.dot(d, at + (y / 8 * across + x / 8) * 32, x % 8, y % 8)
+
+    // ----- out of the user's own game file, never shipped: kept in the app's files only -----
+
+    const val NAME = "Mario Paint"
+    const val FILE = "mariopaint.bin"
+    /** Its stamps and letters come fifteen to a page of 16 × 16, on a sheet 16 tiles wide: 8 pages of stamps, then 16 of letters. */
+    private const val PAGE = 0x800; private const val STAMPS = 8; private const val ON_PAGE = 15
+    private val LETTERS = listOf("ABCDEFGHIJKLMNO", "PQRSTUVWXYZ.,:&", "abcdefghijklmno", "pqrstuvwxyz.,/&", "0123456789+-×÷=", "一二三四五六七八九十百千万円〒", "日月火水木金土時分秒年平点!?", "東西南北上下左右%&#()「」",
+        "あいうえおかきくけこさしすせそ", "たちつてとなにぬねのはひふへほ", "まみむめもやゆよらりるれろわを", "んゃゅょっぁぃぅぇぉ゛゜、ー!", "アイウエオカキクケコサシスセソ", "タチツテトナニヌネノハヒフヘホ", "マミムメモヤユヨラリルレロワヲ", "ンャュョッァィゥェォ゛゜、ー~")
+    /** A page of its colouring book: as big as a drawing. */
+    const val W = 248; const val H = 168
+    private const val SHEET = 22 * ACROSS * 32
+
+    /** Whether [head], a game's first 32 KB, says it's Mario Paint (the Japanese ones write it in katakana). */
+    fun isGame(head: ByteArray): Boolean = SuperBorders.plain(head).let { it.size >= 0x7FD5 && named(it.copyOfRange(TITLE_AT, TITLE_AT + 21)) }
+    const val TITLE_AT = 0x7FC0
+    fun named(title: ByteArray): Boolean = String(title, Charsets.ISO_8859_1).let { t -> t.replace(" ", "").startsWith("MARIOPAINT", true) || t.startsWith("\u00CF\u00D8\u00B5\u00CD\u00DF\u00B2\u00DD\u00C4") }
+
+    /** Its stamps and letters as they are in [file], for [stamps] and [letters]; null when they aren't there. */
+    fun sheets(file: ByteArray): ByteArray? { val rom = SuperBorders.plain(file); val long = PAGE * (STAMPS + LETTERS.size)
+        // Found by the page of plain colours eight pages before them: fifteen squares, each of one colour, no two the same.
+        val at = (0..rom.size - 8 * PAGE - long step 0x400).firstOrNull { at -> val c = (0 until ON_PAGE).map { plain(rom, at, it) }; c.all { it > 0 } && c.distinct().size == ON_PAGE } ?: return null
+        return rom.copyOfRange(at + 8 * PAGE, at + 8 * PAGE + long).takeIf { stamps(it).size > 100 && letters(it) != null } }
+    private fun dot(d: ByteArray, at: Int, n: Int, x: Int, y: Int) = color(d, at + n / 8 * 0x400 + n % 8 * 64, 16, x, y)
+    private fun plain(d: ByteArray, at: Int, n: Int): Int { val c = dot(d, at, n, 0, 0); for (y in 0 until 16) for (x in 0 until 16) if (dot(d, at, n, x, y) != c) return -1; return c }
+
+    /** The stamps in their own colours, cut to what's drawn; on a grey photo each colour is the shade nearest to it. */
+    fun stamps(sheets: ByteArray): List<Draw.Stamp> = (0 until STAMPS * ON_PAGE).mapNotNull { k ->
+        val c = IntArray(256) { i -> dot(sheets, k / ON_PAGE * PAGE, k % ON_PAGE, i % 16, i / 16) }
+        if (c.count { it != 0 } < 8) return@mapNotNull null
+        val (w, h, cut) = CartBlock.cut(c, 16)
+        Draw.Stamp(w, h, IntArray(w * h) { shade(cut[it]) }, IntArray(w * h) { argb(cut[it]) }) }
+    /** Only black is the darkest: the outlines stay to be seen. */
+    private fun shade(c: Int): Int { val y = GbExact.luma(COLORS[c])
+        return if (c == 0) -1 else if (y >= 215) 0 else if (y >= 125) 1 else if (y > 0) 2 else 3 }
+
+    /** Its letters by code point, as high as ours, what it has no drawing of from ours; null when they aren't. */
+    fun letters(sheets: ByteArray): Map<Int, PxGlyph>? {
+        val out = HashMap(ConsoleFonts.withSmall(PixelFont.glyphs.filterKeys { it <= 0xFFFF }).mapValues { (_, b) -> PxGlyph(PixelFont.W, PixelFont.H, b, PixelFont.ADVANCE) }); val seen = HashSet<Char>()
+        LETTERS.forEachIndexed { p, row -> row.forEachIndexed { k, ch ->
+            fun on(x: Int, y: Int) = dot(sheets, (STAMPS + p) * PAGE, k, x, y) != 0
+            val rows = (0 until 16).filter { y -> (0 until 16).any { on(it, y) } }; if (rows.isEmpty() || rows.size > 8) return null
+            // Eight rows down to the line its page is written on; the dot and the comma float in the game, here they stand on it.
+            val last = if (ch in ".,") rows.last() else if (p in LOW) 11 else 10
+            val g = ConsoleFonts.proportional(PxGlyph(16, 8, BooleanArray(128) { i -> on(i % 16, last - 7 + i / 16) }, 16))
+            if (seen.add(ch)) out[ch.code] = PxGlyph(g.w, g.h, g.px, g.adv, up = 1) } }
+        return out
+    }
+    /** The pages whose letters stand a row lower: capitals, digits, hiragana. */
+    private val LOW = setOf(0, 1, 4, 8, 9, 10, 11)
+    /** The same for Retro mode, with the accents it lacks put on. */
+    fun font(sheets: ByteArray) = ConsoleFonts.GameFont(sheets, em = 8, top = 7, glyphs = ::marked)
+    private fun marked(sheets: ByteArray) = letters(sheets)?.let { ConsoleFonts.marked(it, false) }
+
+    /** The pages of its colouring book in [file], as shades: black lines on white. */
+    fun pages(file: ByteArray): List<ByteArray> { val rom = SuperBorders.plain(file); val out = ArrayList<ByteArray>(); var at = 0
+        while (at + SHEET <= rom.size && out.size < 16) { val p = page(rom, at); if (p != null) out += p; at += if (p != null) SHEET else 0x400 }
+        return out }
+    private fun page(rom: ByteArray, at: Int): ByteArray? {
+        // White and black (and nothing) all over, white in its corners.
+        fun c(x: Int, y: Int) = color(rom, at, ACROSS, x + EDGE, y + EDGE)
+        if (c(0, 0) != WHITE || c(W - 1, 0) != WHITE || color(rom, at, ACROSS, 0, 0) != 0 || color(rom, at, ACROSS, 255, 100) != 0) return null
+        val px = ByteArray(W * H); var other = 0; var ink = 0
+        for (i in px.indices) when (c(i % W, i / W)) { BLACK -> { px[i] = 3; ink++ }; WHITE, 0 -> {}; else -> if (++other > 50) return null }
+        return px.takeIf { ink in W * H / 50..W * H / 3 } }
+    private const val WHITE = 12; private const val BLACK = 13
+
+    /** The whole save unpacked, or null when it isn't one. Some emulators and carts pad it or write it more than once: the first 32 KB count. */
+    internal fun unpack(file: ByteArray): ByteArray? {
+        if (file.size !in 0x8000..0x20200) return null
+        val data = SuperBorders.plain(file)
         fun word(at: Int) = (data[at].toInt() and 255) or (data[at + 1].toInt() and 255 shl 8)
         val end = SIZE_AT + 2 + word(SIZE_AT)
         if (word(SIZE_AT) and 1 != 0 || end !in BITS_AT + 2..0x8000) return null

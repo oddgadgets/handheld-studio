@@ -94,6 +94,10 @@ class LibraryTest {
         assertTrue(stills[0].color != null); assertNull(stills[1].color)
     }
 
+    @Test fun `a colour merge keeps both its colours and its parts`() {
+        val c = ColorCombine.Layers(1, 1, listOf(byteArrayOf(1), byteArrayOf(2), byteArrayOf(3), null)); val part = CameraSave.Part(1, 1, byteArrayOf(2), c)
+        val back = Library.decode(Library.encode(Library.Item(5L, 6L, "x", 1, 1, c.grey(), c, parts = listOf(part, part))))!!; assertEquals(2, back.parts!!.size); assertArrayEquals(c.argb(), back.color!!.argb()); assertArrayEquals(c.argb(), back.parts!![1].color!!.argb())
+    }
     @Test fun `what is drawn on a colour photo is kept, and files without a drawing stay as they were`() {
         val px = ByteArray(128 * 112) { (it % 4).toByte() }; val c = ColorCombine.Layers(128, 112, listOf(px, px, px, null))
         val over = IntArray(128 * 112).also { it[5] = 0xFF12AB34.toInt(); it[9000] = 0xFFFFFFFF.toInt() }; val drawn = c.drawn(over)

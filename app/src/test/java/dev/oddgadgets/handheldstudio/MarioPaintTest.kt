@@ -31,11 +31,58 @@ class MarioPaintTest {
         assertFalse(MarioPaint.looksLike(good.copyOf(0x4000)))
         repeat(300) { MarioPaint.read(good.copyOf().also { b -> repeat(8) { b[0x7FE + r.nextInt(0x1000)] = r.nextInt().toByte() } }) }
     }
+    @Test fun `written twice, padded, or with a copier's header is still the same save`() {
+        val d = blank(); dot(d, 0x6000, 40, 40, 1); val good = pack(d)
+        fun drawn(b: ByteArray) = MarioPaint.read(b)?.drawing?.over?.count { it == red }
+        for (n in listOf(0x10000, 0x20000)) { assertEquals(1, drawn(good.copyOf(n))); assertEquals(1, drawn(ByteArray(n) { good[it % 0x8000] })); assertEquals(1, drawn(good + ByteArray(n - 0x8000) { -1 })) }
+        assertEquals(1, drawn(ByteArray(512) + good)); assertEquals(1, drawn(ByteArray(512) + good.copyOf(0x20000)))
+        // A few bytes added by an emulator (a clock) don't matter; a whole game isn't a save.
+        assertEquals(1, drawn(good + ByteArray(16))); assertNull(drawn(good.copyOf(0x100000))); assertNull(drawn(good.copyOf(0x7FFF)))
+    }
+    @Test fun `empty pictures of an animation are left out`() {
+        val d = blank(); dot(d, 0, 140, 10, 7); val s = MarioPaint.read(pack(d))!!; assertEquals(1, s.frames.size); assertFalse(s.empty); assertTrue(MarioPaint.read(pack(blank()))!!.empty)
+    }
+    @Test fun `stamps, letters and pages come out of a game, wherever they are in it`() {
+        for ((at, book, front) in listOf(Triple(0x50000, 0x72400, 0), Triple(0x20400, 0x40000, 512))) {
+            val rom = ByteArray(front) + game(at, book); assertTrue(MarioPaint.isGame(rom))
+            val s = MarioPaint.sheets(rom)!!; val l = MarioPaint.stamps(s); assertEquals(120, l.size)
+            // The first: a red frame round white, two in from the corner; red is a middle shade, black the darkest, white the lightest.
+            val a = l[0]; assertEquals(12, a.w); assertEquals(12, a.h); assertEquals(red, a.argb!![0]); assertEquals(2, a.px[0]); assertEquals(0, a.px[5 * 12 + 5]); assertEquals(-1, a.px[1 * 12 + 1]); assertEquals(0, a.argb!![1 * 12 + 1])
+            val f = MarioPaint.letters(s)!!; for (c in "Aa5.あア東") assertTrue("$c", f.getValue(c.code).let { it.w in 1..8 && it.h == 8 }); assertTrue(f.containsKey('$'.code))
+            // As high as ours, and an accent goes on its own letter.
+            assertEquals(8, MarioPaint.font(s).glyphs(s)!!.getValue('A'.code).h); assertTrue(MarioPaint.font(s).glyphs(s)!!.getValue('É'.code).px.size > f.getValue('E'.code).px.size)
+            val p = MarioPaint.pages(rom); assertEquals(1, p.size); assertEquals(248 * 168, p[0].size); assertEquals(setOf<Byte>(0, 3), p[0].toSet())
+        }
+        assertNull(MarioPaint.sheets(ByteArray(0x100000))); assertNull(MarioPaint.sheets(ByteArray(100))); assertEquals(0, MarioPaint.pages(ByteArray(0x100000)).size); assertFalse(MarioPaint.isGame(ByteArray(0x8000))); assertFalse(MarioPaint.isGame(ByteArray(3)))
+        assertNull(MarioPaint.sheets(ByteArray(0x100000).also { java.util.Random(3).nextBytes(it) }))
+    }
+    @Test fun `a stamp keeps its own colours unless a palette is picked`() {
+        val s = Draw.Stamp(2, 1, intArrayOf(3, -1), intArrayOf(red, 0)); assertEquals(red, Draw.stamp(IntArray(4), 4, 1, s, 1, 0, 1, null)[0])
+        val p = Palettes.builtIn[1]; assertEquals(p.argb(3), Draw.stamp(IntArray(4), 4, 1, s, 1, 0, 1, p)[0]); assertEquals(0, Draw.stamp(IntArray(4), 4, 1, s, 1, 0, 1, null)[1])
+    }
+    @Test fun `animations are the same only when every picture is`() {
+        fun part(v: Int) = CameraSave.Part(1, 1, byteArrayOf(v.toByte()), null)
+        assertTrue(Library.samePictures(listOf(part(1), part(2)), listOf(part(1), part(2)))); assertFalse(Library.samePictures(listOf(part(1), part(2)), listOf(part(1), part(3))))
+        assertFalse(Library.samePictures(listOf(part(1)), listOf(part(1), part(3)))); assertTrue(Library.samePictures(null, listOf(part(1))))
+    }
+    /** The game itself, when there is one next to the project (never in it). */
+    @Test fun `a real game`() { val f = java.io.File(System.getenv("MARIO_PAINT_SFC") ?: "nothing")
+        org.junit.Assume.assumeTrue(f.exists()); val b = f.readBytes(); assertTrue(MarioPaint.isGame(b)); val s = MarioPaint.sheets(b)!!; assertEquals(120, MarioPaint.stamps(s).size); assertEquals(4, MarioPaint.pages(b).size)
+        for (c in "Ag.,5") { val g = MarioPaint.letters(s)!!.getValue(c.code); for (y in 0 until g.h) println("LETTER " + (0 until g.w).joinToString("") { if (g[it, y]) "#" else "." }) } }
     /** A real one, when there is one next to the project (never in it). */
     @Test fun `a real save`() { val f = java.io.File(System.getenv("MARIO_PAINT_SRM") ?: "nothing")
         org.junit.Assume.assumeTrue(f.exists()); val s = MarioPaint.read(f.readBytes())!!; println("REAL drawing ${s.drawing?.over?.count { it != 0 }} frames ${s.frames.size} ms ${s.ms}") }
 
     companion object {
+        /** A made-up game: noise, with a page of plain colours, stamps and letters from [at], and a page to colour at [book]. */
+        fun game(at: Int, book: Int): ByteArray { val rom = ByteArray(0x100000).also { java.util.Random(7).nextBytes(it) }
+            "MARIOPAINT           ".toByteArray().copyInto(rom, 0x7FC0); rom.fill(0, at, at + 32 * 0x800); rom.fill(0, book - 0x400, book + 23 * 0x400)
+            fun put(from: Int, across: Int, x: Int, y: Int, c: Int) { val t = from + (y / 8 * across + x / 8) * 32 + y % 8 * 2; for ((k, o) in listOf(0, 1, 16, 17).withIndex()) if (c shr k and 1 != 0) rom[t + o] = (rom[t + o].toInt() or (0x80 shr x % 8)).toByte() }
+            for (p in 0 until 32) for (n in 0 until 15) { val item = at + p * 0x800 + n / 8 * 0x400 + n % 8 * 64
+                for (y in 0 until 16) for (x in 0 until 16) { val c = if (p == 0) n + 1 else if (p < 8) 0 else if (p < 16) { val edge = maxOf(kotlin.math.abs(2 * x - 15), kotlin.math.abs(2 * y - 15)); if (edge == 11) n % 11 + 1 else if (edge < 9) 12 else 0 }
+                    else if (y in 5..10 && x in 4..10 && (x * 3 + y * 5 + n + p * 7) % 3 != 0) 15 else 0; if (c != 0) put(item, 16, x, y, c) } }
+            for (y in 4 until 172) for (x in 4 until 252) put(book, 32, x, y, if ((x + y) % 20 == 9) 13 else 12)
+            return rom }
         fun blank() = ByteArray(0xBA58)
         fun dot(d: ByteArray, at: Int, x: Int, y: Int, c: Int) { val t = at + (y / 8 * 32 + x / 8) * 32 + y % 8 * 2
             for ((k, o) in listOf(0, 1, 16, 17).withIndex()) if (c shr k and 1 != 0) d[t + o] = (d[t + o].toInt() or (0x80 shr x % 8)).toByte() }

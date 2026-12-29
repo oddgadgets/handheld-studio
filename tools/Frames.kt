@@ -2441,6 +2441,64 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       for (k in 0..1) { r.onAllNodes(hasClickAction() and hasContentDescription(vm.libraryPhotos[k].title)).onFirst().performClick(); Thread.sleep(300); step(900); got += "viewer $k" to front(); back(); step(700) }
       System.getenv("MARIO_PAINT_SRM")?.let { p -> File(p).copyTo(f, true); open(); println("PAINT $n real: ${vm.library.size} says ${vm.message}"); vm.message = null; got += "real" to front() }; missed.clear(); scen.close() }
     board("marioPaint", 2, 4) }
+  /** Mario Paint's game file (made up, or the real one in MARIO_PAINT_SFC) opened in every look: its pictures come up, one is kept and lands, its stamps and letters in Draw on a grey and a colour photo. */
+  private fun paintGame(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    val f = File(app.cacheDir, "paint.sfc"); f.writeBytes(System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: MarioPaintTest.game(0x50000, 0x72400))
+    for (l in looks) { val n = l?.name ?: "plain"; File(app.filesDir, MarioPaint.FILE).delete(); app.filesDir.listFiles()!!.filter { it.name.startsWith("album_") }.forEach { it.delete() }; Library.load(app).forEach { Library.remove(app, it.id) }
+      start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); missed.clear()
+      fun open() { r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; repeat(30) { Thread.sleep(60); step(100) } }
+      open(); println("PAINT $n: stamps ${vm.stamps.map { it.first to it.second.size }} pictures ${vm.cameraAlbum.mapValues { it.value.size }} open ${vm.albumOpen} page ${vm.shownPage} says ${vm.message}"); got += "$n opened" to allWindows()
+      r.onAllNodes(hasContentDescription("Mario Paint")).onFirst().performClick(); step(300); got += "$n picked" to front(); vm.message = null
+      now("Keep"); for (k in 1..3) { Thread.sleep(80); step(220); got += "$n lands $k" to allWindows() }; step(2500); println("PAINT $n kept: ${vm.library.map { "${it.from} ${it.width}x${it.height}" }} says ${vm.message}"); vm.message = null
+      open(); println("PAINT $n again: says ${vm.message}"); hit("Close"); vm.message = null
+      fun put(x: Float, y: Float) { r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * x, height * y)); up() }; step(200) }
+      val zero = shots(); for (color in listOf(false, true)) { var over: IntArray? = null; r.runOnUiThread { vm.drawing = Draw.Job(128, 112, zero.grey(), "Draw", "Keep", color = zero.takeIf { color }) { _, o -> over = o } }; step(900)
+        hit("Stamp"); hit("Mario Paint"); hit("×2"); put(0.25f, 0.3f); if (color) { val p = vm.palettes[vm.paletteOrder[2]].short; r.onAllNodes(hasText(p) and hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); step(200) }; put(0.7f, 0.3f)
+        got += "$n ${if (color) "color" else "grey"}" to front(); if (color) { hit("Move"); put(0.7f, 0.3f); hit("Own colors"); got += "$n own again" to front() }
+        hit("Text"); hit("Mario Paint"); r.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput("Hello É 12!"); step(200); put(0.5f, 0.8f); got += "$n text" to front(); hit("Keep"); step(600) }
+      scen.close() }
+    board(name, 3, 9) }
+  fun paintGameA() = paintGame("paintGameA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
+  fun paintGameB() = paintGame("paintGameB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
+  /** A folder as an SD card, for the app's own card scan. */
+  class CardFolder : android.content.ContentProvider() {
+    companion object { lateinit var root: File }
+    private fun at(u: Uri) = File(root, android.provider.DocumentsContract.getDocumentId(u).removePrefix("/"))
+    override fun onCreate() = true
+    override fun query(u: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): android.database.Cursor { val cols = p!!; val c = android.database.MatrixCursor(cols); val dir = u.lastPathSegment == "children"; val d = at(u)
+      for (f in if (dir) d.listFiles()!!.sorted() else listOf(d)) c.addRow(cols.map { k -> when (k) { "document_id" -> "/" + f.relativeTo(root).path; "_display_name" -> f.name; "mime_type" -> if (f.isDirectory) "vnd.android.document/directory" else "application/octet-stream"; "last_modified" -> f.lastModified(); "_size" -> f.length(); else -> null } }); return c }
+    override fun openFile(u: Uri, m: String) = android.os.ParcelFileDescriptor.open(at(u), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+    override fun getType(u: Uri) = "application/octet-stream"
+    override fun insert(u: Uri, v: android.content.ContentValues?): Uri? = null
+    override fun delete(u: Uri, s: String?, a: Array<out String>?) = 0
+    override fun update(u: Uri, v: android.content.ContentValues?, s: String?, a: Array<out String>?) = 0
+  }
+  /** An SD card with Mario Paint, two saves (one twice as long as it should be) and things that aren't: its button, what comes in, and everything done with those pictures after. */
+  private fun paintCard(name: String, l: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+    val card = File(app.cacheDir, "testcard").apply { deleteRecursively(); mkdirs() }; CardFolder.root = card; org.robolectric.Robolectric.buildContentProvider(CardFolder::class.java).create("test.card")
+    fun d(k: Int) = MarioPaintTest.blank().also { d -> for (y in 0 until 60) for (x in 0 until 60) { MarioPaintTest.dot(d, 0x6000, 40 + x, 40 + y, k); for (n in 0..3) if (k == 1) MarioPaintTest.dot(d, 0, 20 + n % 2 * 128 + x, 10 + n / 2 * 88 + y / (n + 1), 7) } }
+    File(card, "Games").mkdir(); File(card, "sd2snes/saves").mkdirs(); File(card, "Games/Paint.sfc").writeBytes(MarioPaintTest.game(0x50000, 0x72400)); File(card, "Games/Other.sfc").writeBytes(ByteArray(0x100000)); File(card, "Games/Short.smc").writeBytes(ByteArray(300))
+    File(card, "sd2snes/saves/a.srm").writeBytes(MarioPaintTest.pack(d(1))); File(card, "sd2snes/saves/b.sav").writeBytes(MarioPaintTest.pack(d(4)).let { it + it }); File(card, "sd2snes/saves/empty.srm").writeBytes(MarioPaintTest.pack(MarioPaintTest.blank())); File(card, "sd2snes/saves/other.srm").writeBytes(ByteArray(0x8000) { it.toByte() }); File(card, "sd2snes/saves/zero.srm").writeBytes(ByteArray(0))
+    start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); missed.clear(); fun wait(n: Int = 30) = repeat(n) { Thread.sleep(50); step(100) }
+    r.runOnUiThread { vm.useStereoTree(android.provider.DocumentsContract.buildTreeDocumentUri("test.card", "/")) }; wait(); println("CARD $name: games ${vm.cardPaint?.games?.size} saves ${vm.cardPaint?.saves?.size} lsdj ${vm.cardSaves.size} says ${vm.message}"); vm.message = null; snap("card")
+    hit("Mario Paint"); wait(); println("CARD $name in: ${vm.library.map { "${it.from} ${it.width}x${it.height} parts ${it.parts?.size}" }} stamps ${vm.stamps.map { it.second.size }} says ${vm.message}"); snap("in"); vm.message = null
+    r.runOnUiThread { vm.openCardPaint() }; wait(); println("CARD $name again: ${vm.library.size} says ${vm.message}"); vm.message = null
+    for ((k, part) in listOf("still" to false, "moves" to true)) { fun pic() = vm.libraryPhotos.first { (it.parts != null) == part }
+      fun view() { r.onAllNodes(hasClickAction() and hasContentDescription(pic().title)).onFirst().performClick(); Thread.sleep(200); step(900) }
+      if (!part) { view(); hit("Colors…"); snap("$k colors"); back() } else { view(); println("CARD $name animation colors: ${r.onAllNodes(hasText("Colors…", ignoreCase = true)).fetchSemanticsNodes().size}"); back() }; if (!part) { view(); hit("Draw"); hit("Stamp"); hit("Mario Paint"); hit("×3"); r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.7f, height * 0.6f)); up() }; step(200); snap("$k draw"); hit("Keep in library"); wait(12); println("CARD $name drawn: ${vm.library.size} says ${vm.message}"); vm.message = null }
+      else { view(); hit("Edit"); snap("$k edit"); back(); view(); hit("Split into photos"); wait(12); println("CARD $name split: ${vm.library.size} ${vm.library.count { it.parts != null }} says ${vm.message}"); vm.message = null }
+      val b = vm.exportBitmap(vm.libraryPhotos.first()); println("CARD $name $k export ${b.width}x${b.height}") }
+    val some = vm.libraryPhotos; r.runOnUiThread { vm.saveForPrinterWeb(some) }; wait(8); println("CARD $name web: ${some.count { GbPrinterWeb.fits(it) }} of ${some.size} says ${vm.message}"); vm.message = null
+    println("CARD $name print: " + vm.printPreview(some.first { it.width == 248 }, PrinterModel.EPSON.media.first()).let { "${it.w}x${it.h}" })
+    snap("end"); board(name, 2, 8) }
+  fun paintCardA() = paintCard("paintCardA", null)
+  fun paintCardB() = paintCard("paintCardB", IntroStyle.SGB)
+  /** Retro mode written in Mario Paint's letters: the pages and Settings, in the Super look and Game Boy's. */
+  fun paintFont() { val app = RuntimeEnvironment.getApplication(); CartFont.store(app, MarioPaint.sheets(System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: MarioPaintTest.game(0x50000, 0x72400))!!, MarioPaint.FILE)
+    for (t in listOf(IntroStyle.SGB, IntroStyle.DMG)) { inLook(t, 6); r.runOnUiThread { vm.pickCameraFont("Mario Paint") }; step(1500)
+      for (p in listOf(Page.ALBUM, Page.LIBRARY, Page.FRAMES, Page.CAMERA)) { r.runOnUiThread { vm.wantPage = p }; step(1500); vm.message = null; snap("$t $p") }
+      r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); snap("$t settings"); for (p in listOf("LOOK", "EFFECTS", "ABOUT")) { r.runOnUiThread { vm.openSettings(p) }; step(1000); snap("$t $p"); r.runOnUiThread { vm.openSettings(null) }; step(500) }; scen.close() }
+    board("paintFont", 2, 8) }
   /** Settings → Version & backup, to its end, in two looks. */
   fun aboutPage() { for (t in listOf(IntroStyle.DMG, IntroStyle.CTR)) { inLook(t, 3); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); r.runOnUiThread { vm.openSettings("ABOUT") }; step(1000); snap("$t"); toEnd(); snap("$t end"); scen.close() }; board("aboutPage", 2, 4) }
   /** The truck, the printer and the save in every pixel look: each moves as its console could. */

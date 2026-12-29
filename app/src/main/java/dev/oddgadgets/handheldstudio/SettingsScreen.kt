@@ -42,11 +42,11 @@ import kotlinx.coroutines.withContext
 
 /** One sideways-scrolling row of palettes; tapping one recolors the album right away. */
 @Composable
-fun PaletteStrip(vm: CamViewModel, picked: Int = vm.paletteIndex, onPick: (Int) -> Unit = { vm.washPalette(it) }) {
+fun PaletteStrip(vm: CamViewModel, picked: Int = vm.paletteIndex, /** First: what it is in its own colours, -1. */ own: Boolean = false, onPick: (Int) -> Unit = { vm.washPalette(it) }) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Palette: ${vm.palettes.getOrElse(picked) { vm.palette }.name}", style = MaterialTheme.typography.titleSmall)
-        val order = vm.paletteOrder
-        PaletteTiles(order.map { vm.palettes[it].let { p -> p.short to p.colors } }, order.indexOf(picked)) { vm.sfx(Sfx.CLICK); onPick(order[it]) }
+        Text(if (own && picked < 0) "Own colors" else "Palette: ${vm.palettes.getOrElse(picked) { vm.palette }.name}", style = MaterialTheme.typography.titleSmall)
+        val order = (if (own) listOf(-1) else emptyList()) + vm.paletteOrder
+        PaletteTiles(order.map { if (it < 0) "Own colors" to null else vm.palettes[it].let { p -> p.short to p.colors } }, order.indexOf(picked)) { vm.sfx(Sfx.CLICK); onPick(order[it]) }
     }
 }
 
@@ -71,6 +71,8 @@ private fun AddPalette(vm: CamViewModel, onDone: () -> Unit) {
 @Composable
 internal fun PaletteTiles(items: List<Pair<String, List<Int>?>>, picked: Int, onPick: (Int) -> Unit) {
     ScrollRow(gap = 8.dp) {
+        // The first one picked from elsewhere (a stamp in its own colours): back to the start, where it is.
+        LocalRowStart.current?.let { row -> LaunchedEffect(picked == 0) { if (picked == 0) row.state.animateScrollTo(0) } }
         items.forEachIndexed { i, (name, colors) ->
             val sel = i == picked
             Column(
@@ -235,12 +237,12 @@ internal fun SettingsScreen(
                                 SettingRow("CRT", icon = Icons.Default.Tv, subtitle = null) {}
                                 ChipRow { TvScreen.entries.forEach { s -> PxChip(vm.tvScreen == s, { vm.pickTvScreen(s) }, label = { Text(s.label) }, modifier = Modifier.chosen(vm.tvScreen == s)) } }
                             }
-                            // The camera's own lettering, once read off a cartridge or ROM file.
-                            if (vm.gbMode && vm.cameraFonts.isNotEmpty()) Column {
-                                SettingRow("Font", icon = Icons.Default.TextFields, subtitle = "Camera fonts: experimental") {}
+                            // The camera's own lettering and Mario Paint's, once read off a cartridge or game file.
+                            if (vm.gbMode && vm.gameFonts.isNotEmpty()) Column {
+                                SettingRow("Font", icon = Icons.Default.TextFields, subtitle = "From your games: experimental") {}
                                 ChipRow {
                                     PxChip(vm.cameraFont == null, { vm.pickCameraFont(null) }, label = { Text("Theme") }, modifier = Modifier.chosen(vm.cameraFont == null))
-                                    vm.cameraFonts.forEach { (n, _) -> PxChip(vm.cameraFont == n, { vm.pickCameraFont(n) }, label = { Text(n) }, modifier = Modifier.chosen(vm.cameraFont == n)) }
+                                    vm.gameFonts.forEach { (n, _) -> PxChip(vm.cameraFont == n, { vm.pickCameraFont(n) }, label = { Text(n) }, modifier = Modifier.chosen(vm.cameraFont == n)) }
                                 }
                             }
                             // Super and Player have their menu along the bottom: no side to pick.

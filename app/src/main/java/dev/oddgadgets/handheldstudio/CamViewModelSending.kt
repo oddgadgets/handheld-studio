@@ -155,7 +155,9 @@ internal suspend fun CamViewModel.keepCameraFont(bank: ByteArray) {
 }
 internal suspend fun CamViewModel.keepAlbum(edition: String, bank: (Int) -> ByteArray) {
     if (cameraAlbum.containsKey(edition)) return
-    val l = withContext(Dispatchers.Default) { CartAlbum.find(bank) }
+    keepPictures(edition, withContext(Dispatchers.Default) { CartAlbum.find(bank) })
+}
+internal suspend fun CamViewModel.keepPictures(edition: String, l: List<ByteArray>) {
     if (l.isEmpty()) return
     withContext(Dispatchers.IO) { CartAlbum.store(ctx, edition, l) }
     prefs.edit().putString("albumName:${CartAlbum.file(edition)}", edition).apply()
@@ -163,7 +165,7 @@ internal suspend fun CamViewModel.keepAlbum(edition: String, bank: (Int) -> Byte
 }
 /** Copies of the camera's pictures [l] into the library (ones already there are skipped). */
 fun CamViewModel.keepAlbumPictures(l: List<Pair<String, ByteArray>>) = viewModelScope.launch {
-    val photos = l.mapIndexed { k, (ed, px) -> CameraSave.Photo(k, -1, CartAlbum.W, CartAlbum.H, px, deleted = false, empty = false, label = "$ed picture") }.filterNot(::inLibrary)
+    val photos = l.mapIndexed { k, (ed, px) -> CameraSave.Photo(k, -1, CartAlbum.size(ed).first, CartAlbum.size(ed).second, px, deleted = false, empty = false, label = "$ed picture") }.filterNot(::inLibrary)
     if (photos.isEmpty()) { sfx(Sfx.CLICK); message = "They're already in the library."; return@launch }
     val now = System.currentTimeMillis()
     landing(null, if (photos.size == 1) "It's in the library." else "${photos.size} pictures in the library.") {

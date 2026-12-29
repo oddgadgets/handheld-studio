@@ -84,7 +84,7 @@ class MainActivity : ComponentActivity() {
                 androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).run { isAppearanceLightStatusBars = !darkTop; isAppearanceLightNavigationBars = !darkBars }
             }
             val ctx = androidx.compose.ui.platform.LocalContext.current
-            val camFont = vm.cameraFontPicked
+            val camFont = vm.gameFontPicked
             val family = androidx.compose.runtime.remember(console, camFont) {
                 runCatching { ConsoleFonts.family(ctx, console, camFont) }.getOrDefault(PixelFamily) }
             val dens = androidx.compose.ui.platform.LocalDensity.current

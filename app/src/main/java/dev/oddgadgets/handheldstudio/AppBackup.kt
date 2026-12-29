@@ -106,7 +106,7 @@ object AppBackup {
     /** Photos: one with the same picture stays as it is. What was in the bin starts its time there again. */
     private fun library(from: File, to: File, now: Long): Int {
         fun File.items() = listFiles { f -> f.name.endsWith(".gbcl") }.orEmpty().mapNotNull { f -> Library.decode(f.readBytes())?.let { f to it } }
-        fun same(a: Library.Item, b: Library.Item) = a.width == b.width && a.height == b.height && a.pixels.contentEquals(b.pixels) && (a.color == null) == (b.color == null) && a.color?.over.contentEquals(b.color?.over) && a.parts?.size == b.parts?.size
+        fun same(a: Library.Item, b: Library.Item) = a.width == b.width && a.height == b.height && a.pixels.contentEquals(b.pixels) && (a.color == null) == (b.color == null) && a.color?.over.contentEquals(b.color?.over) && a.parts?.size == b.parts?.size && Library.samePictures(a.parts, b.parts)
         val ours = to.items().groupBy { it.second.pixels.contentHashCode() }
         val bin = Library.binOf(from); val add = LinkedHashMap<Long, Long>(); var n = 0
         to.mkdirs()

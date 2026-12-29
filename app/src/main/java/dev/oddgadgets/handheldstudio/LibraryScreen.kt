@@ -43,7 +43,6 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                           /** Which photos: the Library's, its 3D photos tab, or the SD card's (on the Cartridge page). One screen for all three. */
                           shelf: Shelf = Shelf.PHOTOS, onDelete: (List<CameraSave.Photo>) -> Unit = {}) {
     var fromPrinter by remember { mutableStateOf(false) }
-    var albumOpen by remember { mutableStateOf(false) }
     // Your own picture: picked here, turned into a camera photo in the convert dialog, kept in the library.
     val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::startConvert) }
     // Each photo once: the grid crashes on a key used twice (owner's phone).
@@ -127,7 +126,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                         val counts = listOfNotNull(if (d3 > 0) "$d3 in 3D" else null, (live.size - d3).takeIf { it > 0 }?.let { "$it in 2D" },
                             vm.stereoBin.size.takeIf { it > 0 && !(shelf == Shelf.CARD) }?.let { "$it in the bin" }).joinToString(" · ")
                         PhotosHeader(null,
-                            when { shelf == Shelf.CARD && vm.cardOut -> "SD card (taken out) · $counts"; shelf == Shelf.CARD && counts.isNotEmpty() -> "SD card · $counts"; shelf == Shelf.CARD && (vm.cardGames.isNotEmpty() || vm.cardHasLsdj) -> "SD card"
+                            when { shelf == Shelf.CARD && vm.cardOut -> "SD card (taken out) · $counts"; shelf == Shelf.CARD && counts.isNotEmpty() -> "SD card · $counts"; shelf == Shelf.CARD && (vm.cardGames.isNotEmpty() || vm.cardHasLsdj || vm.cardPaint != null) -> "SD card"
                                 shelf == Shelf.CARD -> "Nothing for Handheld Studio on this card"; counts.isNotEmpty() -> "$counts on this phone"; else -> "" },
                             onSaveAll = if (ready) ({ vm.saveStereoFiles(live) }) else null,
                             onShareAll = if (ready) ({ scope.launch { shareStereo(context, vm, live) }; Unit }) else null,
@@ -150,14 +149,14 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { fromPrinter = true }) {
                                     GbIcon(Icons.Default.Print); Text("From printer…")
                                 }
-                                // The camera's own pictures, once its cartridge or ROM has been read.
-                                if (vm.cameraAlbum.isNotEmpty()) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.OPEN); albumOpen = true }) {
-                                    GbIcon(Icons.Default.Collections); Text("Camera pictures…")
+                                // The camera's own pictures and Mario Paint's, once the cartridge or game file has been read.
+                                if (vm.cameraAlbum.isNotEmpty()) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.OPEN); vm.albumOpen = true }) {
+                                    GbIcon(Icons.Default.Collections); Text("Game pictures…")
                                 }
                             }
                         })
                     if (fromPrinter) PrinterAdapterDialog(vm) { vm.stopPrinter(); fromPrinter = false }
-                    if (albumOpen) CameraAlbumDialog(vm) { albumOpen = false }
+                    if (vm.albumOpen) GamePicturesDialog(vm) { vm.albumOpen = false }
                 }
             }
             if (photos.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -280,20 +279,20 @@ internal fun EmptyPlace() = if (LocalPlayerLook.current) with(PlayerLook) { Empt
     else Box(Modifier.fillMaxWidth().aspectRatio(128f / 112f).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), pxShape(6.dp)))
 
 @Composable
-private fun CameraAlbumDialog(vm: CamViewModel, onDismiss: () -> Unit) {
+private fun GamePicturesDialog(vm: CamViewModel, onDismiss: () -> Unit) {
     // Each edition's pictures, in the palette; tap to pick, Keep copies them to the library.
     // Pictures two editions share are shown once.
     val all = remember(vm.cameraAlbum) { vm.cameraAlbum.flatMap { (ed, l) -> l.map { ed to it } }.distinctBy { it.second.contentHashCode() } }
     var picked by remember { mutableStateOf(emptySet<Int>()) }
     val pal = vm.palette
-    val pics = remember(all, pal) { all.map { (ed, px) -> PhotoRenderer.render(CameraSave.Photo(0, -1, CartAlbum.W, CartAlbum.H, px, deleted = false, empty = false, label = ed), pal).asImageBitmap() } }
+    val pics = remember(all, pal) { all.map { (ed, px) -> PhotoRenderer.render(CameraSave.Photo(0, -1, CartAlbum.size(ed).first, CartAlbum.size(ed).second, px, deleted = false, empty = false, label = ed), pal).asImageBitmap() } }
     AppDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Camera pictures") },
+        title = { Text("Game pictures") },
         text = {
             LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.heightIn(max = 420.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(all.size) { k ->
-                    Box(Modifier.aspectRatio(128f / 112f).noGrid().clickable { vm.sfx(Sfx.CLICK); picked = if (k in picked) picked - k else picked + k }) {
+                    Box(Modifier.aspectRatio(CartAlbum.size(all[k].first).let { (w, h) -> w / h.toFloat() }).noGrid().clickable { vm.sfx(Sfx.CLICK); picked = if (k in picked) picked - k else picked + k }) {
                         Image(pics[k], all[k].first, Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
                         if (k in picked) PickedMark(ring = true)
                     }

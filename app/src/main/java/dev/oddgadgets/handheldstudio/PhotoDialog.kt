@@ -237,8 +237,8 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 val sc = if (l.enabled) maxOf(vm.scale, LcdSpec.MIN_SCALE) else vm.scale
                 val gbLook = LocalGbLook.current
                 val frameName = frameName(vm)
-                // A colour photo has its own colours instead of a palette.
-                val colors: (() -> Unit)? = if (p.color != null && p.inLibrary && !p.deleted) onColors else null
+                // A colour photo has its own colours instead of a palette; an animation has them per picture, so there is nothing to set here.
+                val colors: (() -> Unit)? = if (p.color != null && p.frames == null && p.inLibrary && !p.deleted) onColors else null
                 // What a choice brings or takes away opens and closes.
                 Column(Modifier.fillMaxWidth().opensUp(vm), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 GroupLabel("Picture")

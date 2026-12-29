@@ -33,8 +33,12 @@ object Library {
             return CameraSave.Photo(CameraSave.LIBRARY_BASE + n, -1, width, height, pixels, deleted = binnedAt != null, empty = false,
                 label = "$from · $day", stem = "Handheld-Studio-library-$id", color = color, binnedAt = binnedAt, parts = parts, frameMs = frameMs, info = info)
         }
-        fun samePicture(p: CameraSave.Photo) = p.width == width && p.height == height && p.pixels.contentEquals(pixels) && p.color?.over contentEquals color?.over
+        fun samePicture(p: CameraSave.Photo) = p.width == width && p.height == height && p.pixels.contentEquals(pixels) && p.color?.over contentEquals color?.over && samePictures(parts, p.parts)
     }
+
+    /** Two animations are only the same when every picture is; one on its own is found in the animation it starts. */
+    fun samePictures(a: List<CameraSave.Part>?, b: List<CameraSave.Part>?) = a == null || b == null || a.size == b.size &&
+        a.indices.all { a[it].pixels.contentEquals(b[it].pixels) && a[it].color?.over.contentEquals(b[it].color?.over) }
 
     private const val MAGIC = "GBCL"
     /** 1: grey photos. 2: adds the colour layers (a count, then per layer: channel, strength, pixels).
@@ -166,8 +170,10 @@ object Library {
     }
 
     /** A colour picture: kept with its layers, [Item.pixels] its grey version. Same [id] replaces it. */
-    fun addColor(ctx: Context, layers: ColorCombine.Layers, id: Long? = null, now: Long = System.currentTimeMillis(), savedAt: Long = now, name: String = COLOR): Item {
-        val item = Item(id ?: (now * 100 + 97), savedAt, name, layers.width, layers.height, layers.grey(), layers)
+    fun addColor(ctx: Context, layers: ColorCombine.Layers, id: Long? = null, now: Long = System.currentTimeMillis(), savedAt: Long = now, name: String = COLOR,
+                 /** A merge tweaked again keeps the photos it was made of. */
+                 parts: List<CameraSave.Part>? = null): Item {
+        val item = Item(id ?: (now * 100 + 97), savedAt, name, layers.width, layers.height, layers.grey(), layers, parts = parts)
         put(ctx, item)
         return item
     }

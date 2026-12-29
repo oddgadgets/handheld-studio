@@ -67,8 +67,8 @@ object Draw {
         return px
     }
 
-    /** A stamp's shades, -1 where the photo shows through. */
-    class Stamp(val w: Int, val h: Int, val px: IntArray)
+    /** A stamp's shades, -1 where the photo shows through; [argb]: its own colours, when it has them (0 there). */
+    class Stamp(val w: Int, val h: Int, val px: IntArray, val argb: IntArray? = null)
 
     /** A square of [size] around (x, y). */
     private inline fun dot(w: Int, h: Int, x: Int, y: Int, size: Int, put: (Int) -> Unit) {
@@ -128,14 +128,16 @@ object Draw {
     }
 
     /** [s] centred on (x, y), each of its pixels [scale] × [scale]. */
-    fun stamp(px: ByteArray, w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int = 1): ByteArray { stamp(w, h, s, x, y, scale) { i, v -> px[i] = v.toByte() }; return px }
-    /** The same in full colour, in the colours of [pal]. */
-    fun stamp(px: IntArray, w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int, pal: Palette): IntArray { stamp(w, h, s, x, y, scale) { i, v -> px[i] = pal.argb(v) }; return px }
+    fun stamp(px: ByteArray, w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int = 1): ByteArray { stamp(w, h, s, x, y, scale) { i, k -> px[i] = s.px[k].toByte() }; return px }
+    /** The same in full colour, in the colours of [pal]; null: in its own. */
+    fun stamp(px: IntArray, w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int, pal: Palette?): IntArray { val c = colors(s, pal); stamp(w, h, s, x, y, scale) { i, k -> px[i] = c[k] }; return px }
+    /** [s] in the colours of [pal], or its own without one (0 = see-through). */
+    fun colors(s: Stamp, pal: Palette?): IntArray = s.argb.takeIf { pal == null } ?: IntArray(s.px.size) { k -> s.px[k].let { if (it < 0) 0 else (pal ?: Palettes.builtIn[Palettes.DEFAULT_INDEX]).argb(it) } }
     private inline fun stamp(w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int, put: (Int, Int) -> Unit) {
         val l = x - s.w * scale / 2; val t = y - s.h * scale / 2
         for (j in 0 until s.h * scale) for (i in 0 until s.w * scale) {
-            val v = s.px[j / scale * s.w + i / scale]; val a = l + i; val b = t + j
-            if (v >= 0 && a in 0 until w && b in 0 until h) put(b * w + a, v)
+            val k = j / scale * s.w + i / scale; val a = l + i; val b = t + j
+            if (s.px[k] >= 0 && a in 0 until w && b in 0 until h) put(b * w + a, k)
         }
     }
 
@@ -177,18 +179,22 @@ object Draw {
 }
 
 /** A camera's pictures are kept as blocks: [tw] × [th] tiles, row by row, from byte [at] of a ROM bank. */
-private object CartBlock {
+internal object CartBlock {
     fun ink(bank: ByteArray, at: Int, tw: Int, th: Int): Int = (0 until tw * th * 8).sumOf { Integer.bitCount((bank[at + it * 2].toInt() or bank[at + it * 2 + 1].toInt()) and 255) }
+    /** [all], [w] wide, cut to what isn't 0: how wide and high that is, and its pixels. */
+    fun cut(all: IntArray, w: Int): Triple<Int, Int, IntArray> {
+        val on = all.indices.filter { all[it] != 0 }; val l = on.minOf { it % w }; val t = on.first() / w
+        val sw = on.maxOf { it % w } - l + 1; val sh = on.last() / w - t + 1
+        return Triple(sw, sh, IntArray(sw * sh) { all[(t + it / sw) * w + l + it % sw] })
+    }
     /** The block as a stamp, cut to what's drawn; null when there's less than [least] on it. */
     fun stamp(bank: ByteArray, at: Int, tw: Int, th: Int, least: Int): Draw.Stamp? {
         if (at + tw * th * 16 > bank.size || ink(bank, at, tw, th) < least) return null
         val w = tw * 8; val all = IntArray(w * th * 8) { i -> val x = i % w; val y = i / w
             val b = at + (y / 8 * tw + x / 8) * 16 + y % 8 * 2
             ((bank[b].toInt() shr (7 - x % 8)) and 1) or (((bank[b + 1].toInt() shr (7 - x % 8)) and 1) shl 1) }
-        val on = all.indices.filter { all[it] != 0 }
-        val l = on.minOf { it % w }; val r = on.maxOf { it % w }; val t = on.first() / w; val e = on.last() / w
-        val sw = r - l + 1; val sh = e - t + 1
-        return Draw.Stamp(sw, sh, Draw.seeThrough(sw, sh, IntArray(sw * sh) { all[(t + it / sw) * w + l + it % sw] }))
+        val (sw, sh, px) = cut(all, w)
+        return Draw.Stamp(sw, sh, Draw.seeThrough(sw, sh, px))
     }
     /** [most] blocks after each other, up to the first empty one; none if one is nearly all ink (then it isn't pictures). */
     fun run(bank: ByteArray, at: Int, tw: Int, th: Int, most: Int): List<Draw.Stamp> {
@@ -299,6 +305,7 @@ object CartAlbum {
 
     /** The empty pages among them, to draw or write on (lined paper, a calendar): mostly white, at least six thin lines across or down, and most of the ink is in lines. */
     fun pages(l: List<ByteArray>): List<ByteArray> = l.filter { px ->
+        if (px.size != W * H) return@filter false
         if (px.count { it.toInt() == 0 } < W * H * 7 / 10) return@filter false
         fun ink(x: Int, y: Int) = px[y * W + x] > 1
         val across = (0 until H).filter { y -> (0 until W).count { ink(it, y) } > W * 2 / 5 }.toSet()
@@ -311,7 +318,9 @@ object CartAlbum {
     }
 
     fun file(edition: String) = "album_" + edition.lowercase().replace(Regex("[^a-z0-9]"), "") + ".bin"
-    fun load(f: java.io.File): List<ByteArray> = f.readBytes().let { d -> (0 until d.size / (W * H)).map { d.copyOfRange(it * W * H, (it + 1) * W * H) } }
+    fun load(f: java.io.File, edition: String): List<ByteArray> = f.readBytes().let { d -> val n = size(edition).let { (w, h) -> w * h }; (0 until d.size / n).map { d.copyOfRange(it * n, (it + 1) * n) } }
+    /** How big [edition]'s pictures are: the camera's photos, or a page of Mario Paint's. */
+    fun size(edition: String) = if (edition == MarioPaint.NAME) MarioPaint.W to MarioPaint.H else W to H
     fun store(ctx: android.content.Context, edition: String, l: List<ByteArray>) =
         java.io.File(ctx.filesDir, file(edition)).writeBytes(l.fold(ByteArray(0)) { a, b -> a + b })
 }

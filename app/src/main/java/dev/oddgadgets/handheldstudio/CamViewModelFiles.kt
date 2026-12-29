@@ -29,17 +29,18 @@ internal suspend fun CamViewModel.framesIn(data: ByteArray): Kept? {
 }
 /** A Game Boy Player disc image's borders; null when [uri] isn't a disc image. Read in place: they can be 1.4 GB. */
 internal suspend fun CamViewModel.playerIn(uri: Uri): Kept? = withContext(Dispatchers.IO) {
-    ctx.contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
-        java.io.FileInputStream(fd.fileDescriptor).channel.use { ch ->
-            val read = PlayerBorders.Reader { at, n -> val b = java.nio.ByteBuffer.allocate(n); var p = at; while (b.hasRemaining()) { val k = ch.read(b, p); if (k <= 0) break; p += k }; b.array() }
-            if (!PlayerBorders.isDisc(read.read(0, 0x40))) return@withContext null
-            val had = kept.map { it.id }.toSet()
-            val l = PlayerBorders.find(read).map { keepFrame("Player ${it.name}", Bitmap.createBitmap(it.picture, PlayerBorders.W, PlayerBorders.H, Bitmap.Config.ARGB_8888), around = true, player = true) }
-            if (l.isEmpty()) throw java.io.IOException("Couldn't find Game Boy Player borders on that disc.")
-            Kept(l, l.filter { it.id !in had })
-        }
+    pieces(uri) { read ->
+        if (!PlayerBorders.isDisc(read.read(0, 0x40))) return@withContext null
+        val had = kept.map { it.id }.toSet()
+        val l = PlayerBorders.find(read).map { keepFrame("Player ${it.name}", Bitmap.createBitmap(it.picture, PlayerBorders.W, PlayerBorders.H, Bitmap.Config.ARGB_8888), around = true, player = true) }
+        if (l.isEmpty()) throw java.io.IOException("Couldn't find Game Boy Player borders on that disc.")
+        Kept(l, l.filter { it.id !in had })
     }
 }
+/** [uri] read in pieces, from anywhere in it, without taking all of it in. */
+internal inline fun <T> CamViewModel.pieces(uri: Uri, use: (PlayerBorders.Reader) -> T): T? = ctx.contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
+    java.io.FileInputStream(fd.fileDescriptor).channel.use { ch ->
+        use(PlayerBorders.Reader { at, n -> val b = java.nio.ByteBuffer.allocate(n); var p = at; while (b.hasRemaining()) { val k = ch.read(b, p); if (k <= 0) break; p += k }; b.array() }) } }
 /** A whole file, up to 64 MB (the biggest game is 32): a film picked by accident must not take all memory. */
 internal suspend fun CamViewModel.bytes(uri: Uri): ByteArray = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { readUpTo(it, 64 shl 20) } }
 internal fun readUpTo(s: java.io.InputStream, most: Int): ByteArray { val o = java.io.ByteArrayOutputStream(); val b = ByteArray(65536)
@@ -49,16 +50,16 @@ fun CamViewModel.openGames(uris: List<Uri>, fromCard: Boolean = false) {
     if (uris.size == 1 && !fromCard) { openSaveFile(uris[0]); return }
     if (uris.isEmpty() || busy != null) return
     viewModelScope.launch {
-        val all = ArrayList<KeptFrame>(); val new = ArrayList<KeptFrame>(); var bare = 0; val gens = LinkedHashSet<IntroStyle>()
+        val all = ArrayList<KeptFrame>(); val new = ArrayList<KeptFrame>(); var bare = 0; var paint = false; val gens = LinkedHashSet<IntroStyle>()
         try {
             uris.forEachIndexed { i, u ->
                 busy = "Getting borders… ${i + 1} of ${uris.size}"
-                val k = try { playerIn(u) ?: bytes(u).let { d -> Consoles.of(d)?.let { gens += it }; framesIn(d) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+                val k = try { playerIn(u) ?: bytes(u).let { d -> if (MarioPaint.isGame(d) && keepPaint(d)) { paint = true; return@forEachIndexed }; Consoles.of(d)?.let { gens += it }; framesIn(d) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
                 if (k == null) bare++ else { all += k.all; new += k.new }
             }
         } finally { busy = null }
         gens.sortedBy { it.ordinal }.forEach { unlock(it) }
-        if (all.isEmpty()) { if (gens.all { it in unlocked }) { sfx(Sfx.ERROR) }; message = "No borders or frames in those files." } else framesKept(Kept(all.distinct(), new.distinct()), null, bare)
+        if (all.isEmpty() && paint) showPaint(had = false) else if (all.isEmpty()) { if (gens.all { it in unlocked }) { sfx(Sfx.ERROR) }; message = "No borders or frames in those files." } else framesKept(Kept(all.distinct(), new.distinct()), null, bare)
     }
 }
 
@@ -182,7 +183,8 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
             if (disc != null) { framesKept(disc, "Game Boy Player"); return@launch }
         }
         val data = bytes(uri)
-        MarioPaint.read(data)?.let { bringPaint(it); return@launch }
+        MarioPaint.read(data)?.let { bringPaint(listOf(it)); return@launch }
+        if (MarioPaint.isGame(data)) { openPaint(data); return@launch }
         if (LsdjSave.looksLike(data)) { openSongsFile(uri, data); return@launch }
         if (LsdjPlayer.isLsdjRom(data)) { keepLsdjRom(data); return@launch }
         if (data.size >= LsdjSave.SONG && LsdjRescue.repair(data) != null) { openSongsFile(uri, data); return@launch }
@@ -337,21 +339,56 @@ private suspend fun CamViewModel.bringPrinterWeb(data: ByteArray) {
     } finally { busy = null }
 }
 
-/** What was drawn in Mario Paint, into the library: the drawing as a colour picture, the animation as one of ours. */
-private suspend fun CamViewModel.bringPaint(s: MarioPaint.Save) {
+/** Mario Paint's game file: its stamps and letters for Draw, its colouring book for the library; false when it has none we know. */
+internal suspend fun CamViewModel.keepPaint(data: ByteArray): Boolean {
+    val (sheets, book) = withContext(Dispatchers.Default) { MarioPaint.sheets(data) to MarioPaint.pages(data) }
+    if (sheets == null) return false
+    withContext(Dispatchers.IO) { CartFont.store(ctx, sheets, MarioPaint.FILE) }; paintSheets = sheets
+    keepPictures(MarioPaint.NAME, book); return true
+}
+/** The same, then shown: its pictures open up in the library, like the camera's. */
+private suspend fun CamViewModel.openPaint(data: ByteArray) {
     if (busy != null) return
-    if (s.drawing == null && s.frames.isEmpty()) { sfx(Sfx.ERROR); message = "Nothing is drawn in that save."; return }
+    val had = paintSheets != null
+    busy = "Getting the stamps…"
+    val ok = try { keepPaint(data) } finally { busy = null }
+    if (!ok) { sfx(Sfx.ERROR); message = "Couldn't find stamps in that game."; return }
+    showPaint(had)
+}
+private suspend fun CamViewModel.showPaint(had: Boolean) {
+    sfx(Sfx.SAVED); message = if (had) "You already have these." else "Its stamps and letters are in Draw."
+    wantPage = Page.LIBRARY
+    for (n in 0 until 24) { if (onLibraryPage && wantPage == null && pageTurn == null && pageSwap == null) break; kotlinx.coroutines.delay(50) }
+    if (onLibraryPage) { sfx(Sfx.OPEN); albumOpen = cameraAlbum.containsKey(MarioPaint.NAME) }
+}
+/** The card's Mario Paint: what's drawn in its saves; its stamps the first time. */
+fun CamViewModel.openCardPaint() = viewModelScope.launch {
+    val c = cardPaint ?: return@launch
+    if (busy != null) return@launch
+    try {
+        var new = false
+        if (paintSheets == null) { busy = "Getting the stamps…"; try { new = c.games.any { keepPaint(bytes(it)) } } finally { busy = null } }
+        val saves = c.saves.mapNotNull { u -> bytes(u).let { b -> withContext(Dispatchers.Default) { MarioPaint.read(b) } } }
+        if (saves.isNotEmpty()) { sdOpen = false; bringPaint(saves); if (new) message = listOfNotNull(message, "Its stamps and letters are in Draw.").joinToString(" ") }
+        else if (paintSheets != null) { sdOpen = false; showPaint(had = !new) } else { sfx(Sfx.ERROR); message = "Couldn't find stamps in that game." }
+    } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; sfx(Sfx.ERROR); message = "Couldn't open it. Is the card still in?" }
+}
+
+/** What was drawn in Mario Paint, into the library: the drawing as a colour picture, the animation as one of ours. */
+private suspend fun CamViewModel.bringPaint(all: List<MarioPaint.Save>) {
+    if (busy != null) return
+    if (all.all { it.empty }) { sfx(Sfx.ERROR); message = "Nothing is drawn in that save."; return }
     busy = "Getting the photos…"
     try {
-        fun photo(l: ColorCombine.Layers, parts: List<CameraSave.Part>? = null) = CameraSave.Photo(97, -1, l.width, l.height, l.grey(), deleted = false, empty = false, color = l, parts = parts, frameMs = if (parts != null) s.ms else 0)
-        bringPics(withContext(Dispatchers.Default) { listOfNotNull(s.drawing?.let { GbPrinterWeb.Pic(photo(it), "Mario Paint", 0) },
-            s.frames.takeIf { it.isNotEmpty() }?.let { f -> GbPrinterWeb.Pic(if (f.size == 1) photo(f[0]) else photo(f[0], f.map { CameraSave.Part(it.width, it.height, it.grey(), it) }), "Mario Paint animation", 0) }) })
+        fun photo(l: ColorCombine.Layers, ms: Int = 0, parts: List<CameraSave.Part>? = null) = CameraSave.Photo(97, -1, l.width, l.height, l.grey(), deleted = false, empty = false, color = l, parts = parts, frameMs = ms)
+        bringPics(withContext(Dispatchers.Default) { all.flatMap { s -> listOfNotNull(s.drawing?.let { GbPrinterWeb.Pic(photo(it), "Mario Paint", 0) },
+            s.frames.takeIf { it.isNotEmpty() }?.let { f -> GbPrinterWeb.Pic(if (f.size == 1) photo(f[0]) else photo(f[0], s.ms, f.map { CameraSave.Part(it.width, it.height, it.grey(), it) }), "Mario Paint animation", 0) }) } })
     } finally { busy = null }
 }
 
 /** [pics] into the library, the ones that aren't there yet; [lost]: how many of the file couldn't be read. */
 private suspend fun CamViewModel.bringPics(pics: List<GbPrinterWeb.Pic>, lost: Int = 0) {
-    val new = pics.filter { !inLibrary(it.photo) }.distinctBy { it.photo.pixels.contentHashCode() }
+    val new = pics.filter { !inLibrary(it.photo) }.distinctBy { it.photo.pixels.contentHashCode() to it.photo.color?.over.contentHashCode() }
     if (new.isEmpty()) { sfx(if (pics.isEmpty()) Sfx.ERROR else Sfx.CLICK); message = if (pics.isEmpty()) "No photos in that file." else "They're all in the library already."; return }
     wantPage = Page.LIBRARY
     val now = System.currentTimeMillis()

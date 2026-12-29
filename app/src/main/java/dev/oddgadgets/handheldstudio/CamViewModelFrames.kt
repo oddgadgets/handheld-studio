@@ -382,7 +382,7 @@ fun CamViewModel.keepColor(layers: ColorCombine.Layers, editing: Long? = null, f
     } else null
     landing(shown, if (editing != null) "Updated." else "It's in the library.") {
         val was = library.firstOrNull { it.id == editing }; val at = was?.savedAt ?: System.currentTimeMillis()
-        library = withContext(Dispatchers.IO) { Library.addColor(ctx, layers, editing, savedAt = at, name = was?.from ?: Library.COLOR); Library.load(ctx) }
+        library = withContext(Dispatchers.IO) { Library.addColor(ctx, layers, editing, savedAt = at, name = was?.from ?: Library.COLOR, parts = was?.parts); Library.load(ctx) }
     }
 }
 

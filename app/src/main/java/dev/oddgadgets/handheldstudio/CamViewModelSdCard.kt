@@ -1,6 +1,7 @@
 package dev.oddgadgets.handheldstudio
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
@@ -175,46 +176,52 @@ fun CamViewModel.useCard(tree: Uri) { useStereoTree(tree, open = false); scanCar
 fun CamViewModel.scanCard(said: Boolean = false) = viewModelScope.launch {
     val tree = cardTree ?: return@launch
     val found = withContext(Dispatchers.IO) {
-        val r = ctx.contentResolver; val out = ArrayList<CardFile>(); var seen = 0; val roms = ArrayList<Uri>()
-        fun walk(doc: String, path: String, depth: Int) {
-            val kids = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, doc)
-            val cols = arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE, android.provider.DocumentsContract.Document.COLUMN_SIZE)
-            val dirs = ArrayList<Pair<String, String>>()
-            runCatching { r.query(kids, cols, null, null, null) }.getOrNull()?.use { c ->
-                while (c.moveToNext() && seen < 4000) {
-                    seen++
-                    val id = c.getString(0); val name = c.getString(1) ?: continue
-                    if (c.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) { if (!name.startsWith(".")) dirs += id to name; continue }
-                    val ext = name.substringAfterLast('.', "").lowercase(); val size = c.getLong(3)
-                    if (ext == "gb" && size in 0x8000L..0x800000L) {
-                        val u = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                        val head = runCatching { r.openInputStream(u)!!.use { s -> ByteArray(0x150).also { b -> var o = 0; while (o < b.size) { val k = s.read(b, o, b.size - o); if (k < 0) break; o += k } } } }.getOrNull()
-                        if (head != null && LsdjSave.isLsdj(String(head, 0x134, 11, Charsets.US_ASCII))) roms += u
-                        continue
-                    }
-                    val kind = when {
-                        ext == "lsdsng" || ext == "lsdprj" -> CardKind.SONG.takeIf { size > LsdjSave.NAME + 1 }
-                        ext != "sav" && ext != "srm" -> null
-                        size == LsdjSave.SIZE.toLong() -> CardKind.SAVE
-                        size == LsdjSave.SONG.toLong() -> CardKind.WORKING
-                        else -> null
-                    } ?: continue
-                    val u = android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                    // Saves are checked for LSDj's marks: "jk" in the header, "rb" in the song.
-                    val ok = kind == CardKind.SONG || runCatching { r.openInputStream(u)!!.use { s -> s.readBytes() } }.getOrNull()?.let { b ->
-                        if (kind == CardKind.SAVE) LsdjSave.looksLike(b) else LsdjSave.songLooksRight(b) } == true
-                    if (ok) out += CardFile(if (path.isEmpty()) name else "$path/$name", u, kind)
-                }
+        val out = ArrayList<CardFile>(); val roms = ArrayList<Uri>(); val paint = ArrayList<Uri>(); val drawn = ArrayList<Uri>()
+        fun all(u: Uri) = runCatching { ctx.contentResolver.openInputStream(u)!!.use { it.readBytes() } }.getOrNull()
+        fun part(u: Uri, at: Int, n: Int) = runCatching { pieces(u) { it.read(at.toLong(), n) } }.getOrNull()
+        cardFiles(tree, 4000) { f ->
+            val kind = when (f.ext) {
+                "gb" -> { if (f.size in 0x8000L..0x800000L && part(f.uri, 0x134, 11)?.let { LsdjSave.isLsdj(String(it, Charsets.US_ASCII)) } == true) roms += f.uri; null }
+                // Mario Paint is 1 MB; only its title is read, a card can hold a thousand of these.
+                "sfc", "smc" -> { if ((f.size == 0x100000L || f.size == 0x100200L) && part(f.uri, MarioPaint.TITLE_AT + (f.size % 1024).toInt(), 21)?.let(MarioPaint::named) == true) paint += f.uri; null }
+                "lsdsng", "lsdprj" -> CardKind.SONG.takeIf { f.size > LsdjSave.NAME + 1 }
+                // Saves are checked for LSDj's marks: "jk" in the header, "rb" in the song; else for a Mario Paint drawing.
+                "sav", "srm" -> if (f.size !in 0x8000L..0x20200L) null else all(f.uri)?.let { b -> when {
+                    b.size == LsdjSave.SIZE && LsdjSave.looksLike(b) -> CardKind.SAVE
+                    b.size == LsdjSave.SONG && LsdjSave.songLooksRight(b) -> CardKind.WORKING
+                    else -> { if (MarioPaint.read(b)?.empty == false) drawn += f.uri; null } } }
+                else -> null
             }
-            if (depth < 4) dirs.forEach { (id, n) -> walk(id, if (path.isEmpty()) n else "$path/$n", depth + 1) }
+            if (kind != null) out += CardFile(f.path, f.uri, kind)
         }
-        runCatching { walk(android.provider.DocumentsContract.getTreeDocumentId(tree), "", 0) }
-        cardRoms = roms
+        cardRoms = roms; cardPaint = if (paint.isEmpty() && drawn.isEmpty()) null else CamViewModel.CardPaint(paint, drawn)
         out
     }
     cardSaves = found
     if (said) { if (found.isEmpty()) { sfx(Sfx.WARNING); message = "No LSDj saves there." } else sfx(Sfx.POP) }
+}
+
+/** A file on the card: its [path] from the folder picked, and the name of the [folder] it's in ("" at the top). */
+internal class CardEntry(val name: String, val path: String, val folder: String, val uri: Uri, val size: Long, val date: Long) { val ext = name.substringAfterLast('.', "").lowercase() }
+/** Every file in the folder picked ([tree]) for [each], 4 levels down, [most] at most; hidden folders stay shut. How many were seen. */
+internal fun CamViewModel.cardFiles(tree: Uri, most: Int, each: (CardEntry) -> Unit): Int {
+    var seen = 0
+    val cols = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE,
+        DocumentsContract.Document.COLUMN_LAST_MODIFIED, DocumentsContract.Document.COLUMN_SIZE)
+    fun walk(doc: String, path: String, folder: String, depth: Int) {
+        val dirs = ArrayList<Pair<String, String>>()
+        runCatching { ctx.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, doc), cols, null, null, null) }.getOrNull()?.use { c ->
+            while (c.moveToNext() && seen < most) {
+                seen++
+                val id = c.getString(0); val name = c.getString(1) ?: continue
+                if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) { if (!name.startsWith(".")) dirs += id to name; continue }
+                each(CardEntry(name, path + name, folder, DocumentsContract.buildDocumentUriUsingTree(tree, id), c.getLong(4), c.getLong(3)))
+            }
+        }
+        if (depth < 4) dirs.forEach { (id, n) -> walk(id, "$path$n/", n, depth + 1) }
+    }
+    runCatching { walk(DocumentsContract.getTreeDocumentId(tree), "", "", 0) }
+    return seen
 }
 
 /** One of the card's saves on the Songs page; changes go straight back to it. */

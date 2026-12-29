@@ -190,7 +190,7 @@ object GbExact {
         return null
     }
 
-    private fun luma(c: Int) = (299 * (c shr 16 and 255) + 587 * (c shr 8 and 255) + 114 * (c and 255)) / 1000
+    internal fun luma(c: Int) = (299 * (c shr 16 and 255) + 587 * (c shr 8 and 255) + 114 * (c and 255)) / 1000
 
     private fun shades(px: IntArray, palettes: List<List<Int>>): ByteArray? {
         val used = HashSet<Int>(); for (c in px) { used += c; if (used.size > 4) return null }

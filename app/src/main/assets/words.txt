@@ -669,7 +669,7 @@ Nothing for Handheld Studio on this card|Nada para Handheld Studio en esta tarje
 {#} photos on this phone|{} fotos en este teléfono|このスマホに写真{}枚|{} foto's op deze telefoon|{} Fotos auf diesem Handy|{} photos sur ce téléphone|{} fotos neste celular|{} foto su questo telefono
 Add a picture…|Añadir una imagen…|画像を追加…|Afbeelding toevoegen…|Bild hinzufügen…|Ajouter une image…|Adicionar imagem…|Aggiungi un'immagine…
 From printer…|De la impresora…|プリンターから…|Van printer…|Vom Drucker…|De l'imprimante…|Da impressora…|Dalla stampante…
-Camera pictures…|Fotos de la cámara…|カメラの写真…|Camerafoto's…|Kamerabilder…|Images de la caméra…|Imagens da câmera…|Immagini della fotocamera…
+Game pictures…|Imágenes de juegos…|ゲームの画像…|Beelden uit games…|Bilder aus Spielen…|Images des jeux…|Imagens de jogos…|Immagini dai giochi…
 Nothing here yet.|Aún no hay nada.|まだ何もありません。|Hier is nog niets.|Noch nichts da.|Rien ici pour l'instant.|Nada aqui ainda.|Ancora niente qui.
 Select|Seleccionar|選択|Kiezen|Auswählen|Choisir|Selecionar|Seleziona
 Earlier|Antes|それ以前|Eerder|Früher|Plus tôt|Antes|Prima
@@ -681,7 +681,7 @@ d MMM|d MMM|M月d日|d MMM|d. MMM|d MMM|d 'de' MMM|d MMM
 Save 1 photo?|¿Guardar 1 foto?|写真1枚を保存しますか?|1 foto opslaan?|1 Foto speichern?|Enregistrer 1 photo ?|Salvar 1 foto?|Salvare 1 foto?
 Save {} photos?|¿Guardar {} fotos?|写真{}枚を保存しますか?|{} foto's opslaan?|{} Fotos speichern?|Enregistrer {} photos ?|Salvar {} fotos?|Salvare {} foto?
 Change look|Cambiar aspecto|見た目を変える|Aanpassen|Aussehen ändern|Changer l'aspect|Mudar o visual|Cambia aspetto
-Camera pictures|Fotos de la cámara|カメラの写真|Camerafoto's|Kamerabilder|Images de la caméra|Imagens da câmera|Immagini della fotocamera
+Game pictures|Imágenes de juegos|ゲームの画像|Beelden uit games|Bilder aus Spielen|Images des jeux|Imagens de jogos|Immagini dai giochi
 Keep {}|Conservar {}|{}枚を取り込む|{} bewaren|{} behalten|Garder {}|Guardar {}|Tieni {}
 Line up|Alinear|位置合わせ|Uitlijnen|Ausrichten|Aligner|Alinhar|Allinea
 Drag the picture to move it.|Arrastra la imagen para moverla.|画像をドラッグして動かします。|Sleep de afbeelding om hem te verplaatsen.|Zieh das Bild, um es zu verschieben.|Fais glisser l'image pour la déplacer.|Arraste a imagem para mover.|Trascina l'immagine per spostarla.
@@ -933,7 +933,7 @@ Retro mode|Modo retro|レトロモード|Retromodus|Retro-Modus|Mode rétro|Modo
 Dark mode|Modo oscuro|ダークモード|Donkere modus|Dunkelmodus|Mode sombre|Modo escuro|Modalità scura
 Screen grid|Rejilla de pantalla|画面の格子|Schermraster|Bildschirmraster|Grille d'écran|Grade de tela|Griglia dello schermo
 Font|Letra|フォント|Lettertype|Schrift|Police|Fonte|Carattere
-Camera fonts: experimental|Letras de la cámara: experimental|カメラのフォント: 実験的|Cameralettertypes: experimenteel|Kameraschriften: experimentell|Polices de la caméra : expérimental|Fontes da câmera: experimental|Caratteri della fotocamera: sperimentale
+From your games: experimental|De tus juegos: experimental|ゲームの文字: 実験中|Uit je games: experimenteel|Aus deinen Spielen: experimentell|De tes jeux : expérimental|Dos seus jogos: experimental|Dai tuoi giochi: sperimentale
 Menu on the right|Menú a la derecha|メニューを右側に|Menu rechts|Menü rechts|Menu à droite|Menu à direita|Menu a destra
 Intro|Intro|イントロ|Intro|Intro|Intro|Intro|Intro
 Play|Reproducir|再生|Afspelen|Abspielen|Lire|Tocar|Riproduci
@@ -1261,6 +1261,9 @@ For gb-printer-web|Para gb-printer-web|gb-printer-web用|Voor gb-printer-web|Fü
 Getting the photos…|Trayendo las fotos…|写真を読み込み中…|Foto's ophalen…|Fotos werden geholt…|Récupération des photos…|Pegando as fotos…|Prendo le foto…
 Nothing is drawn in that save.|No hay nada dibujado en esa partida.|そのセーブには絵がありません。|Er is niets getekend in die save.|In diesem Spielstand ist nichts gezeichnet.|Rien n'est dessiné dans cette sauvegarde.|Não há nada desenhado nesse save.|Non c'è nessun disegno in quel salvataggio.
 Mario Paint|Mario Paint|マリオペイント|Mario Paint|Mario Paint|Mario Paint|Mario Paint|Mario Paint
+Getting the stamps…|Cogiendo los sellos…|スタンプを取り出し中…|Stempels ophalen…|Stempel werden geholt…|Récupération des tampons…|Pegando os carimbos…|Prendo i timbri…
+Its stamps and letters are in Draw.|Sus sellos y letras están en Dibujar.|スタンプと文字は「描く」にあります。|De stempels en letters staan bij Tekenen.|Stempel und Buchstaben sind jetzt unter Zeichnen.|Ses tampons et lettres sont dans Dessiner.|Os carimbos e letras estão em Desenhar.|I timbri e le lettere sono in Disegna.
+Couldn't find stamps in that game.|No se encontraron sellos en ese juego.|そのゲームにスタンプが見つかりません。|Geen stempels gevonden in die game.|Keine Stempel in diesem Spiel gefunden.|Aucun tampon trouvé dans ce jeu.|Nenhum carimbo encontrado nesse jogo.|Nessun timbro trovato in quel gioco.
 Mario Paint animation|Animación de Mario Paint|マリオペイントのアニメ|Mario Paint-animatie|Mario-Paint-Animation|Animation Mario Paint|Animação do Mario Paint|Animazione di Mario Paint
 Research on Mario Paint's save|Investigación de la partida de Mario Paint|マリオペイントのセーブの研究|Onderzoek naar de save van Mario Paint|Forschung zum Spielstand von Mario Paint|Recherches sur la sauvegarde de Mario Paint|Pesquisa sobre o save do Mario Paint|Ricerca sul salvataggio di Mario Paint
 That's not a file from gb-printer-web.|Ese archivo no es de gb-printer-web.|gb-printer-webのファイルではありません。|Dat is geen bestand van gb-printer-web.|Das ist keine Datei von gb-printer-web.|Ce n'est pas un fichier de gb-printer-web.|Não é um arquivo do gb-printer-web.|Non è un file di gb-printer-web.

@@ -47,10 +47,10 @@ object ConsoleFonts {
     }, bold) }
 
     /** É and its like: the plain letter as [styled], with its mark above it. */
-    private fun marked(styled: Map<Int, PxGlyph>, bold: Boolean): Map<Int, PxGlyph> = styled + listOf(PixelFont.ACUTE to listOf(1 to 0, 0 to 1), PixelFont.DOTS to listOf(-1 to 1, 1 to 1), PixelFont.GRAVE to listOf(-1 to 0, 0 to 1), PixelFont.HAT to listOf(0 to 0, -1 to 1, 1 to 1), PixelFont.TILDE to listOf(-1 to 0, 0 to 0, 2 to 0, -2 to 1, 1 to 1)).flatMap { (l, mark) -> l.chunked(2).map { it to mark } }.flatMap { (two, mark) ->
+    internal fun marked(styled: Map<Int, PxGlyph>, bold: Boolean): Map<Int, PxGlyph> = styled + listOf(PixelFont.ACUTE to listOf(1 to 0, 0 to 1), PixelFont.DOTS to listOf(-1 to 1, 1 to 1), PixelFont.GRAVE to listOf(-1 to 0, 0 to 1), PixelFont.HAT to listOf(0 to 0, -1 to 1, 1 to 1), PixelFont.TILDE to listOf(-1 to 0, 0 to 0, 2 to 0, -2 to 1, 1 to 1)).flatMap { (l, mark) -> l.chunked(2).map { it to mark } }.flatMap { (two, mark) ->
         val g = styled.getValue(two[1].code); val mid = (g.w - (if (bold) 1 else 0)) / 2
         val ink = mark.map { (x, y) -> mid + x to y }.toSet()
-        val m = PxGlyph(g.w, g.h + 3, BooleanArray(g.w * (g.h + 3)) { i -> val x = i % g.w; val y = i / g.w; if (y >= 3) g[x, y - 3] else (x to y) in ink || (bold && (x - 1 to y) in ink) }, g.adv, up = 3)
+        val m = PxGlyph(g.w, g.h + 3, BooleanArray(g.w * (g.h + 3)) { i -> val x = i % g.w; val y = i / g.w; if (y >= 3) g[x, y - 3] else (x to y) in ink || (bold && (x - 1 to y) in ink) }, g.adv, up = g.up + 3)
         listOf(two[0].code to m, two[0].lowercaseChar().code to m) }
 
     /** [style] on each glyph, except where that would make it the same as a different glyph (styled or not): that one stays as it was. */
@@ -100,13 +100,16 @@ object ConsoleFonts {
 
     private val built = HashMap<String, FontFamily>()
 
-    /** [kind]'s font family; the camera font instead when [camera] is given (its glyph data, [CartFont]). */
-    fun family(ctx: android.content.Context, kind: IntroStyle, camera: ByteArray?): FontFamily {
-        if (camera != null) {
-            val key = "camera-$VERSION-" + camera.contentHashCode().toUInt().toString(16)
+    /** A game's own lettering for Retro mode: its [data] as read, drawn [em] pixels high with [top] of them above the line. */
+    data class GameFont(val data: ByteArray, val em: Int, val top: Int, val glyphs: (ByteArray) -> Map<Int, PxGlyph>?)
+
+    /** [kind]'s font family; a game's instead when [game] is given (the camera's, [CartFont], or Mario Paint's). */
+    fun family(ctx: android.content.Context, kind: IntroStyle, game: GameFont?): FontFamily {
+        if (game != null) {
+            val key = "camera-$VERSION-" + game.data.contentHashCode().toUInt().toString(16)
             built[key]?.let { return it }
-            val glyphs = CartFont.glyphs(camera) ?: return family(ctx, kind, null)
-            val f = file(ctx, key) { PixelTtf.build(glyphs, em = 16, top = 13, name = "Handheld Studio Camera", bold = false) }
+            val glyphs = game.glyphs(game.data) ?: return family(ctx, kind, null)
+            val f = file(ctx, key) { PixelTtf.build(glyphs, em = game.em, top = game.top, name = "Handheld Studio Camera", bold = false) }
             return FontFamily(Font(f), Font(f, FontWeight.Bold)).also { built[key] = it }
         }
         if (kind == IntroStyle.DMG || kind == IntroStyle.OFF) return PixelFamily
@@ -164,6 +167,8 @@ object CartFont {
         ORDER.forEachIndexed { k, ch -> out[ch.code] = trimmed(sheet[k]) }
         return out
     }
+
+    fun font(data: ByteArray) = ConsoleFonts.GameFont(data, em = 16, top = 13, glyphs = ::glyphs)
 
     /** Ours, twice as big, for whatever the camera has no drawing of. */
     private fun doubled(): HashMap<Int, PxGlyph> {

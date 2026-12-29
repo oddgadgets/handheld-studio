@@ -48,7 +48,8 @@ object SuperBorders {
     }
 
     /** Some copiers put 512 bytes of their own in front. */
-    private fun plain(file: ByteArray) = if (file.size % 1024 == 512) file.copyOfRange(512, file.size) else file
+    /** Without the 512 bytes a copier put in front. */
+    internal fun plain(file: ByteArray) = if (file.size % 1024 == 512) file.copyOfRange(512, file.size) else file
     private fun word(b: ByteArray, at: Int) = (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8)
 
     /**
@@ -75,9 +76,7 @@ object SuperBorders {
         for (my in 0 until 28) for (mx in 0 until 32) {
             val e = word(map, (my * 32 + mx) * 2); val t = (e and 0x3FF) * 32; val pal = (e shr 10) and 7
             for (y in 0 until 8) for (x in 0 until 8) {
-                val sy = if (e and 0x8000 != 0) 7 - y else y; val bit = if (e and 0x4000 != 0) x else 7 - x
-                fun plane(o: Int) = ((tiles.getOrNull(t + sy * 2 + o)?.toInt() ?: 0) shr bit) and 1
-                val c = plane(0) or (plane(1) shl 1) or (plane(16) shl 2) or (plane(17) shl 3)
+                val c = SgbBorder.dot(tiles, t, if (e and 0x4000 != 0) 7 - x else x, if (e and 0x8000 != 0) 7 - y else y)
                 if (c != 0) out[(my * 8 + y) * SgbBorder.W + mx * 8 + x] = (0xFF shl 24) or SgbBorder.rgb(word(rom, colors + (pal * 16 + c) * 2))
             }
         }

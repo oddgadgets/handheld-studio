@@ -58,11 +58,11 @@ private class Drawn(val px: ByteArray, val base: ByteArray = px, val laid: List<
                     /** On a colour photo: what's drawn over it, and that without the stamps that can still be moved. */
                     val over: IntArray? = null, val overBase: IntArray? = over)
 /**
- * A stamp or a text ([word]) put down with its middle at [x], [y]; on a colour photo in the colours of [pal]. Pen strokes drawn
+ * A stamp or a text ([word]) put down with its middle at [x], [y]; on a colour photo in the colours of [pal], or its own (null). Pen strokes drawn
  * there after a stamp lie between them as [ink], so the stamp under them can still be moved and recoloured.
  */
-private class Laid(val s: Draw.Stamp, val x: Int, val y: Int, val scale: Int, val pal: Palette, val word: Boolean = false, val ink: IntArray? = null) {
-    fun to(x: Int = this.x, y: Int = this.y, pal: Palette = this.pal) = Laid(s, x, y, scale, pal, word)
+private class Laid(val s: Draw.Stamp, val x: Int, val y: Int, val scale: Int, val pal: Palette?, val word: Boolean = false, val ink: IntArray? = null) {
+    fun to(x: Int = this.x, y: Int = this.y, pal: Palette? = this.pal) = Laid(s, x, y, scale, pal, word)
     fun hit(a: Int, b: Int, slack: Int) = ink == null && kotlin.math.abs(a - x) <= s.w * scale / 2 + slack && kotlin.math.abs(b - y) <= s.h * scale / 2 + slack
 }
 
@@ -113,6 +113,8 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     var ink by remember { mutableIntStateOf(vm.paletteIndex) }
     val pal = if (color != null) vm.palettes.getOrElse(ink) { vm.palette } else vm.palette
     val palNow by androidx.compose.runtime.rememberUpdatedState(pal)
+    // Stamps with colours of their own keep them until a palette is picked.
+    var own by remember { mutableStateOf(true) }
     // The stamp or text picked with Move, and whether there's another under the same finger.
     var tapped by remember(sheet) { mutableStateOf<Laid?>(null) }; var stacked by remember(sheet) { mutableStateOf(false) }
     val held = tapped?.takeIf { tool == Draw.Tool.MOVE && it in sheet.now.laid }; val heldNow by androidx.compose.runtime.rememberUpdatedState(held)
@@ -151,7 +153,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                             val moving = tool == Draw.Tool.MOVE; val stamping = moving || tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT
                             val here = if (moving) was.laid.filter { it.hit(lx, ly, 3) }.asReversed() else emptyList(); val again = heldNow?.takeIf { it in here }
                             val caught = again ?: here.firstOrNull()
-                            fun pick(t: Laid?) { tapped = t; if (t != null && color != null) vm.palettes.indexOf(t.pal).takeIf { it >= 0 }?.let { ink = it } }
+                            fun pick(t: Laid?) { tapped = t; if (t != null && color != null) { if (t.s.argb != null) own = t.pal == null; vm.palettes.indexOf(t.pal).takeIf { it >= 0 }?.let { ink = it } } }
                             if (moving) { stacked = here.size > 1; pick(caught); if (caught == null) return@awaitEachGesture }
                             val new = if (tool == Draw.Tool.STAMP) stamps.getOrNull(picked) else if (moving) null else wordStamp
                             if (tool == Draw.Tool.PAPER || stamping && caught == null && new == null) return@awaitEachGesture
@@ -163,7 +165,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                             // Text goes to the very middle when it's nearly there.
                             fun mid(x: Int) = if ((caught?.word ?: (tool == Draw.Tool.TEXT)) && kotlin.math.abs(x - w / 2) <= 2) w / 2 else x
                             fun put(x: Int, y: Int) {
-                                val put = if (!stamping) null else caught?.to(mid(x + offX), y + offY) ?: Laid(new!!, mid(x), y, pen, palNow, word = tool == Draw.Tool.TEXT)
+                                val put = if (!stamping) null else caught?.to(mid(x + offX), y + offY) ?: Laid(new!!, mid(x), y, pen, palNow.takeIf { new.argb == null || !own }, word = tool == Draw.Tool.TEXT)
                                 if (caught != null) tapped = put
                                 sheet.now = if (put != null) (if (caught == null) was.laid + put else was.laid.map { if (it === caught) put else it }).let { l ->
                                     if (color != null) was.over(was.overBase!!, l, w, h) else
@@ -219,12 +221,14 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     }
                 }
                 // On a colour photo: the palette of the next stroke, stamp or text.
-                if (color != null) PaletteStrip(vm, ink) { i -> ink = i
-                    held?.takeIf { it.pal != vm.palettes[i] }?.let { t -> val new = t.to(pal = vm.palettes[i])
+                val ownable = if (tool == Draw.Tool.MOVE) held?.s?.argb != null else tool == Draw.Tool.STAMP && stamps.getOrNull(picked)?.argb != null
+                if (color != null) PaletteStrip(vm, if (ownable && own) -1 else ink, ownable) { i -> if (ownable) own = i < 0; if (i >= 0) ink = i
+                    val to = vm.palettes.getOrNull(i)
+                    held?.takeIf { it.pal != to }?.let { t -> val new = t.to(pal = to)
                         push(); val now = sheet.now; sheet.now = now.over(now.overBase!!, now.laid.map { if (it === t) new else it }, w, h); tapped = new } }
                 if (tool == Draw.Tool.MOVE) Text(if (held != null && stacked) "Tap again for the one under it." else if (color != null) "Tap to recolor, drag to move." else "Drag to move.", style = MaterialTheme.typography.bodySmall)
-                // The four shades of the photo's palette.
-                if (tool != Draw.Tool.PAPER && tool != Draw.Tool.MOVE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // The four shades of the photo's palette; a stamp has its own (the line round a border's photo still takes one).
+                if (tool != Draw.Tool.PAPER && tool != Draw.Tool.MOVE && (tool != Draw.Tool.STAMP || hole != null)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     (0..3).forEach { s ->
                         Box(Modifier.size(40.dp, 28.dp).background(Color(pal.argb(s))).noGrid()
                             .border(if (shade == s) 3.dp else 1.dp, MaterialTheme.colorScheme.primary)
@@ -245,17 +249,17 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     placeholder = { Text("Text") })
                 if (tool == Draw.Tool.TEXT) ScrollRow(gap = 2.dp) {
                     // The camera's kanji can't be typed on every keyboard.
-                    val kanji = letters?.containsKey(CartFont.KANJI[0].code) == true
-                    (if (kanji) CartFont.KANJI.map { "$it" } else PixelFont.symbols).forEach { c -> AppTextButton(shape = btnShape(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
-                        modifier = Modifier.defaultMinSize(minWidth = 40.dp), onClick = { vm.sfx(Sfx.CLICK); if (PixelFont.length(words) < 40) words += c }) { if (kanji) LetterGlyph(c, letters.getValue(c[0].code)) else FontGlyph(c) } }
+                    val kanji = letters?.containsKey(CartFont.KANJI[0].code) == true // Mario Paint has some of them
+                    (if (kanji) CartFont.KANJI.filter { letters.orEmpty().containsKey(it.code) }.map { "$it" } else PixelFont.symbols).forEach { c -> AppTextButton(shape = btnShape(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+                        modifier = Modifier.defaultMinSize(minWidth = 40.dp), onClick = { vm.sfx(Sfx.CLICK); if (PixelFont.length(words) < 40) words += c }) { if (kanji) LetterGlyph(c, letters!!.getValue(c[0].code)) else FontGlyph(c) } }
                 }
                 if (tool == Draw.Tool.STAMP && kinds.size > 1) ChipRow {
                     kinds.forEachIndexed { k, (n, _) -> PxChip(kind == k, { vm.sfx(Sfx.CLICK); kind = k; picked = 0 }, { Text(n) }) }
                 }
                 if (tool == Draw.Tool.STAMP) key(kind) { ScrollRow(gap = 6.dp) {
                     stamps.forEachIndexed { i, s ->
-                        val thumb = remember(s, pal) {
-                            evenPixels(android.graphics.Bitmap.createBitmap(IntArray(s.w * s.h) { k -> s.px[k].let { if (it < 0) 0 else pal.argb(it) } }, s.w, s.h, android.graphics.Bitmap.Config.ARGB_8888)).asImageBitmap()
+                        val thumb = remember(s, pal, own) {
+                            evenPixels(android.graphics.Bitmap.createBitmap(Draw.colors(s, pal.takeIf { color == null || !own || s.argb == null }), s.w, s.h, android.graphics.Bitmap.Config.ARGB_8888)).asImageBitmap()
                         }
                         Box(Modifier.size(48.dp).border(if (picked == i) 3.dp else 1.dp, MaterialTheme.colorScheme.primary).clickable { vm.sfx(Sfx.CLICK); picked = i }, contentAlignment = Alignment.Center) {
                             Image(thumb, tr("Stamp ${i + 1}"), Modifier.fillMaxWidth().aspectRatio(s.w / s.h.toFloat()).noGrid(), filterQuality = FilterQuality.Low)

@@ -108,6 +108,11 @@ object SgbBorder {
         return out
     }
 
+    /** Pixel [x], [y] of the Super's 8 × 8 tile at [at], 4 bits: 0..15 (0 past the end). */
+    internal fun dot(tiles: ByteArray, at: Int, x: Int, y: Int): Int { val t = at + y * 2; if (t + 17 >= tiles.size) return 0
+        fun plane(o: Int) = (tiles[t + o].toInt() shr (7 - x)) and 1
+        return plane(0) or (plane(1) shl 1) or (plane(16) shl 2) or (plane(17) shl 3) }
+
     /** Tiles (4 bits a pixel), then [data]: a 32 × 28 map and four palettes of 16. Null when there's nothing in it. */
     internal fun picture(tiles: ByteArray, data: ByteArray): IntArray? {
         fun word(at: Int) = (data[at].toInt() and 0xFF) or ((data[at + 1].toInt() and 0xFF) shl 8)
@@ -116,9 +121,7 @@ object SgbBorder {
         for (my in 0 until 28) for (mx in 0 until 32) {
             val e = word((my * 32 + mx) * 2); val t = (e and 0xFF) * 32; val pal = (e shr 10) and 3
             for (y in 0 until 8) for (x in 0 until 8) {
-                val sy = if (e and 0x8000 != 0) 7 - y else y; val bit = if (e and 0x4000 != 0) x else 7 - x
-                fun plane(o: Int) = (tiles[t + sy * 2 + o].toInt() shr bit) and 1
-                val c = plane(0) or (plane(1) shl 1) or (plane(16) shl 2) or (plane(17) shl 3)
+                val c = dot(tiles, t, if (e and 0x4000 != 0) 7 - x else x, if (e and 0x8000 != 0) 7 - y else y)
                 if (c != 0) out[(my * 8 + y) * W + mx * 8 + x] = colors[pal * 16 + c]
             }
         }

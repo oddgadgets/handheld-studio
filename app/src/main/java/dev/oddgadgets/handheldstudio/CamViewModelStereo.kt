@@ -226,26 +226,12 @@ fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
     if (tree == null) cardGames = emptyList()
     var reached = true; var fromCtr = false
     val found = if (tree == null) emptyList() else withContext(Dispatchers.IO) {
-        val r = ctx.contentResolver; val out = ArrayList<StereoFile>(); var seen = 0; val games = ArrayList<Uri>()
-        fun walk(doc: String, depth: Int, ds: Boolean) {
-            val kids = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, doc)
-            val cols = arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID, android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE, android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED,
-                android.provider.DocumentsContract.Document.COLUMN_SIZE)
-            val dirs = ArrayList<Pair<String, Boolean>>()
-            runCatching { r.query(kids, cols, null, null, null) }.getOrNull()?.use { c ->
-                while (c.moveToNext() && seen < 8000) {
-                    seen++
-                    val id = c.getString(0); val name = c.getString(1) ?: continue
-                    if (c.getString(2) == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) { if (!name.startsWith(".") && depth < 4) dirs += id to DsFiles.folder(name); continue }
-                    val flat = ds && DsFiles.flat(name)
-                    if (name.substringAfterLast('.', "").lowercase() in GAME_FILES) games += android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id)
-                    if (DsFiles.photo(name, ds)) { out += StereoFile(name, android.provider.DocumentsContract.buildDocumentUriUsingTree(tree, id), c.getLong(3), flat, if (c.isNull(4)) 0L else c.getLong(4)); if (ds && !flat) fromCtr = true }
-                }
-            }
-            dirs.forEach { (d, nin) -> walk(d, depth + 1, nin) }
+        val r = ctx.contentResolver; val out = ArrayList<StereoFile>(); val games = ArrayList<Uri>()
+        val seen = cardFiles(tree, 8000) { f ->
+            val ds = DsFiles.folder(f.folder); val flat = ds && DsFiles.flat(f.name)
+            if (f.ext in GAME_FILES) games += f.uri
+            if (DsFiles.photo(f.name, ds)) { out += StereoFile(f.name, f.uri, f.date, flat, f.size); if (ds && !flat) fromCtr = true }
         }
-        runCatching { walk(android.provider.DocumentsContract.getTreeDocumentId(tree), 0, false) }
         // Out (or not allowed any more): nothing could be listed at all.
         reached = seen > 0 || runCatching { r.query(android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree)),
             arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { true } }.getOrNull() == true

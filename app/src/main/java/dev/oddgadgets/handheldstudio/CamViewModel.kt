@@ -396,6 +396,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var cardRoms by mutableStateOf<List<Uri>>(emptyList()); internal set
     /** The card has LSDj on it: its game file or its saves and songs. */
     val cardHasLsdj: Boolean get() = cardRoms.isNotEmpty() || cardSaves.isNotEmpty()
+    /** Mario Paint on the card: its game files, and saves with something in them. */
+    var cardPaint by mutableStateOf<CardPaint?>(null); internal set
+    class CardPaint(val games: List<Uri>, val saves: List<Uri>)
 
     /** The game file read last and the card's files it was picked from, so each Play doesn't read them all again. */
     // The sample kits in it ([openKits]): all of them while the window is open, the one opened, which songs play each, what's going on and came of it, and what to go back to.
@@ -898,10 +901,13 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Its picture stamps ([CartPics]). */
     internal var cameraPics by mutableStateOf<List<Draw.Stamp>>(emptyList())
     /** Draw's stamps, by kind. */
-    val stamps: List<Pair<String, List<Draw.Stamp>>> get() = listOf("Faces" to cameraStamps, "Pictures" to cameraPics, "Symbols" to cameraSymbols, "Photo!" to photoIcons, "Handheld Studio" to Draw.OWN).filter { it.second.isNotEmpty() }
+    val stamps: List<Pair<String, List<Draw.Stamp>>> get() = listOf("Faces" to cameraStamps, "Pictures" to cameraPics, "Symbols" to cameraSymbols, "Photo!" to photoIcons, MarioPaint.NAME to paintStamps, "Handheld Studio" to Draw.OWN).filter { it.second.isNotEmpty() }
     /** Photo!'s little icons, from its main font ([VwfFont.icons]). */
     private val photoIcons: List<Draw.Stamp> by androidx.compose.runtime.derivedStateOf { photoFonts.firstOrNull()?.let(VwfFont::icons).orEmpty() }
-    init { viewModelScope.launch { withContext(Dispatchers.IO) { cameraStamps = CartStamps.load(ctx); cameraPics = CartPics.load(ctx); cameraSymbols = CartSymbols.load(ctx) } } }
+    /** Mario Paint's stamps and letters ([MarioPaint.sheets]), once its game file was opened. */
+    internal var paintSheets by mutableStateOf<ByteArray?>(null)
+    private val paintStamps: List<Draw.Stamp> by androidx.compose.runtime.derivedStateOf { paintSheets?.let(MarioPaint::stamps).orEmpty() }
+    init { viewModelScope.launch { withContext(Dispatchers.IO) { paintSheets = CartFont.load(ctx, MarioPaint.FILE); cameraStamps = CartStamps.load(ctx); cameraPics = CartPics.load(ctx); cameraSymbols = CartSymbols.load(ctx) } } }
     /** Retro mode in the Player theme: not pixels but the console's own menus ([PlayerLook]). */
     val playerLook: Boolean get() = gbMode && (introOnce ?: theme) == IntroStyle.GBP
     /** The 3DS theme: light and rounded, with a dock. */
@@ -913,9 +919,10 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Which of the camera's fonts Retro mode writes in ("Camera", "Handwritten", "Italic"), or null for the theme's own. */
     var cameraFont by mutableStateOf(prefs.getString("cameraFontName", null) ?: "Camera".takeIf { prefs.getBoolean("cameraFont", false) }); internal set
     /** The camera's fonts read so far, by name. */
-    val cameraFonts: List<Pair<String, ByteArray>> get() = listOfNotNull(cameraFontData?.let { "Camera" to it }) + CartFont.MORE.mapNotNull { (n, _) -> cameraMoreFonts[n]?.let { n to it } }
+    val gameFonts: List<Pair<String, ConsoleFonts.GameFont>> get() = (listOfNotNull(cameraFontData?.let { "Camera" to it }) + CartFont.MORE.mapNotNull { (n, _) -> cameraMoreFonts[n]?.let { n to it } }).map { (n, d) -> n to CartFont.font(d) } +
+        listOfNotNull(paintSheets?.let { MarioPaint.NAME to MarioPaint.font(it) })
     /** The picked one's glyph data, if it's been read. */
-    val cameraFontPicked: ByteArray? get() = cameraFont?.let { n -> cameraFonts.firstOrNull { it.first == n }?.second }
+    val gameFontPicked: ConsoleFonts.GameFont? get() = cameraFont?.let { n -> gameFonts.firstOrNull { it.first == n }?.second }
     init { viewModelScope.launch { cameraFontData = withContext(Dispatchers.IO) { CartFont.load(ctx) } } }
     /** Its other fonts ([CartFont.MORE]: handwritten, italic) by name, for Draw's Text. */
     var cameraMoreFonts by mutableStateOf<Map<String, ByteArray>>(emptyMap()); internal set
@@ -929,17 +936,19 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             cameraMoreFonts.mapNotNull { (n, d) -> CartFont.glyphs(d)?.let { n to it } } +
             listOfNotNull(cameraSmall?.let(CartFont::smallGlyphs)?.let { "Small" to it },
                 cameraKanji?.let { d -> CartFont.kanjiGlyphs(d, cameraFontData?.let(CartFont::glyphs))?.let { (if (CartFont.hasKana(d)) "Japanese" else "Kanji") to it } }) +
-            photoFonts.mapIndexedNotNull { k, d -> VwfFont.glyphs(d)?.let { (if (k == 0) "Photo!" else "Photo! ${k + 1}") to it } })
+            photoFonts.mapIndexedNotNull { k, d -> VwfFont.glyphs(d)?.let { (if (k == 0) "Photo!" else "Photo! ${k + 1}") to it } } +
+            listOfNotNull(paintSheets?.let(MarioPaint::letters)?.let { MarioPaint.NAME to it }))
     }
     /** Photo!'s own fonts ([VwfFont]), read along with its frames; Draw's Text offers them. */
     var photoFonts by mutableStateOf<List<ByteArray>>(emptyList()); internal set
     init { viewModelScope.launch { photoFonts = withContext(Dispatchers.IO) { generateSequence(0) { it + 1 }.map { CartFont.load(ctx, VwfFont.file(it)) }.takeWhile { it != null }.filterNotNull().toList() } } }
     // A console theme brings its own screen look for photos (ConsoleScreens.forTheme); it can be changed after.
     init { viewModelScope.launch { androidx.compose.runtime.snapshotFlow { theme }.drop(1).collect { t -> ConsoleScreens.forTheme(t, lcd)?.let { lcd = it; prefs.edit().putString("lcd", it.encode()).apply() } } } }
-    /** Each camera edition's own pictures ([CartAlbum]), by edition; Library → Camera pictures… keeps them. */
+    /** Each camera edition's own pictures ([CartAlbum]) and Mario Paint's colouring book, by name; Library → Game pictures… keeps them ([albumOpen]). */
     var cameraAlbum by mutableStateOf<Map<String, List<ByteArray>>>(emptyMap()); internal set
     init { viewModelScope.launch { cameraAlbum = withContext(Dispatchers.IO) {
-        ctx.filesDir.listFiles { f -> f.name.startsWith("album_") }.orEmpty().associate { f -> (prefs.getString("albumName:${f.name}", null) ?: "Camera") to CartAlbum.load(f) }.filterValues { it.isNotEmpty() } } } }
+        ctx.filesDir.listFiles { f -> f.name.startsWith("album_") }.orEmpty().associate { f -> (prefs.getString("albumName:${f.name}", null) ?: "Camera").let { it to CartAlbum.load(f, it) } }.filterValues { it.isNotEmpty() } } } }
+    var albumOpen by mutableStateOf(false)
     /** The empty pages in them, for Draw's Paper. */
     val pages: List<ByteArray> by androidx.compose.runtime.derivedStateOf { CartAlbum.pages(cameraAlbum.values.flatten().distinctBy { it.contentHashCode() }) }
     /** Where the picture being added is on the screen, while its window is open. */

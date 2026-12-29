@@ -20,8 +20,8 @@ android {
         applicationId = "dev.oddgadgets.handheldstudio"
         minSdk = 29
         targetSdk = 36
-        versionCode = 250
-        versionName = "0.6.16"
+        versionCode = 251
+        versionName = "0.6.17"
         // The app updates itself from GitHub; in the Play build only Play does (see the play build type).
         buildConfigField("boolean", "SELF_UPDATE", "true")
     }
