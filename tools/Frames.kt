@@ -2431,6 +2431,16 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; repeat(6) { Thread.sleep(60); step(250); got += "in $it" to front() }; repeat(20) { Thread.sleep(40); step(150) }; snap("there")
     println("WEBIN ${vm.library.map { it.from }} fav=${vm.favorites.size} tags=${vm.tags} turns=${vm.turns.size}")
     r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; repeat(8) { Thread.sleep(40); step(100) }; snap("again"); board("webIn", 2, 8) }
+  /** A made-up Mario Paint save (or the real one in MARIO_PAINT_SRM) opened: the drawing and its animation in the library and the viewer; opened again. */
+  fun marioPaint() { val d = MarioPaintTest.blank(); fun disc(at: Int, cx: Int, cy: Int, rad: Int, c: Int) { for (y in cy - rad..cy + rad) for (x in cx - rad..cx + rad) if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= rad * rad) MarioPaintTest.dot(d, at, x, y, c) }
+    for (c in 1..15) disc(0x6000, 24 + (c - 1) % 5 * 50, 40 + (c - 1) / 5 * 48, 18, c); for (i in 0..3) disc(0, 40 + i % 2 * 128 + i * 12, 40 + i / 2 * 88, 14, 7); d[0x5FFE] = 6
+    val f = File(RuntimeEnvironment.getApplication().cacheDir, "paint.srm")
+    for (l in listOf(null, IntroStyle.GBP)) { val n = l?.name ?: "plain"; f.writeBytes(MarioPaintTest.pack(d)); start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); Library.load(RuntimeEnvironment.getApplication()).forEach { Library.remove(RuntimeEnvironment.getApplication(), it.id) }; setter("setLibrary").invoke(vm, Library.load(RuntimeEnvironment.getApplication()))
+      fun open() { r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; repeat(24) { Thread.sleep(60); step(120) } }
+      open(); got += "$n in" to front(); println("PAINT $n: ${vm.library.map { "${it.from} ${it.width}x${it.height} parts ${it.parts?.size} ms ${it.frameMs}" }} says ${vm.message}"); open(); println("PAINT $n again: ${vm.library.size} says ${vm.message}"); vm.message = null; step(400)
+      for (k in 0..1) { r.onAllNodes(hasClickAction() and hasContentDescription(vm.libraryPhotos[k].title)).onFirst().performClick(); Thread.sleep(300); step(900); got += "viewer $k" to front(); back(); step(700) }
+      System.getenv("MARIO_PAINT_SRM")?.let { p -> File(p).copyTo(f, true); open(); println("PAINT $n real: ${vm.library.size} says ${vm.message}"); vm.message = null; got += "real" to front() }; missed.clear(); scen.close() }
+    board("marioPaint", 2, 4) }
   /** Settings → Version & backup, to its end, in two looks. */
   fun aboutPage() { for (t in listOf(IntroStyle.DMG, IntroStyle.CTR)) { inLook(t, 3); r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); r.runOnUiThread { vm.openSettings("ABOUT") }; step(1000); snap("$t"); toEnd(); snap("$t end"); scen.close() }; board("aboutPage", 2, 4) }
   /** The truck, the printer and the save in every pixel look: each moves as its console could. */

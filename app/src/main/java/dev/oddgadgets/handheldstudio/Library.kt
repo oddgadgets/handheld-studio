@@ -33,7 +33,7 @@ object Library {
             return CameraSave.Photo(CameraSave.LIBRARY_BASE + n, -1, width, height, pixels, deleted = binnedAt != null, empty = false,
                 label = "$from · $day", stem = "Handheld-Studio-library-$id", color = color, binnedAt = binnedAt, parts = parts, frameMs = frameMs, info = info)
         }
-        fun samePicture(p: CameraSave.Photo) = p.width == width && p.height == height && p.pixels.contentEquals(pixels)
+        fun samePicture(p: CameraSave.Photo) = p.width == width && p.height == height && p.pixels.contentEquals(pixels) && p.color?.over contentEquals color?.over
     }
 
     private const val MAGIC = "GBCL"
@@ -200,7 +200,7 @@ object Library {
 
     /** A photo from another app's library, with the day it was taken there. [n]: its place among those coming in now. */
     fun bring(ctx: Context, p: CameraSave.Photo, name: String, savedAt: Long, n: Int, now: Long): Item =
-        Item((now + n) * 100 + 94, savedAt, name, p.width, p.height, p.pixels, p.color, info = p.info).also { put(ctx, it) }
+        Item((now + n) * 100 + 94, savedAt, name, p.width, p.height, p.pixels, p.color, parts = p.parts, frameMs = p.frameMs, info = p.info).also { put(ctx, it) }
 
     /** A new name for a kept photo (what it's listed and saved under); the rest stays as it was. */
     fun rename(ctx: Context, item: Item, name: String) {

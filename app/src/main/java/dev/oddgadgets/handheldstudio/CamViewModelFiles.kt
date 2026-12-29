@@ -182,6 +182,7 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
             if (disc != null) { framesKept(disc, "Game Boy Player"); return@launch }
         }
         val data = bytes(uri)
+        MarioPaint.read(data)?.let { bringPaint(it); return@launch }
         if (LsdjSave.looksLike(data)) { openSongsFile(uri, data); return@launch }
         if (LsdjPlayer.isLsdjRom(data)) { keepLsdjRom(data); return@launch }
         if (data.size >= LsdjSave.SONG && LsdjRescue.repair(data) != null) { openSongsFile(uri, data); return@launch }
@@ -332,24 +333,41 @@ private suspend fun CamViewModel.bringPrinterWeb(data: ByteArray) {
     busy = "Getting the photos…"
     try {
         val (pics, lost) = withContext(Dispatchers.Default) { GbPrinterWeb.read(String(data, Charsets.UTF_8)) } ?: throw java.io.IOException("That's not a file from gb-printer-web.")
-        val new = pics.filter { !inLibrary(it.photo) }.distinctBy { it.photo.pixels.contentHashCode() }
-        if (new.isEmpty()) { sfx(if (pics.isEmpty()) Sfx.ERROR else Sfx.CLICK); message = if (pics.isEmpty()) "No photos in that file." else "They're all in the library already."; return }
-        wantPage = Page.LIBRARY
-        val now = System.currentTimeMillis()
-        // Without a day of its own: today, in its order.
-        val (ids, items) = withContext(Dispatchers.IO) {
-            val made = new.mapIndexed { i, p -> Library.bring(ctx, p.photo, p.title.take(40).ifEmpty { "Photo ${i + 1}" }, p.at.takeIf { it > 0 } ?: (now - i), i, now).id }
-            made to Library.load(ctx) }
-        library = items
-        // Stars, tags and turns go by the photo as it's kept.
-        val kept = ids.mapIndexedNotNull { i, id -> items.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { new[i] to items[it].photo(it) } }
-        val stars = kept.filter { it.first.favorite }.map { favoriteKey(it.second) }
-        if (stars.isNotEmpty()) { favorites = favorites + stars; prefs.edit().putStringSet("favorites", favorites).apply() }
-        addTags(kept.flatMap { (p, k) -> p.tags.map { it to favoriteKey(k) } })
-        kept.forEach { (p, k) -> if (p.turn != 0) setTurn(k, p.turn) }
-        sfx(Sfx.SAVED)
-        message = (if (new.size == 1) "1 photo is in the library." else "${new.size} photos are in the library.") + if (lost == 0) "" else if (lost == 1) " 1 photo couldn't be read." else " $lost photos couldn't be read."
+        bringPics(pics, lost)
     } finally { busy = null }
+}
+
+/** What was drawn in Mario Paint, into the library: the drawing as a colour picture, the animation as one of ours. */
+private suspend fun CamViewModel.bringPaint(s: MarioPaint.Save) {
+    if (busy != null) return
+    if (s.drawing == null && s.frames.isEmpty()) { sfx(Sfx.ERROR); message = "Nothing is drawn in that save."; return }
+    busy = "Getting the photos…"
+    try {
+        fun photo(l: ColorCombine.Layers, parts: List<CameraSave.Part>? = null) = CameraSave.Photo(97, -1, l.width, l.height, l.grey(), deleted = false, empty = false, color = l, parts = parts, frameMs = if (parts != null) s.ms else 0)
+        bringPics(withContext(Dispatchers.Default) { listOfNotNull(s.drawing?.let { GbPrinterWeb.Pic(photo(it), "Mario Paint", 0) },
+            s.frames.takeIf { it.isNotEmpty() }?.let { f -> GbPrinterWeb.Pic(if (f.size == 1) photo(f[0]) else photo(f[0], f.map { CameraSave.Part(it.width, it.height, it.grey(), it) }), "Mario Paint animation", 0) }) })
+    } finally { busy = null }
+}
+
+/** [pics] into the library, the ones that aren't there yet; [lost]: how many of the file couldn't be read. */
+private suspend fun CamViewModel.bringPics(pics: List<GbPrinterWeb.Pic>, lost: Int = 0) {
+    val new = pics.filter { !inLibrary(it.photo) }.distinctBy { it.photo.pixels.contentHashCode() }
+    if (new.isEmpty()) { sfx(if (pics.isEmpty()) Sfx.ERROR else Sfx.CLICK); message = if (pics.isEmpty()) "No photos in that file." else "They're all in the library already."; return }
+    wantPage = Page.LIBRARY
+    val now = System.currentTimeMillis()
+    // Without a day of its own: today, in its order.
+    val (ids, items) = withContext(Dispatchers.IO) {
+        val made = new.mapIndexed { i, p -> Library.bring(ctx, p.photo, p.title.take(40).ifEmpty { "Photo ${i + 1}" }, p.at.takeIf { it > 0 } ?: (now - i), i, now).id }
+        made to Library.load(ctx) }
+    library = items
+    // Stars, tags and turns go by the photo as it's kept.
+    val kept = ids.mapIndexedNotNull { i, id -> items.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { new[i] to items[it].photo(it) } }
+    val stars = kept.filter { it.first.favorite }.map { favoriteKey(it.second) }
+    if (stars.isNotEmpty()) { favorites = favorites + stars; prefs.edit().putStringSet("favorites", favorites).apply() }
+    addTags(kept.flatMap { (p, k) -> p.tags.map { it to favoriteKey(k) } })
+    kept.forEach { (p, k) -> if (p.turn != 0) setTurn(k, p.turn) }
+    sfx(Sfx.SAVED)
+    message = (if (new.size == 1) "1 photo is in the library." else "${new.size} photos are in the library.") + if (lost == 0) "" else if (lost == 1) " 1 photo couldn't be read." else " $lost photos couldn't be read."
 }
 
 fun CamViewModel.askSaveAll(only: List<CameraSave.Photo>? = null) {

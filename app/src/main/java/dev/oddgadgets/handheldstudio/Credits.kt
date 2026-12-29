@@ -34,6 +34,7 @@ internal val CREDITS = listOf(
     Credit("jCIFS", "The jCIFS project", "A New 3DS over Wi-Fi", "https://www.jcifs.org", "LGPL-2.1"),
     Credit("gb-printer-web", "Andreas Hahn", "Names and comments in the save", "https://github.com/HerrZatacke/gb-printer-web", "MIT"),
     Credit("Raphaël Boichot", "", "Research on the camera's save", "https://github.com/Raphael-Boichot"),
+    Credit("HertzDevil, B00daW, ansbaradigeidfran", "", "Research on Mario Paint's save", "https://hackaday.io/project/192149-snes-mario-paint-art-extractor"),
     Credit("Harlequin", "", "The Game Boy screen look", "https://github.com/libretro/glsl-shaders", "GPL-3.0"),
     Credit("AdvanceMAME", "Andrea Mazzoleni", "Smooth pixels (Scale2x)", "https://www.scale2x.it"),
     Credit("AndroidX, Compose, Material icons", "Google", "The app's building blocks", "https://developer.android.com/jetpack", "Apache-2.0"),
