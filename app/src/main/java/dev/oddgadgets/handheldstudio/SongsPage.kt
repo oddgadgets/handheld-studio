@@ -101,9 +101,9 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     val romPick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.useLsdjRom(u) else vm.kitsAfter = false }
     androidx.compose.runtime.LaunchedEffect(vm.lsdjRomWanted) { if (vm.lsdjRomWanted) { vm.lsdjRomWanted = false; romPick.launch(arrayOf("*/*")) } }
     var deleting by remember { mutableStateOf<LsdjSave.Song?>(null) }
-    // A song being renamed, and what to do with its new name.
-    var naming by remember { mutableStateOf<Pair<String, (String) -> Unit>?>(null) }
-    var audioOf by remember { mutableStateOf<LsdjSave.SongFile?>(null) }
+    // A song being renamed, how long its name can be in LSDj (null: any), and what to do with the new one.
+    var naming by remember { mutableStateOf<Triple<String, Int?, (String) -> Unit>?>(null) }
+    var audioOf by remember { mutableStateOf<Tune?>(null) }
     var forgetting by remember { mutableStateOf<CamViewModel.KeptSong?>(null) }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadKept() }
     val s = vm.lsdj
@@ -118,10 +118,11 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             shareUris(context, arrayListOf(u), "application/octet-stream")
         }
     }
+    fun audio(get: ((Tune) -> Unit) -> Unit) = RowAct("Audio", Icons.Default.MusicNote) { get { vm.sfx(Sfx.CLICK); audioOf = it } }
     // What every song can do from its ⋮ menu; [get] hands over the song when it's there.
     fun common(get: ((LsdjSave.SongFile) -> Unit) -> Unit, keep: Boolean = true, edit: Boolean = false) = listOfNotNull(
         if (edit) RowAct("Open in LSDj", Icons.Default.VideogameAsset) { get { vm.openLsdj(it) } } else null,
-        RowAct("Audio", Icons.Default.MusicNote) { get { vm.sfx(Sfx.CLICK); audioOf = it } },
+        audio { then -> get(then) },
         RowAct("Save", Icons.Default.Download) { get { vm.saveSong(it) } },
         RowAct("Share", Icons.Default.Share) { get { share(it) } },
         if (keep) RowAct("Keep in Handheld Studio", Icons.Default.LibraryAdd) { get { vm.keepSongs(listOf(it)) } } else null)
@@ -181,7 +182,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     SongRow(vm, "%02d  %s".format(song.slot + 1, song.name.ifEmpty { "(no name)" }), "v.%02X · %d bl.".format(song.version, song.blocks.size),
                         vm.playingSong == "slot:${song.slot}", { vm.playSong("slot:${song.slot}", s.file(song.slot), queue()) },
                         common({ it(s.file(song.slot)) }, edit = true) + listOfNotNull(
-                            if (idle) RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = song.name to { n -> vm.renameSong(song.slot, n) } } else null,
+                            if (idle) RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(song.name, LsdjSave.NAME) { n -> vm.renameSong(song.slot, n) } } else null,
                             if (idle && song !== s.songs.first()) RowAct("Move up", Icons.Default.KeyboardArrowUp) { vm.moveSong(song.slot, -1) } else null,
                             if (idle && song !== s.songs.last()) RowAct("Move down", Icons.Default.KeyboardArrowDown) { vm.moveSong(song.slot, 1) } else null,
                             if (idle) RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = song } else null), moves = movesOver(vm))
@@ -198,12 +199,17 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             }
             if (vm.keptSongs.isNotEmpty()) {
                 item(key = "keptLabel") { GroupLabel("Kept in Handheld Studio", movesOver(vm)) }
-                items(vm.keptSongs, key = { "kept${it.file.name}" }) { k ->
-                    SongRow(vm, k.song.name.ifBlank { "(no name)" }, k.file.nameWithoutExtension.takeIf { it != k.song.name.trim() }, vm.playingSong == "kept:${k.file.name}",
+                items(vm.keptSongs, key = { "kept${it.file.name}" }) { k -> val lsdj = k.song as? LsdjSave.SongFile
+                    SongRow(vm, k.song.name.ifBlank { "(no name)" }, (k.song as? PaintSong)?.let(::about) ?: k.file.nameWithoutExtension.takeIf { it != k.song.name.trim() }, vm.playingSong == "kept:${k.file.name}",
                         { vm.playSong("kept:${k.file.name}", k.song, vm.keptSongs.map { "kept:${it.file.name}" to it.song }) },
-                        common({ it(k.song) }, keep = false, edit = true) + RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = k.song.name to { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
-                        add = if (s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null, moves = movesOver(vm))
+                        (if (lsdj != null) common({ it(lsdj) }, keep = false, edit = true) else listOf(audio { it(k.song) })) + RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(k.song.name, if (lsdj != null) LsdjSave.NAME else null) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
+                        add = if (lsdj != null && s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null, moves = movesOver(vm))
                 }
+            }
+            // The songs that come with Mario Paint, out of the user's own game file.
+            vm.paintSound?.songs?.takeIf { it.isNotEmpty() }?.let { l ->
+                item(key = "paintLabel") { GroupLabel(MarioPaint.NAME, movesOver(vm)) }
+                items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, about(f), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, listOf(audio { it(f) }), moves = movesOver(vm)) }
             }
         }
     }
@@ -220,7 +226,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     audioOf?.let { f -> AudioDialog(vm, "${f.name.ifBlank { "Song" }} as audio", lengths = true, drop = "Cancel",
         make = { wav, minutes, apart, midi, share -> if (share) vm.songAudio(f, wav, minutes * 60, apart, midi) { u -> shareAudio(u); audioOf = null } else { vm.songAudio(f, wav, minutes * 60, apart, midi); audioOf = null } },
         onDrop = { audioOf = null }) }
-    naming?.let { (old, rename) -> NameDialog(old, LsdjSave.NAME, { naming = null; rename(it) }) { vm.sfx(Sfx.CLOSE); naming = null } }
+    naming?.let { (old, most, rename) -> NameDialog(old, most, { naming = null; rename(it) }) { vm.sfx(Sfx.CLOSE); naming = null } }
     forgetting?.let { k ->
         AppDialog(onDismissRequest = { forgetting = null },
             title = { Text("Remove ${k.song.name.ifBlank { "this song" }}?") },
@@ -298,13 +304,16 @@ private fun NowPlaying(vm: CamViewModel) {
                 act("Stop", Icons.Default.Stop) { vm.sfx(Sfx.CLOSE); if (vm.recording) vm.toggleRecord(); vm.stopSong() }
                 act("Next", Icons.Default.SkipNext, vm.canSkip, quiet = true) { vm.skipSong(1) }
                 act(if (vm.recording) "Stop recording" else "Record", if (vm.recording) Icons.Default.StopCircle else Icons.Default.FiberManualRecord) { vm.toggleRecord() }
-                Text("Hum", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(start = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                if (vm.playingTune !is PaintSong) { Text("Hum", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(start = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 Spacer(Modifier.width(8.dp))
-                androidx.compose.runtime.CompositionLocalProvider(LocalSwitchRow provides remember { SwitchRow("Hum") }) { PxSwitch(vm.songHum) { vm.toggleSongHum() } }
+                androidx.compose.runtime.CompositionLocalProvider(LocalSwitchRow provides remember { SwitchRow("Hum") }) { PxSwitch(vm.songHum) { vm.toggleSongHum() } } }
             }
         }
     }
 }
+
+/** A Mario Paint song in a line: how long once round takes. */
+private fun about(f: PaintSong) = Math.round(f.seconds).toInt().coerceAtLeast(1).let { "${MarioPaint.NAME} · %d:%02d".format(it / 60, it % 60) }
 
 internal class RowAct(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 

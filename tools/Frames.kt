@@ -2460,6 +2460,44 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     board(name, 3, 9) }
   fun paintGameA() = paintGame("paintGameA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
   fun paintGameB() = paintGame("paintGameB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
+  /** Mario Paint's songs: a save comes in before its game, Play asks for the game and goes on; the audio window, a WAV and a MIDI, a new name, then a save with only a song, and Songs' data deleted. */
+  private fun paintSongs(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
+    val tune = PaintSongTest.song(24, true, 80, *List(12) { listOf(it * 2, it % 3, it, 1 + it) }.toTypedArray())
+    val drawn = MarioPaintTest.blank().also { d -> for (y in 0 until 60) for (x in 0 until 60) MarioPaintTest.dot(d, 0x6000, 40 + x, 40 + y, 1); tune.copyInto(d, 0xB800) }
+    val game = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: PaintSongTest.game(0xC00E4, 0x17310, tune).also { r -> MarioPaintTest.game(0x50000, 0x72400).let { g -> g.copyInto(r, 0x50000, 0x50000, 0x60000); g.copyInto(r, 0x72000, 0x72000, 0x78000); g.copyInto(r, 0x7FC0, 0x7FC0, 0x7FE0) } }
+    val save = System.getenv("MARIO_PAINT_SRM")?.let { File(it).readBytes() } ?: MarioPaintTest.pack(drawn)
+    for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      start("nosave" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
+      fun wait(k: Int = 20) = repeat(k) { Thread.sleep(40); step(100) }
+      fun until(k: Int = 300, ok: () -> Boolean) { var i = 0; while (!ok() && i++ < k) { Thread.sleep(25); step(40) } }
+      val sav = file("my tune.srm", save); val rom = file("paint.sfc", game)
+      r.runOnUiThread { vm.openSaveFile(sav) }; until { vm.message != null }; wait(8); println("PAINT $n save: ${vm.message} | songs ${vm.songsUnlocked} kept ${vm.keptSongs.map { it.file.name + " " + it.song.name }}"); snap("$n save")
+      r.runOnUiThread { vm.message = null; vm.wantPage = Page.SONGS }; wait(20); snap("$n songs")
+      r.runOnUiThread { vm.playSong("kept:${vm.keptSongs[0].file.name}", vm.keptSongs[0].song) }; until { vm.message != null }; println("PAINT $n play without the game: ${vm.message}"); snap("$n asks")
+      r.runOnUiThread { vm.lsdjRomWanted = false; vm.message = null; vm.useLsdjRom(sav) }; until { vm.message != null }; println("PAINT $n wrong file: ${vm.message}")
+      r.runOnUiThread { vm.message = null; vm.playSong("kept:${vm.keptSongs[0].file.name}", vm.keptSongs[0].song) }; until { vm.message != null }; r.runOnUiThread { vm.lsdjRomWanted = false; vm.message = null; vm.useLsdjRom(rom) }
+      until { vm.playedSecs > 0.2 }; println("PAINT $n plays ${vm.playingSong} ${vm.playedSecs} says ${vm.message} own ${vm.paintSound?.songs?.map { it.name }}"); vm.message = null; snap("$n plays"); toEnd(); snap("$n end")
+      val before = vm.playingSong; r.runOnUiThread { val s = vm.paintSound!!.songs; vm.playSong("paint:${s[0].name}", s[0], s.map { "paint:${it.name}" to it }) }; wait(6); println("PAINT $n from $before to ${vm.playingSong} skip ${vm.canSkip}"); r.runOnUiThread { vm.stopSong() }; wait(3)
+      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("More"), substring = true) and androidx.compose.ui.test.hasContentDescription("Mario Paint 1", substring = true)).onLast().performClick(); step(500); snap("$n more")
+      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Audio"), substring = true) and androidx.compose.ui.test.hasContentDescription("Mario Paint 1", substring = true)).onLast().performClick(); step(900); snap("$n audio"); hit("Cancel"); step(500)
+      for (k in 0..3) { val got = ArrayList<Uri>(); vm.message = null; r.runOnUiThread { val s = vm.paintSound!!.songs[0]; when (k) { 0 -> vm.songAudio(s, true, 0); 1 -> vm.songAudio(s, true, 0, apart = true); 2 -> vm.songAudio(s, false, 0, midi = true); else -> vm.songAudio(s, true, 0) { got += it } } }; until(600) { vm.message != null || got.isNotEmpty() }; println("PAINT $n file $k: ${vm.message} $got") }
+      snap("$n made"); vm.message = null
+      r.runOnUiThread { vm.renameKept(vm.keptSongs[0], "Été, new") }; until { vm.keptSongs.firstOrNull()?.song?.name == "Été, new" }; println("PAINT $n named ${vm.keptSongs.map { it.file.name + " " + it.song.name }}")
+      // The same save again: nothing twice; then one with only a song.
+      r.runOnUiThread { vm.message = null; vm.openSaveFile(sav) }; until { vm.message != null }; wait(6); println("PAINT $n again: ${vm.message} kept ${vm.keptSongs.size}")
+      val only = MarioPaintTest.blank().also { PaintSongTest.song(9, false, 20, listOf(0, 0, 4, 4), listOf(5, 1, 6, 7)).copyInto(it, 0xB800) }; r.runOnUiThread { vm.message = null; vm.openSaveFile(file("only.sav", MarioPaintTest.pack(only))) }; until { vm.message != null }; wait(20); println("PAINT $n only a song: ${vm.message} kept ${vm.keptSongs.map { it.song.name }}"); snap("$n only")
+      r.runOnUiThread { vm.message = null; vm.openSaveFile(file("none.sav", MarioPaintTest.pack(MarioPaintTest.blank()))) }; until { vm.message != null }; println("PAINT $n empty: ${vm.message}")
+      r.runOnUiThread { vm.message = null; vm.openSaveFile(rom) }; until { vm.message != null }; println("PAINT $n game again: ${vm.message}")
+      r.runOnUiThread { vm.message = null; vm.wantPage = Page.SETTINGS }; wait(12); r.runOnUiThread { vm.openSettings("SONGS") }; wait(8); hit("Delete Songs' data…"); step(800); snap("$n wipe"); hit("Delete"); wait(8); println("PAINT $n wiped: ${vm.message} kept ${vm.keptSongs.size} sound ${vm.paintSound != null} ${vm.paintSoundFile.exists()} songs ${vm.songsUnlocked}")
+      // The game first: it opens Songs by itself.
+      r.runOnUiThread { vm.openSettings(null); vm.message = null; vm.openSaveFile(rom) }; until { vm.message != null }; wait(12); println("PAINT $n game first: ${vm.message} songs ${vm.songsUnlocked}"); snap("$n game first")
+      println("PAINT $n no words for $missed"); scen.close() }
+    board(name, 2, 11) }
+  fun paintSongsA() = paintSongs("paintSongsA", null, IntroStyle.DMG)
+  fun paintSongsB() = paintSongs("paintSongsB", IntroStyle.GBC, IntroStyle.GBA)
+  fun paintSongsC() = paintSongs("paintSongsC", IntroStyle.SGB, IntroStyle.GBP)
+  fun paintSongsD() = paintSongs("paintSongsD", IntroStyle.CTR)
   /** A folder as an SD card, for the app's own card scan. */
   class CardFolder : android.content.ContentProvider() {
     companion object { lateinit var root: File }

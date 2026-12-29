@@ -57,6 +57,14 @@ class WordsTest {
         assertTrue("${left.size} without a line in words.txt:\n" + left.entries.joinToString("\n") { it.value + "|" + it.key }, left.isEmpty())
     }
 
+    /** Whole lines for each kind of song: a folder's name stays as it is, whatever the game is called in that language. */
+    @Test fun songsOfEachKind() {
+        for (k in listOf("LSDj", "Mario Paint")) for (t in listOf(es, ja, nl, de, fr, pt, it)) {
+            for (s in listOf("Saved A.wav to Download/Handheld Studio/$k.", "Saved A.mid to Download/Handheld Studio/$k.", "Saved 3 channels of A to Download/Handheld Studio/$k.")) assertTrue(t.code + s, t.of(s) != s && "Download/Handheld Studio/$k" in t.of(s))
+            "$k unlocked Songs.".let { s -> assertTrue(t.code + s, t.of(s) != s) }
+        }
+    }
+
     /** Pieces are looked up once they're put together. */
     @Test fun putTogether() {
         assertEquals("Ahora LSDj 9.4, con tus 3 kits, letras y paletas.", es.of("Now LSDj 9.4, with your 3 kits, fonts and palettes."))

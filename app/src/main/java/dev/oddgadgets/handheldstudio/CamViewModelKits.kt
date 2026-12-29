@@ -23,7 +23,7 @@ fun CamViewModel.closeKits() { sfx(Sfx.CLOSE); dropMic(); stopSample(); kits = n
 
 private suspend fun CamViewModel.showKits(rom: ByteArray) {
     // Which songs play which: the ones open now (cartridge or backup) and the kept ones.
-    val songs = lsdj?.let { s -> s.songs.mapNotNull { o -> runCatching { s.file(o.slot) }.getOrNull() } + s.working() }.orEmpty() + keptSongs.map { it.song }
+    val songs = lsdj?.let { s -> s.songs.mapNotNull { o -> runCatching { s.file(o.slot) }.getOrNull() } + s.working() }.orEmpty() + keptSongs.mapNotNull { it.song as? LsdjSave.SongFile }
     val (k, by) = withContext(Dispatchers.Default) { LsdjKits.read(rom) to songs.flatMap { f -> LsdjKits.used(f.song).map { it to f.name.trim().ifEmpty { "(no name)" } } }.groupBy({ it.first }, { it.second }).mapValues { it.value.distinct() } }
     kits = k; kitSongs = by
 }

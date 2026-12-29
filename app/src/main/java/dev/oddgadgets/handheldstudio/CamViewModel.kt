@@ -222,7 +222,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var songsOn by mutableStateOf(prefs.getBoolean("songsOn", true)); internal set
     init { MenuPages.songs = songsUnlocked && songsOn }
     // ----- kept songs: song files in the app's own files, played, shared or put back from there -----
-    class KeptSong(val file: java.io.File, val song: LsdjSave.SongFile)
+    class KeptSong(val file: java.io.File, val song: Tune)
     var keptSongs by mutableStateOf<List<KeptSong>>(emptyList()); internal set
     internal val keptDir get() = java.io.File(ctx.filesDir, "songs").apply { mkdirs() }
 
@@ -389,7 +389,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Set when Play needs the user's LSDj game file: the Songs page opens the picker. */
     var lsdjRomWanted by mutableStateOf(false)
     internal var playJob: kotlinx.coroutines.Job? = null
-    internal var pendingPlay: Pair<String, LsdjSave.SongFile>? = null
+    internal var pendingPlay: Pair<String, Tune>? = null
+    /** Mario Paint's instruments and the songs in it, once its game file was opened: kept in the app's files only. */
+    var paintSound by mutableStateOf<PaintSound?>(null); internal set
+    internal val paintSoundFile get() = java.io.File(ctx.filesDir, PaintSound.FILE)
+    init { viewModelScope.launch { paintSound = withContext(Dispatchers.IO) { paintSoundFile.takeIf { it.exists() }?.readBytes()?.let(PaintSound::kept) } } }
     /** The user's own LSDj, kept in the app's files only (never shipped). */
     internal val lsdjRomFile get() = java.io.File(ctx.filesDir, "lsdj.gb")
     /** LSDj game files found on the SD card. */
@@ -419,7 +423,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var lsdjRomName by mutableStateOf<String?>(null); internal set
     init { viewModelScope.launch(Dispatchers.IO) { lsdjRomFile.takeIf { it.exists() }?.readBytes()?.takeIf(LsdjPlayer::isLsdjRom)?.let { lsdjRomName = romTitle(it) } } }
     // What plays next: the page's list in order (saved songs, then the working one).
-    internal var playQueue: List<Pair<String, LsdjSave.SongFile>> = emptyList()
+    internal var playQueue: List<Pair<String, Tune>> = emptyList()
+    /** What plays, or played last. */
+    var playingTune by mutableStateOf<Tune?>(null); internal set
     var playingName by mutableStateOf(""); internal set
     /** Seconds of the song played so far. */
     var playedSecs by mutableStateOf(0.0); internal set

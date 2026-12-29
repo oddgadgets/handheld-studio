@@ -18,18 +18,18 @@ import kotlinx.coroutines.withContext
 // [CamViewModel], part of it by subject: LSDj: its songs, saves, the editor and playing them. What it remembers stays in the class.
 
 fun CamViewModel.turnSongs(on: Boolean) { if (!on) stopSong(); songsOn = on; prefs.edit().putBoolean("songsOn", on).apply(); MenuPages.songs = songsUnlocked && on; sfx(Sfx.CLICK) }
-/** The game file was opened: the page is there, also when it had been turned off. */
-internal fun CamViewModel.unlockSongs() {
+/** The game file was opened ([by]: which one's), or a song came in: the page is there, also when it had been turned off. [go]: on to it. */
+internal fun CamViewModel.unlockSongs(by: String = "LSDj", go: Boolean = true) {
     if (MenuPages.songs) return
     val new = !songsUnlocked
     songsUnlocked = true; songsOn = true; MenuPages.songs = true; prefs.edit().putBoolean("songsUnlocked", true).putBoolean("songsOn", true).apply()
-    wantPage = Page.SONGS; sfx(if (new) Sfx.HEAVENLY else Sfx.SAVED); message = if (new) "LSDj unlocked Songs." else "Songs is back on."
+    if (go) wantPage = Page.SONGS; sfx(if (new) Sfx.HEAVENLY else Sfx.SAVED); message = if (new) "$by unlocked Songs." else "Songs is back on."
 }
 /** Everything Songs keeps on the phone goes: kept songs, the game file. The page hides until the game file is opened again. The SD card stays picked: it's shared. */
 fun CamViewModel.wipeSongs() = viewModelScope.launch {
     stopSong(); lsdj = null; songsUri = null
-    cardSaves = emptyList(); cardRoms = emptyList(); romHeld = null; lsdjRomName = null; kitsState = ""; keptSongs = emptyList()
-    withContext(Dispatchers.IO) { keptDir.deleteRecursively(); lsdjRomFile.delete(); ctx.filesDir.listFiles { f -> f.name.startsWith("lsdj-new-") }?.forEach { it.delete() } }
+    cardSaves = emptyList(); cardRoms = emptyList(); romHeld = null; lsdjRomName = null; kitsState = ""; keptSongs = emptyList(); paintSound = null
+    withContext(Dispatchers.IO) { keptDir.deleteRecursively(); lsdjRomFile.delete(); paintSoundFile.delete(); ctx.filesDir.listFiles { f -> f.name.startsWith("lsdj-new-") }?.forEach { it.delete() } }
     songsUnlocked = false; MenuPages.songs = false; prefs.edit().remove("songsUnlocked").remove("lsdjTree").apply()
     sfx(Sfx.DELETED); message = "Songs' data is deleted."
 }
@@ -113,15 +113,15 @@ private val HEAD = LsdjSave.HEADER until LsdjSave.FIRST
 fun CamViewModel.renameSong(slot: Int, name: String) = changeSongs("Renaming…", { "Renamed to $name." }) { it.named(slot, name) to listOf(HEAD) }
 fun CamViewModel.moveSong(slot: Int, by: Int) = changeSongs("Moving…", { null }) { (it.moved(slot, by) ?: it) to listOf(HEAD) }
 fun CamViewModel.renameKept(k: KeptSong, name: String) = viewModelScope.launch {
-    try { withContext(Dispatchers.IO) { val f = LsdjSave.SongFile(name, k.song.version, k.song.song); keptFile(f).writeSafely(f.bytes()); k.file.delete() } }
+    try { withContext(Dispatchers.IO) { val f = k.song.named(name); keptFile(f).writeSafely(f.bytes()); k.file.delete() } }
     catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch }
     loadKept(); sfx(Sfx.SAVED)
 }
 /** A free file name for [f] among the kept songs. */
-private fun CamViewModel.keptFile(f: LsdjSave.SongFile): java.io.File {
-    val stem = f.fileName.removeSuffix(".lsdsng").replace(Regex("[^A-Za-z0-9 _-]"), "_")
-    var out = java.io.File(keptDir, "$stem.lsdsng"); var n = 2
-    while (out.exists()) out = java.io.File(keptDir, "$stem ${n++}.lsdsng")
+private fun CamViewModel.keptFile(f: Tune): java.io.File {
+    val ending = f.fileName.substringAfterLast('.'); val stem = f.fileName.removeSuffix(".$ending").replace(Regex("[^A-Za-z0-9 _-]"), "_")
+    var out = java.io.File(keptDir, "$stem.$ending"); var n = 2
+    while (out.exists()) out = java.io.File(keptDir, "$stem ${n++}.$ending")
     return out
 }
 
@@ -142,30 +142,35 @@ suspend fun CamViewModel.songUri(f: LsdjSave.SongFile): Uri? = forShare { Storag
 fun CamViewModel.backUpSongs() { val s = lsdj ?: return
     saveFile("Backup saved to Download/Handheld Studio/LSDj.") { Storage.saveDownload(ctx, s.bytes, "LSDj-${Storage.stamp()}.sav", "LSDj") } }
 
-suspend fun CamViewModel.keptCount() = withContext(Dispatchers.IO) { keptDir.listFiles { f -> f.extension == "lsdsng" }.orEmpty().size }
+suspend fun CamViewModel.keptCount() = withContext(Dispatchers.IO) { keptDir.listFiles { f -> f.extension in KEPT }.orEmpty().size }
+private val KEPT = setOf("lsdsng", PaintSong.ENDING)
 fun CamViewModel.loadKept() = viewModelScope.launch {
     keptSongs = withContext(Dispatchers.IO) {
-        keptDir.listFiles { f -> f.extension == "lsdsng" }.orEmpty().sortedBy { it.name.lowercase() }
-            .mapNotNull { f -> runCatching { KeptSong(f, LsdjSave.readFile(f.readBytes())) }.getOrNull() }
+        keptDir.listFiles { f -> f.extension in KEPT }.orEmpty().sortedBy { it.name.lowercase() }
+            .mapNotNull { f -> runCatching { KeptSong(f, f.readBytes().let { if (f.extension == PaintSong.ENDING) PaintSong.read(it)!! else LsdjSave.readFile(it) }) }.getOrNull() }
     }
 }
 
 /** Into the kept songs; the same song twice is kept once. */
-fun CamViewModel.keepSongs(files: List<LsdjSave.SongFile>) = viewModelScope.launch {
+fun CamViewModel.keepSongs(files: List<Tune>) = viewModelScope.launch {
     if (files.isEmpty()) return@launch
-    val added = try { withContext(Dispatchers.IO) {
+    val added = try { putSongs(files) } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch }
+    sfx(if (added > 0) Sfx.SAVED else Sfx.CLICK)
+    message = when { added == 0 -> "Already kept."; files.size == 1 -> "Kept ${files[0].name}."; else -> "Kept $added songs." }
+}
+/** The same, without a word; how many were new. */
+internal suspend fun CamViewModel.putSongs(files: List<Tune>): Int {
+    val added = withContext(Dispatchers.IO) {
         val have = keptDir.listFiles().orEmpty().map { it.readBytes() }.toMutableList()
         files.count { f ->
             val b = f.bytes()
-            if (have.any { it.contentEquals(b) }) false
+            if (have.any(f::same)) false
             else {
                 keptFile(f).writeSafely(b); have += b; true
             }
         }
-    } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch }
-    loadKept()
-    sfx(if (added > 0) Sfx.SAVED else Sfx.CLICK)
-    message = when { added == 0 -> "Already kept."; files.size == 1 -> "Kept ${files[0].name}."; else -> "Kept $added songs." }
+    }
+    loadKept(); return added
 }
 
 fun CamViewModel.forgetKept(k: KeptSong) = viewModelScope.launch {
@@ -173,7 +178,7 @@ fun CamViewModel.forgetKept(k: KeptSong) = viewModelScope.launch {
 }
 
 /** A kept song into a free slot of the open save (cartridge, backup or the card's). */
-fun CamViewModel.putBack(k: KeptSong) = addSongFiles(listOf(k.song))
+fun CamViewModel.putBack(k: KeptSong) { (k.song as? LsdjSave.SongFile)?.let { addSongFiles(listOf(it)) } }
 
 /** Opens LSDj on [song] alone, else on the open save (or a fresh one). */
 fun CamViewModel.openLsdj(song: LsdjSave.SongFile? = null) = viewModelScope.launch {
@@ -193,7 +198,7 @@ fun CamViewModel.openLsdj(song: LsdjSave.SongFile? = null) = viewModelScope.laun
 internal suspend fun CamViewModel.withKept(fresh: ByteArray): ByteArray {
     loadKept().join()
     var cur = LsdjSave(fresh); if (!cur.valid) return fresh
-    for (k in keptSongs) cur = cur.with(k.song)?.first ?: break
+    for (k in keptSongs.mapNotNull { it.song as? LsdjSave.SongFile }) cur = cur.with(k)?.first ?: break
     return cur.bytes
 }
 internal fun CamViewModel.machine(rom: ByteArray, save: ByteArray, color: Boolean) = LsdjMachine(rom, save, color, { songHum }) { pcm -> recordChunk(pcm); lsdjTouched() }
@@ -453,9 +458,15 @@ internal suspend fun CamViewModel.lsdjRom(): ByteArray? = romHeld?.takeIf { it.f
     // One with kits made here stays, whatever is on the card.
     if (card != null && (kept == null || kitsState.isEmpty() && version(card) > version(kept))) { lsdjRomFile.writeSafely(card); card } else kept
 }?.also { romHeld = cardRoms to it }
-/** The user picked their LSDj game file: kept, then the song they wanted plays. */
+/** The user picked the game file a song asked for (LSDj, or Mario Paint): kept, then the song they wanted plays. */
 fun CamViewModel.useLsdjRom(uri: Uri) = viewModelScope.launch {
     val b = runCatching { withContext(Dispatchers.IO) { bytes(uri) } }.getOrNull()
+    if (pendingPlay?.second is PaintSong) {
+        val (k, f) = pendingPlay!!; pendingPlay = null
+        val had = paintSound; if (b != null && MarioPaint.isGame(b)) keepPaint(b)
+        if (paintSound == null) { sfx(Sfx.ERROR); message = "That isn't Mario Paint." } else if (had == null) playSong(k, f)
+        return@launch
+    }
     if (b == null || !LsdjPlayer.isLsdjRom(b)) { sfx(Sfx.ERROR); message = "That isn't LSDj."; pendingPlay = null; return@launch }
     keepLsdjRom(b)
 }
@@ -478,21 +489,33 @@ fun CamViewModel.skipSong(by: Int) {
     val (k, f) = playQueue[j]; stopSong(); playSong(k, f)
 }
 
+/** What plays [f]; null when its game file isn't here yet: that's asked for, and [then] plays. */
+private suspend fun CamViewModel.tunePlayer(f: Tune, then: String?): TunePlayer? {
+    when (f) {
+        is LsdjSave.SongFile -> lsdjRom()?.let { return LsdjTune(lsdjPlayer(it), f) }
+        is PaintSong -> { if (paintSound == null) cardPaint?.games?.forEach { u -> if (paintSound == null) runCatching { keepPaint(bytes(u)) } }
+            paintSound?.let { return PaintPlayer(it, f) } }
+    }
+    if (then != null) pendingPlay = then to f
+    message = if (f is PaintSong) "Pick your Mario Paint game file to play songs." else if (then != null) "Pick your LSDj game file to play songs." else "Pick your LSDj game file first."
+    lsdjRomWanted = true; return null
+}
+
 /**
- * Plays [f] the way LSDj does (the user's LSDj on the built-in Game Boy), as it's made; again = stop. One job does
+ * Plays [f] the way LSDj does (the user's LSDj on the built-in Game Boy) or Mario Paint ([PaintPlayer]), as it's made; again = stop. One job does
  * all of it, the game file's reading too, so [stopSong] always stops it, and it waits for the one before to be gone.
  */
-fun CamViewModel.playSong(key: String, f: LsdjSave.SongFile, queue: List<Pair<String, LsdjSave.SongFile>>? = null) {
+fun CamViewModel.playSong(key: String, f: Tune, queue: List<Pair<String, Tune>>? = null) {
     if (queue != null) playQueue = queue
     if (playingSong == key) { stopSong(); return }
     val before = playJob; stopSong()
-    playingSong = key; playingName = f.name.ifBlank { "(no name)" }; playedSecs = 0.0
+    playingSong = key; playingTune = f; playingName = f.name.ifBlank { "(no name)" }; playedSecs = 0.0
     lateinit var me: kotlinx.coroutines.Job
     me = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
         var ended = false
         try {
             before?.join()
-            val rom = lsdjRom() ?: run { pendingPlay = key to f; message = "Pick your LSDj game file to play songs."; lsdjRomWanted = true; return@launch }
+            val player = tunePlayer(f, key) ?: return@launch
             withContext(Dispatchers.Default) {
                 val rate = 44100
                 val track = android.media.AudioTrack.Builder()
@@ -505,7 +528,7 @@ fun CamViewModel.playSong(key: String, f: LsdjSave.SongFile, queue: List<Pair<St
                 try {
                     track.play()
                     // Writing waits while the buffer is full, so it plays in time however fast it's made.
-                    lsdjPlayer(rom).stream(LsdjSave.empty(f.song).bytes, cancel = { !isActive }, hum = { songHum }) { pcm, t ->
+                    player.stream({ !isActive }, { songHum }) { pcm, t ->
                         track.write(pcm, 0, pcm.size); if (isActive) { recordChunk(pcm); playedSecs = (t - 0.5).coerceAtLeast(0.0) } }
                     kotlinx.coroutines.delay(500)
                 } finally { songTrack = null; runCatching { track.stop() }; track.release() }
@@ -532,49 +555,45 @@ fun CamViewModel.stopSong() { playJob?.cancel(); playJob = null; playingSong = n
  * as long as the song (without the hum; one that never plays is left out). Saved to Download/Handheld Studio/LSDj, or handed to
  * [onShare]. The sound goes through files: ten minutes of it is more than a phone has memory for.
  */
-fun CamViewModel.songAudio(f: LsdjSave.SongFile, wav: Boolean, seconds: Int, apart: Boolean = false, /** Its notes instead, as a MIDI file ([SongMidi]). */ midi: Boolean = false, onShare: ((List<Uri>) -> Unit)? = null) {
+fun CamViewModel.songAudio(f: Tune, wav: Boolean, seconds: Int, apart: Boolean = false, /** Its notes instead, as a MIDI file ([SongMidi]). */ midi: Boolean = false, onShare: ((List<Uri>) -> Unit)? = null) {
     if (audioJob?.isActive == true) return
     audioJob = viewModelScope.launch {
-        val rom = lsdjRom() ?: run { message = "Pick your LSDj game file first."; lsdjRomWanted = true; return@launch }
+        val p = tunePlayer(f, null) ?: return@launch; val longest = if (seconds <= 0) 600 else seconds
         audioProgress = 0f
-        val dir = java.io.File(ctx.cacheDir, "song"); val name = f.name.ifBlank { "song" }
+        val dir = java.io.File(ctx.cacheDir, "song"); val name = f.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "song" }
         try {
             if (midi) {
-                val file = withContext(Dispatchers.Default) { val p = lsdjPlayer(rom); val notes = SongMidi(SongMidi.tempo(f.song))
-                    val len = p.record(LsdjSave.empty(f.song).bytes, maxSeconds = if (seconds <= 0) 600 else seconds, onePass = seconds <= 0, progress = { audioProgress = it }, cancel = { !isActive }, notes = notes) { }
-                    ensureActive(); notes.file(len.frames.toDouble() / p.rate - if (len.looped) len.fade else 0.0, name) } ?: throw java.io.IOException("$name makes no sound.")
+                val file = withContext(Dispatchers.Default) { p.midi(longest, seconds <= 0, { audioProgress = it }, { !isActive }).also { ensureActive() } } ?: throw java.io.IOException("$name makes no sound.")
                 if (onShare != null) onShare(listOf(Storage.uriOf(ctx, Storage.shareBytes(ctx, "$name.mid", file))))
-                else { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "$name.mid", "audio/midi", "LSDj") { it.write(file) } }; sfx(Sfx.SAVED); message = "Saved $name.mid to Download/Handheld Studio/LSDj." }
+                else { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "$name.mid", "audio/midi", f.folder) { it.write(file) } }; sfx(Sfx.SAVED); message = "Saved $name.mid to Download/Handheld Studio/${f.folder}." }
                 return@launch
             }
             val sounds = withContext(Dispatchers.Default) {
                 dir.deleteRecursively(); dir.mkdirs()
-                val p = lsdjPlayer(rom)
-                val names = if (apart) CHANNELS.map { "$name $it" } else listOf(name)
+                val names = if (apart) p.channels.map { "$name $it" } else listOf(name)
                 val raw = names.indices.map { java.io.File(dir, "$it.pcm") }; val outs = raw.map { it.outputStream() }
                 val heard = BooleanArray(names.size) { !apart }
                 val len = try {
-                    p.record(LsdjSave.empty(f.song).bytes, maxSeconds = if (seconds <= 0) 600 else seconds, hum = songHum && !apart, onePass = seconds <= 0,
+                    p.record(longest, seconds <= 0, hum = songHum && !apart,
                         progress = { audioProgress = it * 0.8f }, cancel = { !isActive },
                         apart = if (apart) ({ l -> l.forEachIndexed { i, pcm -> outs[i].write(SongAudio.bytes(pcm)); if (pcm.any { kotlin.math.abs(it.toInt()) > 60 }) heard[i] = true } }) else null,
                     ) { if (!apart) outs[0].write(SongAudio.bytes(it)) }
                 } finally { outs.forEach { it.close() } }
-                names.indices.filter { heard[it] }.map { names[it] to SongAudio.Pcm.of(raw[it], p.rate, len.frames, len.fade) }
+                names.indices.filter { heard[it] }.map { names[it] to SongAudio.Pcm.of(raw[it], RATE, len.frames, len.fade) }
             }
             if (sounds.isEmpty()) throw java.io.IOException("$name makes no sound.")
-            deliverAudio(sounds, name, wav, 0.8f, onShare)
+            deliverAudio(sounds, name, f.folder, wav, 0.8f, onShare)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make $name." }
         } finally { audioProgress = null; dir.deleteRecursively() }
     }
 }
-/** LSDj's own names for the four. */
-private val CHANNELS = listOf("PU1", "PU2", "WAV", "NOI")
+private const val RATE = 44100
 
 fun CamViewModel.cancelSongAudio() { audioJob?.cancel(); audioJob = null; audioProgress = null }
 
-/** [sounds] (each its file name without the ending) as M4A or WAV: shared through [onShare], else saved to Download/Handheld Studio/LSDj. [what] names them together. */
-internal suspend fun CamViewModel.deliverAudio(sounds: List<Pair<String, SongAudio.Pcm>>, what: String, wav: Boolean, from: Float, onShare: ((List<Uri>) -> Unit)?) {
+/** [sounds] (each its file name without the ending) as M4A or WAV: shared through [onShare], else saved to [folder] in Download/Handheld Studio. [what] names them together. */
+internal suspend fun CamViewModel.deliverAudio(sounds: List<Pair<String, SongAudio.Pcm>>, what: String, folder: String, wav: Boolean, from: Float, onShare: ((List<Uri>) -> Unit)?) {
     val ending = if (wav) "wav" else "m4a"
     val dir = withContext(Dispatchers.IO) { if (onShare != null) Storage.shareDir(ctx) else java.io.File(ctx.cacheDir, "audio").apply { deleteRecursively(); mkdirs() } }
     try {
@@ -585,8 +604,8 @@ internal suspend fun CamViewModel.deliverAudio(sounds: List<Pair<String, SongAud
             }
         }
         if (onShare != null) { onShare(files.map { Storage.uriOf(ctx, it) }); return }
-        withContext(Dispatchers.IO) { files.forEach { f -> Storage.saveDownload(ctx, f.name, if (wav) "audio/x-wav" else "audio/mp4", "LSDj") { out -> f.inputStream().use { it.copyTo(out) } } } }
-        sfx(Sfx.SAVED); message = if (files.size == 1) "Saved ${files[0].name} to Download/Handheld Studio/LSDj." else "Saved ${files.size} channels of $what to Download/Handheld Studio/LSDj."
+        withContext(Dispatchers.IO) { files.forEach { f -> Storage.saveDownload(ctx, f.name, if (wav) "audio/x-wav" else "audio/mp4", folder) { out -> f.inputStream().use { it.copyTo(out) } } } }
+        sfx(Sfx.SAVED); message = if (files.size == 1) "Saved ${files[0].name} to Download/Handheld Studio/$folder." else "Saved ${files.size} channels of $what to Download/Handheld Studio/$folder."
     } finally { if (onShare == null) dir.deleteRecursively() }
 }
 
@@ -608,8 +627,8 @@ fun CamViewModel.keepTake(wav: Boolean, onShare: ((List<Uri>) -> Unit)? = null) 
     if (audioJob?.isActive == true) return
     audioJob = viewModelScope.launch {
         audioProgress = 0f
-        val name = "LSDj ${Storage.stamp()}"
-        try { deliverAudio(listOf(name to SongAudio.Pcm.of(pcm, 44100)), name, wav, 0f, onShare); take = null }
+        val from = playingTune?.folder ?: "LSDj"; val name = "$from ${Storage.stamp()}"
+        try { deliverAudio(listOf(name to SongAudio.Pcm.of(pcm, 44100)), name, from, wav, 0f, onShare); take = null }
         catch (e: Exception) { if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make the recording." } }
         finally { audioProgress = null }
     }

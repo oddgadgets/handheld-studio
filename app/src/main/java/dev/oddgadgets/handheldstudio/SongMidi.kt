@@ -17,6 +17,8 @@ import kotlin.math.roundToInt
 class SongMidi(private val bpm: Int) {
     /** [pitch]: where it is now, in keys; [bends]: when and how far from [key] it went. */
     class Note(val track: Int, val start: Double, var pitch: Double) { val key get() = first.roundToInt().coerceIn(0, 127); var first = pitch; var end = -1.0; var peak = 0; var level = 0; var moved = start; val bends = ArrayList<Pair<Double, Double>>() }
+    /** What a track is called, the channel it plays on, and whether its notes bend. */
+    class Part(val name: String, val channel: Int, val bends: Boolean)
     val notes = ArrayList<Note>()
     private val on = arrayOfNulls<Note>(5); private val quiet = DoubleArray(5) { -1.0 }
     private val low = IntArray(3); private val high = IntArray(3)
@@ -64,37 +66,40 @@ class SongMidi(private val bpm: Int) {
     }
 
     /** The notes that start before [until] (seconds), the first one at the very start. Null when there are none. */
-    fun file(until: Double, name: String): ByteArray? {
-        val all = notes.filter { it.start < until && it.peak > 0 }; val zero = all.minOfOrNull { it.start } ?: return null
-        val out = ByteArrayOutputStream(); fun tick(t: Double) = ((t - zero) * bpm / 60 * BEAT).roundToInt().coerceAtLeast(0)
-        fun chunk(id: String, b: ByteArray) { out.write(id.toByteArray()); for (s in listOf(24, 16, 8, 0)) out.write(b.size shr s); out.write(b) }
-        fun ByteArrayOutputStream.length(v: Int) { for (s in listOf(21, 14, 7)) if (v shr s != 0) write((v shr s and 127) or 128); write(v and 127) }
-        fun ByteArrayOutputStream.meta(kind: Int, b: ByteArray) { write(0); write(0xFF); write(kind); length(b.size); write(b) }
-        val tracks = (0..4).mapNotNull { k -> all.filter { it.track == k }.takeIf { it.isNotEmpty() } }
-        chunk("MThd", byteArrayOf(0, 1, 0, (tracks.size + 1).toByte(), (BEAT shr 8).toByte(), BEAT.toByte()))
-        val beat = 60_000_000 / bpm
-        chunk("MTrk", ByteArrayOutputStream().apply { meta(3, name.toByteArray()); meta(0x51, byteArrayOf((beat shr 16).toByte(), (beat shr 8).toByte(), beat.toByte())); meta(0x58, byteArrayOf(4, 2, 24, 8)); meta(0x2F, ByteArray(0)) }.toByteArray())
-        for (l in tracks) { val track = l[0].track; val ch = CHANNEL[track]
-            // What happens when; at one moment, notes end before the pitch is set and new ones start.
-            val events = ArrayList<Triple<Int, Int, ByteArray>>(); fun bend(t: Int, order: Int, by: Double) { val v = (8192 + by / BEND * 8191).roundToInt().coerceIn(0, 16383); events += Triple(t, order, byteArrayOf((0xE0 or ch).toByte(), (v and 127).toByte(), (v shr 7).toByte())) }
-            var bent = false
-            for (n in l) { val from = tick(n.start); val to = maxOf(from + 1, tick(if (n.end > 0) minOf(n.end, until) else until))
-                val off = if (track < 3) n.first - n.key else 0.0
-                if (bent || abs(off) > 0.02) { bend(from, 1, off); bent = abs(off) > 0.02 }
-                events += Triple(from, 2, byteArrayOf((0x90 or ch).toByte(), n.key.toByte(), (n.peak * 127 / 15).coerceIn(1, 127).toByte()))
-                for ((t, by) in n.bends) if (t < until) { bend(tick(t), 3, by); bent = true }
-                events += Triple(to, 0, byteArrayOf((0x80 or ch).toByte(), n.key.toByte(), 0)) }
-            chunk("MTrk", ByteArrayOutputStream().apply { meta(3, NAMES[track].toByteArray())
-                // How far a full bend goes, in half tones.
-                if (track < 3) for ((c, v) in listOf(101 to 0, 100 to 0, 6 to BEND, 38 to 0)) { write(0); write(0xB0 or ch); write(c); write(v) }
-                var at = 0; for ((t, _, b) in events.sortedWith(compareBy({ it.first }, { it.second }))) { length(t - at); at = t; write(b) }
-                meta(0x2F, ByteArray(0)) }.toByteArray()) }
-        return out.toByteArray()
-    }
+    fun file(until: Double, name: String): ByteArray? = write(notes, until, name, bpm.toDouble(), PARTS)
 
     companion object {
         const val KIT = 3; const val NOI = 4; private const val BEND = 48; private const val BEAT = 480
-        private val NAMES = listOf("PU1", "PU2", "WAV", "KIT", "NOI"); private val CHANNEL = listOf(0, 1, 2, 9, 3)
+        private val PARTS = listOf(Part("PU1", 0, true), Part("PU2", 1, true), Part("WAV", 2, true), Part("KIT", 9, false), Part("NOI", 3, false))
+
+        /** [notes] as a file with a track for each of [parts] that plays ([Note.track]), [beats] to a bar. */
+        fun write(notes: List<Note>, until: Double, name: String, bpm: Double, parts: List<Part>, beats: Int = 4): ByteArray? {
+            val all = notes.filter { it.start < until && it.peak > 0 }; val zero = all.minOfOrNull { it.start } ?: return null
+            val out = ByteArrayOutputStream(); fun tick(t: Double) = ((t - zero) * bpm / 60 * BEAT).roundToInt().coerceAtLeast(0)
+            fun chunk(id: String, b: ByteArray) { out.write(id.toByteArray()); for (s in listOf(24, 16, 8, 0)) out.write(b.size shr s); out.write(b) }
+            fun ByteArrayOutputStream.length(v: Int) { for (s in listOf(21, 14, 7)) if (v shr s != 0) write((v shr s and 127) or 128); write(v and 127) }
+            fun ByteArrayOutputStream.meta(kind: Int, b: ByteArray) { write(0); write(0xFF); write(kind); length(b.size); write(b) }
+            val tracks = parts.indices.mapNotNull { k -> all.filter { it.track == k }.takeIf { it.isNotEmpty() } }
+            chunk("MThd", byteArrayOf(0, 1, 0, (tracks.size + 1).toByte(), (BEAT shr 8).toByte(), BEAT.toByte()))
+            val beat = (60_000_000 / bpm).toInt()
+            chunk("MTrk", ByteArrayOutputStream().apply { meta(3, name.toByteArray()); meta(0x51, byteArrayOf((beat shr 16).toByte(), (beat shr 8).toByte(), beat.toByte())); meta(0x58, byteArrayOf(beats.toByte(), 2, 24, 8)); meta(0x2F, ByteArray(0)) }.toByteArray())
+            for (l in tracks) { val part = parts[l[0].track]; val ch = part.channel
+                // What happens when; at one moment, notes end before the pitch is set and new ones start.
+                val events = ArrayList<Triple<Int, Int, ByteArray>>(); fun bend(t: Int, order: Int, by: Double) { val v = (8192 + by / BEND * 8191).roundToInt().coerceIn(0, 16383); events += Triple(t, order, byteArrayOf((0xE0 or ch).toByte(), (v and 127).toByte(), (v shr 7).toByte())) }
+                var bent = false
+                for (n in l) { val from = tick(n.start); val to = maxOf(from + 1, tick(if (n.end > 0) minOf(n.end, until) else until))
+                    val off = if (part.bends) n.first - n.key else 0.0
+                    if (bent || abs(off) > 0.02) { bend(from, 1, off); bent = abs(off) > 0.02 }
+                    events += Triple(from, 2, byteArrayOf((0x90 or ch).toByte(), n.key.toByte(), (n.peak * 127 / 15).coerceIn(1, 127).toByte()))
+                    for ((t, by) in n.bends) if (t < until) { bend(tick(t), 3, by); bent = true }
+                    events += Triple(to, 0, byteArrayOf((0x80 or ch).toByte(), n.key.toByte(), 0)) }
+                chunk("MTrk", ByteArrayOutputStream().apply { meta(3, part.name.toByteArray())
+                    // How far a full bend goes, in half tones.
+                    if (part.bends) for ((c, v) in listOf(101 to 0, 100 to 0, 6 to BEND, 38 to 0)) { write(0); write(0xB0 or ch); write(c); write(v) }
+                    var at = 0; for ((t, _, b) in events.sortedWith(compareBy({ it.first }, { it.second }))) { length(t - at); at = t; write(b) }
+                    meta(0x2F, ByteArray(0)) }.toByteArray()) }
+            return out.toByteArray()
+        }
         /** The tempo a song starts at: 40 to 255, and 256 to 295 as 0 to 39. Its own, or a T command's in the first step (where that's known: format 9). */
         fun tempo(song: ByteArray): Int { fun at(i: Int) = song[i].toInt() and 255
             val t = if (at(LsdjSave.SONG - 1) < 9) null else (0..3).firstNotNullOfOrNull { ch -> val chain = at(0x1290 + ch); val phrase = if (chain < 0x80) at(0x2080 + chain * 16) else 255; if (phrase < 255 && at(0x4000 + phrase * 16) == 0x10) at(0x4FF0 + phrase * 16) else null }

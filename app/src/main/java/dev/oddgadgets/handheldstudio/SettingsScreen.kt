@@ -105,7 +105,7 @@ private enum class SettingsPage(val title: String, val summary: String, val icon
     PHOTOS("Photos & library", "Bin, color sets, phone", Icons.Default.PhotoLibrary),
     CARTRIDGE("Cartridge", "Reading and the reader", Icons.Default.Usb),
     /** Listed once LSDj's game file was opened ([CamViewModel.songsUnlocked]). */
-    SONGS("Songs", "LSDj", Icons.Default.MusicNote),
+    SONGS("Songs", "LSDj, Mario Paint", Icons.Default.MusicNote),
     STEREO("3D", "3D camera and photos", Icons.Default.ViewInAr),
     /** Not a page: opens printer setup straight away. */
     PRINTERS("Printers", "Set up printers", Icons.Default.Print),
@@ -560,9 +560,11 @@ private fun FoundSettings(vm: CamViewModel, songs: Boolean) {
         AppDialog(onDismissRequest = { wipe = null },
             title = { Text(if (w == "songs") "Delete Songs' data?" else "Delete 3D photos' data?") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (w == "songs") { Text(listOfNotNull(kept.takeIf { it > 0 }?.let { n(it, "song") + " kept in Handheld Studio" }, "LSDj's game file").joinToString(" and ").replaceFirstChar { it.uppercase() } + ". This can't be undone.")
+                if (w == "songs") { Text(listOfNotNull(kept.takeIf { it > 0 }?.let { n(it, "song") + " kept in Handheld Studio" }, "LSDj's game file".takeIf { vm.lsdjRomName != null || vm.paintSound == null }, "Mario Paint's sounds".takeIf { vm.paintSound != null }).joinToString("\n") { tr(it) })
+                    Text("This can't be undone.")
                     Text("Your cartridge and Download/Handheld Studio stay.", style = MaterialTheme.typography.bodySmall) }
-                else { Text((if (counts.second > 0) n(counts.second, "opened photo") + " kept in Handheld Studio" else "The link to the 3DS card") + ". This can't be undone.")
+                else { Text(if (counts.second > 0) n(counts.second, "opened photo") + " kept in Handheld Studio" else "The link to the 3DS card")
+                    Text("This can't be undone.")
                     if (counts.first > 0) CheckRow(taken, { taken = it }, "Also " + (if (counts.first == 1) "the 3D photo I took" else "the ${counts.first} 3D photos I took"))
                     Text("The SD card stays as it is.", style = MaterialTheme.typography.bodySmall) }
             } },

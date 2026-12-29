@@ -185,3 +185,21 @@ Stopped (app {}, {}):
 phone's language
 Caused by:
 GBCam
+{} unlocked Songs.
+Saved {}.mid to Download/Handheld Studio/{}.
+Saved {} to Download/Handheld Studio/{}.
+Saved {} channels of {} to Download/Handheld Studio/{}.
+Mario
+Mushroom
+Yoshi
+Star
+Flower
+Dog
+Cat
+Pig
+Swan
+Plane
+Boat
+Car
+Heart
+LSDj, Mario Paint

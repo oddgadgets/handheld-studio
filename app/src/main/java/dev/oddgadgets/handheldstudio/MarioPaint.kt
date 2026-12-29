@@ -1,18 +1,19 @@
 package dev.oddgadgets.handheldstudio
 
 /**
- * Mario Paint's save (32 KB, one of each: the drawing, an animation, a song), as a flash cart or emulator keeps it (.srm, .sav),
+ * Mario Paint's save (32 KB, one of each: the drawing, an animation, a song: [PaintSong]), as a flash cart or emulator keeps it (.srm, .sav),
  * and what its game file has for Draw and the library: stamps, letters, the pages of its colouring book.
  * All of it is packed together: at 0x7FE the size, then a Huffman tree of 1024 words, then the bits, which make copies and
  * plain runs. Worked out by HertzDevil and B00daW (NESdev), the places in it by ansbaradigeidfran's Art Extractor.
  */
 object MarioPaint {
     /** What's in a save: null or empty where nothing was made. [ms]: how long a picture of the animation stays. */
-    class Save(val drawing: ColorCombine.Layers?, val frames: List<ColorCombine.Layers>, val ms: Int) { val empty get() = drawing == null && frames.isEmpty() }
+    class Save(val drawing: ColorCombine.Layers?, val frames: List<ColorCombine.Layers>, val ms: Int, val song: PaintSong? = null) { val empty get() = drawing == null && frames.isEmpty() && song == null }
 
     private const val SIZE_AT = 0x7FE; private const val TREE_AT = 0x800; private const val BITS_AT = 0x1000
     private const val ANIM = 0; private const val LAYOUT = 0x5FF8; private const val SPEED = 0x5FFE; private const val DRAWING = 0x6000; private const val SONG = 0xB800
-    private const val END = 0xBA40
+    /** All that's drawn and the notes; after them the song's settings. */
+    private const val END = 0xBA40; private const val SONG_SET = 24
     /** Tiles across, and the edge round a picture that's never drawn on. */
     private const val ACROSS = 32; private const val EDGE = 4
     /** Its fifteen colours; 0 is paper. */
@@ -27,7 +28,7 @@ object MarioPaint {
         val frames = (0 until cols * rows).mapNotNull { i -> picture(d, ANIM, left + i % cols * wide, i / cols * high, wide, high) }
         // 0 to 12, slow to fast. How long that is in the game wasn't measured: about half a second to a twentieth.
         val speed = d[SPEED].toInt().coerceIn(0, 12)
-        return Save(picture(d, DRAWING, 0, 0, ACROSS, 22), frames, 530 - speed * 40)
+        return Save(picture(d, DRAWING, 0, 0, ACROSS, 22), frames, 530 - speed * 40, PaintSong.of(d, SONG, NAME))
     }
 
     /** [w] × [h] tiles from tile [x0], [y0] of the sheet at [at], without the edge: drawn over white. Null when it's empty. */
@@ -128,12 +129,12 @@ object MarioPaint {
                 if (tree[node] == 0) { if (tree[node + 1] > 255) return null; lz[n++] = tree[node + 1].toByte(); node = 0 }
             } }
         val out = ByteArray(0x10000); var o = 0; var i = 0
-        while (i < n - 1 && o < END) {
+        while (i < n - 1 && o < END + SONG_SET) {
             val low = lz[i].toInt() and 255; val high = lz[i + 1].toInt() and 255; i += 2
             val count = if (high >= 0x80) high - 0x80 else high * 256 + low
-            if (o + count > out.size) return null
-            if (high >= 0x80) { if (low == 0 || low > o) return null; repeat(count) { out[o] = out[o - low]; o++ } }
-            else { if (i + count > n) return null; System.arraycopy(lz, i, out, o, count); i += count; o += count }
+            if (o + count > out.size) break
+            if (high >= 0x80) { if (low == 0 || low > o) break; repeat(count) { out[o] = out[o - low]; o++ } }
+            else { if (i + count > n) break; System.arraycopy(lz, i, out, o, count); i += count; o += count }
         }
         return if (o >= END) out else null
     }

@@ -23,7 +23,7 @@ dependencies {
 """
 open(p, "w").write(s)
 PY
-T=$W/app/src/test/java/dev/oddgadgets/handheldstudio; rm -rf "$T"; mkdir -p "$T"; cp "$R/tools/Frames.kt" "$T/AnimBase.kt"; cp "$R/app/src/test/java/dev/oddgadgets/handheldstudio/MarioPaintTest.kt" "$T/"
+T=$W/app/src/test/java/dev/oddgadgets/handheldstudio; rm -rf "$T"; mkdir -p "$T"; cp "$R/tools/Frames.kt" "$T/AnimBase.kt"; cp "$R/app/src/test/java/dev/oddgadgets/handheldstudio/MarioPaintTest.kt" "$R/app/src/test/java/dev/oddgadgets/handheldstudio/PaintSongTest.kt" "$T/"
 for t in "$@"; do
   big=1f
   case $t in *Wide) q=w860dp-h411dp-420dpi; f=${t%Wide};; *Small) q=w320dp-h568dp-xhdpi; f=${t%Small};; *Tablet) q=w800dp-h1280dp-xhdpi; f=${t%Tablet};;

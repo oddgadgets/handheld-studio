@@ -103,12 +103,12 @@ internal fun KitsWindow(vm: CamViewModel) {
 /** What's going on, or came of it; else [what]. Always there, so nothing moves. */
 @Composable private fun Say(vm: CamViewModel, what: String) = Text(vm.kitsBusy ?: vm.kitsSay ?: what, style = MaterialTheme.typography.bodySmall)
 
-/** A new name of what LSDj can write: capitals and numbers, [most] of them. */
+/** A new name: of what LSDj can write (capitals and numbers, [most] of them), or any when that's null. */
 @Composable
-internal fun NameDialog(old: String, most: Int, onDone: (String) -> Unit, onClose: () -> Unit) {
+internal fun NameDialog(old: String, most: Int?, onDone: (String) -> Unit, onClose: () -> Unit) {
     var name by remember(old) { mutableStateOf(old) }
     AppDialog(onDismissRequest = onClose, title = { Text("Rename") },
-        text = { AppTextField(name, { t -> name = t.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == ' ' }.take(most) }, Modifier.fillMaxWidth()) },
+        text = { AppTextField(name, { t -> name = if (most == null) t.replace('\n', ' ').take(40) else t.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == ' ' }.take(most) }, Modifier.fillMaxWidth()) },
         confirmButton = { AppButton(shape = btnShape(), enabled = name.isNotBlank() && name.trim() != old, onClick = { onDone(name.trim()) }) { Text("Rename") } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = onClose) { Text("Cancel") } })
 }

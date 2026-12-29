@@ -15,13 +15,15 @@ class LsdjSave(bytes: ByteArray) {
     class Song(val slot: Int, val name: String, val version: Int, val blocks: List<Int>)
 
     /** A song file (.lsdsng): name, version and the song itself (0x8000 bytes). */
-    class SongFile(val name: String, val version: Int, val song: ByteArray) {
+    class SongFile(override val name: String, val version: Int, val song: ByteArray) : Tune {
+        override val folder get() = "LSDj"
+        override fun named(name: String) = SongFile(name, version, song)
         /** The .lsdsng bytes: 8 name bytes, the version, the song packed into blocks numbered from 1. */
-        fun bytes(): ByteArray {
+        override fun bytes(): ByteArray {
             val blocks = pack(song, (1..MAX_FILE_BLOCKS).toList()) ?: throw IOException("That song is too big.")
             return nameBytes(name) + byteArrayOf(version.toByte()) + blocks.fold(ByteArray(0)) { a, b -> a + b }
         }
-        val fileName get() = "${name.trim().ifEmpty { "SONG" }}.lsdsng"
+        override val fileName get() = "${name.trim().ifEmpty { "SONG" }}.lsdsng"
     }
 
     /** One block unpacked, and the block it says comes [next]: [END] after the last, -1 when it runs off its end (damaged). */
