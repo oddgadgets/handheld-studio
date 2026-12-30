@@ -63,7 +63,7 @@ Your handheld's photos, songs and saves on your Android phone.
 **Player**
 - Shuffle, repeat, one album only, favorites and playlists, a sleep timer, and how often a song loops before the next one. It keeps playing in the background, with Android's own controls.
 - **Sound:** take the sharp edge off, turn channels off, or play them on a piano, music box, flute, strings, organ, guitar, bass or drums. It's in what you save, too.
-- **Scope:** see what each channel does while it plays.
+- **Scope:** see what each channel does while it plays. Tap a wave to mute it, hold it to hear only that one.
 
 **DSi and 3DS**
 - 3D photos and videos as a wiggle, for VR, cross-eyed, a 3D TV or 3D glasses.

@@ -175,7 +175,7 @@ fun LsdjDialog(vm: CamViewModel) {
         }
         @Composable fun shortcuts(at: Modifier) { if (vm.lsdjShortcuts) { val haptic = LocalHapticFeedback.current; val keys = remember(help) { LsdjShortcut.of(help) }
             ChipRow(at) { keys.forEach { k -> PxChip(k == LsdjShortcut.SELECT && m.block, { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); m.shortcut(k) }, { Text(k.label) }) } } } }
-        @Composable fun waves(at: Modifier) { if (vm.lsdjScope) { val haptic = LocalHapticFeedback.current; ScopeRow(m.scope, 4, quiet, at, m.muted, { m.mute1(it) }, { haptic.performHapticFeedback(HapticFeedbackType.LongPress); m.solo(it) }) { m.heard } } }
+        @Composable fun waves(at: Modifier) { if (vm.lsdjScope) ScopeRow(m.scope, 4, quiet, m.mute, at) { m.heard } }
         /** The picture between the buttons, [high] with its waves and shortcuts under it. */
         @Composable fun androidx.compose.foundation.layout.BoxScope.middle(high: androidx.compose.ui.unit.Dp) = Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
             LsdjPicture(vm, m, border, whole, Modifier.size(high * shape, high)); waves(Modifier.width(high * shape)); shortcuts(Modifier.width(high * shape).padding(top = 4.dp)) }
@@ -194,7 +194,7 @@ fun LsdjDialog(vm: CamViewModel) {
                     MenuChip("Console: " + if (m.color) "Color" else "Original", Icons.Default.VideogameAsset, listOf("Original", "Color"), if (m.color) 1 else 0) { if ((it == 1) != m.color) vm.toggleLsdjColor() }
                     PxChip(vm.songHum, { vm.sfx(Sfx.CLICK); vm.toggleSongHum() }, { Text("Hum") }, icon = Icons.Default.MusicNote)
                     PxChip(vm.lsdjWhole, { vm.sfx(Sfx.CLICK); vm.toggleLsdjWhole() }, { Text("Edge to edge") }, icon = Icons.Default.Fullscreen)
-                    PxChip(vm.lsdjScope, { vm.sfx(Sfx.CLICK); vm.toggleLsdjScope() }, { Text("Scope") }, icon = Icons.Default.GraphicEq)
+                    PxChip(vm.lsdjScope, { vm.sfx(Sfx.CLICK); vm.toggleLsdjScope(); if (!vm.lsdjScope) m.mute.set(0) }, { Text("Scope") }, icon = Icons.Default.GraphicEq)
                     PxChip(vm.lsdjApart, { vm.sfx(Sfx.CLICK); vm.toggleLsdjApart() }, { Text("Record each channel") }, enabled = !vm.recording, icon = Icons.Default.FileCopy)
                     if (vm.borders.isNotEmpty()) MenuChip("Border: ${vm.lsdjBorder?.name ?: "None"}", Icons.Default.Tv, listOf("None") + vm.borders.map { it.name }, vm.borders.indexOfFirst { it.id == vm.lsdjBorder?.id } + 1) { i ->
                         vm.pickLsdjBorder(if (i == 0) 0L else vm.borders[i - 1].id) }

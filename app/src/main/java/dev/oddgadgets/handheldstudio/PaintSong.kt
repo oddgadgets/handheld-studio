@@ -149,13 +149,15 @@ class PaintSound private constructor(private val ram: ByteArray, val songs: List
     }
 }
 
+internal val PAINT_CHANNELS = listOf("1", "2", "3")
+
 /** [song] on the instruments of the game, or ours. */
 class PaintPlayer(private val sound: Band, private val song: PaintSong) : TunePlayer {
     /** The step it starts at; and its notes as they are by now, while it's being changed. */
     var from = 0; var live: (() -> PaintSong)? = null
     /** Whose instruments it's on by now, when that can change while it plays. */
     var swap: (() -> Band)? = null
-    override val channels = listOf("1", "2", "3")
+    override val channels = PAINT_CHANNELS
     override fun stream(cancel: () -> Boolean, hum: () -> Boolean, parts: PartsEar?, onChunk: (ShortArray, Double) -> Unit) { play(TunePlayer.LONGEST, false, cancel, { parts?.takeIf { it.wants }?.let { it::hear } }, onChunk) }
     override fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit): TunePlayer.Length {
         val all = if (onePass || !song.loops) song.seconds + 1 else maxSeconds.toDouble()

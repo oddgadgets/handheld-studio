@@ -172,15 +172,6 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
     var apart = false
         // Halfway a song each capacitor begins with its part of the charge, or it'd be a loud pop.
         set(on) { if (on && !field) { val l = (hpDiffL - chL.sum()) / 4; val r = (hpDiffR - chR.sum()) / 4; for (i in 0 until 4) { apDiffL[i] = chL[i] + l; apDiffR[i] = chR[i] + r } }; field = on }
-    /** Channels that aren't heard, a bit each (pulse 1 the lowest): faded in and out within 4 ms, so it doesn't click. */
-    @Volatile var muted = 0
-    private val shut = DoubleArray(4); private var fading = false; private val fadeStep = 1 / (rate * 0.004)
-    private fun fade(i: Int) {
-        val to = if (muted shr i and 1 != 0) 1.0 else 0.0
-        if (shut[i] < to) shut[i] = minOf(to, shut[i] + fadeStep) else if (shut[i] > to) shut[i] = maxOf(to, shut[i] - fadeStep)
-        if (shut[i] != 0.0) { rl = (rl * (1 - shut[i])).toInt(); rr = (rr * (1 - shut[i])).toInt() }
-        if (i == 3) fading = shut.any { it != 0.0 }
-    }
     private val apartOut = Array(4) { ShortArray(0) }
     private val apDiffL = DoubleArray(4); private val apDiffR = DoubleArray(4)
     private val chL = IntArray(4); private val chR = IntArray(4)
@@ -320,7 +311,7 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
                 val slot = dacDelayMult[dacDelayPos]
                 val delayed = slot[i]; slot[i] = mult and 0xFF; mult = delayed
             }
-            blRead(i, mult); if (muted != 0 || fading) fade(i); chL[i] = rl; chR[i] = rr
+            blRead(i, mult); chL[i] = rl; chR[i] = rr
             outL = (outL + rl).toShort().toInt(); outR = (outR + rr).toShort().toInt()
         }
         if (delayDac) {

@@ -503,8 +503,10 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile internal var sleepGain = 1f; internal var sleepJob: kotlinx.coroutines.Job? = null
     /** The channels drawn while they play ([ScopeRow]). */
     val songScope = SongScope()
+    /** Channels turned off in the player, for the song [mutedSong] only. */
+    val songMute = ChannelMute(); internal var mutedSong = ""
     var scopeOn by mutableStateOf(prefs.getBoolean("scopeOn", false)); private set
-    fun turnScope() { scopeOn = !scopeOn; prefs.edit().putBoolean("scopeOn", scopeOn).apply(); sfx(Sfx.CLICK) }
+    fun turnScope() { scopeOn = !scopeOn; if (!scopeOn) songMute.set(0); prefs.edit().putBoolean("scopeOn", scopeOn).apply(); sfx(Sfx.CLICK) }
     internal var playFirst by mutableStateOf(""); internal var playSeed by mutableStateOf(0L)
     val canSkip get() = playingSong?.let { playOrder.around(it).size > 1 } == true
 

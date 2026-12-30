@@ -36,13 +36,8 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
     private fun press() { shown = if (keys and 0xF0 != 0) fingers and 0x0F or keys else fingers or keys; pad.press(shown); block = pad.block }
     /** What's plugged into its link port. */
     val link = LsdjLink()
-    /** Channels that aren't heard ([GbApu.muted]). */
-    var muted by mutableIntStateOf(0); private set
-    fun mute(channels: Int) { muted = channels; gb.apu!!.muted = channels }
-    /** Turns [channel] off or on. */
-    fun mute1(channel: Int) = mute(muted xor (1 shl channel))
-    /** Only [channel]; again: all of them. */
-    fun solo(channel: Int) { val rest = 15 and (1 shl channel).inv(); mute(if (muted == rest) 0 else rest) }
+    /** Which channels are heard. */
+    val mute = ChannelMute()
     /** A block is marked in LSDj, as far as the buttons tell. */
     var block by mutableStateOf(false); private set
     internal fun shortcut(k: LsdjShortcut) { pad.combo(k.steps(pad.block)); block = pad.block }
@@ -97,13 +92,13 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
             while (running) {
                 gb.held = pad.frame()
                 gb.apu!!.hum = if (hum()) buzz else null
-                val waves = scope.wants; val each = apart(); gb.apu!!.apart = waves || each
+                val waves = scope.wants; val each = apart(); val split = waves || each || mute.on; gb.apu!!.apart = split
                 link.frame(gb, System.nanoTime()); if (screens++ % 1800 == 0) past.see(gb.saveRam, android.os.SystemClock.elapsedRealtime())
                 // One screen's worth (70224 clocks) at a time.
                 val end = gb.clock + 70224
                 while (gb.clock < end) { if (gb.stuck) { failed = true; running = false; break }; if (gb.clock >= link.due) link.send(gb); gb.step() }
-                val parts = if (waves || each) gb.apu!!.drainApart() else null; if (waves) scope.hear(parts!!)
-                val pcm = gb.apu!!.drain(); scope.moved(pcm.size / 2)
+                val parts = if (split) gb.apu!!.drainApart() else null; if (waves) scope.hear(parts!!)
+                val pcm = gb.apu!!.drain(); scope.moved(pcm.size / 2); if (parts != null) mute.run(pcm, parts)
                 onAudio(pcm, if (each) parts else null)
                 track.write(pcm, 0, pcm.size)
                 val n = track.underrunCount

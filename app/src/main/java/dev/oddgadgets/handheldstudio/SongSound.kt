@@ -49,9 +49,8 @@ class Soften {
     }
 }
 
-/** [p] with its edge off, heard or in a file. */
+/** [p] with its edge off in a file; what's heard gets that right before the speaker ([playSong]). */
 class SoftTune(private val p: TunePlayer, private val sound: () -> SongSound) : TunePlayer by p {
-    override fun stream(cancel: () -> Boolean, hum: () -> Boolean, parts: PartsEar?, onChunk: (ShortArray, Double) -> Unit) { val s = Soften(); p.stream(cancel, hum, parts) { pcm, t -> onChunk(s.run(pcm, sound().soft), t) } }
     override fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit): TunePlayer.Length {
         val all = Soften(); val each = List(p.channels.size) { Soften() }; val soft = sound().soft
         return p.record(maxSeconds, onePass, hum, progress, cancel, apart?.let { a -> { l -> a(l.mapIndexed { i, x -> each[i].run(x, soft) }) } }) { mix(all.run(it, soft)) } }
@@ -156,6 +155,7 @@ internal fun SoundWindow(vm: CamViewModel, onClose: () -> Unit) { val s = vm.son
                 ChipRow { listOf(false to MarioPaint.NAME, true to APP_NAME).forEach { (own, l) -> PxChip((vm.heardBand(f) === OwnSounds) == own, { vm.hearOn(own) }, { Text(l) }) } } }
             Text("Tone", style = MaterialTheme.typography.titleSmall)
             ChipRow { listOf("As it is", "Softer", "Softest").forEachIndexed { i, l -> PxChip(s.soft == i, { vm.sound(s.copy(soft = i)) }, { Text(l) }) } }
+            if (vm.scopeOn) Text("Tap a wave to mute it. Hold it to hear only that one.", style = MaterialTheme.typography.bodySmall)
             if (f !is PaintSong) listOf("Pulse 1", "Pulse 2", "Wave", "Noise").forEachIndexed { c, name -> Text(name, style = MaterialTheme.typography.titleSmall)
                 ChipRow { (if (c == 3) Patch.NOISE else Patch.TUNED).forEach { p -> PxChip(s.parts[c] == p, { vm.sound(s.with(c, p)) }, { Text(p.label) }) } } }
         } },

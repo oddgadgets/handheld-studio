@@ -377,7 +377,7 @@ private fun NowPlaying(vm: CamViewModel) {
                 act(if (vm.recording) "Stop recording" else "Record", if (vm.recording) Icons.Default.StopCircle else Icons.Default.FiberManualRecord) { vm.toggleRecord() }
                 if (vm.canEditPlaying) { Spacer(Modifier.weight(1f)); act(if (vm.playingTune is PaintSong) "Edit" else "Open in LSDj", if (vm.playingTune is PaintSong) Icons.Default.Edit else Icons.Default.VideogameAsset) { vm.editPlaying() } }
             }
-            if (vm.scopeOn) ScopeRow(vm.songScope, if (vm.playingTune is PaintSong) 3 else 4, vm.songPaused) { vm.heardFrames() }
+            if (vm.scopeOn) (vm.playingTune is PaintSong).let { p -> if (p) ScopeRow(vm.songScope, 3, vm.songPaused, vm.songMute, names = PAINT_CHANNELS) { vm.heardFrames() } else ScopeRow(vm.songScope, 4, vm.songPaused, vm.songMute) { vm.heardFrames() } }
             ChipRow {
                 PxChip(vm.songShuffle, { vm.turnShuffle() }, { Text("Shuffle") }, icon = Icons.Default.Shuffle)
                 PxChip(vm.songRepeat != Repeat.OFF, { vm.turnRepeat() }, { Text(if (vm.songRepeat == Repeat.ONE) "Repeat song" else "Repeat") }, icon = if (vm.songRepeat == Repeat.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat)

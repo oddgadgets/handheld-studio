@@ -50,10 +50,18 @@ class LsdjPlayTest {
     private fun beep(apu: GbApu) { apu.write(0x26, 0x80); apu.write(0x25, 0xFF); apu.write(0x24, 0x77); for (o in listOf(0x10, 0x15)) { apu.write(o + 1, 0x80); apu.write(o + 2, 0xF0); apu.write(o + 3, 0x00); apu.write(o + 4, 0x86) } }
     @Test fun `muting a channel leaves the others as they were`() { fun loud(p: ShortArray) = p.maxOf { abs(it.toInt()) }
         val a = GbApu(44100); val b = GbApu(44100); for (x in listOf(a, b)) { x.apart = true; beep(x); x.tick(4194304 / 4) }; a.drain(); b.drain()
-        b.muted = 1; for (x in listOf(a, b)) x.tick(4194304 / 4); b.drainApart(); a.drainApart(); a.drain(); b.drain(); for (x in listOf(a, b)) x.tick(4194304 / 4)
-        val pa = a.drainApart(); val pb = b.drainApart(); assertTrue(loud(pa[0]) > 1000); assertTrue("${loud(pb[0])}", loud(pb[0]) < 40); assertTrue(loud(pb[1]) > 1000); assertArrayEquals(pa[1], pb[1])
+        val m = ChannelMute(); assertFalse(m.on); fun next(x: GbApu): Pair<List<ShortArray>, ShortArray> { x.tick(4194304 / 4); val p = x.drainApart(); return p to x.drain() }
+        next(a); val (p0, s0) = next(b); m.tap(0); m.run(s0, p0)
+        // Slowly enough not to click: never a bigger step than the wave itself makes.
+        assertTrue(p0[0][20].toInt() != 0 && p0[0].drop(1000).all { it.toInt() == 0 })
+        val (pa, sa) = next(a); val (pb, sb) = next(b); m.run(sb, pb); assertTrue(loud(pa[0]) > 1000); assertEquals(0, loud(pb[0])); assertTrue(loud(pb[1]) > 1000); assertArrayEquals(pa[1], pb[1])
+        // What's left is the other one, and in slices it's the same.
+        assertTrue(sb.indices.all { abs(sb[it] - pb[1][it]) < 8 }); assertTrue(sa.indices.any { abs(sa[it] - sb[it]) > 1000 })
+        val whole = ChannelMute().also { it.solo(1, 4) }; val cut = ChannelMute().also { it.solo(1, 4) }; assertEquals(13, cut.muted); val x = sa.copyOf(); val y = sa.copyOf(); val px = pa.map { it.copyOf() }; val py = pa.map { it.copyOf() }
+        whole.run(x, px); for (i in 0 until y.size / 2 step 441) cut.run(y, py, i, minOf(i + 441, y.size / 2)); assertArrayEquals(x, y); cut.solo(1, 4); assertEquals(0, cut.muted); assertTrue(cut.on)
+        val three = ChannelMute().also { it.solo(0, 3) }; assertEquals(6, three.muted); three.tap(1); assertEquals(4, three.muted)
         // And back, without a step.
-        a.drain(); b.drain(); b.muted = 0; b.tick(4194304 / 4); b.drain(); b.tick(4194304 / 4); assertTrue(loud(b.drainApart()[0]) > 1000) }
+        m.tap(0); val (p1, s1) = next(b); m.run(s1, p1); assertTrue(loud(p1[0]) > 1000); assertFalse(m.on) }
 
     @Test fun `a recording's channels`() { val f = File.createTempFile("take", ".pcm"); val t = SongAudio.Take(f, apart = 4); val on = ShortArray(200) { 500 }; val no = ShortArray(200)
         t.add(on, listOf(on, no, no, on)); t.add(on, null); t.add(on, listOf(no, no, no, on)); t.done(); assertEquals(300, t.frames); assertEquals(listOf(0, 3), t.parts.map { it.first })

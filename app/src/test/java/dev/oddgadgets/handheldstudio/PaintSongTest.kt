@@ -47,6 +47,9 @@ class PaintSongTest {
         val parts = List(3) { ArrayList<Short>() }; val len = PaintPlayer(sound, s).record(7, false, false, {}, { false }, { l -> l.forEachIndexed { i, p -> parts[i] += p.toList() } }) { }
         assertEquals(7 * 44100, len.frames); assertEquals(2.0, len.fade, 0.0); assertEquals(len.frames * 2, parts[0].size)
         assertTrue(parts[0].any { it > 1000 }); assertTrue(parts[1].any { it > 100 }); assertTrue(parts[2].all { it.toInt() == 0 }); assertTrue(parts[0].takeLast(44100).any { it > 1000 })
+        // One voice off as it plays: what's left is the other one.
+        val mute = ChannelMute().also { it.tap(0) }; var p: List<ShortArray> = emptyList(); val ear = object : PartsEar { override val wants = true; override fun hear(parts: List<ShortArray>) { p = parts } }; var k = 0
+        PaintPlayer(sound, s).stream({ k >= 4 }, { false }, ear) { pcm, _ -> assertEquals(3, p.size); mute.run(pcm, p); if (k++ > 0) { assertTrue(p[0].all { it.toInt() == 0 }); assertTrue(pcm.indices.all { kotlin.math.abs(pcm[it] - p[1][it]) < 6 }) } }
         // Stopped at once.
         var n = 0; PaintPlayer(sound, s).stream({ n >= 2 }, { false }) { _, _ -> n++ }; assertEquals(2, n)
     }

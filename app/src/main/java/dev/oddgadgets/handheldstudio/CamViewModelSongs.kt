@@ -211,7 +211,7 @@ internal suspend fun CamViewModel.withKept(fresh: ByteArray): ByteArray {
     for (k in keptSongs.mapNotNull { it.song as? LsdjSave.SongFile }) cur = cur.with(k)?.first ?: break
     return cur.bytes
 }
-internal fun CamViewModel.machine(rom: ByteArray, save: ByteArray, color: Boolean) = LsdjMachine(rom, save, color, { songHum }, lsdjPast, { taking != null && lsdjApart }) { pcm, parts -> recordChunk(pcm, parts); lsdjTouched() }.also { m -> lsdjMachine?.let { m.mute(it.muted); m.link.follow(it.link) } }
+internal fun CamViewModel.machine(rom: ByteArray, save: ByteArray, color: Boolean) = LsdjMachine(rom, save, color, { songHum }, lsdjPast, { taking != null && lsdjApart }) { pcm, parts -> recordChunk(pcm, parts); lsdjTouched() }.also { m -> lsdjMachine?.let { m.mute.set(it.mute.muted); m.link.follow(it.link) } }
 
 fun CamViewModel.pickLsdjLcd(l: LcdSpec) { sfx(Sfx.CLICK); lsdjLcdPick = l; prefs.edit().putString("lsdjLcd", l.encode()).apply() }
 fun CamViewModel.showLsdjShortcuts(on: Boolean) { lsdjShortcuts = on; prefs.edit().putBoolean("lsdjShortcuts", on).apply() }
@@ -515,6 +515,9 @@ private suspend fun CamViewModel.plainPlayer(f: Tune, then: (() -> Unit)?): Tune
     lsdjRomWanted = true; return null
 }
 
+/** A stretch of a song on its way to the speaker: each channel too when that's asked for, and how far in it ends. */
+private class Made(val pcm: ShortArray, val parts: List<ShortArray>?, val t: Double)
+
 /**
  * Plays [f] the way LSDj does (the user's LSDj on the built-in Game Boy) or Mario Paint ([PaintPlayer]), as it's made; again = stop. One job does
  * all of it, the game file's reading too, so [stopSong] always stops it, and it waits for the one before to be gone.
@@ -522,7 +525,7 @@ private suspend fun CamViewModel.plainPlayer(f: Tune, then: (() -> Unit)?): Tune
 fun CamViewModel.playSong(key: String, f: Tune, queue: List<Pair<String, Tune>>? = null, /** The playlist [queue] is. */ list: String? = null) {
     if (playingSong == key) { stopSong(); return }
     if (queue != null) { playQueue = queue; playingList = list; beginOrder(key) }
-    stopSong()
+    stopSong(); if (mutedSong != key) { mutedSong = key; songMute.set(0) }
     playingSong = key; playingTune = f; playingName = f.name.ifBlank { "(no name)" }; playedSecs = 0.0
     lateinit var me: kotlinx.coroutines.Job
     me = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
@@ -532,10 +535,10 @@ fun CamViewModel.playSong(key: String, f: Tune, queue: List<Pair<String, Tune>>?
             onePlays.withLock { withContext(Dispatchers.Default) {
                 val rate = 44100
                 val track = streamTrack(rate, rate / 2)
-                songScope.start(); songTrack = track; var once: kotlinx.coroutines.Job? = null
+                songScope.start(); songTrack = track; var once: kotlinx.coroutines.Job? = null; var speaker: kotlinx.coroutines.Job? = null
                 try {
                     track.play()
-                    // Writing waits while the buffer is full, so it plays in time however fast it's made.
+                    // The speaker takes the next stretch when it needs one, so it plays in time however fast it's made.
                     // One that starts over goes round as often as it's set to; then it fades.
                     val round = GbRecorder.LoopFinder(rate); val known = f.turn?.let { (it * rate).toInt() }; var first = known ?: -1; var made = 0; var fade = 0; val out = rate * 4; var over = false; var gain = 1f
                     // Once round is only known after the second time: for just once it's looked up ahead of the ear.
@@ -544,18 +547,35 @@ fun CamViewModel.playSong(key: String, f: Tune, queue: List<Pair<String, Tune>>?
                         songLoops == 1 && end >= 0 -> end
                         first >= 0 -> first + (songLoops - 1) * (known ?: round.turn)
                         else -> rate * 600 }
-                    player.stream({ !isActive || over }, { songHum }, songScope) { pcm, t ->
+                    // What's muted, the soft edge and a recording come last, right before the speaker: made ahead, they'd come too late.
+                    val soft = Soften(); var done = false; val next = java.util.concurrent.SynchronousQueue<Made>(); val slice = rate / 100
+                    speaker = launch { var room = 0; var more = 0; var late = 0
+                        while (isActive) { val m = next.poll(20, java.util.concurrent.TimeUnit.MILLISECONDS) ?: if (done) break else continue; val pcm = m.pcm; var at = 0
+                            while (at < pcm.size / 2 && isActive) {
+                                // On hold nothing is taken in, and what's written stops halfway.
+                                if (songPaused) { Thread.sleep(40); continue }
+                                if (gain != sleepGain) { gain = sleepGain; track.setVolume(gain) }
+                                // With the waves in sight little waits in the speaker, so a tap is heard at once; more each time the phone couldn't keep up.
+                                if (track.underrunCount > late) { late = track.underrunCount; more += rate / 50 }
+                                val want = minOf(rate / 4, if (songScope.wants) rate / 10 + more else rate / 4); if (want != room) { room = want; track.setBufferSizeInFrames(room) }
+                                val to = minOf(at + slice, pcm.size / 2); m.parts?.let { songMute.run(pcm, it, at, to) }
+                                val cut = soft.run(pcm.copyOfRange(2 * at, 2 * to), songSound.soft); cut.copyInto(pcm, 2 * at); at = to
+                                var given = 0; while (given < cut.size && isActive) { if (songPaused) { Thread.sleep(40); continue }; val n = track.write(cut, given, cut.size - given); if (n < 0) break; given += n; if (n == 0) Thread.sleep(5) } }
+                            if (isActive) { recordChunk(pcm); playedSecs = (m.t - room / rate.toDouble()).coerceAtLeast(0.0) } } }
+                    var parts: List<ShortArray>? = null
+                    val ear = object : PartsEar { override val wants get() = songScope.wants || songMute.on
+                        override fun hear(p: List<ShortArray>) { parts = p; if (songScope.wants) songScope.hear(p) } }
+                    player.stream({ !isActive || over }, { songHum }, ear) { pcm, t ->
                         if (first < 0 && made < rate * 600) { round.add(pcm); round.passEnd()?.let { first = it } }
                         if (songLoops == 1 && first < 0 && once == null && endsItself(key)) once = launch { val l = tunePlayer(f)?.record(600, true, false, {}, { !isActive }, null) {}; if (isActive && l?.looped == true) end = l.frames - (l.fade * rate).toInt() }
                         val from = if (fade > 0) 0 else until()?.let { it - made } ?: Int.MAX_VALUE; made += pcm.size / 2; songScope.moved(pcm.size / 2)
-                        for (i in from.coerceAtLeast(0) until pcm.size / 2) { val g = (1 - fade++ / out.toFloat()).coerceAtLeast(0f); pcm[2 * i] = (pcm[2 * i] * g).toInt().toShort(); pcm[2 * i + 1] = (pcm[2 * i + 1] * g).toInt().toShort() }; over = fade >= out
-                        if (gain != sleepGain) { gain = sleepGain; track.setVolume(gain) }
-                        // On hold nothing is taken in, and what's written stops halfway.
-                        var at = 0
-                        while (at < pcm.size && isActive) { if (songPaused) { Thread.sleep(40); continue }; val n = track.write(pcm, at, pcm.size - at); if (n < 0) break; at += n; if (n == 0) Thread.sleep(5) }
-                        if (isActive) { recordChunk(pcm); playedSecs = (t - 0.5).coerceAtLeast(0.0) } }
+                        val each = parts; parts = null; val sounds = listOf(pcm) + each.orEmpty()
+                        for (i in from.coerceAtLeast(0) until pcm.size / 2) { val g = (1 - fade++ / out.toFloat()).coerceAtLeast(0f); for (x in sounds) for (k in 2 * i..2 * i + 1) x[k] = (x[k] * g).toInt().toShort() }; over = fade >= out
+                        val m = Made(pcm, each, t); while (isActive && speaker!!.isActive && !next.offer(m, 20, java.util.concurrent.TimeUnit.MILLISECONDS)) Unit }
+                    done = true; speaker!!.join()
                     do kotlinx.coroutines.delay(500) while (songPaused)
-                } finally { once?.cancel(); songTrack = null; runCatching { track.stop() }; track.release() }
+                } finally { once?.cancel(); songTrack = null
+                    withContext(kotlinx.coroutines.NonCancellable) { speaker?.let { it.cancel(); it.join() } }; runCatching { track.stop() }; track.release() }
             } }
             ended = true
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
