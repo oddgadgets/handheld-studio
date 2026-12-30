@@ -11,11 +11,17 @@ object MarioPaint {
     class Save(val drawing: ColorCombine.Layers?, val frames: List<ColorCombine.Layers>, val ms: Int, val song: PaintSong? = null) { val empty get() = drawing == null && frames.isEmpty() && song == null }
 
     private const val SIZE_AT = 0x7FE; private const val TREE_AT = 0x800; private const val BITS_AT = 0x1000
-    private const val ANIM = 0; private const val LAYOUT = 0x5FF8; private const val SPEED = 0x5FFE; private const val DRAWING = 0x6000; private const val SONG = 0xB800
+    internal const val ANIM = 0; internal const val LAYOUT = 0x5FFC; internal const val SPEED = 0x5FFE; internal const val DRAWING = 0x6000; internal const val SONG = 0xB800
     /** All that's drawn and the notes; after them the song's settings. */
     private const val END = 0xBA40; private const val SONG_SET = 24
     /** Tiles across, and the edge round a picture that's never drawn on. */
-    private const val ACROSS = 32; private const val EDGE = 4
+    internal const val ACROSS = 32; internal const val EDGE = 4
+    /** How its animations lie on a sheet, by the number in [LAYOUT]: pictures across and down, tiles each, and where they start. */
+    enum class Sheet(val cols: Int, rows: Int, val wide: Int, val high: Int, val left: Int) { FOUR(2, 2, 16, 11, 0), SIX(3, 2, 10, 11, 1), NINE(3, 3, 10, 7, 1);
+        val count = cols * rows; val w = wide * 8 - 2 * EDGE; val h = high * 8 - 2 * EDGE
+        fun x(i: Int) = (left + i % cols * wide) * 8 + EDGE; fun y(i: Int) = i / cols * high * 8 + EDGE }
+    /** How long a picture of its animation stays by speed, 0 to 12, in sixtieths of a second (the game's own table). */
+    internal val STAYS = intArrayOf(58, 48, 39, 31, 24, 18, 13, 10, 7, 5, 3, 2, 1)
     /** Its fifteen colours; 0 is paper. */
     private val COLORS = intArrayOf(0, 0xFF0000, 0xFF8300, 0xFFFF00, 0x00FF00, 0x008341, 0x00FFFF, 0x0000FF, 0xC54120, 0x836200, 0xFFC583, 0xC500C5, 0xFFFFFF, 0x000000, 0x838383, 0xC5C5C5)
 
@@ -23,30 +29,33 @@ object MarioPaint {
 
     fun read(data: ByteArray): Save? {
         val d = unpack(data) ?: return null
-        // Four, six or nine pictures on one sheet, each with an edge of its own: tiles across and down, and where they start.
-        val (cols, rows, wide, high, left) = when (d[LAYOUT].toInt()) { 1 -> listOf(3, 2, 10, 11, 1); 2 -> listOf(3, 3, 10, 7, 1); else -> listOf(2, 2, 16, 11, 0) }
-        val frames = (0 until cols * rows).mapNotNull { i -> picture(d, ANIM, left + i % cols * wide, i / cols * high, wide, high) }
-        // 0 to 12, slow to fast. How long that is in the game wasn't measured: about half a second to a twentieth.
-        val speed = d[SPEED].toInt().coerceIn(0, 12)
-        return Save(picture(d, DRAWING, 0, 0, ACROSS, 22), frames, 530 - speed * 40, PaintSong.of(d, SONG, NAME))
+        val sheet = Sheet.entries.getOrElse(d[LAYOUT].toInt()) { Sheet.FOUR }
+        val frames = (0 until sheet.count).mapNotNull { i -> picture(d, ANIM, sheet.x(i), sheet.y(i), sheet.w, sheet.h) }
+        return Save(picture(d, DRAWING, EDGE, EDGE, W, H), frames, STAYS[d[SPEED].toInt().coerceIn(0, 12)] * 1000 / 60, PaintSong.of(d, SONG, NAME))
     }
 
-    /** [w] × [h] tiles from tile [x0], [y0] of the sheet at [at], without the edge: drawn over white. Null when it's empty. */
-    private fun picture(d: ByteArray, at: Int, x0: Int, y0: Int, w: Int, h: Int): ColorCombine.Layers? {
-        val pw = w * 8 - 2 * EDGE; val ph = h * 8 - 2 * EDGE
-        val over = IntArray(pw * ph) { i -> argb(color(d, at, ACROSS, x0 * 8 + EDGE + i % pw, y0 * 8 + EDGE + i / pw)) }
+    /** [pw] × [ph] dots from dot [x0], [y0] of the sheet at [at], drawn over white. Null when it's empty. */
+    private fun picture(d: ByteArray, at: Int, x0: Int, y0: Int, pw: Int, ph: Int): ColorCombine.Layers? {
+        val over = IntArray(pw * ph) { i -> argb(color(d, at, ACROSS, x0 + i % pw, y0 + i / pw)) }
         if (over.all { it == 0 }) return null
         val paper = ByteArray(pw * ph)
         return ColorCombine.Layers(pw, ph, listOf(paper, paper, paper, null), over = over)
     }
 
-    private fun argb(c: Int) = if (c == 0) 0 else 0xFF000000.toInt() or COLORS[c]
+    /** The number of the colour that's just [argb], or 0. */
+    internal fun number(argb: Int) = COLORS.indexOf(argb and 0xFFFFFF).takeIf { it > 0 } ?: COLORS.lastIndexOf(argb and 0xFFFFFF).coerceAtLeast(0)
+    /** The nearest colour, from number [from] on: 12 is where white, black and the greys start. */
+    internal fun nearest(r: Int, g: Int, b: Int, from: Int = 1): Int { var best = from; var far = Int.MAX_VALUE
+        for (c in from..15) { val v = COLORS[c]; val x = r - (v shr 16); val y = g - (v shr 8 and 255); val z = b - (v and 255); val q = x * x + y * y + z * z; if (q < far) { far = q; best = c } }
+        return best }
+    internal fun argb(c: Int) = if (c == 0) 0 else 0xFF000000.toInt() or COLORS[c]
     /** The colour of dot [x], [y] on a sheet of tiles at [at], [across] tiles wide. */
     private fun color(d: ByteArray, at: Int, across: Int, x: Int, y: Int): Int = SgbBorder.dot(d, at + (y / 8 * across + x / 8) * 32, x % 8, y % 8)
 
     // ----- out of the user's own game file, never shipped: kept in the app's files only -----
 
     const val NAME = "Mario Paint"
+    const val SAVE_NAME = "Mario Paint.srm"
     const val FILE = "mariopaint.bin"
     /** Its stamps and letters come fifteen to a page of 16 × 16, on a sheet 16 tiles wide: 8 pages of stamps, then 16 of letters. */
     private const val PAGE = 0x800; private const val STAMPS = 8; private const val ON_PAGE = 15

@@ -53,14 +53,14 @@ fun CamViewModel.startConvert(uri: Uri) = viewModelScope.launch {
             landing(null) { library = withContext(Dispatchers.IO) { if (exact.color != null) Library.addColor(ctx, exact.color, null, savedAt = System.currentTimeMillis()) else Library.add(ctx, p); Library.load(ctx) } }
             return@launch
         }
-        converting = withContext(Dispatchers.IO) {
-            val k = 1024f / maxOf(src.width, src.height)
-            if (k < 1f) Bitmap.createScaledBitmap(src, (src.width * k).toInt().coerceAtLeast(1), (src.height * k).toInt().coerceAtLeast(1), true) else src
-        }
+        converting = withContext(Dispatchers.IO) { small(src) }
         convertBrightness = GbPicture.DEFAULT_BRIGHTNESS; convertContrast = GbPicture.DEFAULT_CONTRAST
         convertZoom = 1f; convertX = 0.5f; convertY = 0.5f
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
+/** [src], at most 1024 dots wide and high. */
+internal fun small(src: Bitmap): Bitmap { val k = 1024f / maxOf(src.width, src.height)
+    return if (k < 1f) Bitmap.createScaledBitmap(src, (src.width * k).toInt().coerceAtLeast(1), (src.height * k).toInt().coerceAtLeast(1), true) else src }
 fun CamViewModel.cancelConvert() { converting = null }
 
 /** Keeps the converted picture in the library, from where it can be printed, shared or put on the camera. */

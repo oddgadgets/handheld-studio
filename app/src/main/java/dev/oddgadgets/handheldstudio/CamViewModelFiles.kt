@@ -387,6 +387,7 @@ fun CamViewModel.openCardPaint() = viewModelScope.launch {
 /** What was made in Mario Paint ([all]: each save with its file's name): the drawing as a colour picture and the animation as one of ours into the library, the song into the kept ones. */
 private suspend fun CamViewModel.bringPaint(all: List<Pair<String, MarioPaint.Save>>) {
     if (busy != null) return
+    seenPaintSave()
     if (all.all { it.second.empty }) { sfx(Sfx.ERROR); message = "That save is empty."; return }
     busy = "Getting the photos…"
     try {
@@ -398,6 +399,28 @@ private suspend fun CamViewModel.bringPaint(all: List<Pair<String, MarioPaint.Sa
         if (songs.isNotEmpty()) { val new = putSongs(songs) > 0; if (pics.isEmpty()) message = null
             if (new || pics.isEmpty() || !MenuPages.songs) songsCame(song = true, go = pics.isEmpty()) }
     } finally { busy = null }
+}
+
+/** [p] into a Mario Paint save: how it goes in is picked in [PaintDialog]. */
+fun CamViewModel.toPaint(p: CameraSave.Photo) { sfx(Sfx.OPEN); val t = turnOf(p); val all = p.stills
+    painting = Painting(all.size, p.frameMs) { i -> all[i].let { s -> PaintSave.turned(s.color?.let(PaintSave::still) ?: PaintSave.still(s.pixels, s.width, s.height), t) } } }
+/** The same with a picture of the phone's. */
+fun CamViewModel.paintPicture(uri: Uri) = viewModelScope.launch {
+    try { val s = withContext(Dispatchers.IO) { small(readPicture(uri)).let { b -> PaintSave.Still(b.width, b.height, IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }) } }
+        val save = painting?.save; painting = Painting(photo = true) { s }.also { it.save = save } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } }
+/** The save picked for [job]; then [write]. */
+internal fun CamViewModel.pickPaintSave(job: Painting, uri: Uri, write: () -> Unit) = viewModelScope.launch {
+    try { val b = bytes(uri); if (!withContext(Dispatchers.Default) { MarioPaint.looksLike(b) }) throw java.io.IOException("That's not a Mario Paint save.")
+        job.save = (fileName(uri) ?: MarioPaint.SAVE_NAME) to b; seenPaintSave(); write() } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } }
+private fun CamViewModel.seenPaintSave() { if (!paintSaveSeen) { paintSaveSeen = true; prefs.edit().putBoolean("paintSaveSeen", true).apply() } }
+/** What [make] makes of it into Downloads, by the same [name]: a game looks for its save by that. The one that was picked stays as it is. */
+internal fun CamViewModel.keepPainting(job: Painting, name: String, make: () -> ByteArray?) = viewModelScope.launch {
+    if (busy != null) return@launch
+    busy = "Saving photos…"
+    val out = try { withContext(Dispatchers.Default) { make() } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch } finally { busy = null }
+    if (out == null) { job.full = true; sfx(Sfx.ERROR); return@launch }
+    painting = null
+    saveFile("In Download/Handheld Studio/Mario Paint.") { Storage.saveDownload(ctx, out, name, MarioPaint.NAME) }
 }
 
 /** [pics] into the library, the ones that aren't there yet; [lost]: how many of the file couldn't be read. */

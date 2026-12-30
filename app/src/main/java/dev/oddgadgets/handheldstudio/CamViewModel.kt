@@ -912,6 +912,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     private val photoIcons: List<Draw.Stamp> by androidx.compose.runtime.derivedStateOf { photoFonts.firstOrNull()?.let(VwfFont::icons).orEmpty() }
     /** Mario Paint's stamps and letters ([MarioPaint.sheets]), once its game file was opened. */
     internal var paintSheets by mutableStateOf<ByteArray?>(null)
+    /** A picture on its way into a Mario Paint save. */
+    var painting by mutableStateOf<Painting?>(null); internal set
+    /** Whether the owner has Mario Paint: its game file or a save of it was opened once. */
+    val hasPaint get() = paintSheets != null || paintSaveSeen
+    internal var paintSaveSeen by mutableStateOf(prefs.getBoolean("paintSaveSeen", false))
     private val paintStamps: List<Draw.Stamp> by androidx.compose.runtime.derivedStateOf { paintSheets?.let(MarioPaint::stamps).orEmpty() }
     init { viewModelScope.launch { withContext(Dispatchers.IO) { paintSheets = CartFont.load(ctx, MarioPaint.FILE); cameraStamps = CartStamps.load(ctx); cameraPics = CartPics.load(ctx); cameraSymbols = CartSymbols.load(ctx) } } }
     /** Retro mode in the Player theme: not pixels but the console's own menus ([PlayerLook]). */

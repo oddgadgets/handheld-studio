@@ -15,11 +15,11 @@ class MarioPaintTest {
     }
     @Test fun `an animation's pictures, however many it has`() {
         for ((layout, n, w, h) in listOf(listOf(0, 4, 120, 80), listOf(1, 6, 72, 80), listOf(2, 9, 72, 48))) {
-            val d = blank(); d[0x5FF8] = layout.toByte(); d[0x5FFE] = 12
+            val d = blank(); d[0x5FFC] = layout.toByte(); d[0x5FFE] = 12
             val wide = if (layout == 0) 128 else 80; val high = if (layout == 2) 56 else 88; val left = if (layout == 0) 0 else 8; val cols = if (layout == 0) 2 else 3
             // Each has its dot one further to the right.
             for (i in 0 until n) dot(d, 0, left + i % cols * wide + 4 + i, i / cols * high + 4, 1)
-            val s = MarioPaint.read(pack(d))!!; assertNull(s.drawing); assertEquals(n, s.frames.size); assertEquals(50, s.ms)
+            val s = MarioPaint.read(pack(d))!!; assertNull(s.drawing); assertEquals(n, s.frames.size); assertEquals(16, s.ms)
             s.frames.forEachIndexed { i, f -> assertEquals(w, f.width); assertEquals(h, f.height); assertEquals(i, f.over!!.indexOfFirst { it == red }); assertEquals(1, f.over!!.count { it != 0 }) }
         }
     }

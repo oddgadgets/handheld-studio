@@ -377,6 +377,8 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                         }) { GbIcon(Icons.Default.Layers); Text("Split into photos") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.canEditCart && vm.save != null && p.width == GbPicture.W && p.height == GbPicture.H,
                             onClick = onPut) { GbIcon(Icons.Default.VideogameAsset); Text("Put on cartridge") }
+                        // Only for who has the game.
+                        if (vm.hasPaint && p.stereo == null && !p.empty && p.color?.complete != false) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { onDismiss(); vm.toPaint(p) }) { GbIcon(Icons.Default.SaveAlt); Text("To Mario Paint") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = onUnkeep,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)) { GbIcon(Icons.Default.Delete); Text("Remove") }
                     } else if (!p.inLibrary) {

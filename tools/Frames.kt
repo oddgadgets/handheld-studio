@@ -2463,15 +2463,29 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     println("WEBIN ${vm.library.map { it.from }} fav=${vm.favorites.size} tags=${vm.tags} turns=${vm.turns.size}")
     r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; repeat(8) { Thread.sleep(40); step(100) }; snap("again"); board("webIn", 2, 8) }
   /** A made-up Mario Paint save (or the real one in MARIO_PAINT_SRM) opened: the drawing and its animation in the library and the viewer; opened again. */
+  /** Pictures and an animation on their way into a Mario Paint save: from the viewer, whole, as they are and edge to edge, flat, and one that doesn't fit. */
+  private fun toPaint(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("paintSaveSeen", true).commit(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    val d = MarioPaintTest.blank(); val rnd = java.util.Random(4); for (y in 4 until 172) for (x in 4 until 252) MarioPaintTest.dot(d, 0x6000, x, y, 7); for (y in 4 until 84) for (x in 4 until 124) for (k in 0..3) MarioPaintTest.dot(d, 0, x + k % 2 * 128, y + k / 2 * 88, 1 + rnd.nextInt(15)); val file = MarioPaintTest.pack(MarioPaintTest.blank())
+    for (l in looks) { val n = l?.name ?: "plain"; start("gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
+      val c = shots(); val g = c.grey(); fun photo(l2: ColorCombine.Layers?, moves: Int = 0) = CameraSave.Photo(97, -1, 128, 112, g, deleted = false, empty = false, color = l2, parts = if (moves > 0) List(moves) { k -> CameraSave.Part(128, 112, ByteArray(g.size) { i -> g[(i + k * 6) % g.size] }, null) } else null, frameMs = if (moves > 0) 200 else 0)
+      fun open(p: CameraSave.Photo) { r.runOnUiThread { vm.toPaint(p) }; step(900) }
+      open(photo(null)); snap("$n photo"); hit("×1"); snap("$n as it is"); hit("Filled"); snap("$n edge"); r.runOnUiThread { vm.painting!!.save = "Mario Paint.srm" to file }; step(300); hit("Save"); repeat(40) { if (vm.message == null) { Thread.sleep(60); step(100) } }; println("PAINT $n saved: ${vm.message}, busy ${vm.busy}, open ${vm.painting != null}"); vm.message = null; r.runOnUiThread { vm.painting = null }; step(500)
+      open(photo(c)); snap("$n color"); hit("Dithered"); snap("$n dithered"); r.runOnUiThread { vm.painting!!.full = true }; step(300); snap("$n too much"); hit("Leave out its animation"); hit("Cancel"); println("PAINT $n closed ${vm.painting == null}")
+      open(photo(null, 5)); snap("$n moving"); hit("9 pictures"); snap("$n nine"); hit("Cancel"); println("PAINT $n no words for $missed"); scen.close() }
+    board(name, 3, 9) }
+  fun toPaintA() = toPaint("toPaintA", null, IntroStyle.DMG)
+  fun toPaintB() = toPaint("toPaintB", IntroStyle.GBC, IntroStyle.GBA)
+  fun toPaintC() = toPaint("toPaintC", IntroStyle.SGB, IntroStyle.GBP)
+  fun toPaintD() = toPaint("toPaintD", IntroStyle.CTR)
   fun marioPaint() { val d = MarioPaintTest.blank(); fun disc(at: Int, cx: Int, cy: Int, rad: Int, c: Int) { for (y in cy - rad..cy + rad) for (x in cx - rad..cx + rad) if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= rad * rad) MarioPaintTest.dot(d, at, x, y, c) }
     for (c in 1..15) disc(0x6000, 24 + (c - 1) % 5 * 50, 40 + (c - 1) / 5 * 48, 18, c); for (i in 0..3) disc(0, 40 + i % 2 * 128 + i * 12, 40 + i / 2 * 88, 14, 7); d[0x5FFE] = 6
     val f = File(RuntimeEnvironment.getApplication().cacheDir, "paint.srm")
     for (l in listOf(null, IntroStyle.GBP)) { val n = l?.name ?: "plain"; f.writeBytes(MarioPaintTest.pack(d)); start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); Library.load(RuntimeEnvironment.getApplication()).forEach { Library.remove(RuntimeEnvironment.getApplication(), it.id) }; setter("setLibrary").invoke(vm, Library.load(RuntimeEnvironment.getApplication()))
       fun open() { r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; repeat(24) { Thread.sleep(60); step(120) } }
       open(); got += "$n in" to front(); println("PAINT $n: ${vm.library.map { "${it.from} ${it.width}x${it.height} parts ${it.parts?.size} ms ${it.frameMs}" }} says ${vm.message}"); open(); println("PAINT $n again: ${vm.library.size} says ${vm.message}"); vm.message = null; step(400)
-      for (k in 0..1) { r.onAllNodes(hasClickAction() and hasContentDescription(vm.libraryPhotos[k].title)).onFirst().performClick(); Thread.sleep(300); step(900); got += "viewer $k" to front(); back(); step(700) }
+      for (k in 0..1) { r.onAllNodes(hasClickAction() and hasContentDescription(vm.libraryPhotos[k].title)).onFirst().performClick(); Thread.sleep(300); step(900); got += "viewer $k" to front(); hit("To Mario Paint"); got += "to Mario Paint $k" to front(); println("PAINT $n on its way: ${vm.painting?.count}, missed $missed"); hit("Cancel"); step(400) }
       System.getenv("MARIO_PAINT_SRM")?.let { p -> File(p).copyTo(f, true); open(); println("PAINT $n real: ${vm.library.size} says ${vm.message}"); vm.message = null; got += "real" to front() }; missed.clear(); scen.close() }
-    board("marioPaint", 2, 4) }
+    board("marioPaint", 3, 6) }
   /** Mario Paint's game file (made up, or the real one in MARIO_PAINT_SFC) opened in every look: its pictures come up, one is kept and lands, its stamps and letters in Draw on a grey and a colour photo. */
   private fun paintGame(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     val f = File(app.cacheDir, "paint.sfc"); f.writeBytes(System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: MarioPaintTest.game(0x50000, 0x72400))

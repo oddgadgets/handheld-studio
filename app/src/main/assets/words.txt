@@ -1343,3 +1343,18 @@ Plugging in and reading|Al conectar y leer|つないで読み込むとき|Aanslu
 Deleting and recovering|Al eliminar y recuperar|削除と復元|Verwijderen en herstellen|Löschen und Wiederherstellen|Suppression et récupération|Apagar e recuperar|Eliminazione e recupero
 3D camera and photos|Cámara y fotos 3D|3Dカメラと3D写真|3D-camera en foto's|3D-Kamera und Fotos|Caméra et photos 3D|Câmera e fotos 3D|Fotocamera e foto 3D
 Fly away|Salir volando|飛んでいく|Wegvliegen|Wegfliegen|S'envoler|Sair voando|Vola via
+To Mario Paint|A Mario Paint|マリオペイントへ|Naar Mario Paint|Zu Mario Paint|Vers Mario Paint|Para o Mario Paint|A Mario Paint
+{#} pictures|{} imágenes|{}枚|{} beelden|{} Bilder|{} images|{} imagens|{} immagini
+Whole|Entera|全体|Helemaal|Ganz|Entière|Inteira|Intera
+Filled|Rellena|いっぱい|Vullend|Füllend|Remplie|Preenchida|Piena
+Dithered|Con tramado|ディザあり|Gerasterd|Gerastert|Tramée|Pontilhada|Retinata
+Flat|Plana|ベタ塗り|Effen|Flächig|Aplats|Chapada|Piatta
+Too much for one save.|Es demasiado para una partida.|1つのセーブに入りきりません。|Te veel voor één save.|Zu viel für einen Spielstand.|C'est trop pour une sauvegarde.|É demais para um save.|È troppo per un salvataggio.
+Leave out its drawing|Dejar fuera su dibujo|元の絵を入れない|Tekening weglaten|Zeichnung weglassen|Laisser son dessin de côté|Deixar o desenho de fora|Lascia fuori il disegno
+Leave out its animation|Dejar fuera su animación|元のアニメを入れない|Animatie weglaten|Animation weglassen|Laisser son animation de côté|Deixar a animação de fora|Lascia fuori l'animazione
+You get a copy of your save, with this as its drawing.|Recibes una copia de tu partida con esto como dibujo.|セーブのコピーを作り、絵をこれに替えます。|Je krijgt een kopie van je save, met dit als tekening.|Du bekommst eine Kopie deines Spielstands mit diesem Bild als Zeichnung.|Tu obtiens une copie de ta sauvegarde, avec ceci comme dessin.|Você recebe uma cópia do seu save, com isto como desenho.|Ottieni una copia del salvataggio, con questo come disegno.
+You get a copy of your save, with this as its animation.|Recibes una copia de tu partida con esto como animación.|セーブのコピーを作り、アニメをこれに替えます。|Je krijgt een kopie van je save, met dit als animatie.|Du bekommst eine Kopie deines Spielstands mit dieser Animation.|Tu obtiens une copie de ta sauvegarde, avec ceci comme animation.|Você recebe uma cópia do seu save, com isto como animação.|Ottieni una copia del salvataggio, con questo come animazione.
+Other picture…|Otra imagen…|別の画像…|Andere afbeelding…|Anderes Bild…|Autre image…|Outra imagem…|Altra immagine…
+Pick save|Elegir|セーブを選ぶ|Kies save|Wählen|Choisir|Escolher|Scegli
+That's not a Mario Paint save.|No es una partida de Mario Paint.|マリオペイントのセーブではありません。|Dat is geen save van Mario Paint.|Das ist kein Spielstand von Mario Paint.|Ce n'est pas une sauvegarde de Mario Paint.|Isso não é um save do Mario Paint.|Non è un salvataggio di Mario Paint.
+In Download/Handheld Studio/Mario Paint.|En Download/Handheld Studio/Mario Paint.|Download/Handheld Studio/Mario Paintにあります。|In Download/Handheld Studio/Mario Paint.|In Download/Handheld Studio/Mario Paint.|Dans Download/Handheld Studio/Mario Paint.|Em Download/Handheld Studio/Mario Paint.|In Download/Handheld Studio/Mario Paint.
