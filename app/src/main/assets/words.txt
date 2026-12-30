@@ -35,7 +35,7 @@ Delete forever|Eliminar para siempre|完全に削除|Definitief verwijderen|Endg
 Delete {} forever|Eliminar {} para siempre|{}枚を完全に削除|{} definitief verwijderen|{} endgültig löschen|Supprimer {} pour de bon|Apagar {} de vez|Elimina {} per sempre
 Delete|Eliminar|削除|Verwijderen|Löschen|Supprimer|Apagar|Elimina
 Delete {}|Eliminar {}|{}を削除|{} verwijderen|{} löschen|Supprimer {}|Apagar {}|Elimina {}
-{#} selected|{} seleccionadas|{}件選択中|{} gekozen|{} ausgewählt|Sélection : {}|{} na seleção|Selezione: {}
+{#} selected|Elegidas: {}|{}件選択中|{} gekozen|{} ausgewählt|Sélection : {}|{} na seleção|Selezione: {}
 {} of {} photos in…|{} de {} fotos leídas…|写真 {}/{}枚…|{} van {} foto's in…|{} von {} Fotos da…|{} photos sur {}…|{} de {} fotos lidas…|{} di {} foto lette…
 {#} of 30 photos|{} de 30 fotos|写真 {}/30枚|{} van 30 foto's|{} von 30 Fotos|{} photos sur 30|{} de 30 fotos|{} di 30 foto
 reading the rest…|leyendo el resto…|残りを読み込み中…|de rest wordt gelezen…|der Rest wird gelesen…|lecture du reste…|lendo o resto…|lettura del resto…
@@ -1034,7 +1034,7 @@ Delete 3D photos' data…|Eliminar los datos de Fotos 3D…|3D写真のデータ
 Phone features|Funciones del teléfono|スマホの機能|Telefoonfuncties|Handyfunktionen|Fonctions du téléphone|Recursos do celular|Funzioni del telefono
 Phone camera and pictures|Cámara e imágenes del teléfono|スマホのカメラと画像|Telefooncamera en afbeeldingen|Handykamera und Bilder|Caméra et images du téléphone|Câmera e imagens do celular|Fotocamera e immagini del telefono
 Show Songs|Mostrar Canciones|ソングを表示|Nummers tonen|Songs zeigen|Afficher Morceaux|Mostrar Músicas|Mostra Brani
-LSDj game file|Archivo de LSDj|LSDjのゲームファイル|LSDj-spelbestand|LSDj-Spieldatei|Fichier de jeu LSDj|Arquivo de jogo do LSDj|File di gioco LSDj
+LSDj game file|Archivo de LSDj|LSDjのゲームファイル|Bestand van LSDj|Datei von LSDj|Fichier de jeu LSDj|Arquivo de jogo do LSDj|File di gioco LSDj
 To play songs|Para oír canciones|曲の再生用|Om nummers af te spelen|Um Songs abzuspielen|Pour écouter les morceaux|Para tocar músicas|Per ascoltare i brani
 Change…|Cambiar…|変更…|Wijzigen…|Ändern…|Changer…|Mudar…|Cambia…
 Show 3D|Mostrar 3D|3Dを表示|3D tonen|3D zeigen|Afficher la 3D|Mostrar 3D|Mostra 3D

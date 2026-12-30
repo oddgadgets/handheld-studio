@@ -263,15 +263,15 @@ abstract class AnimBase {
   fun wipeScroll() { many(30, "eraseLook" to 1); val all = (0 until 30).toSet(); vm.previewErase(*all.toIntArray()); step(250); drag(500f); sheet("wipeScroll", 24, 40, 8, 5) }
   /** Scrolled back up halfway: what had been rubbed out stays so, and the bar goes along. */
   fun wipeBack() { many(30, "eraseLook" to 1); step(3000); drag(500f); step(900); vm.previewErase(*(0 until 30).toList().toIntArray()); step(380); drag(-300f); sheet("wipeBack", 24, 40, 8, 5) }
-  fun framesTab() { withBorders(); vm.framesCame(fakeRom()); step(5000); hit("MENU"); step(900); snap("menu"); hit("Frames"); step(1200); snap("page"); hit("MADE UP GAME 2"); step(500); snap("picked"); r.onAllNodes(hasContentDescription("Edit", substring = true) and hasClickAction()).onFirst().performClick(); step(400); snap("edit"); hit("None"); step(300); hit("My frame"); step(500); snap("mine"); hit("MADE UP GAME", long = true); step(300); snap("held"); hit("Delete"); step(700); snap("deleted"); hit("Undo"); step(500); snap("undone"); board("framesTab", 2, 5) }
+  fun framesTab() { withBorders(); vm.framesCame(fakeRom()); step(5000); hit("MENU"); step(900); snap("menu"); hit("Frames"); step(1200); snap("page"); hit("MADE UP GAME 2"); step(500); snap("picked"); r.onAllNodes(hasContentDescription("Edit", substring = true) and hasClickAction()).onFirst().performClick(); step(400); snap("edit"); hit("None"); step(300); r.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onLast().performScrollToKey("7"); step(300); hit("My frame"); step(500); snap("mine"); r.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onLast().performScrollToKey("5"); step(300); hit("MADE UP GAME", long = true); step(300); snap("held"); hit("Delete"); step(700); snap("deleted"); hit("Undo"); step(500); snap("undone"); board("framesTab", 2, 5) }
   fun framesTabPlain() { withBorders("gbMode" to false); vm.framesCame(fakeRom()); step(1500); toPage("Frames"); step(900); snap("page"); hit("Camera 1"); step(500); snap("picked"); board("framesTabPlain", 2, 2) }
   /** Asked for: on to the Frames page, where they land. */
   fun framesAsked() { start(); hit("Later"); vm.framesCame(fakeRom(), asked = true); step(60); sheet("framesAsked", 36, 110, 9) }
   fun themes() { for (i in listOf("GBC", "GBA", "SGB")) { start("theme" to i, "introOn" to false); step(400); snap("$i page"); hit("MENU"); step(900); snap("$i menu"); back(); step(700); hit(photos[0].title, last = false, long = true); step(400); snap("$i picked"); back() }; board("themes", 3, 5) }
   /** Game colours come back with their border; a border without them shows the palette from before. */
   fun gamePals() { withBorders("palette" to 0); val g = vm.palettes.indexOfFirst { it.name == "Game 1" }; vm.selectPalette(g); val l = arrayListOf(vm.palette.name); vm.pickAround(6L); l += vm.palette.name; vm.pickAround(0L); l += vm.palette.name; vm.pickAround(5L); l += vm.palette.name; File(out, "gamePals.txt").writeText(l.joinToString())
-    hit(photos[0].title, last = false); step(600); hit("SGB border"); step(700); snap("strip"); hit("MADE UP GAME 2"); step(600); snap("without"); val c = shots(); board("gamePals", 2, 2) }
-  fun tvChips() { start("lcd" to "true,1,false,true,true,true,3,0,false"); hit("Later"); hit(photos[0].title, last = false); step(900); snap("viewer"); hit("Glass: Stripes"); step(300); snap("glass"); board("tvChips", 2, 2) }
+    hit(photos[0].title, last = false); step(600); hit("Border"); step(700); snap("strip"); hit("MADE UP GAME 2"); step(600); snap("without"); val c = shots(); board("gamePals", 2, 2) }
+  fun tvChips() { start("lcd" to "true,1,false,true,true,true,3,0,false"); hit("Later"); hit(photos[0].title, last = false); step(900); snap("viewer"); hit("Slots"); step(300); snap("glass"); board("tvChips", 2, 2) }
   fun crt() { start(); val c = shots()
     val pics = listOf(PhotoRenderer.export(photos[0], vm.palette, 6, FrameMode.NONE, null, null, lcd = LcdSpec(true, crt = true)),
       PhotoRenderer.export(CameraSave.Photo(0, -1, 128, 112, c.grey(), false, false, color = c), vm.palette, 6, FrameMode.NONE, null, null, lcd = LcdSpec(true, crt = true)))
@@ -413,10 +413,10 @@ abstract class AnimBase {
   fun webA() = webIn("plain" to "en", "DMG" to "en", "SGB" to "nl"); fun webB() = webIn("GBA" to "es", "GBP" to "en", "CTR" to "nl")
   /** The windows, in another language: a photo, its merge, print and frame choices, the 3D and Songs pages. */
   private fun windowsIn(code: String, look: String) { start("language" to code, "gbMode" to (look != "plain"), "theme" to (if (look == "plain") "DMG" else look)); step(400); hit("Later")
-    now("Photo 02"); step(1300); got += "photo" to front(); hit("Edit"); got += "edit" to front(); back(); step(500); hit("Print…"); step(500); got += "print" to front(); back(); step(400); back(); step(600)
+    now("Photo 02"); step(1300); got += "photo" to front(); hit("Print"); step(500); got += "print" to front(); back(); step(400); back(); step(600)
     hit("Photo 01", long = true); hit("Photo 02"); got += "picked" to front(); hit("Merge…"); step(900); got += "merge" to front(); back(); step(500); back(); step(400)
     for (p in listOf(Page.FRAMES, Page.CAMERA, Page.SONGS, Page.STEREO)) { r.runOnUiThread { vm.wantPage = p }; step(1200); got += p.name to front() }
-    r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1000); for (p in listOf("SOUND", "PICTURES", "EXTRAS")) { r.runOnUiThread { vm.openSettings(p) }; step(900); got += p to front() }; scen.close(); board("win-$code", 3, 6) }
+    r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1000); for (p in listOf("SOUND", "PICTURES", "PHOTOS", "SONGS", "STEREO")) { r.runOnUiThread { vm.openSettings(p) }; step(900); got += p to front() }; scen.close(); board("win-$code", 3, 6) }
   /** And: printing, drawing, editing, messages, the rest of Effects. */
   private fun moreIn(code: String, look: String) { start("language" to code, "gbMode" to true, "theme" to look); step(400); hit("Later")
     for (b in listOf("Print", "Draw")) { now("Photo 02"); step(1300); hit(b); step(600); got += b to front(); back(); step(500); back(); step(600) }
@@ -862,7 +862,7 @@ abstract class AnimBase {
   fun settingsTour() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("songsUnlocked", true).putBoolean("stereoUnlocked", true).commit()
     for (look in listOf("DMG", "GBP", "CTR")) { start("gbMode" to true, "intro" to look, "theme" to look); hit("Later")
       r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); snap("$look list")
-      for (pg in listOf("LOOK", "SOUND", "EFFECTS", "CARTRIDGE", "EXTRAS", "ABOUT")) {
+      for (pg in listOf("LOOK", "SOUND", "EFFECTS", "CARTRIDGE", "PHOTOS", "SONGS", "STEREO", "ABOUT")) {
         r.runOnUiThread { vm.openSettings(pg) }; step(1000); snap("$look $pg")
         repeat(3) { k -> r.onRoot().performTouchInput { swipeUp(startY = height * 0.85f, endY = height * 0.25f, durationMillis = 300) }; step(700); snap("$look $pg ${k + 2}") }
         r.runOnUiThread { vm.openSettings(null) }; step(700) }
@@ -931,11 +931,11 @@ abstract class AnimBase {
     for ((n, look) in listOf("gb" to "DMG", "plain" to null, "3ds" to "CTR")) { put(); File(app.filesDir, "lsdj.gb").writeBytes(ByteArray(64))
       p.edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("songsUnlocked", true).putBoolean("stereoOpen", true).commit()
       start("gbMode" to (look != null), "theme" to (look ?: "DMG")); hit("Later"); hit("Settings"); if (missed.lastOrNull() == "Settings") { hit("Menu"); hit("Settings") }; step(600); snap("$n settings")
-      r.runOnUiThread { vm.openSettings("STEREO") }; step(1500); snap("$n extras"); say("$n start")
+      r.runOnUiThread { vm.openSettings("SONGS") }; step(1500); snap("$n songs"); say("$n start")
       if (n == "gb") { r.runOnUiThread { vm.turnSongs(false); vm.turnStereo(false) }; step(400); say("off"); r.runOnUiThread { vm.turnSongs(true); vm.turnStereo(true) }; step(400); say("on again") }
-      hit("Delete data…", last = false); step(500); snap("$n delete songs"); hit("Delete"); repeat(10) { Thread.sleep(50); step(50) }; say("songs deleted")
-      hit("Delete data…"); step(500); snap("$n delete 3d"); hit("Delete"); repeat(10) { Thread.sleep(50); step(50) }; say("3d deleted"); snap("$n after"); scen.close() }
-    File(out, "extras.txt").writeText(log.toString()); board("extras", 3, 5) }
+      hit("Delete Songs' data…"); step(500); snap("$n delete songs"); hit("Delete"); repeat(10) { Thread.sleep(50); step(50) }; say("songs deleted")
+      r.runOnUiThread { vm.openSettings("STEREO") }; step(1500); snap("$n 3d"); hit("Delete 3D photos' data…"); step(500); snap("$n delete 3d"); hit("Delete"); repeat(10) { Thread.sleep(50); step(50) }; say("3d deleted"); snap("$n after"); scen.close() }
+    File(out, "extras.txt").writeText(log.toString()); board("extras", 3, 6) }
   /** The build-up's sound and the start-up's as WAVs. */
   fun ctrBuildSound() { fun wide(m: ShortArray) = ShortArray(m.size * 2) { m[it / 2] }
     val sgb = SoundFx().also { it.era = IntroStyle.SGB }; val gbc = SoundFx().also { it.era = IntroStyle.GBC }; val gba = SoundFx().also { it.era = IntroStyle.GBA }
@@ -1235,7 +1235,7 @@ abstract class AnimBase {
         if (b1 == null) println("\nROW $n words: no Haptics here") else { val v = act.window.decorView; val t = android.os.SystemClock.uptimeMillis()
           r.runOnUiThread { for (k in 0..1) v.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + k * 40, k, b1.center.x, b1.center.y, 0)) }; step(600); println("\nROW $n words: $was ${vm.haptics}") } }
       r.runOnUiThread { vm.addToLibrary(photos.take(4)); vm.wantPage = Page.ALBUM }; step(1500); rows(n, { vm.showDeleted }, "Show deleted photos"); hit(photos[0].title, last = false); repeat(10) { Thread.sleep(40); step(80) }; unnamed("$n viewer"); snap("viewer $n")
-      hit("Palette"); step(300); unnamed("$n palettes"); back(); hit("Close"); step(400) }
+      if (t in listOf("DMG", "GBA", "SGB")) hit("Palette") else hit("Palette: ${vm.palette.short}"); step(300); unnamed("$n palettes"); back(); step(400) }
     board("names", 2, 6) }
   /** Handheld Studio as someone sees it who just installed it: every page and Settings page with nothing plugged in, kept or found. [looks]: which looks. */
   fun fresh(vararg looks: String?) { for (t in looks) { val n = t ?: "plain"; start("nosave" to true, "gbMode" to (t != null), "intro" to (t ?: "OFF"), "theme" to (t ?: "DMG"), "phoneCamera" to true, "songsOn" to true, "stereoOn" to true)
@@ -1364,10 +1364,10 @@ abstract class AnimBase {
   private fun walk(look: IntroStyle?) { val n = look?.name ?: "plain"; if (look == null) many(9, "gbMode" to false, "intro" to "OFF") else inLook(look, 9); vm.message = null; step(900); vm.addToLibrary(photos.filter { !it.empty }.take(5)); repeat(12) { Thread.sleep(40); step(300) }
     for (p in Page.entries.filter { it != Page.SETTINGS }) { r.runOnUiThread { vm.wantPage = p }; repeat(5) { Thread.sleep(30); step(300) }; vm.message = null; step(500); snap(p.label) }; sheetOf("walk${n}Pages", 6)
     r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1200); snap("Settings")
-    for (p in listOf("LOOK", "SOUND", "EFFECTS", "PICTURES", "CARTRIDGE", "EXTRAS", "ABOUT")) { r.runOnUiThread { vm.openSettings(p) }; step(1200); snap("$p top"); toEnd(); snap("$p end"); r.runOnUiThread { vm.openSettings(null) }; step(700) }; sheetOf("walk${n}Settings", 8) }
+    for (p in listOf("LOOK", "SOUND", "EFFECTS", "PICTURES", "CARTRIDGE", "PHOTOS", "SONGS", "STEREO", "ABOUT")) { r.runOnUiThread { vm.openSettings(p) }; step(1200); snap("$p top"); toEnd(); snap("$p end"); r.runOnUiThread { vm.openSettings(null) }; step(700) }; sheetOf("walk${n}Settings", 8) }
   private fun sheetOf(name: String, cols: Int) { board(name, 2, cols); got.clear() }
   fun walkPlain() = walk(null); fun walkDmg() = walk(IntroStyle.DMG); fun walkGbc() = walk(IntroStyle.GBC); fun walkGba() = walk(IntroStyle.GBA); fun walkSgb() = walk(IntroStyle.SGB); fun walkGbp() = walk(IntroStyle.GBP); fun walkCtr() = walk(IntroStyle.CTR)
-  fun ctrPagesA() = ctrPages("ctrPagesA", "LOOK", "SOUND", "EFFECTS"); fun ctrPagesB() = ctrPages("ctrPagesB", "PICTURES", "CARTRIDGE", "EXTRAS", "ABOUT")
+  fun ctrPagesA() = ctrPages("ctrPagesA", "LOOK", "SOUND", "EFFECTS"); fun ctrPagesB() = ctrPages("ctrPagesB", "PICTURES", "CARTRIDGE", "PHOTOS", "SONGS", "STEREO", "ABOUT")
   /** The still point: a tap shows its cross, Set point and Cancel put it away, Point turns it on and off; every way to show a fresh one; Swap not beside Cross-eyed. */
   fun stereoPoint() { val app = RuntimeEnvironment.getApplication()
     fun eye(dx: Int) = Bitmap.createBitmap(400, 240, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); val p = android.graphics.Paint(); val rnd = java.util.Random(3); c.drawColor(0xFF88AACC.toInt())
@@ -1588,7 +1588,7 @@ abstract class AnimBase {
     for (gb in listOf(true, false)) { start("gbMode" to gb); hit("Later")
       r.runOnUiThread { vm.openStereoFiles(mpos.map { android.net.Uri.fromFile(it) }) }; step(1500); snap("page $gb")
       r.runOnUiThread { vm.stereoOpen = vm.stereoFiles.first() }; Thread.sleep(1500); step(800); snap("dialog $gb")
-      hit("Game Boy"); Thread.sleep(800); step(600); snap("game boy $gb"); back(); step(300) }
+      hit(Stereo.Layout.GLASSES.label); Thread.sleep(800); step(600); snap("glasses $gb"); back(); step(300) }
     board("stereo", 3, 3) }
   fun songs() { for (gb in listOf(true, false)) { start("gbMode" to gb, "songsUnlocked" to true); hit("Later")
       var sav = LsdjSave.empty(ByteArray(LsdjSave.SONG).also { for (m in listOf(0x1E78, 0x3E80, 0x7FF0)) { it[m] = 'r'.code.toByte(); it[m + 1] = 'b'.code.toByte() } })
@@ -1792,7 +1792,7 @@ abstract class AnimBase {
     hit("Save all"); snap("save all"); back(); for (i in 0..2) if (i == 0) hit(photos[i].title, false, true) else hit(photos[i].title, false); snap("selected"); hit("Combine colors"); snap("combine"); back()
     hit("Delete"); snap("delete"); back(); hit("Merge…"); snap("merge"); hit("Animation"); snap("animation"); back(); back(); hit("Share all"); snap("share"); board("popups", 3, 6) }
   fun more() { start("phoneCamera" to true); vm.addToLibrary(photos.take(4)); step(3000); hit("MENU", last = false); step(900); hit("Erase the cartridge…"); step(700); snap("erase"); back(); hit("MENU", last = false); step(900); hit("Put a backup on the cartridge…"); snap("write"); back()
-    toPage("Camera"); hit("Phone camera"); snap("phone camera"); toPage("Library"); step(3000); hit("From printer…"); snap("from printer"); back(); hit(vm.libraryPhotos[0].title, false); snap("library viewer"); hit("More"); snap("more"); back(); back()
+    toPage("Camera"); hit("Phone camera"); snap("phone camera"); toPage("Library"); step(3000); hit("From printer…"); snap("from printer"); back(); hit(vm.libraryPhotos[0].title, false); snap("library viewer"); back()
     hit(vm.libraryPhotos[1].title, false, true); snap("library selected"); board("more", 3, 6) }
   /** A backup being written: its photos hop into the port. */
   fun restore() { start(); val w = kotlinx.coroutines.CompletableDeferred<Boolean>(); kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch { vm.playSend(photos.take(3).mapIndexed { i, p -> CameraSave.Photo(CameraSave.RESTORE_BASE + i, -1, p.width, p.height, p.pixels, false, false) }, move = false, toCart = true, result = w) }
@@ -1806,7 +1806,7 @@ abstract class AnimBase {
   fun both(): Bitmap { val b = frame().copy(Bitmap.Config.ARGB_8888, true); org.robolectric.shadows.ShadowDialog.getShownDialogs().lastOrNull { it.isShowing }?.window?.decorView?.let { d -> if (d.width > 0) android.graphics.Canvas(b).let { c -> c.drawColor(0x60000000); d.draw(c) } }; return b }
   /** The Library's own bar and questions. */
   fun libpops() { start(); hit("Later"); vm.addToLibrary(photos.take(4)); step(3000); toPage("Library"); step(5000); snap("library"); val t = vm.libraryPhotos.map { it.title }; hit(t[0], false, true); hit(t[1], false); hit(t[2], false); snap("selected")
-    hit("Print"); snap("no printer"); back(); hit("Put on cartridge"); snap("put"); back(); hit("Delete"); snap("deleted"); toPage("Library"); hit(vm.libraryPhotos[0].title, false); snap("viewer"); board("libpops", 3, 6) }
+    hit("Print"); snap("no printer"); back(); hit("Put on cartridge"); snap("put"); back(); hit("Remove"); step(1500); snap("removed"); toPage("Library"); hit(vm.libraryPhotos[0].title, false); snap("viewer"); board("libpops", 3, 6) }
   fun popupsPlain() { start("gbMode" to false, *oldBorders); hit("Later"); epson(); step(200); hit(photos[0].title, last = false); snap("viewer"); hit("Frame: My border"); snap("frames"); hit("Edit border"); snap("border"); hit("Cancel"); hit("Print"); Thread.sleep(500); snap("print"); back(); back()
     hit("Save all"); snap("save all"); back(); hit(photos[0].title, false, true); hit(photos[1].title, false); hit(photos[2].title, false); snap("selected"); hit("Combine colors"); snap("combine"); back(); hit("Delete"); snap("delete"); back(); hit("Merge…"); snap("merge"); back(); board("popupsPlain", 3, 5) }
   /** Opening a photo out of its tile, and closing it. */
@@ -2042,7 +2042,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     for (j in 0 until 96) for (y in 0 until 16) b[at + j * 16 + y] = (when (n % 4) { 0 -> 0x55 shl (y / 2 % 2); 1 -> if (y / 2 % 4 < 2) 0xCC else 0x33; 2 -> if (y % 2 == 0) 0xFF else 0x18; else -> 0x81 or (n * 7) }).toByte()
     for (j in 0 until 136) b[at + 96 * 16 + j] = (j % 96).toByte() } }
   fun framesPage() { start(); hit("Later"); vm.framesCame(fakeRom()); step(100); sheet("framesPage", 32, 110, 8) }
-  fun framesOpen() { start(); hit("Later"); r.onAllNodes(hasContentDescription("Photo 1", substring = true) or hasText("01")).onFirst().performClick(); step(900); r.onAllNodes(hasText("Frame:", substring = true, ignoreCase = true) and hasClickAction()).onFirst().performClick(); step(700); vm.framesCame(fakeRom()); got.clear(); for (k in 0 until 20) { step(110); got += "f$k" to both() }; board("framesOpen", 10, 4) }
+  fun framesOpen() { start(); hit("Later"); r.onAllNodes(hasContentDescription("Photo 1", substring = true) or hasText("01")).onFirst().performClick(); step(900); hit("Frame"); step(700); vm.framesCame(fakeRom()); got.clear(); for (k in 0 until 20) { step(110); got += "f$k" to both() }; board("framesOpen", 10, 4) }
   /** With sending off: landing on Library still previews. And with it on: hopping into the cartridge. */
   fun prevOff() = previews(false, "prevOff", 11, 20, "sendLook" to 2)
   fun prevOff2() = previews(false, "prevOff", 12, 20, "sendLook" to 2)
@@ -2163,8 +2163,8 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   private fun withBorders(vararg p: Pair<String, Any>) { val app = RuntimeEnvironment.getApplication(); for (k in 0..1) KeptFrames.write(app, 5L + k, border(k)); KeptFrames.write(app, 7L, shotPicture())
     KeptFrames.store(app, listOf(KeptFrame(5, "MADE UP GAME", true, palettes = listOf(listOf(0xFFF8E0, 0xF8D030, 0x3048A0, 0x182040), listOf(0xF8F8F8, 0xF870A0, 0x803060, 0x201028))), KeptFrame(6, "MADE UP GAME 2", true), KeptFrame(7, "My frame", false))); app.getSharedPreferences("settings", 0).edit().putLong("around", 5L).commit(); start(*p); hit("Later") }
   private fun shotPicture() = Bitmap.createBitmap(IntArray(320 * 200) { i -> val c = scene(2, i % 320 * 128 / 320, i / 320 * 112 / 200); 0xFF000000.toInt() or c }, 320, 200, Bitmap.Config.ARGB_8888)
-  fun borders() { withBorders(); hit(photos[0].title, last = false); step(600); snap("viewer"); hit("SGB border"); step(400); snap("around"); hit("Frame"); step(300); hit("My frame"); step(300); snap("mine"); back(); vm.gameOffer = CamViewModel.GameOffer("MADE UP GAME", true, 0x8000); step(300); snap("offer"); board("borders", 3, 6) }
-  fun bordersPlain() { withBorders("gbMode" to false); hit(photos[0].title, last = false); step(600); snap("viewer"); hit("SGB border: MADE UP GAME"); step(400); snap("around"); board("bordersPlain", 3, 2) }
+  fun borders() { withBorders(); hit(photos[0].title, last = false); step(600); snap("viewer"); hit("Border"); step(400); snap("around"); hit("Frame"); step(300); hit("My frame"); step(300); snap("mine"); back(); vm.gameOffer = CamViewModel.GameOffer("MADE UP GAME", true, 0x8000); step(300); snap("offer"); board("borders", 3, 6) }
+  fun bordersPlain() { withBorders("gbMode" to false); hit(photos[0].title, last = false); step(600); snap("viewer"); hit("Border: MADE UP GAME"); step(400); snap("around"); board("bordersPlain", 3, 2) }
   /** Something started with a photo open, as what's in front, every [ms]. */
   private fun strip(name: String, n: Int, ms: Long, cols: Int) { repeat(n) { step(ms); got += "${it * ms}" to front() }; board(name, 4, cols) }
   private fun touch(t: String) { r.mainClock.autoAdvance = false; r.onAllNodes(hasText(t, ignoreCase = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); Thread.sleep(300) }
@@ -2174,14 +2174,14 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   /** Colours of a frame and a border, the game's own palettes, a colour photo's viewer, Merge… and Combine colors lined up. */
   fun inks() { withBorders(); val app = RuntimeEnvironment.getApplication(); KeptFrames.store(app, KeptFrames.load(app).map { if (it.id == 5L) it.copy(palettes = listOf(listOf(0xFFF8E0, 0xF0A040, 0xA04020, 0x201008), listOf(0xE0F8F8, 0x60B0E0, 0x3050A0, 0x101030))) else it })
     vm.javaClass.declaredMethods.first { it.name.startsWith("setKept") }.apply { isAccessible = true }.invoke(vm, KeptFrames.load(app)); step(300)
-    hit(photos[0].title, last = false); step(500); hit("Palette"); step(300); snap("game palettes"); hit("Game 1"); step(900); snap("game 1"); hit("SGB border"); step(300); hit("Colors: Own colors"); step(300); snap("border colors"); hit("As photo"); step(500); snap("same as photo")
-    hit("Frame"); hit("My border"); hit("Colors: As photo"); step(300); hit("Gray"); step(500); snap("frame colors"); back()
+    hit(photos[0].title, last = false); step(500); hit("Palette"); step(300); snap("game palettes"); hit("Game 1"); step(900); snap("game 1"); hit("Border"); step(300); hit("Colors: Own colors"); step(300); snap("border colors"); hit("As photo"); step(500); snap("same as photo")
+    hit("Frame"); hit("My frame"); hit("Colors: Own colors"); step(300); hit("Gray"); step(500); snap("frame colors"); back()
     vm.combineRequest = photos.take(3); step(900); snap("combine"); back(); snap("back does nothing"); hit("Discard"); vm.merging = photos.take(3); step(900); hit("2"); step(300); snap("merge"); board("inks", 2, 5) }
   fun slots() { start("phoneCamera" to true, "colorStyle" to 2); hit("Later"); toPage("CAMERA"); step(900); snap("camera"); board("slots", 2, 2) }
   /** Every screen look in the viewer, all consoles unlocked. */
   fun screenLooks() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     start(); hit("Later"); hit(photos[0].title, last = false); step(700)
-    listOf("Original", "Pocket", "Light", "Color", "Advance", "SP", "Smooth", "Soft", "CRT", "TV").forEach { hit(it); step(900); snap(it) }; board("screenLooks", 3, 5) }
+    listOf("Original", "Pocket", "Light", "Color", "Advance", "SP", "Smooth", "Soft", "CRT").forEach { hit(it); step(900); snap(it) }; board("screenLooks", 3, 5) }
   /** Each console theme's screen grid and settings boxes at full size (Look page). */
   fun consoleGrids() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     start("gbGrid" to true); hit("Later"); toPage("Settings"); step(900); hit("Look"); step(700)
@@ -3031,7 +3031,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     fun up() { r.onAllNodes(isRoot()).onLast().performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.25f, durationMillis = 300) }; step(700) }
     r.runOnUiThread { vm.addToLibrary(vm.save!!.photos.filter { !it.deleted && !it.empty }.take(7)) }; step(4000)
     for (pg in Page.entries) { r.runOnUiThread { vm.wantPage = pg }; step(1500); shot(pg.name); if (pg != Page.SETTINGS) { up(); shot("${pg.name} 2") } }
-    for (pg in listOf("LOOK", "SOUND", "EFFECTS", "CARTRIDGE", "PRINTERS", "EXTRAS", "ABOUT")) { r.runOnUiThread { vm.openSettings(pg) }; step(1000); shot("set $pg"); up(); shot("set $pg 2"); r.runOnUiThread { vm.openSettings(null) }; step(700) }
+    for (pg in listOf("LOOK", "SOUND", "EFFECTS", "CARTRIDGE", "PRINTERS", "PHOTOS", "SONGS", "STEREO", "ABOUT")) { r.runOnUiThread { vm.openSettings(pg) }; step(1000); shot("set $pg"); up(); shot("set $pg 2"); r.runOnUiThread { vm.openSettings(null) }; step(700) }
     board("tour$name", 2, 13) }
   fun tourPlain() = tour("Plain", null)
   fun tourDMG() = tour("DMG", IntroStyle.DMG)
@@ -3220,7 +3220,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     if (!vm.docked) { hit("MENU", last = false); step(900); snap("menu"); back(); step(700) }
     hit(photos[1].title); step(700); snap("viewer"); hit("Draw"); step(900); snap("draw"); hit("Text"); step(500); snap("draw text"); back(); step(700); back(); step(700)
     r.runOnUiThread { vm.wantPage = Page.SETTINGS }; step(1500); r.runOnUiThread { vm.openSettings("ABOUT") }; step(1000); hit("Report a problem…"); step(800); snap("report"); back(); step(600)
-    r.runOnUiThread { vm.openSettings("PRINTERS") }; step(1200); snap("printers"); back(); step(600)
+    r.runOnUiThread { vm.openSettings(null) }; step(1200); hit("Printers"); step(1200); snap("printers"); back(); step(600)
     board("rest$name", 2, 6) }
   fun restPlain() = rest("Plain", null)
   fun restDMG() = rest("DMG", IntroStyle.DMG)
