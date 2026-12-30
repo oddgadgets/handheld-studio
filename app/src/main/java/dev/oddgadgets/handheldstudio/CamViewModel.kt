@@ -401,6 +401,12 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal val paintInstruments: List<androidx.compose.ui.graphics.ImageBitmap> by androidx.compose.runtime.derivedStateOf { SongIcons.of(paintSheets) }
     /** Mario Paint's instruments and the songs in it, once its game file was opened: kept in the app's files only. */
     var paintSound by mutableStateOf<PaintSound?>(null); internal set
+    /** Our instruments also when the game's are there (Settings → Songs), for songs that don't say themselves. */
+    var ownBand by mutableStateOf(prefs.getBoolean("ownBand", false)); private set
+    fun pickBand(own: Boolean) { if (own == ownBand) return; stopSong(); ownBand = own; prefs.edit().putBoolean("ownBand", own).apply(); hearNote(0, 8) }
+    /** Whether [s] plays on ours; only on the game's once its file was opened. */
+    internal fun onOurs(s: PaintSong?) = paintSound == null || (s?.ours ?: ownBand)
+    internal fun band(s: PaintSong?): Band = paintSound.takeIf { !onOurs(s) } ?: OwnSounds
     internal val paintSoundFile get() = java.io.File(ctx.filesDir, PaintSound.FILE)
     init { viewModelScope.launch { paintSound = withContext(Dispatchers.IO) { paintSoundFile.takeIf { it.exists() }?.readBytes()?.let(PaintSound::kept) } } }
     /** The user's own LSDj, kept in the app's files only (never shipped). */

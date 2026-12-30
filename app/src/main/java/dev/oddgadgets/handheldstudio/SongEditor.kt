@@ -49,7 +49,7 @@ class SongEdit(val first: PaintSong, val file: java.io.File?) {
     var song by mutableStateOf(first); private set
     private val before = mutableStateListOf<PaintSong>(); private val after = mutableStateListOf<PaintSong>(); private var last: String? = null
     val canUndo get() = before.isNotEmpty(); val canRedo get() = after.isNotEmpty()
-    val changed get() = song.name != first.name || !song.data.contentEquals(first.data)
+    val changed get() = song.name != first.name || song.ours != first.ours || !song.data.contentEquals(first.data)
     /** The instrument notes are put down with; null: they're taken off. */
     var instrument by mutableStateOf<Int?>(0)
     /** The step Play starts from. */
@@ -100,13 +100,15 @@ fun SongEditor(vm: CamViewModel) {
     /** What changes how it runs is heard at once: it goes on from where it is. */
     fun run(to: PaintSong, what: String? = null) { val at = vm.heardStep(); e.change(to, what); if (at != null) vm.playEdit(at.toInt()) }
     fun back(f: () -> Unit) { val at = vm.heardStep(); val was = e.song; full = false; say = null; f()
-        if (at != null && (was.slider != e.song.slider || was.loops != e.song.loops || was.steps != e.song.steps)) vm.playEdit(at.toInt()) }
+        if (at != null && (was.slider != e.song.slider || was.loops != e.song.loops || was.steps != e.song.steps || was.ours != e.song.ours)) vm.playEdit(at.toInt()) }
     val owner = LocalLifecycleOwner.current
     DisposableEffect(e, owner) { val obs = LifecycleEventObserver { _, ev -> if (ev == Lifecycle.Event.ON_STOP) vm.parkEdit() }
         owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) } }
     Dialog(onDismissRequest = { leave() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { val wide = maxWidth > maxHeight
+                // Room for a button next to the hint: not with big letters on a small screen, or lying down on a very low one.
+                val roomy = maxHeight >= 320.dp && maxWidth / LocalDensity.current.fontScale >= 300.dp
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         AppIconButton("Close", onClick = { leave() }) { SmallIcon(Icons.Default.Close) }
@@ -117,8 +119,13 @@ fun SongEditor(vm: CamViewModel) {
                         AppIconButton("Save", enabled = e.changed && song.notes > 0, onClick = { vm.closeEdit(true) }) { SmallIcon(Icons.Default.Check) }
                     }
                     Staff(vm, e, Modifier.fillMaxWidth().weight(1f)) { full = it; say = null }
-                    Text(say ?: if (full) "Three notes at most here." else "Tap: note on or off.", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        color = if (full) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    // Whose instruments, kept with the song (Settings has what goes for the rest): only a choice once the game's are there.
+                    @Composable fun whose() { if (vm.paintSound != null) { val ours = vm.onOurs(song); MenuChip(if (ours) "Handheld Studio" else MarioPaint.NAME, Icons.Default.MusicNote, listOf(MarioPaint.NAME, "Handheld Studio"), if (ours) 1 else 0) { k ->
+                        if ((k == 1) != song.ours) { run(song.playedOn(k == 1)); if (!playing) e.instrument?.let { vm.hearNote(it, 8) } } } } }
+                    Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(say ?: if (full) "Three notes at most here." else "Tap: note on or off.", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        color = if (full) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 4.dp))
+                    if (roomy) whose() }
                     Instruments(vm, e, if (wide) 16 else 8)
                     @Composable fun speed(m: Modifier) = Row(m, verticalAlignment = Alignment.CenterVertically) {
                         Text("Speed", style = MaterialTheme.typography.titleSmall)
@@ -132,6 +139,7 @@ fun SongEditor(vm: CamViewModel) {
                             PxChip(song.loops, { vm.sfx(Sfx.CLICK); run(song.looping(!song.loops)) }, { Text("Loop") })
                             PxChip(song.steps < PaintSong.STEPS && e.from == song.steps - 1, { vm.sfx(Sfx.CLICK); run(song.ending(if (e.from == song.steps - 1) PaintSong.STEPS else e.from + 1)) }, { Text("End here") })
                             PxChip(false, { vm.sfx(Sfx.DELETED); full = false; e.change(song.cleared()) }, { Text("Clear") }, enabled = song.notes > 0)
+                            if (!roomy) whose()
                         }
                         if (wide) speed(Modifier.width(260.dp))
                     }

@@ -545,6 +545,12 @@ private fun FoundSettings(vm: CamViewModel, songs: Boolean) {
         SettingRow("LSDj game file", icon = Icons.Default.VideogameAsset, subtitle = vm.lsdjRomName ?: "To play songs") {
             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); pick.launch(arrayOf("*/*")) }) { Text(if (vm.lsdjRomName == null) "Add…" else "Change…") }
         }
+        val paint = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.usePaintGame(u) }
+        SettingRow("Mario Paint game file", icon = Icons.Default.VideogameAsset, subtitle = "For the game's own sounds".takeIf { vm.paintSound == null }) {
+            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); paint.launch(arrayOf("*/*")) }) { Text(if (vm.paintSound == null) "Add…" else "Change…") }
+        }
+        if (vm.paintSound != null) { SettingRow("Instruments", icon = Icons.Default.MusicNote, subtitle = "For Mario Paint songs") {}
+            ChipRow { listOf(false to MarioPaint.NAME, true to "Handheld Studio").forEach { (own, l) -> PxChip(vm.ownBand == own, { vm.pickBand(own) }, { Text(l) }) } } }
         wipeButton("songs")
     }
     if (!songs) Group(vm, "3D", Icons.Default.ViewInAr) {

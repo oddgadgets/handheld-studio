@@ -351,6 +351,12 @@ internal suspend fun CamViewModel.keepPaint(data: ByteArray): Boolean {
     withContext(Dispatchers.IO) { CartFont.store(ctx, sheets, MarioPaint.FILE) }; paintSheets = sheets
     keepPictures(MarioPaint.NAME, book); return true
 }
+/** The same, picked in Settings for its sounds. */
+fun CamViewModel.usePaintGame(uri: android.net.Uri) = viewModelScope.launch {
+    val b = runCatching { withContext(Dispatchers.IO) { bytes(uri) } }.getOrNull()
+    if (b != null && MarioPaint.isGame(b)) keepPaint(b)
+    if (b == null || !MarioPaint.isGame(b) || paintSound == null) { sfx(Sfx.ERROR); message = "That isn't Mario Paint." } else { sfx(Sfx.SAVED); message = "Mario Paint added." }
+}
 /** The same, then shown: its pictures open up in the library, like the camera's. */
 private suspend fun CamViewModel.openPaint(data: ByteArray) {
     if (busy != null) return

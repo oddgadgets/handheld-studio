@@ -218,8 +218,8 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                         add = if (lsdj != null && s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null, moves = movesOver(vm))
                 }
             }
-            // The songs that come with Mario Paint, out of the user's own game file.
-            if (vm.paintSound != null || vm.hasPaint || vm.keptSongs.any { it.song is PaintSong }) { val l = vm.paintSound?.songs.orEmpty()
+            // Making one works for everybody ([OwnSounds]); the songs that come with Mario Paint are out of the user's own game file.
+            run { val l = vm.paintSound?.songs.orEmpty()
                 item(key = "paintLabel") { Row(movesOver(vm).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { GroupLabel(MarioPaint.NAME) }
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.editSong() }) { GbIcon(Icons.Default.Add); Text("New song") } } }
                 items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, f.about(), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f), moves = movesOver(vm)) }

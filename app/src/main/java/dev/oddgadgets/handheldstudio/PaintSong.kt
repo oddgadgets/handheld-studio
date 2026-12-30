@@ -10,13 +10,16 @@ import kotlin.math.sin
  * where it ends, whether it starts over, the tempo slider and its beat. The format was worked out by B00daW, HertzDevil and
  * Jangler (NESdev); tempo, volumes, lengths and tuning were read off the game itself.
  */
-class PaintSong private constructor(override val name: String, val data: ByteArray) : Tune {
+class PaintSong private constructor(override val name: String, val data: ByteArray, /** Whose instruments it's for: ours ([OwnSounds]) or the game's; null: as Settings has it. */ val ours: Boolean? = null) : Tune {
     override val program get() = MarioPaint.NAME
     override val hums get() = false
     override val fileName get() = "${name.trim().ifEmpty { "Song" }}.$ENDING"
-    override fun bytes() = data + name.toByteArray()
-    override fun same(file: ByteArray) = file.size >= SIZE && file.copyOf(SIZE).contentEquals(data)
-    override fun named(name: String) = PaintSong(name, data)
+    /** [ours] goes where the game keeps its counting, which is nothing to a song. */
+    override fun bytes() = data.copyOf().also { it[OURS] = when (ours) { true -> 1; false -> 2; null -> 0 } } + name.toByteArray()
+    /** The same notes, whichever instruments they're for. */
+    override fun same(file: ByteArray) = file.size >= SIZE && file.copyOf(SIZE).also { it[OURS] = 0 }.contentEquals(data)
+    override fun named(name: String) = PaintSong(name, data, ours)
+    fun playedOn(ours: Boolean?) = PaintSong(name, data, ours)
     override val key by lazy { tuneKey(data) }
 
     private fun word(at: Int) = (data[at].toInt() and 255) or (data[at + 1].toInt() and 255 shl 8)
@@ -42,7 +45,7 @@ class PaintSong private constructor(override val name: String, val data: ByteArr
     /** The tempo slider, 0..[FASTEST], and what it comes to in steps a minute. */
     val slider get() = word(NOTES + 4).coerceAtMost(FASTEST)
     val bpm get() = Math.round(60 / stepSeconds).toInt()
-    private fun with(change: (ByteArray) -> Unit) = PaintSong(name, data.copyOf().also(change))
+    private fun with(change: (ByteArray) -> Unit) = PaintSong(name, data.copyOf().also(change), ours)
     private fun with(at: Int, v: Int) = with { it[NOTES + at] = v.toByte(); it[NOTES + at + 1] = (v shr 8).toByte() }
     private fun voiceAt(n: Int, note: Int) = (0 until VOICES).firstOrNull { note(n, it)?.note == note }
     private fun cell(n: Int, v: Int, note: Int, instrument: Int) = with { it[n * 6 + v * 2] = note.toByte(); it[n * 6 + v * 2 + 1] = instrument.toByte() }
@@ -60,7 +63,7 @@ class PaintSong private constructor(override val name: String, val data: ByteArr
 
     companion object {
         const val VOICES = 3; const val STEPS = 96; const val INSTRUMENTS = 15; const val HIGHEST = 13
-        const val NOTES = STEPS * VOICES * 2; const val SIZE = NOTES + 16
+        const val NOTES = STEPS * VOICES * 2; const val SIZE = NOTES + 16; private const val OURS = NOTES + 6
         const val ENDING = "paintsong"
         /** Pictures a second on the American and Japanese console. */
         const val PICTURES = 60.0988
@@ -71,7 +74,7 @@ class PaintSong private constructor(override val name: String, val data: ByteArr
         fun of(d: ByteArray, at: Int, name: String): PaintSong? { if (at < 0 || at + SIZE > d.size) return null
             val b = d.copyOfRange(at, at + SIZE); b.fill(0, NOTES + 6, NOTES + 14); return PaintSong(name, b).takeIf { it.notes > 0 } }
         /** One kept before ([bytes]). */
-        fun read(file: ByteArray): PaintSong? = of(file, 0, if (file.size > SIZE) String(file, SIZE, file.size - SIZE) else "")
+        fun read(file: ByteArray): PaintSong? = of(file, 0, if (file.size > SIZE) String(file, SIZE, file.size - SIZE) else "")?.playedOn(when (file[OURS].toInt()) { 1 -> true; 2 -> false; else -> null })
         /** One with nothing in it yet, as the game starts one. */
         fun empty(name: String) = PaintSong(name, ByteArray(SIZE)).cleared().ending(STEPS).fast(0x50).beating(4)
         /** The songs that come with the game: found by a tempo that goes with its slider. */
@@ -88,7 +91,9 @@ class PaintSong private constructor(override val name: String, val data: ByteArr
  * The composer's instruments out of the user's own game file: what the game puts in its sound chip's memory (samples and
  * tables), and the songs that come with it. Kept in the app's files only, never shipped.
  */
-class PaintSound private constructor(private val ram: ByteArray, val songs: List<PaintSong>) {
+class PaintSound private constructor(private val ram: ByteArray, val songs: List<PaintSong>) : Band {
+    override fun voice(): Band.Voice = Voice()
+    override fun length(instrument: Int, note: Int) = voicing(instrument, note).length
     fun bytes(): ByteArray = songs.fold(ram) { a, s -> a + s.data }
     private fun b(at: Int) = ram[at and 0xFFFF].toInt() and 255
     private fun w(at: Int) = b(at) or (b(at + 1) shl 8)
@@ -114,15 +119,15 @@ class PaintSound private constructor(private val ram: ByteArray, val songs: List
      * One of the sound chip's voices, 32000 times a second: a sample of 4-bit steps (BRR) read at any pitch, smoothed between
      * four of its points, under an envelope. After Martin Korth's notes on the chip (Fullsnes).
      */
-    inner class Voice {
+    inner class Voice : Band.Voice {
         private var v: Voicing? = null; private var at = 0; private var loop = 0; private var head = 0; private var pos = 0; private var wait = 0
         private val pcm = IntArray(16); private val was = IntArray(3); private var p1 = 0; private var p2 = 0
         private var env = 0; private var stage = OFF; private var time = 0
-        var left = 0; private set; var right = 0; private set
-        val silent get() = stage == OFF
+        override var left = 0; private set; override var right = 0; private set
+        override val silent get() = stage == OFF
 
-        fun start(n: Voicing) { v = n; at = w(DIRECTORY + 4 * n.sample); loop = w(DIRECTORY + 4 * n.sample + 2); p1 = 0; p2 = 0; was.fill(0); block(); pos = 0; env = 0; stage = ATTACK; wait = 5 }
-        fun letGo() { if (stage != OFF) stage = RELEASE }
+        override fun start(instrument: Int, note: Int) { val n = voicing(instrument, note); v = n; at = w(DIRECTORY + 4 * n.sample); loop = w(DIRECTORY + 4 * n.sample + 2); p1 = 0; p2 = 0; was.fill(0); block(); pos = 0; env = 0; stage = ATTACK; wait = 5 }
+        override fun letGo() { if (stage != OFF) stage = RELEASE }
 
         /** The next sixteen points of the sample; false at the end of one that doesn't go round. */
         private fun block() {
@@ -141,7 +146,7 @@ class PaintSound private constructor(private val ram: ByteArray, val songs: List
         }
         private fun point(i: Int) = if (i < 0) was[i + 3] else pcm[i]
 
-        fun next() {
+        override fun next() {
             val n = v; left = 0; right = 0; if (n == null || stage == OFF) return
             if (wait > 0) { wait--; return }
             val i = pos shr 12; val f = pos shr 4 and 255
@@ -205,8 +210,8 @@ class PaintSound private constructor(private val ram: ByteArray, val songs: List
     }
 }
 
-/** [song] on the instruments of the game. */
-class PaintPlayer(private val sound: PaintSound, private val song: PaintSong) : TunePlayer {
+/** [song] on the instruments of the game, or ours. */
+class PaintPlayer(private val sound: Band, private val song: PaintSong) : TunePlayer {
     /** The step it starts at; and its notes as they are by now, while it's being changed. */
     var from = 0; var live: (() -> PaintSong)? = null
     override val channels = listOf("1", "2", "3")
@@ -218,7 +223,7 @@ class PaintPlayer(private val sound: PaintSound, private val song: PaintSong) : 
 
     /** The song from the top: once ([onePass], or when it doesn't start over), else for [maxSeconds]. What still sounds at its end rings out. */
     private fun play(maxSeconds: Int, onePass: Boolean, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, out: (ShortArray, Double) -> Unit): TunePlayer.Length {
-        val voices = List(PaintSong.VOICES) { sound.Voice() }; val off = LongArray(PaintSong.VOICES) { Long.MAX_VALUE }
+        val voices = List(PaintSong.VOICES) { sound.voice() }; val off = LongArray(PaintSong.VOICES) { Long.MAX_VALUE }
         val whole = Resampler(); val each = List(PaintSong.VOICES) { Resampler() }
         fun at(n: Int) = Math.round(song.at(n) * PaintSound.RATE)
         fun last(n: Int) = n >= song.steps && (onePass || !song.loops)
@@ -230,7 +235,7 @@ class PaintPlayer(private val sound: PaintSound, private val song: PaintSong) : 
                 if (!last(step)) {
                     // The game lets go of a note just before the next one on the same voice.
                     if (t == due - CUT) for (v in voices.indices) if (note(v) != null) voices[v].letGo()
-                    if (t == due) { for (v in voices.indices) note(v)?.let { n -> val how = sound.voicing(n.instrument, n.note); voices[v].start(how); off[v] = t + Math.round(how.length * PaintSound.RATE) }
+                    if (t == due) { for (v in voices.indices) note(v)?.let { n -> voices[v].start(n.instrument, n.note); off[v] = t + Math.round(sound.length(n.instrument, n.note) * PaintSound.RATE) }
                         step++; due = at(step) }
                 }
                 var l = 0; var r = 0
@@ -252,7 +257,7 @@ class PaintPlayer(private val sound: PaintSound, private val song: PaintSong) : 
         for (v in 0 until PaintSong.VOICES) { var on: SongMidi.Note? = null
             for (n in 0 until song.steps * rounds) { val x = song.note(n % song.steps, v) ?: continue; val t = n * song.stepSeconds
                 on?.let { it.end = minOf(it.end, t) }
-                on = SongMidi.Note(x.instrument, t, STAFF[x.note - 1].toDouble()).also { it.peak = 12; it.end = t + sound.voicing(x.instrument, x.note).length; notes += it } } }
+                on = SongMidi.Note(x.instrument, t, STAFF[x.note - 1].toDouble()).also { it.peak = 12; it.end = t + sound.length(x.instrument, x.note); notes += it } } }
         return SongMidi.write(notes, until, song.name, 60 / song.stepSeconds, PARTS, song.beats)
     }
 
@@ -267,8 +272,8 @@ class PaintPlayer(private val sound: PaintSound, private val song: PaintSong) : 
         /** The game's own volume for all of it, and as loud as our other songs. */
         private fun level(s: Int) = ((s.coerceIn(-32768, 32767) * MASTER shr 7) * LOUDER).toInt().coerceIn(-32768, 32767).toShort()
         /** One note by itself, stereo at [PaintSound.RATE], until it's silent. */
-        fun one(sound: PaintSound, instrument: Int, note: Int): ShortArray { val how = sound.voicing(instrument, note); val v = sound.Voice(); val off = Math.round(how.length * PaintSound.RATE).toInt()
-            val out = ShortArray((off + PaintSound.RATE / 2) * 2); v.start(how); var t = 0
+        fun one(sound: Band, instrument: Int, note: Int): ShortArray { val v = sound.voice(); val off = Math.round(sound.length(instrument, note) * PaintSound.RATE).toInt()
+            val out = ShortArray((off + PaintSound.RATE / 2) * 2); v.start(instrument, note); var t = 0
             while (t < out.size / 2) { if (t == off) v.letGo(); v.next(); out[2 * t] = level(v.left); out[2 * t + 1] = level(v.right); t++; if (v.silent) break }
             return out.copyOf(t * 2) }
         /** A quarter second: a whole number of samples on both sides. */
@@ -278,7 +283,7 @@ class PaintPlayer(private val sound: PaintSound, private val song: PaintSong) : 
         private val SINC = Array(441) { f -> val row = DoubleArray(TAPS) { k -> val x = k - (TAPS / 2 - 1) - f / 441.0; (if (x == 0.0) 1.0 else sin(PI * x * 0.96) / (PI * x * 0.96)) * (0.5 + 0.5 * cos(PI * x / (TAPS / 2))) }
             val sum = row.sum(); FloatArray(TAPS) { (row[it] / sum).toFloat() } }
         /** Its thirteen notes, the B under middle C to the G above the staff. */
-        private val STAFF = intArrayOf(59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79)
+        internal val STAFF = intArrayOf(59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79)
         /** The pictures on its instruments; channel 10 is left out: it's drums. */
         val NAMES = listOf("Mario", "Mushroom", "Yoshi", "Star", "Flower", "Game Boy", "Dog", "Cat", "Pig", "Swan", "Face", "Plane", "Boat", "Car", "Heart")
         private val PARTS = NAMES.mapIndexed { i, n -> SongMidi.Part(n, if (i < 9) i else i + 1, false) }

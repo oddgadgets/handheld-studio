@@ -369,7 +369,6 @@ Keep the phone straight as it slides.|Mantén el teléfono recto al deslizarlo.|
 LSDj added. The one with your kits is in Download/Handheld Studio/LSDj.|LSDj añadido. El que tiene tus kits está en Download/Handheld Studio/LSDj.|LSDjを追加しました。キット入りのものはDownload/Handheld Studio/LSDjにあります。|LSDj toegevoegd. Die met jouw kits staat in Download/Handheld Studio/LSDj.|LSDj hinzugefügt. Das mit deinen Kits ist in Download/Handheld Studio/LSDj.|LSDj ajouté. Celui avec tes kits est dans Download/Handheld Studio/LSDj.|LSDj adicionado. O que tem seus kits está em Download/Handheld Studio/LSDj.|LSDj aggiunto. Quello con i tuoi kit è in Download/Handheld Studio/LSDj.
 LSDj added.|LSDj añadido.|LSDjを追加しました。|LSDj toegevoegd.|LSDj hinzugefügt.|LSDj ajouté.|LSDj adicionado.|LSDj aggiunto.
 Pick your LSDj game file to play songs.|Elige tu archivo de LSDj para oír las canciones.|曲を再生するにはLSDjのゲームファイルを選んでください。|Kies je LSDj-spelbestand om nummers af te spelen.|Wähl deine LSDj-Spieldatei, um Songs abzuspielen.|Choisis ton fichier de jeu LSDj pour écouter des morceaux.|Escolha o arquivo de jogo do LSDj para tocar músicas.|Scegli il file di gioco di LSDj per ascoltare i brani.
-Pick your Mario Paint game file to play songs.|Elige tu archivo de Mario Paint para oír las canciones.|曲を再生するにはMario Paintのゲームファイルを選んでください。|Kies je Mario Paint-spelbestand om nummers af te spelen.|Wähl deine Mario-Paint-Spieldatei, um Songs abzuspielen.|Choisis ton fichier de jeu Mario Paint pour écouter des morceaux.|Escolha o arquivo de jogo do Mario Paint para tocar músicas.|Scegli il file di gioco di Mario Paint per ascoltare i brani.
 Couldn't play {}.|No se pudo reproducir {}.|{}を再生できませんでした。|{} afspelen lukte niet.|{} ließ sich nicht abspielen.|Impossible de lire {}.|Não deu para tocar {}.|Impossibile riprodurre {}.
 {} makes no sound.|{} no suena.|{}は音が出ません。|{} maakt geen geluid.|{} macht keinen Ton.|{} ne fait aucun son.|{} não faz som.|{} non emette suoni.
 Couldn't make {}.|No se pudo crear {}.|{}を作れませんでした。|{} maken lukte niet.|{} ließ sich nicht erstellen.|Impossible de créer {}.|Não deu para criar {}.|Impossibile creare {}.
@@ -1035,6 +1034,11 @@ Phone features|Funciones del teléfono|スマホの機能|Telefoonfuncties|Handy
 Phone camera and pictures|Cámara e imágenes del teléfono|スマホのカメラと画像|Telefooncamera en afbeeldingen|Handykamera und Bilder|Caméra et images du téléphone|Câmera e imagens do celular|Fotocamera e immagini del telefono
 Show Songs|Mostrar Canciones|ソングを表示|Nummers tonen|Songs zeigen|Afficher Morceaux|Mostrar Músicas|Mostra Brani
 LSDj game file|Archivo de LSDj|LSDjのゲームファイル|Bestand van LSDj|Datei von LSDj|Fichier de jeu LSDj|Arquivo de jogo do LSDj|File di gioco LSDj
+Mario Paint game file|Archivo de Mario Paint|マリオペイントのゲームファイル|Bestand van Mario Paint|Datei von Mario Paint|Fichier de jeu Mario Paint|Arquivo de jogo do Mario Paint|File di gioco Mario Paint
+For the game's own sounds|Para usar los sonidos del juego|ゲームの音で鳴らすために|Voor de geluiden van het spel|Für die Klänge des Spiels|Pour les sons du jeu|Para usar os sons do jogo|Per usare i suoni del gioco
+Instruments|Instrumentos|楽器|Instrumenten|Instrumente|Instruments|Instrumentos|Strumenti
+For Mario Paint songs|Para canciones de Mario Paint|マリオペイントの曲用|Voor nummers van Mario Paint|Für Songs von Mario Paint|Pour les morceaux Mario Paint|Para músicas do Mario Paint|Per i brani di Mario Paint
+Mario Paint added.|Mario Paint añadido.|Mario Paintを追加しました。|Mario Paint toegevoegd.|Mario Paint hinzugefügt.|Mario Paint ajouté.|Mario Paint adicionado.|Mario Paint aggiunto.
 To play songs|Para oír canciones|曲の再生用|Om nummers af te spelen|Um Songs abzuspielen|Pour écouter les morceaux|Para tocar músicas|Per ascoltare i brani
 Change…|Cambiar…|変更…|Wijzigen…|Ändern…|Changer…|Mudar…|Cambia…
 Show 3D|Mostrar 3D|3Dを表示|3D tonen|3D zeigen|Afficher la 3D|Mostrar 3D|Mostra 3D
@@ -1387,7 +1391,7 @@ Into a save…|A una partida…|セーブに入れる…|In een save…|In einen
 To the start|Al principio|最初へ|Naar het begin|Zum Anfang|Au début|Para o início|All'inizio
 End here|Acabar aquí|ここで終わり|Hier eindigen|Hier enden|Finir ici|Acabar aqui|Finisci qui
 Clear|Vaciar|全部消す|Leegmaken|Leeren|Vider|Limpar|Svuota
-Three notes at most here.|Aquí caben tres notas.|ここは3音までです。|Hier passen maar drie noten.|Hier gehen nur drei Noten.|Trois notes au plus ici.|Aqui só cabem três notas.|Qui al massimo tre note.
+Three notes at most here.|Aquí caben tres notas.|ここは3音までです。|Hooguit drie noten.|Nur drei Noten hier.|Trois notes au plus ici.|Aqui só cabem três notas.|Qui tre note al massimo.
 Staff|Pentagrama|五線譜|Notenbalk|Notenzeile|Portée|Pauta|Pentagramma
 Eraser|Goma|消しゴム|Gum|Radierer|Gomme|Borracha|Gomma
 Mushroom|Champiñón|キノコ|Paddenstoel|Pilz|Champignon|Cogumelo|Fungo

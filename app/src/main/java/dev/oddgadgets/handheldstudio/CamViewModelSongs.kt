@@ -470,15 +470,9 @@ internal suspend fun CamViewModel.lsdjRom(): ByteArray? = romHeld?.takeIf { it.f
     // One with kits made here stays, whatever is on the card.
     if (card != null && (kept == null || kitsState.isEmpty() && version(card) > version(kept))) { lsdjRomFile.writeSafely(card); card } else kept
 }?.also { romHeld = cardRoms to it }
-/** The user picked the game file a song asked for (LSDj, or Mario Paint): kept, then the song they wanted plays. */
+/** The user picked the game file a song asked for: kept, then the song they wanted plays. */
 fun CamViewModel.useLsdjRom(uri: Uri) = viewModelScope.launch {
     val b = runCatching { withContext(Dispatchers.IO) { bytes(uri) } }.getOrNull()
-    if (pendingPlay?.first is PaintSong) {
-        val then = pendingPlay!!.second; pendingPlay = null
-        val had = paintSound; if (b != null && MarioPaint.isGame(b)) keepPaint(b)
-        if (paintSound == null) { sfx(Sfx.ERROR); message = "That isn't Mario Paint." } else if (had == null) then()
-        return@launch
-    }
     if (b == null || !LsdjPlayer.isLsdjRom(b)) { sfx(Sfx.ERROR); message = "That isn't LSDj."; pendingPlay = null; return@launch }
     keepLsdjRom(b)
 }
@@ -507,10 +501,10 @@ internal suspend fun CamViewModel.tunePlayer(f: Tune, then: (() -> Unit)? = null
     when (f) {
         is LsdjSave.SongFile -> lsdjRom()?.let { return SongMidi.tempo(f.song).let { bpm -> ChipTune(lsdjPlayer(it).song(LsdjSave.empty(f.song).bytes), f, bpm * LsdjPlayer.TICKS / 60.0) { bpm } } }
         is PaintSong -> { if (paintSound == null) cardPaint?.games?.forEach { u -> if (paintSound == null) runCatching { keepPaint(bytes(u)) } }
-            paintSound?.let { return PaintPlayer(it, f).also { p -> songEdit?.takeIf { playingSong == EDITING }?.let { e -> p.from = e.start; p.live = { e.song } } } } }
+            return PaintPlayer(band(f), f).also { p -> songEdit?.takeIf { playingSong == EDITING }?.let { e -> p.from = e.start; p.live = { e.song } } } }
     }
     if (then != null) pendingPlay = f to then
-    message = if (f is PaintSong) "Pick your Mario Paint game file to play songs." else if (then != null) "Pick your LSDj game file to play songs." else "Pick your LSDj game file first."
+    message = if (then != null) "Pick your LSDj game file to play songs." else "Pick your LSDj game file first."
     lsdjRomWanted = true; return null
 }
 
@@ -568,7 +562,7 @@ fun CamViewModel.heardStep(): Double? { val e = songEdit ?: return null; if (pla
     val at = runCatching { songTrack?.playbackHeadPosition }.getOrNull() ?: return e.start.toDouble()
     return (e.start + at / 44100.0 / e.sounding.stepSeconds).let { if (e.sounding.loops) it % e.sounding.steps else it } }
 /** One note, heard as it's put down (not over the song). */
-fun CamViewModel.hearNote(instrument: Int, note: Int) { val s = paintSound ?: run { sfx(Sfx.CLICK); return }; if (playingSong != null) return
+fun CamViewModel.hearNote(instrument: Int, note: Int) { val s = band(songEdit?.song); if (playingSong != null) return
     noteJob?.cancel(); noteJob = viewModelScope.launch(Dispatchers.Default) { val pcm = PaintPlayer.one(s, instrument, note)
         // As long as its buffer at least, or it wouldn't start.
         val all = pcm.copyOf(maxOf(pcm.size, PaintSound.RATE)); val track = runCatching { streamTrack(PaintSound.RATE, all.size / 2) }.getOrNull() ?: return@launch

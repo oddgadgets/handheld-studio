@@ -237,7 +237,11 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 val gbLook = LocalGbLook.current
                 val frameName = frameName(vm)
                 // A colour photo has its own colours instead of a palette; an animation has them per picture, so there is nothing to set here.
-                val colors: (() -> Unit)? = if (p.color != null && p.frames == null && p.inLibrary && !p.deleted) onColors else null
+                // Drawing and stamps, on a copy: one photo, grey or colour. For a Mario Paint picture that's what the colour mixer is
+                // for a photo, so it's up there in its place, and only there.
+                val draw: (() -> Unit)? = if (p.color?.complete != false && p.parts == null && !p.empty) ({ onDismiss(); vm.sfx(Sfx.OPEN); vm.drawPhoto(p) }) else null
+                val drawn = p.color != null && p.paint; val drawFirst = drawn && draw != null && !p.deleted
+                val colors: (() -> Unit)? = if (p.color != null && !drawn && p.frames == null && p.inLibrary && !p.deleted) onColors else null
                 // What a choice brings or takes away opens and closes.
                 Column(Modifier.fillMaxWidth().opensUp(vm), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 GroupLabel("Picture")
@@ -246,6 +250,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     ChipRow {
                         if (p.color == null) PxChip(fold == 1, { fold(1) }, { Text("Palette") }, icon = Icons.Default.Palette)
                         else if (colors != null) PxChip(false, { vm.sfx(Sfx.CLICK); colors() }, { Text("Colors…") }, icon = Icons.Default.Palette)
+                        else if (drawFirst) PxChip(false, { draw!!() }, { Text("Draw") }, icon = Icons.Default.Brush)
                         // A tap opens or closes its row; holding switches it off (or the last one back on).
                         PxChip(fold == 2, { fold(2) }, { Text("Frame") }, icon = FrameIcon, modifier = Modifier.onHold { vm.toggleFrame() })
                         if (vm.borders.isNotEmpty()) PxChip(fold == 3, { fold(3) }, { Text("Border") },
@@ -279,6 +284,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                         val order = vm.paletteOrder; val pals = order.map { vm.palettes[it] }
                         @Composable fun inks(around: Boolean) { val inks = Inks(vm, around); MenuChip((if (around) "Border colors: " else "Frame colors: ") + inks.items[inks.picked].first, Icons.Default.Palette, inks.items.map { it.first }, inks.picked, onPick = inks::pick) }
                         if (colors != null) PxChip(false, colors, { Text("Colors…") }, icon = Icons.Default.Palette)
+                        else if (drawFirst) PxChip(false, draw!!, { Text("Draw") }, icon = Icons.Default.Brush)
                         else if (p.color == null) MenuChip("Palette: ${vm.palette.short}", Icons.Default.Palette, pals.map { it.name }, pals.indexOfFirst { it.name == vm.palette.name },
                             leading = { i -> Row(Modifier.size(40.dp, 16.dp).clip(pxShape(3.dp))) { pals[i].colors.forEach { c -> Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF000000 or c.toLong()))) } } }) { vm.selectPalette(order[it]) }
                         val fc = frameChoices(vm)
@@ -358,8 +364,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     }
                     showButton()
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = onPrint) { GbIcon(Icons.Default.Print); Text("Print") }
-                    // Drawing and stamps, on a copy: one photo, grey or colour.
-                    if (p.color?.complete != false && p.parts == null && !p.empty) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { onDismiss(); vm.sfx(Sfx.OPEN); vm.drawPhoto(p) }) {
+                    if (draw != null && !drawFirst) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = draw) {
                         GbIcon(Icons.Default.Brush); Text("Draw")
                     }
                     TagsButton(vm, p)

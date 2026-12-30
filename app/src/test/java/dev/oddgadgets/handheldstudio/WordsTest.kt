@@ -72,7 +72,7 @@ class WordsTest {
         assertEquals("12 fotos, 1 marco o borde y 3 canciones: de vuelta.", es.of("Put back 12 photos, 1 frame or border and 3 songs."))
         assertEquals("Fuera de la tarjeta, en la papelera durante 7 días.", es.of("Off the card, in the bin for 7 days."))
         assertEquals("写真9枚 ×2をBrother QL-710Wに送りました。", ja.of("Sent 9 photos ×2 to the Brother QL-710W."))
-        assertEquals("2 seleccionadas · 5 de 30 fotos leídas…", es.of("2 selected · 5 of 30 photos in…"))
+        assertEquals("Elegidas: 2 · 5 de 30 fotos leídas…", es.of("2 selected · 5 of 30 photos in…"))
         assertEquals("512 × 448 px · sin marco", es.of("512 × 448 px · no frame")); assertEquals("Paleta: Color (Japón)", es.of("Palette: Color (JPN)")); assertEquals("Game Boy Color", es.of("Game Boy Color"))
         assertEquals("Foto 02", es.of("Photo 02")); assertEquals("Photo! Gold", es.of("Photo! Gold"))
         assertEquals("9 foto's van de cassette gelezen. De 3 kaders zijn ook bewaard.", nl.of("Read 9 photos from the cartridge. Kept its 3 frames too."))
