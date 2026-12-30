@@ -9,15 +9,26 @@ import org.junit.Test
 
 /** What LSDj gets from outside: controllers, MIDI, muting, going back. */
 class LsdjPlayTest {
-    @Test fun `a controller's buttons`() { val got = ArrayList<Int>(); var swap = false; val k = PadKeys({ swap }) { got += it }
-        assertTrue(k.key(KeyEvent.KEYCODE_BUTTON_A, true)); assertTrue(k.key(KeyEvent.KEYCODE_BUTTON_A, true)); swap = true; assertTrue(k.key(KeyEvent.KEYCODE_BUTTON_A, false))
+    @Test fun `a controller's buttons`() { val got = ArrayList<Int>(); var map = PadMap(); val k = PadKeys({ map }) { got += it }
+        assertTrue(k.key(KeyEvent.KEYCODE_BUTTON_A, true)); assertTrue(k.key(KeyEvent.KEYCODE_BUTTON_A, true)); map = map.with(KeyEvent.KEYCODE_BUTTON_B, Pad.A); assertTrue(k.key(KeyEvent.KEYCODE_BUTTON_A, false))
         k.key(KeyEvent.KEYCODE_BUTTON_A, true); k.key(KeyEvent.KEYCODE_BUTTON_A, false); assertEquals(listOf(Pad.A, 0, Pad.B, 0), got); got.clear()
         // Both at once, but never next to Select: that erases all songs.
         k.key(KeyEvent.KEYCODE_BUTTON_X, true); k.key(KeyEvent.KEYCODE_BUTTON_L1, true); assertEquals(listOf(Pad.A or Pad.B, Pad.SELECT), got); k.letGo(); assertEquals(0, got.last()); got.clear()
         // Not ours: the volume, back.
         for (c in listOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_Q)) { assertFalse(k.key(c, true)); assertFalse(k.key(c, false)) }; assertEquals(emptyList<Int>(), got) }
 
-    @Test fun `a stick gives one way at a time`() { val got = ArrayList<Int>(); val k = PadKeys({ false }) { got += it }
+    @Test fun `every button can have another key`() { val a = KeyEvent.KEYCODE_BUTTON_A; val b = KeyEvent.KEYCODE_BUTTON_B
+        // A and B swap in one go, and back; a keyboard's keys stay out of it.
+        val m = PadMap().with(b, Pad.A); assertEquals(Pad.A, m.keys[b]); assertEquals(Pad.B, m.keys[a]); assertEquals(Pad.A, m.keys[KeyEvent.KEYCODE_X]); assertEquals("", m.with(a, Pad.A).text())
+        // One of two: the other one stays, nobody loses their last key.
+        val n = m.with(KeyEvent.KEYCODE_BUTTON_X, Pad.START); assertEquals(listOf(KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_C), n.of(PadMap.BOTH)); assertEquals(4, n.of(Pad.START).count { !PadMap.board(it) })
+        // One nobody had, as on an unknown controller; never the phone's own.
+        assertEquals(Pad.UP, n.with(KeyEvent.KEYCODE_BUTTON_7, Pad.UP).keys[KeyEvent.KEYCODE_BUTTON_7]); for (c in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_HOME, 0)) assertSame(n, n.with(c, Pad.A))
+        assertEquals(n.keys, PadMap.of(n.text()).keys); for (t in listOf(null, "", "x", "1:2:3,a:b", "96:999")) assertEquals(PadMap.USUAL, PadMap.of(t).keys)
+        assertEquals(listOf("L1", "R2", "Start", "Select", "X", "Shift", "Up", "Right", "16", "7"), listOf(KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_X, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_BUTTON_16, KeyEvent.KEYCODE_7).map(PadMap::name))
+        var p: PadMap = PadMap(); val r = java.util.Random(1); repeat(500) { p = p.with(PadMap.USUAL.keys.random(kotlin.random.Random(r.nextInt())), PadMap.BUTTONS[r.nextInt(9)]); for (x in PadMap.BUTTONS) assertTrue(p.of(x).any { !PadMap.board(it) }) } }
+
+    @Test fun `a stick gives one way at a time`() { val got = ArrayList<Int>(); val k = PadKeys({ PadMap() }) { got += it }
         k.stick(0.3f, 0f); assertEquals(0, got.size); k.stick(0.9f, 0.1f); k.stick(0.7f, 0.8f); k.stick(0.4f, 0.1f); assertEquals(listOf(Pad.RIGHT), got)
         k.stick(0.1f, 0.9f); k.stick(0f, 0f); assertEquals(listOf(Pad.RIGHT, Pad.DOWN, 0), got); k.stick(0f, -1f); k.key(KeyEvent.KEYCODE_DPAD_LEFT, true); assertEquals(1, Integer.bitCount(got.last() and 0xF0)) }
 

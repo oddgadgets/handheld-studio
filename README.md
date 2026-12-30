@@ -45,7 +45,7 @@ Your handheld's photos, songs and saves on your Android phone.
 - List, save, add, rename and delete songs on the cartridge, a backup or a flash cart's SD card. **Save to** puts a song back on the cart, the card or a file.
 - Play them as LSDj does, and save them as M4A, WAV, MIDI, a hUGETracker song or one file per channel.
 - Run your own LSDj in the app with on-screen buttons, and edit songs as on the console. Its controls are a tap away, with optional shortcut buttons (copy, paste, clone, solo…) and each channel's wave under the screen: tap one to mute it, hold it for only that one.
-- **Play LSDj with real buttons:** a game controller or keyboard, over Bluetooth or USB.
+- **Play LSDj with real buttons:** a game controller or keyboard, over Bluetooth or USB, with every button where you want it.
 - **Go back** to how your song was a few minutes ago, when you've deleted the wrong thing.
 - Record a set as one file, or every channel as its own.
 - **MIDI into LSDj** over USB: set its SYNC to MIDI to follow a clock, or to KEYBD to play notes (new, not tried with real gear yet).

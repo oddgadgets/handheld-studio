@@ -1,6 +1,8 @@
 package dev.oddgadgets.handheldstudio
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.systemGestureExclusion
@@ -149,7 +151,7 @@ fun LsdjDialog(vm: CamViewModel) {
         MidiPlug(ctx, { vm.lsdjMachine?.link?.unplugged() }) { msg, from, count, t -> at = t; s.feed(msg, from, count) } }
     DisposableEffect(Unit) { onDispose { midi.close() } }
     FullWindow({ leave() }) { wide ->
-        PadKeysHere(remember(m) { PadKeys({ vm.lsdjSwap }) { m.pressKeys(it) } })
+        PadKeysHere(remember(m) { PadKeys({ vm.padMap }) { m.pressKeys(it) } })
         // The phone going to sleep would stop the song.
         val view = androidx.compose.ui.platform.LocalView.current
         DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
@@ -235,7 +237,7 @@ private fun LsdjBack(vm: CamViewModel, onClose: () -> Unit) {
     val list = remember { val now = android.os.SystemClock.elapsedRealtime(); val l = vm.lsdjPast.moments
         l.mapIndexed { i, m -> (if (i == 0) "When you opened it" else lsdjAgo(now - m.at)) to m }.asReversed().distinctBy { it.first } }
     AppDialog(onDismissRequest = { vm.sfx(Sfx.CLOSE); onClose() }, title = { Text("Go back") },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text("The song as it was. You can come back to now, too.", style = MaterialTheme.typography.bodySmall)
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) { Text("The song as it was. You can come back to now, too.", style = MaterialTheme.typography.bodySmall)
             list.forEach { (name, m) -> AppOutlinedButton(shape = btnShape(), border = outlineBorder(), modifier = Modifier.fillMaxWidth(), onClick = { onClose(); vm.lsdjBack(m) }) { Text(name) } } } },
         confirmButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); onClose() }) { Text("Close") } })
 }
@@ -245,15 +247,14 @@ internal fun lsdjAgo(ms: Long): String { val s = ms / 1000; return if (s < 60) "
 /** What LSDj's buttons do, by its own help ([LsdjHelp]), and the switch for the [LsdjShortcut]s. The song plays on. */
 @Composable
 private fun LsdjControls(vm: CamViewModel, help: List<LsdjHelp.Page>, /** What's plugged in for MIDI. */ midi: String?, onClose: () -> Unit) {
+    var mapping by remember { mutableStateOf(false) }; if (mapping) PadMapWindow(vm) { mapping = false }
     var page by remember { mutableIntStateOf(0) }; val links = androidx.compose.ui.platform.LocalUriHandler.current
     AppDialog(onDismissRequest = onClose, title = { Text("Controls") },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CheckRow(vm.lsdjShortcuts, { vm.sfx(Sfx.CLICK); vm.showLsdjShortcuts(it) }, "Shortcut buttons")
-            // Only what's there to use now.
-            val small = MaterialTheme.typography.bodySmall; val (pad, keys) = remember { PadKeys.controller() to PadKeys.keyboard() }
+            val small = MaterialTheme.typography.bodySmall
+            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.OPEN); mapping = true }) { Text("Controller buttons") }
             if (vm.lsdjScope) Text("Tap a wave to mute it. Hold it to hear only that one.", style = small)
-            if (pad) { CheckRow(vm.lsdjSwap, { vm.sfx(Sfx.CLICK); vm.toggleLsdjSwap() }, "Swap A and B"); Text("Controller: L is Select, R is Start, X and Y are A+B.", style = small) }
-            if (keys) Text("Keyboard: X is A, Z is B, C is A+B, Enter is Start, Shift is Select.", style = small)
             if (midi != null) Text("MIDI: set SYNC in LSDj to MIDI to follow the clock, or to KEYBD to play notes.", style = small)
             if (help.isNotEmpty()) {
                 ChipRow { help.forEachIndexed { i, p -> PxChip(page == i, { vm.sfx(Sfx.CLICK); page = i }, { Text(p.title, own = true) }) } }

@@ -271,9 +271,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var lsdjWhole by mutableStateOf(prefs.getBoolean("lsdjWhole", false)); private set
     /** How LSDj's song was before, since it was opened. */
     internal val lsdjPast = LsdjPast()
-    /** A controller's A and B the other way round. */
-    var lsdjSwap by mutableStateOf(prefs.getBoolean("lsdjSwap", false)); private set
-    fun toggleLsdjSwap() { lsdjSwap = !lsdjSwap; prefs.edit().putBoolean("lsdjSwap", lsdjSwap).apply() }
+    /** Which key of a controller or keyboard is which button. 0.7.1 could only swap A and B (`lsdjSwap`). */
+    var padMap by mutableStateOf(prefs.getString("padMap", null)?.let(PadMap::of) ?: if (prefs.getBoolean("lsdjSwap", false)) PadMap().with(android.view.KeyEvent.KEYCODE_BUTTON_B, Pad.A) else PadMap()); private set
+    fun pickPadMap(m: PadMap) { padMap = m; prefs.edit().putString("padMap", m.text()).apply() }
     /** Recording LSDj keeps each channel by itself too. */
     var lsdjApart by mutableStateOf(prefs.getBoolean("lsdjApart", false)); private set
     fun toggleLsdjApart() { lsdjApart = !lsdjApart; prefs.edit().putBoolean("lsdjApart", lsdjApart).apply() }
