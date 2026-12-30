@@ -3105,12 +3105,16 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.renameKept(vm.keptSongs[0], "Été") }; until { vm.keptSongs[0].song.title == "Été" }; check("renamed ${vm.keptSongs[0].file.name}", vm.keptSongs.size == 1)
       r.runOnUiThread { vm.addSongs(listOf(file("again.gbs", GbsTest.file()))) }; until { vm.message != null }; check("again", vm.message == "Already kept." && vm.keptSongs.size == 1); vm.message = null
       r.runOnUiThread { vm.addSongs(listOf(file("pack.zip", zip("a/readme.txt" to ByteArray(9), *(1..9).map { "a/s$it.gbs" to GbsTest.file(title = "<?>", songs = it, first = 1) }.toTypedArray())))) }; until { vm.keptSongs.size == 10 }; check("zip ${vm.keptSongs.map { it.song.title }}", vm.keptSongs.size == 10); wait(4); vm.message = null; snap("$n pack")
+      r.runOnUiThread { vm.addSongs(listOf(file("scale.uge", UgeTest.file("Scale in C")))) }; until { vm.keptSongs.size == 11 }; wait(4); vm.message = null; val u = vm.keptSongs.first { it.song is HugeSong }; check("uge about ${u.song.about()}", u.song.about() == "hUGETracker · 0:05 · Nobody")
+      r.runOnUiThread { vm.playSong(u.first.first, u.first.second, u.queue) }; until { vm.playedSecs > 0.2 }; check("uge plays", vm.playingName == "Scale in C"); snap("$n uge"); r.runOnUiThread { vm.stopSong() }; wait(3)
+      r.runOnUiThread { vm.songAudio(u.song, wav = true, seconds = 60) }; until { vm.message != null }; check("uge audio ${vm.message}", vm.message == "Saved Scale in C.wav to Download/Handheld Studio/hUGETracker."); vm.message = null
+      r.runOnUiThread { vm.saveSong(u.song) }; until { vm.message != null }; check("uge saved", vm.message == "Saved Scale in C to Download/Handheld Studio/hUGETracker."); vm.message = null
       r.runOnUiThread { vm.addSongs(listOf(file("bad.gbs", ByteArray(600)))) }; until { vm.message != null }; check("bad", vm.message == "No song in that file."); vm.message = null
       r.runOnUiThread { vm.songAudio(k.song, wav = true, seconds = 2) }; until { vm.message != null }; check("audio", vm.message == "Saved Two tones 2.wav to Download/Handheld Studio/GBS."); vm.message = null
       r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, midi = true) }; until { vm.message != null }; check("midi", vm.message == "Saved Two tones 2.mid to Download/Handheld Studio/GBS."); vm.message = null
-      check("for a video ${vm.videoSongs.size}", vm.videoSongs.size == 48)
+      check("for a video ${vm.videoSongs.size}", vm.videoSongs.size == 49)
       println("PAINT $n done, no words for $missed"); scen.close() }
-    board(name, 2, 8) }
+    board(name, 2, 10) }
   fun songFilesA() = songFiles("songFilesA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
   fun songFilesB() = songFiles("songFilesB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
   /** The line under every song: what it was made with, its length if known. */

@@ -27,6 +27,7 @@ internal val CREDITS = listOf(
     Credit("FlashGBX", "Lesserkuma", "Reading and writing cartridges, the save's layout, palettes, a frame", "https://github.com/Lesserkuma/FlashGBX", "GPL-3.0"),
     Credit("SameBoy", "Lior Halphon", "The Game Boy's sound chip", "https://github.com/LIJI32/SameBoy", "MIT"),
     Credit("gbsplay", "Tobias Diedrich, Christian Garbs", "How GBS files work", "https://github.com/mmitch/gbsplay"),
+    Credit("hUGETracker, hUGEDriver", "SuperDisk", "hUGETracker songs, and how they play", "https://github.com/SuperDisk/hUGETracker"),
     Credit("liblsdj", "Stijn Frishert", "LSDj songs", "https://github.com/stijnfrishert/libLSDJ", "MIT"),
     Credit("LSDPatcher", "Johan Kotlinski, Florian Dormont", "LSDj sample kits", "https://github.com/jkotlinski/lsdpatch", "MIT"),
     Credit("usb-serial-for-android", "Mike Wakerly, Kai Morich", "Talking to the reader", "https://github.com/mik3y/usb-serial-for-android", "MIT"),

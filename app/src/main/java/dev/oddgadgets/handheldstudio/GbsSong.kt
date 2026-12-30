@@ -18,15 +18,12 @@ class GbsSong private constructor(private val data: ByteArray, val number: Int) 
     override fun bytes() = data
     /** Whatever it's called now. */
     override fun same(file: ByteArray) = file.size == data.size && looksLike(file) && plain(file).contentEquals(plain(data))
-    override fun named(name: String): GbsSong { val b = data.copyOf(); val t = fit(name); for (i in 0 until TEXT) b[TITLE + i] = t.getOrElse(i) { 0 }; return GbsSong(b, number) }
+    override fun named(name: String): GbsSong { val b = data.copyOf(); val t = textBytes(name, TEXT); for (i in 0 until TEXT) b[TITLE + i] = t.getOrElse(i) { 0 }; return GbsSong(b, number) }
     override val key by lazy { tuneKey(plain(data), byteArrayOf(number.toByte())) }
     override val all: List<Tune> get() = (1..count).map { GbsSong(data, it) }
     override fun player(): TunePlayer = ChipTune(GbRecorder({ apart, _ -> GbConsole(console(apart)) }), name)
 
-    /** One of its three texts; none when it's empty or "<?>", as they write what they don't know. */
-    private fun text(at: Int): String? { val b = data.copyOfRange(at, at + TEXT).takeWhile { it.toInt() != 0 }.toByteArray()
-        val s = String(b, Charsets.UTF_8).let { if ('\uFFFD' in it) String(b, Charsets.ISO_8859_1) else it }
-        return s.filter { !it.isISOControl() }.trim().takeIf { it.isNotEmpty() && it != "<?>" } }
+    private fun text(at: Int): String? = tuneText(data.copyOfRange(at, at + TEXT).takeWhile { it.toInt() != 0 }.toByteArray())
 
     internal fun console(apart: Boolean = false): MiniGb { val rom = cartridge(); val color = timer and 0x80 != 0 || (DATA until data.size - 1).any { byte(it) == 0xE0 && byte(it + 1) == 0x70 }
         return MiniGb(rom.size / BANK, MiniGb.GBS, superGb = false, color = color) { n -> rom.copyOfRange(n * BANK, (n + 1) * BANK) }.also { gb -> gb.apu = GbApu(GbRecorder.RATE, color).also { it.apart = apart } } }
@@ -69,7 +66,5 @@ class GbsSong private constructor(private val data: ByteArray, val number: Int) 
         fun read(data: ByteArray, stem: String): GbsSong? { if (!looksLike(data)) return null
             val s = GbsSong(data, (data[5].toInt() and 255).coerceIn(1, data[4].toInt() and 255)); return if (s.title.isEmpty()) s.named(stem) else s }
         private fun plain(d: ByteArray) = d.copyOf().also { it.fill(0, TITLE, TITLE + TEXT) }
-        /** As much of [s] as fits, never half a letter. */
-        private fun fit(s: String): ByteArray { var t = s.trim(); while (t.toByteArray().size > TEXT) t = t.dropLast(1); return t.toByteArray() }
     }
 }

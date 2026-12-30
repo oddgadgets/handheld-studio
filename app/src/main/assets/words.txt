@@ -1410,3 +1410,4 @@ Song {#}|Canción {}|曲{}|Nummer {}|Song {}|Morceau {}|Música {}|Brano {}
 Show all {#}|Ver las {}|{}件すべて表示|Alle {} tonen|Alle {} zeigen|Tout voir ({})|Ver todas ({})|Mostra tutti ({})
 No song in that file.|En ese archivo no hay ninguna canción.|そのファイルに曲はありません。|Er zit geen nummer in dat bestand.|In der Datei ist kein Song.|Aucun morceau dans ce fichier.|Não há música nesse arquivo.|Nessun brano in quel file.
 How GBS files work|Cómo funcionan los archivos GBS|GBSファイルのしくみ|Hoe GBS-bestanden werken|Wie GBS-Dateien funktionieren|Le fonctionnement des fichiers GBS|Como funcionam os arquivos GBS|Come funzionano i file GBS
+hUGETracker songs, and how they play|Canciones de hUGETracker y cómo suenan|hUGETrackerの曲とその鳴らし方|hUGETracker-nummers, en hoe ze spelen|hUGETracker-Songs und wie sie spielen|Les morceaux hUGETracker et leur lecture|Músicas do hUGETracker e como elas tocam|I brani di hUGETracker e come suonano

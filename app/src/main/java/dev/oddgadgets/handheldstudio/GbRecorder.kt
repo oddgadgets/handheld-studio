@@ -30,6 +30,7 @@ class ChipSource(hz: Double, color: Boolean = false, private val tick: (GbApu) -
 
 /** The sound of a [GbSource] as it's made, or for a file: LSDj's songs, GBS files and those of the trackers all go through here. */
 class GbRecorder(/** Up and ready to play; [apart]: each channel can be had by itself. */ private val start: (apart: Boolean, cancel: () -> Boolean) -> GbSource,
+                 /** How long once round takes, when that's known without listening. */ private val once: Double? = null,
                  /** What sets it going, when that's part of the song ([GbSource.go] for a while). */ private val begin: (GbSource, (Double) -> Boolean) -> Unit = { _, _ -> }) {
     /**
      * Hands over each quarter second as it's made ([onChunk] gets the stereo samples, 16-bit at [RATE], and the time played so far): for playing
@@ -66,13 +67,14 @@ class GbRecorder(/** Up and ready to play; [apart]: each channel can be had by i
      */
     fun record(maxSeconds: Int = 180, quiet: Double = 3.0, progress: (Float) -> Unit = {}, cancel: () -> Boolean = { false }, hum: Boolean = false,
                onePass: Boolean = false, apart: ((List<ShortArray>) -> Unit)? = null, notes: SongMidi? = null, mix: (ShortArray) -> Unit): TunePlayer.Length {
-        val loops = if (onePass) LoopFinder(RATE) else null; var looped: Int? = null
+        val loops = if (onePass && once == null) LoopFinder(RATE) else null; var looped: Int? = null; val end = once?.takeIf { onePass }?.let { Math.round(it * RATE).toInt() }
         var made = 0; var loud = 0
         stream(maxSeconds, quiet, { cancel() || looped != null }, { hum }, apart, notes) { pcm, t ->
             mix(pcm); progress((t / maxSeconds).toFloat())
             pcm.indexOfLast { kotlin.math.abs(it.toInt()) >= 300 }.let { if (it >= 0) loud = made + it / 2 + 1 }
             made += pcm.size / 2
             loops?.let { it.add(pcm); looped = it.passEnd() }
+            if (end != null && made >= end + RATE * 3) looped = end
         }
         looped?.let { return TunePlayer.Length(minOf(made, it + RATE * 3), 3.0, looped = true) }
         // Leave off the silence at the end, but keep a short tail.

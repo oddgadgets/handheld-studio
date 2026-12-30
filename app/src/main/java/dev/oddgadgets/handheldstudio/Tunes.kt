@@ -30,6 +30,10 @@ interface Tune {
 fun Tune.about(more: String? = null) = about(program, seconds, listOfNotNull(all.size.takeIf { it > 1 }?.let { tr("$it songs") }, by, more).joinToString(" · ").ifEmpty { null })
 fun about(program: String, seconds: Double? = null, more: String? = null): String =
     listOfNotNull(tr(program), seconds?.let { s -> Math.round(s).toInt().coerceAtLeast(1).let { "%d:%02d".format(it / 60, it % 60) } }, more).joinToString(" · ")
+/** A text in a song file; none when it's empty or "<?>", as GBS files write what they don't know. */
+internal fun tuneText(b: ByteArray): String? = String(b, Charsets.UTF_8).let { if ('\uFFFD' in it) String(b, Charsets.ISO_8859_1) else it }.filter { !it.isISOControl() }.trim().takeIf { it.isNotEmpty() && it != "<?>" }
+/** As much of [s] as fits in [max], never half a letter. */
+internal fun textBytes(s: String, max: Int): ByteArray { var t = s.trim(); while (t.toByteArray().size > max) t = t.dropLast(1); return t.toByteArray() }
 internal fun tuneKey(vararg b: ByteArray) = java.security.MessageDigest.getInstance("SHA-1").also { d -> b.forEach(d::update) }.digest().take(8).joinToString("") { "%02x".format(it) }
 
 /** One song and what it takes to hear it. All sound is stereo, 16-bit, at 44100. */
@@ -48,13 +52,13 @@ interface TunePlayer {
 
 /** The files songs are kept in, all kinds: the one place that knows them by their endings and by what's in them. */
 object TuneFiles {
-    private val PROGRAMS = mapOf("lsdsng" to LsdjSave.PROGRAM, "lsdprj" to LsdjSave.PROGRAM, PaintSong.ENDING to MarioPaint.NAME, GbsSong.ENDING to GbsSong.PROGRAM)
+    private val PROGRAMS = mapOf("lsdsng" to LsdjSave.PROGRAM, "lsdprj" to LsdjSave.PROGRAM, PaintSong.ENDING to MarioPaint.NAME, GbsSong.ENDING to GbsSong.PROGRAM, HugeSong.ENDING to HugeSong.PROGRAM)
     /** What the app keeps them as. */
     val ENDINGS = PROGRAMS.keys - "lsdprj"
     /** What a song file ending in [ending] was made with; null when that's no song. */
     fun program(ending: String): String? = PROGRAMS[ending.lowercase()]
     /** [data] as a song, called [stem] when it has no name of its own; null when it isn't one that says so (LSDj's don't: [LsdjSave.readFile]). */
-    fun read(data: ByteArray, stem: String): Tune? = GbsSong.read(data, stem)
+    fun read(data: ByteArray, stem: String): Tune? = GbsSong.read(data, stem) ?: HugeSong.read(data, stem)
     /** One the app kept, by its [ending]. */
     fun kept(data: ByteArray, ending: String, stem: String): Tune? = when (ending) { PaintSong.ENDING -> PaintSong.read(data); "lsdsng" -> LsdjSave.readFile(data); else -> read(data, stem) }
     /** Every song in a zip, as they're shared; empty when [data] is none, or has none. */
