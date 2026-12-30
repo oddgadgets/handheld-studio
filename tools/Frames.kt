@@ -30,7 +30,9 @@ class Speaker : org.robolectric.shadows.ShadowAudioTrack() {
   @Synchronized private fun go() { val now = System.nanoTime(); if (on() && last > 0) heard = minOf(given.toDouble(), heard + (now - last) / 1e9 * track.sampleRate * FAST); last = now }
   @Implementation protected fun native_write_short(pcm: ShortArray, from: Int, count: Int, format: Int, wait: Boolean): Int { val ch = track.channelCount
     if (track.playState == android.media.AudioTrack.PLAYSTATE_STOPPED) { given += count / ch; return count }
-    while (true) { go(); val room = track.sampleRate / 2 - (given - heard).toInt(); if (room > 0) { val n = minOf(room, count / ch); given += n; return n * ch }; if (!wait || !on()) return 0; Thread.sleep(2) } }
+    var left = count / ch
+    // Waiting, it only comes back once it has taken everything, like a real one.
+    while (true) { go(); val n = minOf(track.sampleRate / 2 - (given - heard).toInt(), left); if (n > 0) { given += n; left -= n }; if (left == 0 || !wait || !on()) return count - left * ch; Thread.sleep(2) } }
   @Implementation override fun getPlaybackHeadPosition(): Int { go(); return heard.toInt() }
   companion object { const val FAST = 6 }
 }
@@ -623,6 +625,22 @@ abstract class AnimBase {
       hit("Select"); step(300); println("PAINT keys $t block=${vm.lsdjMachine?.block}"); snap("row $t"); hit("Controls"); step(600); snap("controls $t"); hit("Select/copy/paste"); step(300); if (t in listOf(null, IntroStyle.DMG, IntroStyle.CTR)) snap("copy $t")
       r.runOnUiThread { vm.closeLsdj(false) }; step(300); scen.close() }
     board("lsdjKeys", 2, 7) }
+  /** The channels' waves under LSDj while a real song plays (lsdj.gb and prj/ next to the output folder): upright, with the shortcuts, edge to edge, and gone again. */
+  private fun lsdjWaves(name: String, wide: Boolean, looks: List<IntroStyle?>) { val rom = File(out, "../lsdj.gb"); val f = File(out, "../prj").listFiles()?.minByOrNull { it.name }; if (!rom.exists() || f == null) { println("REC none"); return }
+    val app = RuntimeEnvironment.getApplication(); if (wide) RuntimeEnvironment.setQualifiers("w860dp-h411dp-420dpi")
+    for (t in looks) { rom.copyTo(File(app.filesDir, "lsdj.gb"), overwrite = true); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+      start("nosave" to true, "gbMode" to (t != null), "theme" to (t ?: IntroStyle.DMG).name, "lsdjScope" to false, "lsdjWhole" to false, "lsdjShortcuts" to false); hit("Later")
+      r.runOnUiThread { vm.openSongsFile(Uri.parse("content://example/lsdj.sav"), LsdjSave.empty(LsdjSave.readFile(f.readBytes()).song).bytes) }; step(1500)
+      r.runOnUiThread { vm.openLsdj() }; for (k in 1..200) { Thread.sleep(50); step(50); if (vm.lsdjMachine != null) break }; Thread.sleep(1200); step(300)
+      val m = vm.lsdjMachine!!; r.runOnUiThread { m.press(Pad.START) }; Thread.sleep(100); r.runOnUiThread { m.press(0) }; hit("Screen and sound"); hit("Scope"); if (t == null || t == IntroStyle.DMG) snap("$t chips"); hit("Screen and sound")
+      var there = 0; for (k in 1..60) { Thread.sleep(30); step(30); there = (0 until 4).count { m.scope.look(it, m.heard, FloatArray(SongScope.WIDE)) }; if (there == 4 && k > 20) break }; println("PAINT waves $t: $there of 4, heard ${m.heard}" + if (there < 4) " FAIL" else "")
+      snap("$t waves"); r.runOnUiThread { vm.showLsdjShortcuts(true); vm.toggleLsdjWhole() }; repeat(10) { Thread.sleep(50); step(100) }; snap("$t all")
+      r.runOnUiThread { vm.toggleLsdjScope() }; repeat(6) { Thread.sleep(50); step(100) }; if (m.scope.wants) println("PAINT waves $t FAIL still wanted")
+      r.runOnUiThread { vm.closeLsdj(false) }; step(300); scen.close() }
+    board(name, 2, 8) }
+  fun lsdjWavesA() = lsdjWaves("lsdjWavesA", false, listOf(null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA))
+  fun lsdjWavesB() = lsdjWaves("lsdjWavesB", false, listOf(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR))
+  fun lsdjWavesC() = lsdjWaves("lsdjWavesC", true, listOf(null, IntroStyle.SGB, IntroStyle.CTR))
   fun takeBack() { val rom = File(out, "../lsdj.gb"); if (!rom.exists()) { println("REC none"); return }
     val app = RuntimeEnvironment.getApplication()
     for (gb in listOf(true, false)) { rom.copyTo(File(app.filesDir, "lsdj.gb"), overwrite = true); start("nosave" to true, "gbMode" to gb); hit("Later")

@@ -29,6 +29,10 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
     var block by mutableStateOf(false); private set
     internal fun shortcut(k: LsdjShortcut) { pad.combo(k.steps(pad.block)); block = pad.block }
     val held get() = pad.held
+    /** Each channel's wave, while it's shown. */
+    val scope = SongScope()
+    /** The sample that's heard now, counted from the last [start]. */
+    val heard get() = runCatching { track?.playbackHeadPosition }.getOrNull() ?: 0
     @Volatile private var running = false
     @Volatile private var track: android.media.AudioTrack? = null
     private var thread: Thread? = null
@@ -69,17 +73,19 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
         var wait = maxOf(min / 4, rate * 60 / 1000)
         track.setBufferSizeInFrames(wait)
         var late = 0
-        this.track = track
+        scope.start(); this.track = track
         val buzz = GbHum(rate)
         try {
             track.play()
             while (running) {
                 gb.held = pad.frame()
                 gb.apu!!.hum = if (hum()) buzz else null
+                val waves = scope.wants; gb.apu!!.apart = waves
                 // One screen's worth (70224 clocks) at a time.
                 val end = gb.clock + 70224
                 while (gb.clock < end) { if (gb.stuck) { failed = true; running = false; break }; gb.step() }
-                val pcm = gb.apu!!.drain()
+                if (waves) scope.hear(gb.apu!!.drainApart())
+                val pcm = gb.apu!!.drain(); scope.moved(pcm.size / 2)
                 onAudio(pcm)
                 track.write(pcm, 0, pcm.size)
                 val n = track.underrunCount

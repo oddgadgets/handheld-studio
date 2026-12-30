@@ -49,16 +49,16 @@ class SongScope : PartsEar {
     companion object { private const val SIZE = 1 shl 17; private const val CHUNK = 1 shl 14; /** The lowest note's one turn. */ private const val LONGEST = 1100; const val WIDE = 1200 }
 }
 
-/** What each channel does, live. */
+/** What each channel does, live: [heard] is the sample the ear is at. [lanes]: how many there will be, until the first sound tells. */
 @Composable
-internal fun ScopeRow(vm: CamViewModel) { var frame by remember { mutableLongStateOf(0L) }; val s = vm.songScope
-    DisposableEffect(Unit) { s.wants = true; onDispose { s.wants = false } }
-    LaunchedEffect(vm.songPaused) { do withFrameNanos { frame = it } while (!vm.songPaused) }
+internal fun ScopeRow(s: SongScope, lanes: Int, paused: Boolean, modifier: Modifier = Modifier, heard: () -> Int) { var frame by remember { mutableLongStateOf(0L) }
+    DisposableEffect(s) { s.wants = true; onDispose { s.wants = false } }
+    LaunchedEffect(paused) { do withFrameNanos { frame = it } while (!paused) }
     val ink = MaterialTheme.colorScheme.primary; val quiet = ink.copy(alpha = 0.3f); val cell = LocalScreenGrid.current?.cellPx?.toFloat()
     val look = remember { FloatArray(SongScope.WIDE) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        repeat(s.channels.takeIf { it > 0 } ?: if (vm.playingTune is PaintSong) 3 else 4) { c -> Canvas(Modifier.weight(1f).height(36.dp)) { frame
-            val u = cell ?: 1.5.dp.toPx(); val n = (size.width / u).toInt(); val rows = (size.height / u).toInt(); val there = s.look(c, vm.heardFrames(), look); var before = -1
+    Row(modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        repeat(s.channels.takeIf { it > 0 } ?: lanes) { c -> Canvas(Modifier.weight(1f).height(36.dp)) { frame
+            val u = cell ?: 1.5.dp.toPx(); val n = (size.width / u).toInt(); val rows = (size.height / u).toInt(); val there = s.look(c, heard(), look); var before = -1
             for (x in 0 until n) { val y = if (there) ((1 - look[x * (look.size - 1) / n]) / 2 * (rows - 1)).toInt().coerceIn(0, rows - 1) else rows / 2
                 // One line without holes: from the row before to this one.
                 val a = if (before < 0) y else minOf(y, before); val b = if (before < 0) y else maxOf(y, before); before = y

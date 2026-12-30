@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Tune
@@ -162,10 +163,11 @@ fun LsdjDialog(vm: CamViewModel) {
         }
         @Composable fun shortcuts(at: Modifier) { if (vm.lsdjShortcuts) { val haptic = LocalHapticFeedback.current; val keys = remember(help) { LsdjShortcut.of(help) }
             ChipRow(at) { keys.forEach { k -> PxChip(k == LsdjShortcut.SELECT && m.block, { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); m.shortcut(k) }, { Text(k.label) }) } } } }
-        /** The picture between the buttons, [high] with its shortcuts under it. */
+        @Composable fun waves(at: Modifier) { if (vm.lsdjScope) ScopeRow(m.scope, 4, quiet, at) { m.heard } }
+        /** The picture between the buttons, [high] with its waves and shortcuts under it. */
         @Composable fun androidx.compose.foundation.layout.BoxScope.middle(high: androidx.compose.ui.unit.Dp) = Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-            LsdjPicture(vm, m, border, whole, Modifier.size(high * shape, high)); shortcuts(Modifier.width(high * shape).padding(top = 4.dp)) }
-        val under = if (vm.lsdjShortcuts) 60.dp else 0.dp
+            LsdjPicture(vm, m, border, whole, Modifier.size(high * shape, high)); waves(Modifier.width(high * shape)); shortcuts(Modifier.width(high * shape).padding(top = 4.dp)) }
+        val under = (if (vm.lsdjShortcuts) 60.dp else 0.dp) + if (vm.lsdjScope) 44.dp else 0.dp
         if (wide && whole && !tuning && !m.failed) {
             // From top to bottom: the row on top goes to its sides.
             val high = minOf((maxWidth - 376.dp) / shape, maxHeight - under).coerceAtLeast(72.dp); val mid = high * shape; val side = (maxWidth - mid) / 2
@@ -180,6 +182,7 @@ fun LsdjDialog(vm: CamViewModel) {
                     MenuChip("Console: " + if (m.color) "Color" else "Original", Icons.Default.VideogameAsset, listOf("Original", "Color"), if (m.color) 1 else 0) { if ((it == 1) != m.color) vm.toggleLsdjColor() }
                     PxChip(vm.songHum, { vm.sfx(Sfx.CLICK); vm.toggleSongHum() }, { Text("Hum") }, icon = Icons.Default.MusicNote)
                     PxChip(vm.lsdjWhole, { vm.sfx(Sfx.CLICK); vm.toggleLsdjWhole() }, { Text("Edge to edge") }, icon = Icons.Default.Fullscreen)
+                    PxChip(vm.lsdjScope, { vm.sfx(Sfx.CLICK); vm.toggleLsdjScope() }, { Text("Scope") }, icon = Icons.Default.GraphicEq)
                     if (vm.borders.isNotEmpty()) MenuChip("Border: ${vm.lsdjBorder?.name ?: "None"}", Icons.Default.Tv, listOf("None") + vm.borders.map { it.name }, vm.borders.indexOfFirst { it.id == vm.lsdjBorder?.id } + 1) { i ->
                         vm.pickLsdjBorder(if (i == 0) 0L else vm.borders[i - 1].id) }
                 }
@@ -193,6 +196,7 @@ fun LsdjDialog(vm: CamViewModel) {
                 } else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     val high = minOf((if (border != null || whole) across else across - 16.dp) / shape, room * 0.6f)
                     LsdjPicture(vm, m, border, whole, Modifier.size(high * shape, high))
+                    waves(Modifier.padding(horizontal = 12.dp))
                     shortcuts(Modifier.padding(horizontal = 12.dp).padding(top = 4.dp))
                     PadArea(m, ink, Modifier.fillMaxWidth().weight(1f))
                 }

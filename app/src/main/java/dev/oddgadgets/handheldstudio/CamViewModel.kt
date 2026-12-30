@@ -269,6 +269,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var lsdjShortcuts by mutableStateOf(prefs.getBoolean("lsdjShortcuts", false)); internal set
     /** LSDj's picture as big as the screen, not in whole steps. */
     var lsdjWhole by mutableStateOf(prefs.getBoolean("lsdjWhole", false)); private set
+    /** The channels' waves under LSDj's picture ([ScopeRow]). */
+    var lsdjScope by mutableStateOf(prefs.getBoolean("lsdjScope", false)); private set
+    fun toggleLsdjScope() { lsdjScope = !lsdjScope; prefs.edit().putBoolean("lsdjScope", lsdjScope).apply() }
     fun toggleLsdjWhole() { lsdjWhole = !lsdjWhole; prefs.edit().putBoolean("lsdjWhole", lsdjWhole).apply() }
     internal var lsdjBorderPick by mutableStateOf(prefs.getLong("lsdjBorder", -1L))
     val lsdjBorder: KeptFrame? get() = if (lsdjBorderPick >= 0) borders.firstOrNull { it.id == lsdjBorderPick }
