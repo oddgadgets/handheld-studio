@@ -215,3 +215,5 @@ Carillon
 VGM
 Vgm
 Furnace
+GameCube
+{}-heavy.ttf

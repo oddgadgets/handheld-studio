@@ -941,6 +941,11 @@ Retro mode|Modo retro|レトロモード|Retromodus|Retro-Modus|Mode rétro|Modo
 Dark mode|Modo oscuro|ダークモード|Donkere modus|Dunkelmodus|Mode sombre|Modo escuro|Modalità scura
 Screen grid|Rejilla de pantalla|画面の格子|Schermraster|Bildschirmraster|Grille d'écran|Grade de tela|Griglia dello schermo
 Font|Letra|フォント|Lettertype|Schrift|Police|Fonte|Carattere
+GameCube font|Letra de GameCube|ゲームキューブのフォント|GameCube-letters|GameCube-Schrift|Police GameCube|Fonte do GameCube|Carattere GameCube
+From your own IPL.bin|De tu propio IPL.bin|自分のIPL.binから|Uit je eigen IPL.bin|Aus deiner eigenen IPL.bin|De ton propre IPL.bin|Do seu próprio IPL.bin|Dal tuo IPL.bin
+GameCube font added.|Letra de GameCube añadida.|ゲームキューブのフォントを追加しました。|GameCube-letters toegevoegd.|GameCube-Schrift hinzugefügt.|Police GameCube ajoutée.|Fonte do GameCube adicionada.|Carattere GameCube aggiunto.
+No GameCube font in that file.|No hay letra de GameCube en ese archivo.|そのファイルにゲームキューブのフォントはありません。|Geen GameCube-letters in dat bestand.|Keine GameCube-Schrift in dieser Datei.|Pas de police GameCube dans ce fichier.|Nenhuma fonte do GameCube nesse arquivo.|Nessun carattere GameCube in quel file.
+Getting the font…|Leyendo la letra…|フォントを読み込み中…|Letters ophalen…|Schrift wird geholt…|Lecture de la police…|Lendo a fonte…|Leggo il carattere…
 From your games: experimental|De tus juegos: experimental|ゲームの文字: 実験中|Uit je games: experimenteel|Aus deinen Spielen: experimentell|De tes jeux : expérimental|Dos seus jogos: experimental|Dai tuoi giochi: sperimentale
 Menu on the right|Menú a la derecha|メニューを右側に|Menu rechts|Menü rechts|Menu à droite|Menu à direita|Menu a destra
 Intro|Intro|イントロ|Intro|Intro|Intro|Intro|Intro
@@ -1406,8 +1411,9 @@ Boat|Barco|船|Boot|Boot|Bateau|Barco|Barca
 Car|Coche|車|Auto|Auto|Voiture|Carro|Auto
 Heart|Corazón|ハート|Hart|Herz|Cœur|Coração|Cuore
 Saving…|Guardando…|保存中…|Opslaan…|Speichert…|Enregistrement…|Salvando…|Salvataggio…
-Tap: note on or off.|Toca: nota sí o no.|タップで音を置く・消す。|Tik: noot erbij of weg.|Tippen: Note an oder aus.|Touchez : note mise ou ôtée.|Toque: nota sim ou não.|Tocca: nota sì o no.
+Tap: on/off. Drag: pitch.|Toca: sí/no. Mueve: tono.|タップ: 置く/消す。上下: 高さ。|Tik: aan/uit. Sleep: toon.|Tipp: an/aus. Zieh: Höhe.|Tape : oui/non. Glisse : ton.|Toque: sim/não. Mova: tom.|Tocca: sì/no. Muovi: tono.
 Loop|Bucle|ループ|Herhalen|Endlos|En boucle|Em loop|In loop
+Play its song|Oír su canción|この曲を再生|Speel het nummer|Song abspielen|Écouter son morceau|Tocar a música|Ascolta il brano
 Song: {}|Canción: {}|曲: {}|Nummer: {}|Song: {}|Morceau : {}|Música: {}|Brano: {}
 Pattern {#}|Patrón {}|もよう {}|Patroon {}|Muster {}|Motif {}|Padrão {}|Motivo {}
 All songs|Todas las canciones|すべての曲|Alle nummers|Alle Songs|Tous les morceaux|Todas as músicas|Tutti i brani

@@ -26,13 +26,17 @@ internal class Reel(val size: Int, private val room: Long = Runtime.getRuntime()
     }
 }
 
-/** The one showing now: round and round, [ms] each. */
+/** The one showing now: round and round, [ms] each. With a [clock] (seconds into its song): the one that goes with that moment, as in a video. */
 @Composable
-internal fun Reel.playing(ms: Long): ImageBitmap {
+internal fun Reel.playing(ms: Long, clock: (() -> Double)? = null): ImageBitmap {
     var pic by remember(this) { mutableStateOf(at(0)) }
     val each by rememberUpdatedState(ms)
-    if (size > 1) LaunchedEffect(this) {
-        var i = 0
+    val told by rememberUpdatedState(clock)
+    if (size > 1) LaunchedEffect(this, clock != null) {
+        var i = if (clock == null) 0 else -1
+        while (true) { val secs = told ?: break; val n = ((secs() * 1000 / each).toLong() % size).toInt()
+            if (n != i) { i = n; pic = withContext(Dispatchers.Default) { at(n) } }
+            androidx.compose.runtime.withFrameMillis { } }
         while (true) {
             val t = android.os.SystemClock.uptimeMillis(); i = (i + 1) % size
             val next = withContext(Dispatchers.Default) { at(i) }

@@ -55,6 +55,10 @@ class PaintSong private constructor(override val name: String, val data: ByteArr
     fun without(n: Int, note: Int): PaintSong = voiceAt(n, note)?.let { cell(n, it, 0xFF, 0xFF) } ?: this
     /** What a tap does: puts it there, or takes it off when it's there already ([instrument] null: whichever it is). */
     fun tapped(n: Int, note: Int, instrument: Int?): PaintSong? = voiceAt(n, note).let { v -> if (instrument == null || v != null && note(n, v)?.instrument == instrument) without(n, note) else put(n, note, instrument) }
+    /** The note at height [note] in step [n], at height [to] instead, on its own voice still; null when another one is there. */
+    fun moved(n: Int, note: Int, to: Int): PaintSong? = if (to == note) this else if (has(n, to)) null else voiceAt(n, note)?.let { v -> cell(n, v, to, note(n, v)!!.instrument) }
+    /** The note in step [n] nearest to height [at] (between two lines too): notes right above each other overlap. Null when none is within a line of it. */
+    fun nearest(n: Int, at: Float): Note? = (0 until VOICES).mapNotNull { note(n, it) }.minByOrNull { kotlin.math.abs(it.note - at) }?.takeIf { kotlin.math.abs(it.note - at) <= 1 }
     fun ending(steps: Int) = with(0, 16 + steps.coerceIn(1, STEPS) * 8)
     fun looping(on: Boolean) = with(2, if (on) 1 else 0)
     fun fast(slider: Int) = with(4, slider.coerceIn(0, FASTEST))

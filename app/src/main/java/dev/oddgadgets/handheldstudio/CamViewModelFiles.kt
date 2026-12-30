@@ -51,16 +51,16 @@ fun CamViewModel.openGames(uris: List<Uri>, fromCard: Boolean = false) {
     if (uris.size == 1 && !fromCard) { openSaveFile(uris[0]); return }
     if (uris.isEmpty() || busy != null) return
     viewModelScope.launch {
-        val all = ArrayList<KeptFrame>(); val new = ArrayList<KeptFrame>(); var bare = 0; var paint = false; val gens = LinkedHashSet<IntroStyle>()
+        val all = ArrayList<KeptFrame>(); val new = ArrayList<KeptFrame>(); var bare = 0; var paint = false; var cube = false; val gens = LinkedHashSet<IntroStyle>()
         try {
             uris.forEachIndexed { i, u ->
                 busy = "Getting borders… ${i + 1} of ${uris.size}"
-                val k = try { playerIn(u) ?: bytes(u).let { d -> if (MarioPaint.isGame(d) && keepPaint(d)) { paint = true; return@forEachIndexed }; Consoles.of(d)?.let { gens += it }; framesIn(d) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+                val k = try { playerIn(u) ?: bytes(u).let { d -> if (MarioPaint.isGame(d) && keepPaint(d)) { paint = true; return@forEachIndexed }; if (keepCube(d)) { cube = true; gens += IntroStyle.GBP; return@forEachIndexed }; Consoles.of(d)?.let { gens += it }; framesIn(d) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
                 if (k == null) bare++ else { all += k.all; new += k.new }
             }
         } finally { busy = null }
         gens.sortedBy { it.ordinal }.forEach { unlock(it) }
-        if (all.isEmpty() && paint) showPaint(had = false) else if (all.isEmpty()) { if (gens.all { it in unlocked }) { sfx(Sfx.ERROR) }; message = "No borders or frames in those files." } else framesKept(Kept(all.distinct(), new.distinct()), null, bare)
+        if (all.isEmpty() && paint) showPaint(had = false) else if (all.isEmpty() && cube) { sfx(Sfx.SAVED); message = "GameCube font added." } else if (all.isEmpty()) { if (gens.all { it in unlocked }) { sfx(Sfx.ERROR) }; message = "No borders or frames in those files." } else framesKept(Kept(all.distinct(), new.distinct()), null, bare)
     }
 }
 
@@ -186,6 +186,8 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
         val data = bytes(uri)
         MarioPaint.read(data)?.let { bringPaint(listOf(stem(uri) to it)); return@launch }
         if (MarioPaint.isGame(data)) { openPaint(data); return@launch }
+        // A GameCube's BIOS: its font, and the look it's for.
+        if (openCube(data)) { unlock(IntroStyle.GBP); return@launch }
         songsIn(uri, data)?.let { bringSongs(it); return@launch }
         if (LsdjSave.looksLike(data)) { openSongsFile(uri, data); return@launch }
         if (LsdjPlayer.isLsdjRom(data)) { keepLsdjRom(data); return@launch }
@@ -342,6 +344,21 @@ private suspend fun CamViewModel.bringPrinterWeb(data: ByteArray) {
         bringPics(pics, lost)
     } finally { busy = null }
 }
+
+/** A GameCube's IPL.bin: its font, for the Player look; false when [data] isn't one. */
+internal suspend fun CamViewModel.keepCube(data: ByteArray): Boolean { val f = withContext(Dispatchers.Default) { CubeFont.find(data)?.let { CubeFont.make(ctx, it) } } ?: return false
+    cubeFont = f; return true }
+/** The same, picked in Settings. */
+fun CamViewModel.useCubeFont(uri: Uri) = viewModelScope.launch {
+    if (busy != null) { sfx(Sfx.ERROR); message = "Wait until it's done, then try again."; return@launch }
+    val d = try { bytes(uri) } catch (e: java.io.IOException) { null }
+    if (d == null || !openCube(d)) { sfx(Sfx.ERROR); message = "No GameCube font in that file." } }
+/** The same out of [data], said and shown to be busy: tracing it takes a moment. */
+private suspend fun CamViewModel.openCube(data: ByteArray): Boolean { if (busy != null || !CubeFont.fits(data)) return false
+    busy = "Getting the font…"
+    if (!try { keepCube(data) } finally { busy = null }) return false
+    sfx(Sfx.SAVED); message = "GameCube font added."; return true }
+fun CamViewModel.forgetCubeFont() { cubeFont = null; sfx(Sfx.DELETED); viewModelScope.launch(Dispatchers.IO) { CubeFont.forget(ctx) } }
 
 /** Mario Paint's game file: its stamps and letters for Draw, its colouring book for the library, its instruments and songs for Songs; false when it has none we know. */
 internal suspend fun CamViewModel.keepPaint(data: ByteArray): Boolean {

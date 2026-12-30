@@ -238,13 +238,17 @@ internal fun SettingsScreen(
                                 ChipRow { TvScreen.entries.forEach { s -> PxChip(vm.tvScreen == s, { vm.pickTvScreen(s) }, label = { Text(s.label) }, modifier = Modifier.chosen(vm.tvScreen == s)) } }
                             }
                             // The camera's own lettering and Mario Paint's, once read off a cartridge or game file.
-                            if (vm.gbMode && vm.gameFonts.isNotEmpty()) Column {
+                            if (vm.gbMode && !vm.playerLook && !vm.ctrLook && vm.gameFonts.isNotEmpty()) Column {
                                 SettingRow("Font", icon = Icons.Default.TextFields, subtitle = "From your games: experimental") {}
                                 ChipRow {
                                     PxChip(vm.cameraFont == null, { vm.pickCameraFont(null) }, label = { Text("Theme") }, modifier = Modifier.chosen(vm.cameraFont == null))
                                     vm.gameFonts.forEach { (n, _) -> PxChip(vm.cameraFont == n, { vm.pickCameraFont(n) }, label = { Text(n) }, modifier = Modifier.chosen(vm.cameraFont == n)) }
                                 }
                             }
+                            // Player's: the GameCube's own, out of its IPL.bin.
+                            if (vm.playerLook) { val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.useCubeFont(u) }
+                                SettingRow("GameCube font", icon = Icons.Default.TextFields, subtitle = "From your own IPL.bin".takeIf { vm.cubeFont == null }) {
+                                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { if (vm.cubeFont != null) vm.forgetCubeFont() else { vm.sfx(Sfx.CLICK); pick.launch(arrayOf("*/*")) } }) { Text(if (vm.cubeFont == null) "Add…" else "Remove") } } }
                             // Super and Player have their menu along the bottom: no side to pick.
                             if (!vm.docked) SettingRow("Menu on the right", icon = Icons.Default.Menu, subtitle = null) { PxSwitch(vm.menuRight, { vm.toggleMenuSide() }) }
                         }

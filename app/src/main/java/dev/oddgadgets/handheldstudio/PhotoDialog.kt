@@ -152,7 +152,12 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                 // Whose picture this is: a moment behind the photo.
                 val whose = made?.first
                 // An animation plays its frames here too.
-                val bmp = made?.second?.playing(p.frameMs.coerceAtLeast(60).toLong())
+                // With its song, as in the video, once that's asked for (the note in its corner).
+                val song = if (p.frames != null && p.stereo == null && p.inLibrary) vm.songOf(p.song) else null; val heard = "reel ${p.index}"; val sings = song != null && vm.playingSong == heard
+                fun hush() { if (vm.playingSong == heard) vm.stopSong() }
+                androidx.compose.runtime.DisposableEffect(p.index, song?.key) { onDispose { hush() } }
+                androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { hush() }
+                val bmp = made?.second?.playing(p.frameMs.coerceAtLeast(60).toLong(), if (sings) vm::heardSecs else null)
                 if ((bmp != null || p.stereo != null) && !drawn) androidx.compose.runtime.SideEffect { drawn = true }
                 // What Save and Keep take a copy of.
                 androidx.compose.runtime.SideEffect { vm.shown = { bmp?.let { b -> onScreen[0]?.let { Shown(it, b) } } } }
@@ -228,7 +233,10 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     // The bare photo until it's drawn with its border and screen look.
                     else Image(remember(p, vm.palette) { evenPixels(PhotoRenderer.render(p, vm.palette)).asImageBitmap() }, null, Modifier.fillMaxSize(), filterQuality = FilterQuality.Low)
                 } else ZoomImage(b, tr("${p.title}. Pinch or double-tap to zoom, swipe for the next photo."), Modifier.turnsOver(b, vm.turnOf(p), whose).then(atPic.nextPhoto(vm, next, there = whose == p.index).pictureSize(b.width.toFloat() / b.height)), key = p,
-                    onSwipe = { d -> go(d) }, over = { if (p.frames == null) WipedOff(vm, b, whose, CardDefaults.cardColors().containerColor, vm.turnOf(p)) })
+                    onSwipe = { d -> go(d) }, over = { if (p.frames == null) WipedOff(vm, b, whose, CardDefaults.cardColors().containerColor, vm.turnOf(p))
+                        else if (song != null) Box(Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.BottomEnd) {
+                            AppIconButton(if (sings) "Stop" else "Play its song", onClick = { if (sings) vm.sfx(Sfx.CLOSE); vm.playSong(heard, song) }, quiet = !sings,
+                                modifier = if (vm.playerLook || vm.ctrLook) Modifier else Modifier.clip(pxShape(6.dp)).background(MaterialTheme.colorScheme.surface)) { GbIcon(if (sings) Icons.Default.Stop else Icons.Default.MusicNote, gap = false) } } })
                 // Quick controls in two groups: changes show in the picture right away.
                 val l = vm.lcd
                 // GB mode: what folds out under the three buttons (0 = nothing), so they stay where they were tapped.

@@ -160,7 +160,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                         if (s != null && s.songs.isNotEmpty()) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.saveAllSongs() }) { GbIcon(Icons.Default.Download); Text("Save all") }
                         if (s != null && s.songs.isNotEmpty()) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.keepSongs(s.songs.map { s.file(it.slot) }) }) { GbIcon(Icons.Default.LibraryAdd); Text("Keep all") }
                         if (s != null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.backUpSongs() }) { GbIcon(Icons.Default.SaveAlt); Text("Back up") }
-                        AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.openLsdj() }) { GbIcon(Icons.Default.VideogameAsset); Text("LSDj") }
+                        if (s != null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.openLsdj() }) { GbIcon(Icons.Default.VideogameAsset); Text("LSDj") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.openKits() }) { GbIcon(Icons.Default.GraphicEq); Text("Kits") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); open.launch(arrayOf("*/*")) }) { GbIcon(Icons.Default.FolderOpen); Text("Open a backup…") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); card.launch(vm.cardTree) }) { GbIcon(Icons.Default.SdCard); Text(if (vm.cardTree == null) "SD card…" else "Other SD card…") }
@@ -220,8 +220,11 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             }
             // Making one works for everybody ([OwnSounds]); the songs that come with Mario Paint are out of the user's own game file.
             run { val l = vm.paintSound?.songs.orEmpty()
-                item(key = "paintLabel") { Row(movesOver(vm).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { GroupLabel(MarioPaint.NAME) }
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.editSong() }) { GbIcon(Icons.Default.Add); Text("New song") } } }
+                fun make(what: String, new: () -> Unit) = item(key = "make$what") { Row(movesOver(vm).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { GroupLabel(what) }
+                    val says = tr("New song") + ", " + what
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = new, modifier = Modifier.semantics { contentDescription = says }) { GbIcon(Icons.Default.Add); Text("New song") } } }
+                make(LsdjSave.PROGRAM) { vm.openLsdj(new = true) }
+                make(MarioPaint.NAME) { vm.editSong() }
                 items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, f.about(), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f), moves = movesOver(vm)) }
             }
         }

@@ -1710,6 +1710,12 @@ abstract class AnimBase {
     val f0 = m.frames; val t0 = System.currentTimeMillis(); tap(Pad.A); Thread.sleep(200); m.press(Pad.SELECT); m.press(Pad.SELECT or Pad.RIGHT); m.press(0); Thread.sleep(300); tap(Pad.A); Thread.sleep(200); m.press(Pad.SELECT); m.press(Pad.SELECT or Pad.RIGHT); m.press(0); Thread.sleep(300)
     repeat(4) { tap(Pad.A); tap(Pad.DOWN) }; Thread.sleep(600); step(100); snap("4 quick notes"); log.append("frames ${m.frames - f0} in ${System.currentTimeMillis() - t0} ms, failed ${m.failed}\n")
     log.append("changed ${vm.lsdjChanged()}\n"); r.runOnUiThread { vm.closeLsdj(false) }; step(400)
+    // With a save open: LSDj goes on with that one, New LSDj song leaves it alone and lands in the kept ones.
+    fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $what") }
+    sav.writeBytes(LsdjSave.empty(LsdjSave.readFile(File(out, "../prj").listFiles()!!.minBy { it.name }.readBytes()).song).bytes); r.runOnUiThread { vm.message = null; vm.openSaveFile(Uri.fromFile(sav)) }; until("save open") { vm.lsdj?.let { LsdjSave.songLooksRight(it.bytes.copyOf(LsdjSave.SONG)) } == true }; r.runOnUiThread { vm.wantPage = Page.SONGS }; step(1500); snap("with a save")
+    val was = vm.lsdj!!.bytes.copyOf(); val had = vm.keptSongs.size; snap("songs"); hit("New song", last = false); until("new song by its button") { vm.lsdjMachine != null }; check("alone ${vm.machineSong?.name}", vm.machineSong != null); val n = vm.lsdjMachine!!; Thread.sleep(1500); step(100); snap("new beside it")
+    n.press(Pad.A); n.press(0); Thread.sleep(300); n.press(Pad.A); n.press(0); Thread.sleep(400); check("changed", vm.lsdjChanged()); r.runOnUiThread { vm.closeLsdj(true) }; until("kept") { vm.keptSongs.size > had }; step(900); snap("kept"); check("kept ${vm.keptSongs.map { it.song.name }}", vm.keptSongs.size == had + 1); check("save left alone", vm.lsdj!!.bytes.contentEquals(was))
+    hit("LSDj"); until("the save's") { vm.lsdjMachine != null }; check("on the save", vm.machineSong == null); r.runOnUiThread { vm.closeLsdj(false) }; step(400); println("PAINT lsdjNew done, no words for ${missed - "Later"}")
     File(out, "lsdjNew$tag.txt").writeText(log.toString()); board("lsdjNew", 3, 4) }
   /** LSDj's own screens drawn by MiniGb (owner's lsdj.gb next to the output folder): boot, then each screen by its keys. */
   fun lsdjScreen() {
@@ -2680,6 +2686,16 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       tap(0, 8); tap(1, 13); tap(2, 1); check("$n three notes ${e.song.notes}", e.song.notes == 3 && e.song.has(0, 8) && e.song.has(1, 13) && e.song.has(2, 1))
       hit("Yoshi"); tap(3, 5); hit("Heart"); tap(3, 7); hit("Car"); tap(3, 9); hit("Dog"); tap(3, 11); snap("$n full"); check("$n four at once ${e.song.notes}", e.song.notes == 6 && !e.song.has(3, 11)); check("$n car", e.song.note(3, 0)?.instrument == 13)
       hit("Eraser"); tap(3, 7); check("$n erased", !e.song.has(3, 7)); hit("Undo"); check("$n undone", e.song.has(3, 7)); hit("Redo"); check("$n redone", !e.song.has(3, 7))
+      // Dragged: the middle of three right above each other goes over the top one to the next free line, one step back; onto a taken line it stays; sideways nothing moves.
+      fun drag(st: Int, from: Float, to: Float, side: Float = 0f, shot: String? = null) { val node = r.onNode(hasContentDescription(tr("Staff"))); val sz = node.fetchSemanticsNode().size; val d = act.resources.displayMetrics.density; val top = 24 * d; val row = minOf((sz.height - top) / 15, 26 * d); val stepW = maxOf(row * 1.9f, 36 * d) + 4 * d
+        fun y(k: Float) = top + (sz.height - top - row * 15) / 2 + row * (14 - k)
+        val x = 8 * d + (st + 0.5f) * stepW
+        node.performTouchInput { down(androidx.compose.ui.geometry.Offset(x, y(from))) }; for (k in 1..12) { node.performTouchInput { moveTo(androidx.compose.ui.geometry.Offset(x + side * stepW * k / 12, y(from + (to - from) * k / 12))) }; step(16) }; shot?.let { snap(it) }; node.performTouchInput { up() }; step(500) }
+      val flat = e.song; hit("Yoshi"); tap(4, 6); hit("Heart"); tap(4, 7); hit("Car"); tap(4, 8); val stack = e.song; fun at(h: Int) = (0..2).firstNotNullOfOrNull { v -> e.song.note(4, v)?.takeIf { it.note == h }?.instrument }
+      val heart = at(7)
+      drag(4, 7f, 8f); check("$n stays off a taken line", e.song === stack); drag(4, 7f, 9f, shot = "$n held"); check("$n dragged past ${at(9)}", at(9) == heart && at(6) != null && at(8) != null && at(7) == null && e.song.notes == stack.notes); snap("$n dragged")
+      hit("Undo"); check("$n one step back", e.song === stack); drag(4, 6.3f, 1f); check("$n lowest one down", at(1) != null && at(6) == null && at(7) == heart); hit("Undo"); drag(4, 7f, 7.2f, side = -2f); check("$n sideways", e.song === stack); drag(4, 7f, 7f, side = 2f); drag(4, 11f, 13f); check("$n nothing there", e.song === stack)
+      hit("Undo"); hit("Undo"); hit("Undo"); check("$n unstacked", e.song === flat)
       for (k in 0..13) { hit(PaintPlayer.NAMES[k]); tap(k % 8, 2 + k % 12) }; tap(5, null); check("$n from ${e.from}", e.from == 5); hit("3/4"); check("$n beats", e.song.beats == 3); snap("$n more")
       hit("Play"); until { vm.playedSecs > 0.1 }; check("$n plays on ours", vm.playingSong == EDITING && vm.paintSound == null && !vm.lsdjRomWanted); snap("$n ours"); hit("Stop"); wait(2); r.runOnUiThread { vm.message = null; vm.usePaintGame(file("paint.sfc", game)) }; until { vm.paintSound != null }; hit("Play"); until { vm.playingSong != null }; wait(4); println("PAINT $n plays ${vm.playingSong} at ${vm.heardStep()} says ${vm.message}"); vm.message = null
       // Round and round, or it's over before the switch is looked at.
@@ -2735,6 +2751,9 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.openSaveFile(file("my tune.srm", save)) }; until { vm.library.size >= 2 && vm.keptSongs.isNotEmpty() }; wait(20); vm.message = null; check("$n linked ${anim().song} ${vm.keptSongs.map { it.song.key }}", vm.songOf(anim().song)?.name == "my tune")
       r.runOnUiThread { vm.wantPage = Page.PAINT }; wait(20); r.onAllNodes(hasClickAction() and hasContentDescription(tr("Mario Paint animation"), substring = true, ignoreCase = true)).onFirst().performClick(); wait(20)
       try { r.onAllNodes(hasText("MP4")).onFirst().performScrollTo() } catch (e: Throwable) { missed += "scroll" }; step(400); check("$n none for a GIF", chips() == 0); snap("$n gif"); hit("MP4"); wait(3); check("$n chip", chips() == 1); snap("$n song")
+      // Heard in the preview: the note in its corner, the frames by the song's clock; gone with the window.
+      hit("Play its song"); until { vm.playedSecs > 0.1 }; wait(4); check("$n sings ${vm.playingSong}", vm.playingSong?.startsWith("reel") == true); snap("$n sings"); hit("Stop"); wait(2); check("$n hushed", vm.playingSong == null)
+      hit("Play its song"); until { vm.playingSong != null }; r.runOnUiThread { vm.pickSong(anim(), null) }; wait(6); check("$n no song, no sound", vm.playingSong == null); r.runOnUiThread { vm.pickSong(anim(), vm.keptSongs[0].song) }; wait(6)
       r.onAllNodes(hasText("my tune", substring = true, ignoreCase = true) and hasClickAction()).onFirst().performClick(); step(500); snap("$n menu"); hit("None"); wait(6); check("$n none", anim().song == null); snap("$n none"); r.runOnUiThread { vm.pickSong(anim(), vm.keptSongs[0].song) }; wait(6); check("$n back", anim().song != null); snap("$n again")
       hit("Save"); until(200) { vm.message != null }; wait(6); check("$n on ours", vm.paintSound == null && vm.pendingPlay == null); snap("$n saved"); println("PAINT $n export: ${vm.message} busy ${vm.busy}"); vm.message = null; back(); wait(4)
       r.runOnUiThread { vm.renameKept(vm.keptSongs[0], "other") }; wait(8); check("$n renamed", vm.songOf(anim().song)?.name == "other")
@@ -2746,6 +2765,22 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun songVideoB() = songVideo("songVideoB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
   /** Mario Paint: the file in MARIO_PAINT_SFC, else a made-up one with [tune] in it. */
   fun paintRom(tune: ByteArray): ByteArray = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: PaintSongTest.game(0xC00E4, 0x17310, tune).also { r -> MarioPaintTest.game(0x50000, 0x72400).let { g -> g.copyInto(r, 0x50000, 0x50000, 0x60000); g.copyInto(r, 0x72000, 0x72000, 0x78000); g.copyInto(r, 0x7FC0, 0x7FC0, 0x7FE0) } }
+  /** The Player look in the GameCube's own letters: a made-up IPL.bin, or the owner's (IPL_BIN); added in Settings, every page in [langs], a wrong file, off again; opened in a pixel look it brings the look along. */
+  private fun cubeFont(name: String, vararg langs: String) { val app = RuntimeEnvironment.getApplication(); val f = File(app.cacheDir, "IPL.bin"); f.writeBytes(System.getenv("IPL_BIN")?.let { File(it).readBytes() } ?: CubeFontTest.ipl())
+    fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $what") }
+    fun until(k: Int = 400, ok: () -> Boolean) { var i = 0; while (!ok() && i++ < k) { Thread.sleep(25); step(40) } }
+    for (l in langs) { app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      start("nosave" to true, "gbMode" to true, "intro" to "GBP", "theme" to "GBP", "language" to l); hit("Later"); missed.clear()
+      fun look(what: String) { r.runOnUiThread { vm.message = null; vm.wantPage = Page.SETTINGS }; step(1500); hit("Look"); step(900); snap("$l $what") }
+      look("without"); check("$l row", r.onAllNodes(hasText(tr("GameCube font"))).fetchSemanticsNodes().isNotEmpty())
+      r.runOnUiThread { vm.useCubeFont(Uri.fromFile(File(app.cacheDir, "wrong.bin").also { it.writeBytes(ByteArray(5000)) })) }; until { vm.message != null && vm.busy == null }; check("$l wrong ${vm.message}", vm.cubeFont == null)
+      r.runOnUiThread { vm.message = null; vm.useCubeFont(Uri.fromFile(f)) }; until { vm.cubeFont != null && vm.busy == null }; step(900); check("$l added ${vm.message}", vm.message == "GameCube font added."); snap("$l with"); check("$l kept", File(app.filesDir, CubeFont.FILE).exists() && File(app.filesDir, "fonts").list()!!.count { it.startsWith("cube-") } == 2 && CubeFont.ready(app) != null)
+      for (p in Page.entries) { r.runOnUiThread { vm.message = null; vm.wantPage = p }; step(1600); if (vm.shownPage == p) snap("$l ${p.name.lowercase()}") }
+      look("again"); hit("Remove"); step(600); until { !File(app.filesDir, CubeFont.FILE).exists() }; check("$l removed", vm.cubeFont == null && File(app.filesDir, "fonts").list()!!.none { it.startsWith("cube-") }); println("PAINT $l done, no words for $missed"); scen.close() }
+    if (langs[0] == "en") { app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", setOf("DMG")).commit(); start("nosave" to true, "gbMode" to true, "intro" to "DMG", "theme" to "DMG", "language" to "en"); hit("Later"); r.runOnUiThread { vm.openSaveFile(Uri.fromFile(f)) }; until { vm.theme == IntroStyle.GBP }; check("opened ${vm.theme} ${vm.message}", vm.theme == IntroStyle.GBP && vm.cubeFont != null); scen.close() }
+    board(name, 2, 12) }
+  fun cubeFontA() = cubeFont("cubeFontA", "en", "nl", "de")
+  fun cubeFontB() = cubeFont("cubeFontB", "ja", "fr", "es")
   /** The song editor on its side, on a tablet and with big letters. */
   fun songEditorSizes() { val app = RuntimeEnvironment.getApplication(); val f = File(app.cacheDir, "paint.sfc"); f.writeBytes(paintRom(PaintSongTest.song(24, true, 80, *List(12) { listOf(it * 2, it % 3, it, 1 + it) }.toTypedArray())))
     for ((q, big) in listOf("w800dp-h360dp-land" to 1f, "w800dp-h1200dp-port" to 1f, "w360dp-h640dp-port" to 1.6f, "w600dp-h260dp-land" to 1f)) for (l in listOf(null, IntroStyle.SGB, IntroStyle.GBP)) { org.robolectric.RuntimeEnvironment.setQualifiers("+$q"); org.robolectric.RuntimeEnvironment.setFontScale(big)

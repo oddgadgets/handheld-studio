@@ -78,12 +78,12 @@ object PlayerLook {
         outline = silver, outlineVariant = Color(0xFF465064), inverseSurface = violet, inverseOnSurface = Color.White, inversePrimary = gold,
     )
 
-    /** A clean sans with the console's wide letter spacing; headings a little heavier. */
-    fun typography(): Typography {
+    /** The console's [own] letters ([CubeFont]), or a clean sans set as wide; headings a little heavier. */
+    fun typography(own: FontFamily? = null): Typography {
         val base = Typography()
         // White, wide-set letters with a blue glow round them, like the console's own dialogs.
         val glow = androidx.compose.ui.graphics.Shadow(Color(0xFF2848FF), blurRadius = 7f)
-        fun TextStyle.wide(heavy: Boolean = false) = copy(fontFamily = FontFamily.SansSerif, letterSpacing = 0.13.em,
+        fun TextStyle.wide(heavy: Boolean = false) = copy(fontFamily = own ?: FontFamily.SansSerif, letterSpacing = if (own != null) 0.em else 0.13.em,
             fontWeight = if (heavy) FontWeight.Medium else FontWeight.Normal, shadow = glow)
         return base.copy(
             displayLarge = base.displayLarge.wide(), displayMedium = base.displayMedium.wide(), displaySmall = base.displaySmall.wide(),

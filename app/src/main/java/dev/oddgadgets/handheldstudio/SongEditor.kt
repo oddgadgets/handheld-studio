@@ -6,7 +6,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -123,7 +127,7 @@ fun SongEditor(vm: CamViewModel) {
                     @Composable fun whose() { if (vm.paintSound != null) { val ours = vm.onOurs(song); MenuChip(if (ours) "Handheld Studio" else MarioPaint.NAME, Icons.Default.MusicNote, listOf(MarioPaint.NAME, "Handheld Studio"), if (ours) 1 else 0) { k ->
                         if ((k == 1) != song.ours) { run(song.playedOn(k == 1)); if (!playing) e.instrument?.let { vm.hearNote(it, 8) } } } } }
                     Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(say ?: if (full) "Three notes at most here." else "Tap: note on or off.", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    Text(say ?: if (full) "Three notes at most here." else "Tap: on/off. Drag: pitch.", style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         color = if (full) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 4.dp))
                     if (roomy) whose() }
                     Instruments(vm, e, if (wide) 16 else 8)
@@ -173,10 +177,14 @@ private fun Instruments(vm: CamViewModel, e: SongEdit, across: Int) {
 private val PAPER = Color(0xFFFDFBF4); private val INK = Color(0xFF26262E)
 private fun DrawScope.picture(b: ImageBitmap, at: Offset, size: Float) { val s = size.roundToInt(); drawImage(b, dstOffset = IntOffset((at.x - s / 2f).roundToInt(), (at.y - s / 2f).roundToInt()), dstSize = IntSize(s, s), filterQuality = FilterQuality.None) }
 
-/** The staff: tap a place for a note, the numbers over it for where to play from. It moves along with the song. */
+/** A note held by a finger: from height [from] in [step], at [now] for the moment ([song]: with it there). */
+private class Held(val step: Int, val from: Int, val now: PaintSong.Note, val song: PaintSong)
+
+/** The staff: tap a place for a note, drag one up or down for another pitch, the numbers over it for where to play from. It moves along with the song. */
 @Composable
 private fun Staff(vm: CamViewModel, e: SongEdit, modifier: Modifier, onFull: (Boolean) -> Unit) {
-    val song = e.song; val icons = vm.paintInstruments; val playing = vm.playingSong == EDITING; val main = MaterialTheme.colorScheme.primary
+    var held by remember(e) { mutableStateOf<Held?>(null) }
+    val song = held?.song ?: e.song; val icons = vm.paintInstruments; val playing = vm.playingSong == EDITING; val main = MaterialTheme.colorScheme.primary
     val scroll = rememberScrollState(); val measurer = rememberTextMeasurer(); val small = MaterialTheme.typography.bodySmall.copy(color = INK)
     var heard by remember { mutableStateOf<Double?>(null) }
     var put by remember { mutableStateOf<Pair<Int, Int>?>(null) }; val pop = remember { Animatable(1f) }
@@ -202,7 +210,20 @@ private fun Staff(vm: CamViewModel, e: SongEdit, modifier: Modifier, onFull: (Bo
                     if (to == null) { vm.sfx(Sfx.ERROR); onFull(true); return@detectTapGestures }
                     onFull(false); if (to === was) return@detectTapGestures
                     e.change(to); val ins = e.instrument
-                    if (ins != null && to.has(n, note)) { put = n to note; vm.hearNote(ins, note) } else vm.sfx(Sfx.POP) } }) {
+                    if (ins != null && to.has(n, note)) { put = n to note; vm.hearNote(ins, note) } else vm.sfx(Sfx.POP) } }.pointerInput(e, stepPx, topPx, rowPx) {
+                // Up and down on a note: its pitch. Sideways stays the staff's own, and so does a touch next to every note.
+                awaitEachGesture { val down = awaitFirstDown(); if (down.position.y < rulerPx) return@awaitEachGesture
+                    val n = ((down.position.x - leftPx) / stepPx).toInt(); if (n !in 0 until e.song.steps) return@awaitEachGesture
+                    val was = e.song; val note = was.nearest(n, 14 - (down.position.y - topPx) / rowPx) ?: return@awaitEachGesture
+                    fun to(y: Float) { val h = (note.note + ((down.position.y - y) / rowPx).roundToInt()).coerceIn(1, PaintSong.HIGHEST)
+                        // Over another note's line it waits where it was: it never takes one's place.
+                        val s = was.moved(n, note.note, h) ?: return; val before = held?.now?.note ?: note.note
+                        held = Held(n, note.note, PaintSong.Note(note.instrument, h), s); if (h != before) vm.hearNote(note.instrument, h) }
+                    val first = awaitVerticalTouchSlopOrCancellation(down.id) { c, _ -> if (kotlin.math.abs(c.position.y - down.position.y) >= kotlin.math.abs(c.position.x - down.position.x)) c.consume() } ?: return@awaitEachGesture
+                    try { onFull(false); to(first.position.y)
+                        if (verticalDrag(first.id) { it.consume(); to(it.position.y) }) { currentEvent.changes.forEach { it.consume() }
+                            held?.let { h -> if (h.now.note != h.from) e.song.moved(h.step, h.from, h.now.note)?.let { e.change(it); put = h.step to h.now.note } } }
+                    } finally { held = null } } }) {
                 val from = ((scroll.value - leftPx) / stepPx).toInt().coerceIn(0, PaintSong.STEPS - 1); val to = (from + (seen / stepPx).toInt() + 2).coerceAtMost(PaintSong.STEPS - 1)
                 fun x(n: Int) = leftPx + n * stepPx
                 val thin = 1.dp.toPx(); val x0 = scroll.value.toFloat(); val x1 = x0 + seen
@@ -215,11 +236,13 @@ private fun Staff(vm: CamViewModel, e: SongEdit, modifier: Modifier, onFull: (Bo
                 val end = x(song.steps)
                 if (end < x1) { drawRect(INK.copy(alpha = 0.22f), Offset(end, 0f), Size(x1 - end, size.height)); drawRect(INK, Offset(end - 6 * thin, y(12)), Size(4 * thin, y(4) - y(12)))
                     if (song.loops) for (k in listOf(7, 9)) drawCircle(INK, 2.5f * thin, Offset(end - 12 * thin, y(k))) }
-                for (n in from..to) for (v in PaintSong.VOICES - 1 downTo 0) { val note = song.note(n, v) ?: continue
+                // The one that's held is drawn last, over the others.
+                val up = held; val all = (from..to).flatMap { n -> (PaintSong.VOICES - 1 downTo 0).mapNotNull { v -> song.note(n, v)?.let { n to it } } }.sortedBy { (n, note) -> up != null && n == up.step && note.note == up.now.note }
+                for ((n, note) in all) {
                     // The one under the staff and those next to it stand on a line of their own.
                     if (note.note <= 2) drawRect(INK, Offset(x(n) + stepPx * 0.08f, y(2)), Size(stepPx * 0.84f, thin * 1.5f))
                     val part = (heard ?: 0.0) - n; val hop = if (now == n) kotlin.math.sin(Math.PI * part.coerceIn(0.0, 1.0)).toFloat() * rowPx * 0.6f else 0f
-                    val big = if (put?.first == n && put?.second == note.note) pop.value else 1f
+                    val big = if (up != null && n == up.step && note.note == up.now.note) 1.4f else if (put?.first == n && put?.second == note.note) pop.value else 1f
                     picture(icons[note.instrument], Offset(x(n) + stepPx / 2, y(note.note) - hop), rowPx * 1.9f * big) }
             }
         }

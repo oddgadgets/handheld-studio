@@ -316,46 +316,59 @@ object VwfFont {
 }
 
 /**
- * A TrueType font from bitmap glyphs: every lit run of a row is one square outline, so the letters stay exact pixels at
+ * A TrueType font from bitmap glyphs ([build]; [write] takes any outlines): every lit run of a row is one square outline, so the letters stay exact pixels at
  * any size. [em] pixels to the em; a glyph's top row starts [top] pixels above the baseline. Code points above 0xFFFF
  * are left out (cmap format 4). The same tables as tools/make_pixel_font.py writes for the res font.
  */
 object PixelTtf {
+    /** A letter as outlines, each x, y, x, y… in font units (y up from the line it stands on), and how far the next one starts. */
+    class Letter(val adv: Int, val outlines: List<IntArray>)
+
     fun build(glyphs: Map<Int, PxGlyph>, em: Int, top: Int, name: String, bold: Boolean): ByteArray {
-        val u = 128; val upem = em * u
-        val asc = top * u; val desc = (em - top) * u
-        val chars = glyphs.keys.filter { it in 0x21..0xFFFE }.sorted()
-        val space = glyphs[0x20]?.adv ?: (glyphs.values.firstOrNull()?.adv ?: em / 2)
+        val u = 128
+        val letters = glyphs.filterKeys { it in 0x21..0xFFFE }.mapValues { (_, g) ->
+            val runs = ArrayList<IntArray>()
+            for (r in 0 until g.h) {
+                var c = 0
+                while (c < g.w) {
+                    // Clockwise: (x0,y0) (x0,y1) (x1,y1) (x1,y0).
+                    if (g[c, r]) { val s = c; while (c < g.w && g[c, r]) c++; val y1 = (top + g.up - r) * u; val y0 = y1 - u; runs += intArrayOf(s * u, y0, s * u, y1, c * u, y1, c * u, y0) } else c++
+                }
+            }
+            Letter(g.adv * u, runs)
+        }
+        return write(letters, space = (glyphs[0x20]?.adv ?: (glyphs.values.firstOrNull()?.adv ?: em / 2)) * u, em = em * u, asc = top * u, desc = (em - top) * u, unit = u,
+            capital = top * u, small = (top * 4 / 7) * u, name = name, bold = bold)
+    }
+
+    /** The font file: [letters] by code point (0x21..0xFFFE), all sizes in font units, [em] of them to the em. [unit]: one of its drawing's pixels. */
+    fun write(letters: Map<Int, Letter>, space: Int, em: Int, asc: Int, desc: Int, unit: Int, capital: Int, small: Int, name: String, bold: Boolean): ByteArray {
+        val u = unit; val across = em / u
+        val chars = letters.keys.sorted()
         val order = listOf<Int?>(null, 0x20) + chars
-        val maxAdv = (glyphs.values.maxOfOrNull { it.adv } ?: 1).coerceAtLeast(space) * u
+        val maxAdv = maxOf(letters.values.maxOfOrNull { it.adv } ?: u, space)
         val glyf = ByteArrayOutputStream(); val loca = ArrayList<Int>(); val hmtx = ByteArrayOutputStream()
         var maxPts = 0; var maxCont = 0
         for (cp in order) {
             loca += glyf.size()
-            val g = cp?.let { glyphs[it] }
-            val cs = ArrayList<IntArray>()  // x0, y0, x1, y1 per run
-            if (cp == null) cs += intArrayOf(u, 0, maxOf(2, em / 2 - 1) * u, (top - 1) * u)
-            else if (g != null && cp != 0x20) for (r in 0 until g.h) {
-                var c = 0
-                while (c < g.w) {
-                    if (g[c, r]) { val s = c; while (c < g.w && g[c, r]) c++; val y1 = (top + g.up - r) * u; cs += intArrayOf(s * u, y1 - u, c * u, y1) } else c++
-                }
-            }
-            val adv = (if (cp == null) maxOf(3, em / 2) else if (cp == 0x20) space else g!!.adv) * u
+            // The first one is for letters it hasn't got: a block.
+            val right = maxOf(2, across / 2 - 1) * u
+            val cs = if (cp == null) listOf(intArrayOf(u, 0, u, capital - u, right, capital - u, right, 0)) else letters[cp]?.outlines.orEmpty()
+            val adv = if (cp == null) maxOf(3, across / 2) * u else if (cp == 0x20) space else letters.getValue(cp).adv
             if (cs.isEmpty()) { hmtx.write(be16(adv)); hmtx.write(be16(0)); continue }
             val d = DataOutputStream(glyf)
-            val xs = cs.flatMap { listOf(it[0], it[2]) }; val ys = cs.flatMap { listOf(it[1], it[3]) }
-            d.writeShort(cs.size); d.writeShort(xs.min()); d.writeShort(ys.min()); d.writeShort(xs.max()); d.writeShort(ys.max())
-            cs.forEachIndexed { i, _ -> d.writeShort(i * 4 + 3) }
+            val pts = cs.flatMap { o -> List(o.size / 2) { o[2 * it] to o[2 * it + 1] } }
+            val left = pts.minOf { it.first }
+            d.writeShort(cs.size); d.writeShort(left); d.writeShort(pts.minOf { it.second }); d.writeShort(pts.maxOf { it.first }); d.writeShort(pts.maxOf { it.second })
+            var end = -1; cs.forEach { end += it.size / 2; d.writeShort(end) }
             d.writeShort(0)
-            repeat(cs.size * 4) { d.writeByte(1) }
-            // Clockwise: (x0,y0) (x0,y1) (x1,y1) (x1,y0); coordinates as 16-bit steps from the last point.
-            val pts = cs.flatMap { listOf(it[0] to it[1], it[0] to it[3], it[2] to it[3], it[2] to it[1]) }
+            repeat(pts.size) { d.writeByte(1) }
+            // Coordinates as 16-bit steps from the last point.
             var px = 0; pts.forEach { d.writeShort(it.first - px); px = it.first }
             var py = 0; pts.forEach { d.writeShort(it.second - py); py = it.second }
             while (glyf.size() % 4 != 0) glyf.write(0)
             maxPts = maxOf(maxPts, pts.size); maxCont = maxOf(maxCont, cs.size)
-            hmtx.write(be16(adv)); hmtx.write(be16(xs.min()))
+            hmtx.write(be16(adv)); hmtx.write(be16(left))
         }
         loca += glyf.size()
         val n = order.size
@@ -375,18 +388,18 @@ object PixelTtf {
         val cmap = bytes { writeShort(0); writeShort(2); writeShort(0); writeShort(3); writeInt(20); writeShort(3); writeShort(1); writeInt(20); write(sub) }
 
         val now = 0x7C25B080L  // a fixed date (2026), so the same glyphs make the same file
-        val head = bytes { writeInt(0x00010000); writeInt(0x00010000); writeInt(0); writeInt(0x5F0F3CF5); writeShort(0b1011); writeShort(upem)
+        val head = bytes { writeInt(0x00010000); writeInt(0x00010000); writeInt(0); writeInt(0x5F0F3CF5); writeShort(0b1011); writeShort(em)
             writeLong(now); writeLong(now); writeShort(0); writeShort(-desc); writeShort(maxAdv); writeShort(asc); writeShort(if (bold) 1 else 0); writeShort(8); writeShort(2); writeShort(1); writeShort(0) }
         val hhea = bytes { writeInt(0x00010000); writeShort(asc); writeShort(-desc); writeShort(0); writeShort(maxAdv); writeShort(0); writeShort(0); writeShort(maxAdv)
             writeShort(1); writeShort(0); writeShort(0); repeat(4) { writeShort(0) }; writeShort(0); writeShort(n) }
         val maxp = bytes { writeInt(0x00010000); writeShort(n); writeShort(maxPts); writeShort(maxCont); writeShort(0); writeShort(0); writeShort(2); repeat(8) { writeShort(0) } }
-        val fixed = glyphs.values.map { it.adv }.distinct().size == 1
+        val fixed = (letters.values.map { it.adv } + space).distinct().size == 1
         val post = bytes { writeInt(0x00030000); writeInt(0); writeShort(-u); writeShort(u / 2); writeInt(if (fixed) 1 else 0); repeat(4) { writeInt(0) } }
-        val os2 = bytes { writeShort(4); writeShort(space * u); writeShort(if (bold) 700 else 400); writeShort(5); writeShort(0)
-            listOf(upem * 65 / 100, upem * 70 / 100, 0, upem * 14 / 100, upem * 65 / 100, upem * 70 / 100, 0, upem * 48 / 100, upem / 20, upem * 26 / 100, 0).forEach { writeShort(it) }
+        val os2 = bytes { writeShort(4); writeShort(space); writeShort(if (bold) 700 else 400); writeShort(5); writeShort(0)
+            listOf(em * 65 / 100, em * 70 / 100, 0, em * 14 / 100, em * 65 / 100, em * 70 / 100, 0, em * 48 / 100, em / 20, em * 26 / 100, 0).forEach { writeShort(it) }
             write(ByteArray(10)); write(ByteArray(16)); write("CAMD".toByteArray()); writeShort(if (bold) 0x20 else 0x40); writeShort(0x20); writeShort(0xFFFF)
             writeShort(asc); writeShort(-desc); writeShort(0); writeShort(asc); writeShort(desc); writeInt(1); writeInt(0)
-            writeShort((top * 4 / 7) * u); writeShort(top * u); writeShort(0); writeShort(0x20); writeShort(0) }
+            writeShort(small); writeShort(capital); writeShort(0); writeShort(0x20); writeShort(0) }
         val style = if (bold) "Bold" else "Regular"
         val recs = listOf(1 to name, 2 to style, 3 to "$name $style", 4 to "$name $style", 5 to "Version 1.0", 6 to name.replace(" ", "") + "-" + style)
         val nameTable = run {

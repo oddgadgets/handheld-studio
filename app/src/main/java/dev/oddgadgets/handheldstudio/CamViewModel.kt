@@ -962,6 +962,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var cameraFontData by mutableStateOf<ByteArray?>(null); internal set
     /** Which of the camera's fonts Retro mode writes in ("Camera", "Handwritten", "Italic"), or null for the theme's own. */
     var cameraFont by mutableStateOf(prefs.getString("cameraFontName", null) ?: "Camera".takeIf { prefs.getBoolean("cameraFont", false) }); internal set
+    /** The GameCube's own font ([CubeFont]) for the Player look, once read out of an IPL.bin; null: the phone's. */
+    var cubeFont by mutableStateOf(runCatching { CubeFont.ready(ctx) }.getOrNull()); internal set
+    init { if (cubeFont == null) viewModelScope.launch { val f = withContext(Dispatchers.IO) { runCatching { CubeFont.make(ctx) }.getOrNull() }; if (f != null) cubeFont = f } }
     /** The camera's fonts read so far, by name. */
     val gameFonts: List<Pair<String, ConsoleFonts.GameFont>> get() = (listOfNotNull(cameraFontData?.let { "Camera" to it }) + CartFont.MORE.mapNotNull { (n, _) -> cameraMoreFonts[n]?.let { n to it } }).map { (n, d) -> n to CartFont.font(d) } +
         listOfNotNull(paintSheets?.let { MarioPaint.NAME to MarioPaint.font(it) })

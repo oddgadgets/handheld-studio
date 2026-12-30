@@ -61,6 +61,11 @@ class PaintSongTest {
         // From the last voice up, as the game does; never two at one height; a fourth one doesn't fit.
         var s = e.put(5, 8, 3)!!; assertEquals(3, s.note(5, 2)!!.instrument); assertEquals(0, e.notes)
         s = s.put(5, 8, 4)!!; assertEquals(1, s.notes); assertEquals(4, s.note(5, 2)!!.instrument); s = s.put(5, 1, 0)!!.put(5, 13, 14)!!; assertEquals(1, s.note(5, 1)!!.note); assertEquals(13, s.note(5, 0)!!.note)
+        // Three right above each other: the nearest is picked up, keeps its voice and instrument, and never takes another's place.
+        val t = PaintSong.empty("t").put(3, 5, 1)!!.put(3, 6, 2)!!.put(3, 7, 3)!!
+        assertEquals(6, t.nearest(3, 6.4f)!!.note); assertEquals(7, t.nearest(3, 6.6f)!!.note); assertEquals(5, t.nearest(3, 4.2f)!!.note); assertNull(t.nearest(3, 3.5f)); assertNull(t.nearest(4, 6f))
+        assertNull(t.moved(3, 6, 7)); assertNull(t.moved(3, 6, 5)); assertSame(t, t.moved(3, 6, 6)); assertNull(t.moved(4, 6, 9))
+        t.moved(3, 6, 8)!!.let { m -> assertEquals(3, m.notes); assertEquals(listOf(3, 2, 1), listOf(7, 8, 5).map { h -> (0..2).firstNotNullOf { v -> m.note(3, v)?.takeIf { it.note == h } }.instrument }); assertFalse(m.has(3, 6)); assertTrue(m.moved(3, 8, 6)!!.data.contentEquals(t.data)) }
         assertNull(s.put(5, 7, 1)); assertNull(s.tapped(5, 7, 1)); assertEquals(3, s.put(5, 13, 2)!!.notes)
         assertEquals(2, s.tapped(5, 1, 0)!!.notes); assertEquals(3, s.tapped(5, 1, 9)!!.notes); assertFalse(s.tapped(5, 1, null)!!.has(5, 1)); assertSame(s, s.tapped(5, 2, null)); assertSame(s, s.without(9, 1))
         // Known by the game: read back the same, and what's after the end stays for when it's made longer.

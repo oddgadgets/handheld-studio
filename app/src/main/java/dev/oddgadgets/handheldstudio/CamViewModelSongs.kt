@@ -191,21 +191,21 @@ fun CamViewModel.forgetKept(k: KeptSong) = viewModelScope.launch {
 /** A kept song into a free slot of the open save (cartridge, backup or the card's). */
 fun CamViewModel.putBack(k: KeptSong) { (k.song as? LsdjSave.SongFile)?.let { addSongFiles(listOf(it)) } }
 
-/** Opens LSDj on [song] alone, else on the open save (or a fresh one). */
-fun CamViewModel.openLsdj(song: LsdjSave.SongFile? = null) = viewModelScope.launch {
+/** Opens LSDj on [song] alone, else on the open save; [new] (or no save open): on an empty song, which goes to the kept ones. */
+fun CamViewModel.openLsdj(song: LsdjSave.SongFile? = null, new: Boolean = lsdj == null) = viewModelScope.launch {
     if (lsdjMachine != null) return@launch
     val rom = lsdjRom() ?: run { message = "Pick your LSDj game file first."; lsdjRomWanted = true; return@launch }
     stopSong(); lsdjTouched()
-    val start = song?.let { LsdjSave.empty(it.song).bytes } ?: lsdj?.bytes?.let { b ->
+    val start = song?.let { LsdjSave.empty(it.song).bytes } ?: lsdj?.takeIf { !new }?.bytes?.let { b ->
         // No song being worked on: an empty one, or LSDj would first test the whole cartridge.
         if (LsdjSave.songLooksRight(b.copyOf(LsdjSave.SONG))) b.copyOf() else freshLsdj(rom).copyOf(LsdjSave.SONG) + b.copyOfRange(LsdjSave.SONG, b.size)
     } ?: withKept(freshLsdj(rom))
     if (lsdjMachine != null) return@launch
-    machineStart = start; machineSong = song ?: if (lsdj == null) LsdjSave.SongFile("NEW", 0, ByteArray(0)) else null
+    machineStart = start; machineSong = song ?: if (new) LsdjSave.SongFile("NEW", 0, ByteArray(0)) else null
     machineRom = rom; lsdjMachine = machine(rom, start, lsdjColor)
     sfx(Sfx.OPEN)
 }
-/** No save open: LSDj's own file list gets the kept songs, as many as fit, so they can be loaded there. */
+/** For a new song: LSDj's own file list gets the kept songs, as many as fit, so they can be loaded there. */
 internal suspend fun CamViewModel.withKept(fresh: ByteArray): ByteArray {
     loadKept().join()
     var cur = LsdjSave(fresh); if (!cur.valid) return fresh
@@ -557,10 +557,11 @@ fun CamViewModel.editSong(song: PaintSong? = null, file: java.io.File? = null) {
     songEdit = SongEdit(song ?: PaintSong.empty(generateSequence(1) { it + 1 }.map { if (it == 1) new else "$new $it" }.first { it !in names }), file) }
 /** Plays it from step [from], and goes on from there when it's playing already. */
 fun CamViewModel.playEdit(from: Int) { val e = songEdit ?: return; noteJob?.cancel(); stopSong(); e.start = from.coerceIn(0, e.song.steps - 1); e.sounding = e.song; playSong(EDITING, e.song) }
+/** How far into what's playing the ear is, in seconds. */
+fun CamViewModel.heardSecs(): Double = (runCatching { songTrack?.playbackHeadPosition }.getOrNull() ?: 0) / 44100.0
 /** The step that's heard now, with how far into it; null while nothing is. */
 fun CamViewModel.heardStep(): Double? { val e = songEdit ?: return null; if (playingSong != EDITING) return null
-    val at = runCatching { songTrack?.playbackHeadPosition }.getOrNull() ?: return e.start.toDouble()
-    return (e.start + at / 44100.0 / e.sounding.stepSeconds).let { if (e.sounding.loops) it % e.sounding.steps else it } }
+    return (e.start + heardSecs() / e.sounding.stepSeconds).let { if (e.sounding.loops) it % e.sounding.steps else it } }
 /** One note, heard as it's put down (not over the song). */
 fun CamViewModel.hearNote(instrument: Int, note: Int) { val s = band(songEdit?.song); if (playingSong != null) return
     noteJob?.cancel(); noteJob = viewModelScope.launch(Dispatchers.Default) { val pcm = PaintPlayer.one(s, instrument, note)
