@@ -212,12 +212,12 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
         }
     }
     // A recording ends once nothing has played for a moment (not between songs).
-    androidx.compose.runtime.LaunchedEffect(vm.playingSong, vm.recording) {
-        if (vm.playingSong == null && vm.recording) { kotlinx.coroutines.delay(1500); if (vm.playingSong == null && vm.recording) vm.toggleRecord() }
+    androidx.compose.runtime.LaunchedEffect(vm.soundGoing, vm.recording) {
+        if (!vm.soundGoing && vm.recording) { kotlinx.coroutines.delay(1500); if (!vm.soundGoing && vm.recording) vm.toggleRecord() }
     }
     fun shareAudio(u: List<android.net.Uri>) = shareUris(context, ArrayList(u), context.contentResolver.getType(u[0]) ?: "audio/*")
     // A finished recording: share, save or throw away.
-    vm.take?.let { t -> val secs = t.size / 2 / 44100
+    vm.take?.let { t -> val secs = t.seconds.toInt()
         AudioDialog(vm, "Recording %d:%02d".format(secs / 60, secs % 60), lengths = false, drop = "Delete",
             make = { wav, _, _, _, share -> vm.keepTake(wav, if (share) ::shareAudio else null) }, onDrop = { vm.dropTake() }) }
     // A song as an audio file.

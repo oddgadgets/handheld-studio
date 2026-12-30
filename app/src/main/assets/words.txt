@@ -264,7 +264,7 @@ Taken. It's in the library.|Hecha. Está en la biblioteca.|撮りました。ラ
 That file isn't a picture Handheld Studio can open.|Handheld Studio no puede abrir ese archivo como imagen.|Handheld Studioで開ける画像ではありません。|Dat bestand is geen afbeelding die Handheld Studio kan openen.|Diese Datei ist kein Bild, das Handheld Studio öffnen kann.|Ce fichier n'est pas une image que Handheld Studio peut ouvrir.|O Handheld Studio não consegue abrir esse arquivo como imagem.|Quel file non è un'immagine che Handheld Studio può aprire.
 No space left on the phone.|No queda espacio en el teléfono.|スマホの空き容量がありません。|De telefoon is vol.|Kein Platz mehr auf dem Handy.|Plus de place sur le téléphone.|Sem espaço no celular.|Niente più spazio sul telefono.
 That didn't work.|No ha funcionado.|うまくいきませんでした。|Dat lukte niet.|Das hat nicht geklappt.|Ça n'a pas marché.|Não funcionou.|Non ha funzionato.
-Your picture|Tu imagen|あなたの画像|Je afbeelding|Dein Bild|Ton image|Sua imagem|La tua immagine
+Your picture|Tu imagen|自分の画像|Je afbeelding|Dein Bild|Ton image|Sua imagem|La tua immagine
 Read the cartridge first.|Lee antes el cartucho.|先にカートリッジを読んでください。|Lees eerst de cassette.|Lies zuerst das Modul.|Lis d'abord la cartouche.|Leia o cartucho antes.|Leggi prima la cartuccia.
 Only 128 × 112 photos fit on {}.|Solo caben fotos de 128 × 112 en {}.|{}に入るのは128 × 112の写真だけです。|Alleen foto's van 128 × 112 passen op {}.|Auf {} passen nur Fotos mit 128 × 112.|Seules les photos de 128 × 112 vont sur {}.|Só fotos de 128 × 112 cabem em {}.|Solo le foto da 128 × 112 vanno su {}.
 Room for {} more on {}.|Caben {} más en {}.|{2}にはあと{1}枚入ります。|Er is plek voor nog {} op {}.|Platz für noch {} auf {}.|Place pour {} de plus sur {}.|Cabem mais {} em {}.|C'è posto per altre {} su {}.
@@ -376,6 +376,7 @@ Couldn't make {}.|No se pudo crear {}.|{}を作れませんでした。|{} maken
 Saved {} channels of {} to Download/Handheld Studio/LSDj.|{} canales de {} guardados en Download/Handheld Studio/LSDj.|{2}の{1}チャンネルをDownload/Handheld Studio/LSDjに保存しました。|{} kanalen van {} opgeslagen in Download/Handheld Studio/LSDj.|{} Kanäle von {} in Download/Handheld Studio/LSDj gespeichert.|{} canaux de {} dans Download/Handheld Studio/LSDj.|{} canais de {} em Download/Handheld Studio/LSDj.|{} canali di {} in Download/Handheld Studio/LSDj.
 Saved {} channels of {} to Download/Handheld Studio/Mario Paint.|{} canales de {} guardados en Download/Handheld Studio/Mario Paint.|{2}の{1}チャンネルをDownload/Handheld Studio/Mario Paintに保存しました。|{} kanalen van {} opgeslagen in Download/Handheld Studio/Mario Paint.|{} Kanäle von {} in Download/Handheld Studio/Mario Paint gespeichert.|{} canaux de {} dans Download/Handheld Studio/Mario Paint.|{} canais de {} em Download/Handheld Studio/Mario Paint.|{} canali di {} in Download/Handheld Studio/Mario Paint.
 Couldn't make the recording.|No se pudo hacer la grabación.|録音できませんでした。|Opnemen lukte niet.|Die Aufnahme ging nicht.|Impossible de faire l'enregistrement.|Não deu para gravar o som.|Impossibile registrare.
+The phone is full. Recording stopped.|El teléfono está lleno. Grabación detenida.|スマホの空きがありません。録音を止めました。|Je telefoon is vol. Opname gestopt.|Das Handy ist voll. Aufnahme beendet.|Le téléphone est plein. Enregistrement arrêté.|O celular está cheio. Gravação parada.|Il telefono è pieno. Registrazione fermata.
 No cartridge found|No hay cartucho|カートリッジなし|Geen cassette gevonden|Kein Modul gefunden|Aucune cartouche trouvée|Nenhum cartucho encontrado|Nessuna cartuccia trovata
 Can't read this cartridge|No se puede leer este cartucho|このカートリッジは読めません|Deze cassette is niet te lezen|Dieses Modul ist nicht lesbar|Cartouche illisible|Não dá para ler este cartucho|Impossibile leggere questa cartuccia
 Flash cart with an SD card|Cartucho flash con tarjeta SD|SDカード付きフラッシュカート|Flashcart met SD-kaart|Flash-Modul mit SD-Karte|Cartouche flash avec carte SD|Flash cart com cartão SD|Flash cart con scheda SD
@@ -658,7 +659,7 @@ Never|Nunca|しない|Nooit|Nie|Jamais|Nunca|Mai
 7 days|7 días|7日|7 dagen|7 Tage|7 jours|7 dias|7 giorni
 30 days|30 días|30日|30 dagen|30 Tage|30 jours|30 dias|30 giorni
 {#} days|{} días|{}日間|{} dagen|{} Tage|{} jours|{} dias|{} giorni
-{#} h|{} h|{}時間|{} u|{} h|{} h|{} h|{} h
+{#} h|{} h|{}時間|{} uur|{} h|{} h|{} h|{} h
 To SD card|A la tarjeta SD|SDカードへ|Naar SD-kaart|Auf die SD-Karte|Vers la carte SD|Para o cartão SD|Sulla scheda SD
 Delete forever…|Eliminar para siempre…|完全に削除…|Definitief verwijderen…|Endgültig löschen…|Supprimer pour de bon…|Apagar de vez…|Elimina per sempre…
 Unfavorite|Quitar de favoritas|お気に入り解除|Geen favoriet meer|Kein Favorit mehr|Retirer des favoris|Tirar dos favoritos|Togli dai preferiti
@@ -800,7 +801,7 @@ Shadow:|Sombra:|影:|Schaduw:|Schatten:|Ombre :|Sombra:|Ombra:
 Bold grid|Rejilla marcada|太い格子|Grof raster|Kräftiges Raster|Grille marquée|Grade forte|Griglia marcata
 Grain|Grano|ざらつき|Korrel|Körnung|Grain|Granulado|Grana
 Edge shade|Bordes oscuros|周辺の影|Donkere randen|Randschatten|Bords sombres|Bordas escuras|Bordi scuri
-In the bin: gone in {} h.|En la papelera: se va en {} h.|ゴミ箱: あと{}時間で消えます。|In de prullenbak: over {} u weg.|Im Papierkorb: weg in {} h.|Dans la corbeille : disparaît dans {} h.|Na lixeira: some em {} h.|Nel cestino: sparisce tra {} h.
+In the bin: gone in {} h.|En la papelera: se va en {} h.|ゴミ箱: あと{}時間で消えます。|In de prullenbak: over {} uur weg.|Im Papierkorb: weg in {} h.|Dans la corbeille : disparaît dans {} h.|Na lixeira: some em {} h.|Nel cestino: sparisce tra {} h.
 Deleted, but still there until new pictures are taken.|Eliminada, pero sigue ahí hasta que se hagan fotos nuevas.|削除済み。新しく撮るまでは残っています。|Verwijderd, maar nog aanwezig tot je nieuwe foto's maakt.|Gelöscht, aber noch da, bis neue Bilder gemacht werden.|Supprimée, mais encore là jusqu'aux prochaines photos.|Apagada, mas ainda aí até tirar novas fotos.|Eliminata, ma ancora lì finché non scatti altre foto.
 Kept|Conservada|取り込み済み|Bewaard|Behalten|Gardée|Guardada|Tenuta
 Comment|Comentario|コメント|Opmerking|Kommentar|Commentaire|Comentário|Commento

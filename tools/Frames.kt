@@ -504,6 +504,17 @@ abstract class AnimBase {
       if (t == IntroStyle.DMG) { r.runOnUiThread { vm.songAudio(LsdjSave.readFile(files[0].readBytes()), false, 60, midi = true) }; repeat(400) { if (vm.message == null) { Thread.sleep(20); step(20) } }; println("\nMIDI saved: ${vm.message}"); snap("saved") }
       back() }
     board("songMidi", 2, 4) }
+  /** Record inside LSDj: it goes on until it's stopped (it plays by itself, no song of the page does), then the take's window over it. */
+  fun lsdjRecord() { val rom = File(out, "../lsdj.gb"); if (!rom.exists()) { println("REC none"); return }
+    val app = RuntimeEnvironment.getApplication()
+    for (gb in listOf(true, false)) { rom.copyTo(File(app.filesDir, "lsdj.gb"), overwrite = true); start("nosave" to true, "gbMode" to gb); hit("Later")
+      r.runOnUiThread { vm.wantPage = Page.SONGS }; step(1500); r.runOnUiThread { vm.openLsdj() }; for (k in 1..200) { Thread.sleep(50); step(50); if (vm.lsdjMachine != null) break }; step(600)
+      r.runOnUiThread { vm.toggleRecord() }; for (k in 1..20) { Thread.sleep(50); step(250) }
+      println("PAINT rec $gb after 5 s: open=${vm.lsdjMachine != null} recording=${vm.recording} secs=${vm.recordedSecs}"); snap("rec $gb")
+      if (vm.recording) r.runOnUiThread { vm.toggleRecord() }; step(600); println("PAINT rec $gb take=${vm.take?.seconds} open=${vm.lsdjMachine != null}"); snap("take $gb")
+      if (gb) { r.runOnUiThread { vm.keepTake(true) }; for (k in 1..60) { Thread.sleep(200); step(100); if (vm.audioProgress == null && vm.take == null) break }; println("PAINT rec saved: ${vm.message} take=${vm.take != null}") } else r.runOnUiThread { vm.dropTake() }
+      r.runOnUiThread { vm.closeLsdj(false) }; step(400); println("PAINT rec $gb closed: recording=${vm.recording} take=${vm.take != null}"); scen.close() }
+    board("lsdjRecord", 2, 2) }
   /** Record on the music bar: play, record across a skip, stop, the take's window, save it as WAV. */
   fun songRecord() { val rom = File(out, "../lsdj.gb"); val files = File(out, "../prj").listFiles()?.sortedBy { it.name }; if (!rom.exists() || files.isNullOrEmpty()) { println("REC none"); return }
     val app = RuntimeEnvironment.getApplication()
@@ -513,7 +524,7 @@ abstract class AnimBase {
       r.runOnUiThread { val l = vm.lsdj!!; vm.playSong("slot:0", l.file(0), l.songs.map { "slot:${it.slot}" to l.file(it.slot) } + ("working" to l.working())) }; Thread.sleep(400); step(200)
       r.runOnUiThread { vm.toggleRecord() }; Thread.sleep(600); step(200); snap("rec $gb")
       r.runOnUiThread { vm.skipSong(1) }; Thread.sleep(600); step(200)
-      r.runOnUiThread { vm.toggleRecord() }; step(600); println("REC $gb take=${vm.take?.let { it.size / 2 / 44100.0 }} secs=${vm.recordedSecs} playing=${vm.playingName}")
+      r.runOnUiThread { vm.toggleRecord() }; step(600); println("REC $gb take=${vm.take?.seconds} secs=${vm.recordedSecs} playing=${vm.playingName}")
       snap("take $gb")
       if (gb) { r.runOnUiThread { vm.keepTake(true) }; for (k in 1..30) { Thread.sleep(300); step(100); if (vm.audioProgress == null && vm.take == null) break }; println("REC saved: ${vm.message} take=${vm.take}") } else r.runOnUiThread { vm.dropTake() }
       r.runOnUiThread { vm.stopSong() }; step(300); back() }

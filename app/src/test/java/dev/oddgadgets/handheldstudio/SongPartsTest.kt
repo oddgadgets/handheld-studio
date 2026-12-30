@@ -43,6 +43,18 @@ class SongPartsTest {
         } finally { f.delete() }
     }
 
+    @Test fun `a recording goes to its file as it plays, and is still there after the app was closed`() {
+        val f = java.io.File.createTempFile("take", ".pcm"); val piece = { k: Int -> ShortArray(1_480) { (k * 7 + it).toShort() } }
+        try {
+            val t = SongAudio.Take(f); repeat(600) { t.add(piece(it)) }
+            assertEquals(600 * 740, t.frames); assertTrue("it's on disk while it goes on", f.length() > 1_000_000)
+            // Closed on the way: all but the last moment.
+            val left = SongAudio.Take(f, going = false); assertTrue(left.frames in 600 * 740 - 20_000..600 * 740); assertArrayEquals(piece(3), left.pcm.read(3 * 740, 740))
+            t.done(); t.add(piece(0)); assertEquals(600 * 740, t.frames); assertEquals(600 * 740 * 4L, f.length()); assertArrayEquals(piece(599), t.pcm.read(599 * 740, 740))
+            assertEquals(0, SongAudio.Take(f).done().frames)
+        } finally { f.delete() }
+    }
+
     private fun save(vararg names: String): LsdjSave { var s = LsdjSave.empty(LsdjRescue.blank(9))
         names.forEachIndexed { i, n -> s = s.with(LsdjSave.SongFile(n, i + 1, LsdjRescue.blank(9).also { it[i] = 7 }))!!.first }; return s }
     private fun LsdjSave.list() = songs.map { Triple(it.name, it.version, file(it.slot).song.toList().indexOf(7.toByte())) }

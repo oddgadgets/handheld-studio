@@ -30,6 +30,18 @@ object SongAudio {
         }
     }
 
+    /** Sound recorded as it's heard, straight into [file]: a set of an hour is 600 MB, and it's still there if the app was closed on the way. */
+    class Take(val file: File, val rate: Int = 44100, going: Boolean = true) {
+        private var out: java.io.OutputStream? = if (going) file.outputStream().buffered(1 shl 16) else null
+        var frames = if (going) 0 else (file.length() / 4).toInt(); private set
+        val seconds get() = frames.toDouble() / rate
+        /** From the thread that makes the sound; nothing once it's [done]. */
+        @Synchronized fun add(pcm: ShortArray) { val o = out ?: return; o.write(bytes(pcm)); frames += pcm.size / 2 }
+        /** Ends it, with what got into the file. */
+        @Synchronized fun done(): Take { out?.let { runCatching { it.close() } }; out = null; frames = minOf(frames, (file.length() / 4).toInt()); return this }
+        val pcm get() = Pcm.of(file, rate, frames, 0.0)
+    }
+
     fun bytes(pcm: ShortArray): ByteArray = ByteArray(pcm.size * 2).also { java.nio.ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(pcm) }
 
     /** [pcm] as a WAV. */

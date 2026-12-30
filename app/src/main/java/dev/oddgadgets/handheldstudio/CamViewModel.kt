@@ -441,9 +441,12 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Recording what's heard (songs, skips, hum) while it plays. */
     var recording by mutableStateOf(false); internal set
     var recordedSecs by mutableStateOf(0.0); internal set
-    internal val takeParts = ArrayList<ShortArray>()
-    /** A finished recording waiting to be shared or saved, as stereo samples. */
-    var take by mutableStateOf<ShortArray?>(null); internal set
+    /** Whether anything makes sound to record: a song of the Songs page, or LSDj itself, open and played by hand. */
+    val soundGoing get() = playingSong != null || lsdjMachine != null
+    internal val takeFile get() = java.io.File(ctx.noBackupFilesDir, "take.pcm")
+    @Volatile internal var taking: SongAudio.Take? = null
+    /** A finished recording waiting to be shared or saved; one the app was closed on is offered again. */
+    var take by mutableStateOf(takeFile.takeIf { it.length() > 4 * 44100 }?.let { SongAudio.Take(it, going = false) }); internal set
 
     /** The Game Boy's own hum under songs played (off by default), heard at once. */
     var songHum by mutableStateOf(prefs.getBoolean("songHum", false)); internal set

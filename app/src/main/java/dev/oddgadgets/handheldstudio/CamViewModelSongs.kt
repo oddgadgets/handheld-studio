@@ -610,25 +610,28 @@ internal suspend fun CamViewModel.deliverAudio(sounds: List<Pair<String, SongAud
 }
 
 fun CamViewModel.toggleRecord() {
-    if (!recording) { synchronized(takeParts) { takeParts.clear() }; recordedSecs = 0.0; recording = true; sfx(Sfx.CLICK); return }
-    recording = false; sfx(Sfx.CLOSE)
-    val parts = synchronized(takeParts) { takeParts.toList().also { takeParts.clear() } }
-    val all = ShortArray(parts.sumOf { it.size }); var o = 0; parts.forEach { it.copyInto(all, o); o += it.size }
-    if (all.isNotEmpty()) take = all
+    if (!recording) {
+        taking = runCatching { SongAudio.Take(takeFile) }.getOrElse { sfx(Sfx.ERROR); message = "Couldn't make the recording."; return }
+        take = null; recordedSecs = 0.0; recording = true; sfx(Sfx.CLICK); return
+    }
+    endTake(); sfx(Sfx.CLOSE)
 }
+private fun CamViewModel.endTake() { recording = false; val t = taking?.done(); taking = null; if (t != null && t.frames > 0) take = t else takeFile.delete() }
 internal fun CamViewModel.recordChunk(pcm: ShortArray) {
-    if (!recording) return
-    synchronized(takeParts) { takeParts += pcm.copyOf() }; recordedSecs += pcm.size / 2 / 44100.0
+    val t = taking ?: return
+    // Full: what's there is kept, and the song goes on.
+    try { t.add(pcm); recordedSecs = t.seconds }
+    catch (e: java.io.IOException) { viewModelScope.launch { if (taking === t) { endTake(); sfx(Sfx.ERROR); message = "The phone is full. Recording stopped." } } }
 }
-fun CamViewModel.dropTake() { take = null }
+fun CamViewModel.dropTake() { take = null; if (taking == null) takeFile.delete() }
 
 fun CamViewModel.keepTake(wav: Boolean, onShare: ((List<Uri>) -> Unit)? = null) {
-    val pcm = take ?: return
+    val t = take ?: return
     if (audioJob?.isActive == true) return
     audioJob = viewModelScope.launch {
         audioProgress = 0f
         val from = playingTune?.folder ?: "LSDj"; val name = "$from ${Storage.stamp()}"
-        try { deliverAudio(listOf(name to SongAudio.Pcm.of(pcm, 44100)), name, from, wav, 0f, onShare); take = null }
+        try { deliverAudio(listOf(name to t.pcm), name, from, wav, 0f, onShare); dropTake() }
         catch (e: Exception) { if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make the recording." } }
         finally { audioProgress = null }
     }
