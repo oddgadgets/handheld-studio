@@ -263,8 +263,8 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     if (vm.mix != null || vm.mixing != null) MixWindow(vm, s?.songs.orEmpty().map { s!!.file(it.slot).let { f -> f to listOf(f) } } + vm.keptSongs.map { k -> k.song to k.queue.map { it.second } } + vm.paintSound?.songs.orEmpty().map { it to listOf(it) }) { save(it) }
     // A finished recording: share, save or throw away.
     vm.take?.let { t -> val secs = t.seconds.toInt()
-        AudioDialog(vm, "Recording %d:%02d".format(secs / 60, secs % 60), drop = "Delete", top = { TakeBar(vm, t) },
-            make = { wav, _, _, _, share -> vm.keepTake(wav, if (share) ::shareAudio else null) }, onDrop = { vm.dropTake() }) }
+        AudioDialog(vm, "Recording %d:%02d".format(secs / 60, secs % 60), parts = t.parts.isNotEmpty(), drop = "Delete", top = { TakeBar(vm, t) },
+            make = { wav, _, apart, _, share -> vm.keepTake(wav, apart, if (share) ::shareAudio else null) }, onDrop = { vm.dropTake() }) }
     // A song as an audio file.
     audioOf?.let { f -> AudioDialog(vm, "${f.name.ifBlank { "Song" }} as audio", scores = f.scores, drop = "Cancel",
         make = { wav, minutes, apart, score, share -> if (share) vm.songAudio(f, wav, minutes * 60, apart, score) { u -> shareAudio(u); audioOf = null } else { vm.songAudio(f, wav, minutes * 60, apart, score); audioOf = null } },
@@ -302,10 +302,10 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
  * WAV (a song also written down: [Score]), then Share or Save ([make] with the length in minutes, 0 = once); [drop] ends it ([onDrop]), or cancels while making.
  */
 @Composable
-private fun AudioDialog(vm: CamViewModel, title: String, /** For a song: what it can be written down as; null for a recording. */ scores: List<Score>? = null, drop: String, /** Over the choices. */ top: @Composable () -> Unit = {}, make: (wav: Boolean, minutes: Int, apart: Boolean, score: Score?, share: Boolean) -> Unit, onDrop: () -> Unit) {
+private fun AudioDialog(vm: CamViewModel, title: String, /** For a song: what it can be written down as; null for a recording. */ scores: List<Score>? = null, /** Each channel can be had by itself. */ parts: Boolean = scores != null, drop: String, /** Over the choices. */ top: @Composable () -> Unit = {}, make: (wav: Boolean, minutes: Int, apart: Boolean, score: Score?, share: Boolean) -> Unit, onDrop: () -> Unit) {
     var minutes by remember { mutableStateOf(0) }
     var wav by remember { mutableStateOf(false) }
-    var apart by remember { mutableStateOf(false) }
+    var apart by remember { mutableStateOf(parts && scores == null) }
     var score by remember { mutableStateOf<Score?>(null) }
     val making = vm.audioProgress
     AppDialog(onDismissRequest = { if (making == null && scores != null) { vm.sfx(Sfx.CLOSE); onDrop() } },
@@ -323,7 +323,7 @@ private fun AudioDialog(vm: CamViewModel, title: String, /** For a song: what it
                     scores?.forEach { s -> PxChip(score == s, { vm.sfx(Sfx.CLICK); score = s }, { Text(s.label) }) } }
                 score?.let { Text(it.about, style = MaterialTheme.typography.bodySmall) }
                 if (scores != null && score == null && !vm.songSound.plain) Text("With the sound picked in the player.", style = MaterialTheme.typography.bodySmall)
-                if (scores != null && score == null) {
+                if (parts && score == null) {
                     Text("Sound", style = MaterialTheme.typography.titleSmall)
                     ChipRow { PxChip(!apart, { vm.sfx(Sfx.CLICK); apart = false }, { Text("Whole song") }); PxChip(apart, { vm.sfx(Sfx.CLICK); apart = true }, { Text("Each channel") }) }
                 }

@@ -161,13 +161,16 @@ class GbRecorder(/** Up and ready to play; [apart]: each channel can be had by i
     companion object { const val RATE = 44100; const val NOTHING_S = 15.0 }
 }
 
+/** What files call the chip's channels. */
+internal val CHIP_CHANNELS = listOf("PU1", "PU2", "WAV", "NOI")
+
 /** A song on the Game Boy's sound chip, for the Songs page. [hz]: how often a second its own player runs; [bpm]: what its MIDI file says. */
 class ChipTune(private val sound: GbRecorder, private val tune: Tune, private val hz: Double, private val bpm: () -> Int = { 120 }) : TunePlayer {
     private val lsdj = tune is LsdjSave.SongFile
     /** What its channels are played on, when that isn't the chip. */
     var on: (() -> SongSound)? = null
     private fun band() = on?.let { ChipBand(it, lsdj) }
-    override val channels = listOf("PU1", "PU2", "WAV", "NOI")
+    override val channels get() = CHIP_CHANNELS
     override fun stream(cancel: () -> Boolean, hum: () -> Boolean, parts: PartsEar?, onChunk: (ShortArray, Double) -> Unit) = sound.stream(TunePlayer.LONGEST, cancel = cancel, hum = hum, band = band(), parts = parts, onChunk = onChunk)
     override fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit) =
         sound.record(maxSeconds, progress = progress, cancel = cancel, hum = hum, onePass = onePass, apart = apart, band = band(), mix = mix)

@@ -638,6 +638,26 @@ abstract class AnimBase {
       r.runOnUiThread { vm.toggleLsdjScope() }; repeat(6) { Thread.sleep(50); step(100) }; if (m.scope.wants) println("PAINT waves $t FAIL still wanted")
       r.runOnUiThread { vm.closeLsdj(false) }; step(300); scen.close() }
     board(name, 2, 8) }
+  /** LSDj by hand: a controller's button, a channel off, only one, going back, and a recording with each channel (lsdj.gb and prj/ next to the output folder). */
+  private fun lsdjHands(name: String, wide: Boolean, looks: List<IntroStyle?>) { val rom = File(out, "../lsdj.gb"); val f = File(out, "../prj").listFiles()?.minByOrNull { it.name }; if (!rom.exists() || f == null) { println("REC none"); return }
+    val app = RuntimeEnvironment.getApplication(); if (wide) RuntimeEnvironment.setQualifiers("w860dp-h411dp-420dpi")
+    for (t in looks) { rom.copyTo(File(app.filesDir, "lsdj.gb"), overwrite = true); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+      start("nosave" to true, "gbMode" to (t != null), "theme" to (t ?: IntroStyle.DMG).name, "lsdjScope" to true, "lsdjWhole" to false, "lsdjShortcuts" to false, "lsdjApart" to true); hit("Later")
+      r.runOnUiThread { vm.openSongsFile(Uri.parse("content://example/lsdj.sav"), LsdjSave.empty(LsdjSave.readFile(f.readBytes()).song).bytes) }; step(1500)
+      r.runOnUiThread { vm.openLsdj() }; for (k in 1..200) { Thread.sleep(50); step(50); if (vm.lsdjMachine != null) break }; Thread.sleep(900); step(300)
+      val m = vm.lsdjMachine!!; fun key(code: Int, down: Boolean) = r.runOnUiThread { org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.callback.dispatchKeyEvent(android.view.KeyEvent(if (down) android.view.KeyEvent.ACTION_DOWN else android.view.KeyEvent.ACTION_UP, code)) }
+      key(android.view.KeyEvent.KEYCODE_BUTTON_START, true); step(100); val held = m.shown; key(android.view.KeyEvent.KEYCODE_BUTTON_START, false); step(100); if (held != Pad.START || m.shown != 0) println("PAINT hands $t FAIL key $held ${m.shown}")
+      hit("Record"); Thread.sleep(500); step(300); hit("Pulse 1"); step(300); val one = m.muted; r.runOnUiThread { m.solo(2) }; step(100); val only = m.muted; r.runOnUiThread { m.solo(2) }; val all = m.muted; hit("Wave"); hit("Noise"); step(300); println("PAINT hands $t muted $one $only $all ${m.muted}" + if (one != 1 || only != 11 || all != 0 || m.muted != 12) " FAIL" else ""); Thread.sleep(300); step(200); snap("$t muted")
+      hit("Controls"); step(500); snap("$t controls"); hit("Close"); step(300)
+      r.runOnUiThread { vm.lsdjPast.see(vm.lsdjPast.moments[0].song.copyOf(LsdjSave.SIZE).also { it[9] = 77 }, android.os.SystemClock.elapsedRealtime() - 130_000); vm.lsdjPast.see(vm.lsdjPast.moments[0].song.copyOf(LsdjSave.SIZE).also { it[9] = 78 }, android.os.SystemClock.elapsedRealtime() - 31_000) }
+      hit("Screen and sound"); step(400); snap("$t tune"); hit("Go back"); step(500); snap("$t back"); hit("When you opened it"); step(500); val b = vm.lsdjMachine!!
+      println("PAINT hands $t back: new ${b !== m} keeps mute ${b.muted} moments ${vm.lsdjPast.moments.size}" + if (b === m || b.muted != 12) " FAIL" else ""); hit("Stop recording"); step(800); snap("$t take"); println("PAINT hands $t parts ${vm.take?.parts?.map { it.first }}" + if (vm.take?.parts.isNullOrEmpty()) " FAIL" else "")
+      hit("Delete"); step(300); r.runOnUiThread { vm.closeLsdj(false) }; step(300); scen.close() }
+    board(name, 2, 8) }
+  fun lsdjHandsA() = lsdjHands("lsdjHandsA", false, listOf(null, IntroStyle.DMG, IntroStyle.GBC))
+  fun lsdjHandsB() = lsdjHands("lsdjHandsB", false, listOf(IntroStyle.GBA, IntroStyle.SGB))
+  fun lsdjHandsC() = lsdjHands("lsdjHandsC", false, listOf(IntroStyle.GBP, IntroStyle.CTR))
+  fun lsdjHandsD() = lsdjHands("lsdjHandsD", true, listOf(null, IntroStyle.CTR))
   fun lsdjWavesA() = lsdjWaves("lsdjWavesA", false, listOf(null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA))
   fun lsdjWavesB() = lsdjWaves("lsdjWavesB", false, listOf(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR))
   fun lsdjWavesC() = lsdjWaves("lsdjWavesC", true, listOf(null, IntroStyle.SGB, IntroStyle.CTR))

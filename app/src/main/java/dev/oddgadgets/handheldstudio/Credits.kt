@@ -37,6 +37,7 @@ internal val CREDITS = listOf(
     Credit("VGM", "The vgmrips community", "How VGM files work", "https://vgmrips.net/wiki/VGM_Specification"),
     Credit("liblsdj", "Stijn Frishert", "LSDj songs", "https://github.com/stijnfrishert/libLSDJ", "MIT"),
     Credit("LSDPatcher", "Johan Kotlinski, Florian Dormont", "LSDj sample kits", "https://github.com/jkotlinski/lsdpatch", "MIT"),
+    Credit("Arduinoboy", "Timothy Lamb (trash80)", "How MIDI goes into LSDj", "https://github.com/trash80/Arduinoboy"),
     Credit("usb-serial-for-android", "Mike Wakerly, Kai Morich", "Talking to the reader", "https://github.com/mik3y/usb-serial-for-android", "MIT"),
     Credit("brother_ql", "Philipp Klaus", "Brother label printers", "https://github.com/pklaus/brother_ql", "GPL-3.0"),
     Credit("ptouch", "Nicolai Buchwitz", "Brother tape printers", "https://pypi.org/project/ptouch/", "LGPL-2.1"),

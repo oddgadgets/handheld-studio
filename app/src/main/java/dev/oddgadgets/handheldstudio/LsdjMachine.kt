@@ -11,7 +11,9 @@ import androidx.compose.runtime.setValue
  * then. Runs on its own thread, kept in time by the sound (writing waits while the buffer is full). [onAudio] hears every
  * piece of sound it makes (for Record); [hum] is asked for each, so it can be switched while it runs.
  */
-class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color. */ val color: Boolean = false, private val hum: () -> Boolean, private val onAudio: (ShortArray) -> Unit = {}) {
+class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color. */ val color: Boolean = false, private val hum: () -> Boolean,
+                  /** Sees the song every half minute. */ private val past: LsdjPast = LsdjPast(), /** Whether [onAudio] wants each channel by itself too. */ private val apart: () -> Boolean = { false },
+                  private val onAudio: (pcm: ShortArray, parts: List<ShortArray>?) -> Unit = { _, _ -> }) {
     private val gb = MiniGb(rom.size / 0x4000, SgbBorder.Header(rom).type, superGb = false, color = color) { n -> rom.copyOfRange(n * 0x4000, n * 0x4000 + 0x4000) }
     val rate = 44100
     /** The latest picture: 160 × 144 shades, 0 (lightest) to 3. Read it holding its lock, or it can be half of two. */
@@ -24,11 +26,26 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
     var failed by mutableStateOf(false); private set
     private val pad = PadQueue()
     /** The buttons held from now on: A B Select Start in the low four bits, Right Left Up Down in the high four. */
-    fun press(mask: Int) { pad.press(mask); block = pad.block }
+    fun press(mask: Int) { fingers = mask; press() }
+    /** The same from a game controller or keyboard ([PadKeys]), next to what the fingers do. */
+    fun pressKeys(mask: Int) { keys = mask; press() }
+    /** What the fingers on the screen hold; [shown]: all that's held. */
+    var fingers = 0; private set
+    private var keys = 0; var shown by mutableIntStateOf(0); private set
+    // One direction at a time.
+    private fun press() { shown = if (keys and 0xF0 != 0) fingers and 0x0F or keys else fingers or keys; pad.press(shown); block = pad.block }
+    /** What's plugged into its link port. */
+    val link = LsdjLink()
+    /** Channels that aren't heard ([GbApu.muted]). */
+    var muted by mutableIntStateOf(0); private set
+    fun mute(channels: Int) { muted = channels; gb.apu!!.muted = channels }
+    /** Turns [channel] off or on. */
+    fun mute1(channel: Int) = mute(muted xor (1 shl channel))
+    /** Only [channel]; again: all of them. */
+    fun solo(channel: Int) { val rest = 15 and (1 shl channel).inv(); mute(if (muted == rest) 0 else rest) }
     /** A block is marked in LSDj, as far as the buttons tell. */
     var block by mutableStateOf(false); private set
     internal fun shortcut(k: LsdjShortcut) { pad.combo(k.steps(pad.block)); block = pad.block }
-    val held get() = pad.held
     /** Each channel's wave, while it's shown. */
     val scope = SongScope()
     /** The sample that's heard now, counted from the last [start]. */
@@ -51,7 +68,7 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
 
     /** Stops at once (what's waiting to be heard is dropped) and lets go of every button. */
     fun stop() {
-        running = false; pad.clear(); block = pad.block
+        running = false; pad.clear(); fingers = 0; keys = 0; shown = 0; block = pad.block
         track?.let { runCatching { it.pause(); it.flush() } }
         thread?.join(2000); thread = null
     }
@@ -72,21 +89,22 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
         // Starts small, so a press is heard quickly, and grows a little each time the phone couldn't keep up.
         var wait = maxOf(min / 4, rate * 60 / 1000)
         track.setBufferSizeInFrames(wait)
-        var late = 0
-        scope.start(); this.track = track
+        var late = 0; var screens = 0
+        scope.start(); link.begin(); this.track = track
         val buzz = GbHum(rate)
         try {
             track.play()
             while (running) {
                 gb.held = pad.frame()
                 gb.apu!!.hum = if (hum()) buzz else null
-                val waves = scope.wants; gb.apu!!.apart = waves
+                val waves = scope.wants; val each = apart(); gb.apu!!.apart = waves || each
+                link.frame(gb, System.nanoTime()); if (screens++ % 1800 == 0) past.see(gb.saveRam, android.os.SystemClock.elapsedRealtime())
                 // One screen's worth (70224 clocks) at a time.
                 val end = gb.clock + 70224
-                while (gb.clock < end) { if (gb.stuck) { failed = true; running = false; break }; gb.step() }
-                if (waves) scope.hear(gb.apu!!.drainApart())
+                while (gb.clock < end) { if (gb.stuck) { failed = true; running = false; break }; if (gb.clock >= link.due) link.send(gb); gb.step() }
+                val parts = if (waves || each) gb.apu!!.drainApart() else null; if (waves) scope.hear(parts!!)
                 val pcm = gb.apu!!.drain(); scope.moved(pcm.size / 2)
-                onAudio(pcm)
+                onAudio(pcm, if (each) parts else null)
                 track.write(pcm, 0, pcm.size)
                 val n = track.underrunCount
                 if (n > late) { late = n; wait += rate * 20 / 1000; track.setBufferSizeInFrames(wait) }

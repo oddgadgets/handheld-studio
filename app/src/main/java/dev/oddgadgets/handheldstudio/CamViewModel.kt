@@ -269,6 +269,14 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var lsdjShortcuts by mutableStateOf(prefs.getBoolean("lsdjShortcuts", false)); internal set
     /** LSDj's picture as big as the screen, not in whole steps. */
     var lsdjWhole by mutableStateOf(prefs.getBoolean("lsdjWhole", false)); private set
+    /** How LSDj's song was before, since it was opened. */
+    internal val lsdjPast = LsdjPast()
+    /** A controller's A and B the other way round. */
+    var lsdjSwap by mutableStateOf(prefs.getBoolean("lsdjSwap", false)); private set
+    fun toggleLsdjSwap() { lsdjSwap = !lsdjSwap; prefs.edit().putBoolean("lsdjSwap", lsdjSwap).apply() }
+    /** Recording LSDj keeps each channel by itself too. */
+    var lsdjApart by mutableStateOf(prefs.getBoolean("lsdjApart", false)); private set
+    fun toggleLsdjApart() { lsdjApart = !lsdjApart; prefs.edit().putBoolean("lsdjApart", lsdjApart).apply() }
     /** The channels' waves under LSDj's picture ([ScopeRow]). */
     var lsdjScope by mutableStateOf(prefs.getBoolean("lsdjScope", false)); private set
     fun toggleLsdjScope() { lsdjScope = !lsdjScope; prefs.edit().putBoolean("lsdjScope", lsdjScope).apply() }

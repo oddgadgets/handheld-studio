@@ -76,6 +76,13 @@ class MiniGb(private val bankCount: Int, private val type: Int, private val supe
         a < 0xFFFF -> hram[a - 0xFF80].toInt() and 0xFF
         else -> ie
     }
+    /** One bit from the other end of the link cable, on its clock: counts while the game waits for that (not when it gives the clock itself). */
+    fun linkBit(bit: Int) {
+        if (io[2] and 1 != 0) return
+        io[1] = (io[1] shl 1 or bit) and 0xFF
+        if (io[2] and 0x80 != 0 && ++linked == 8) { linked = 0; io[2] = io[2] and 0x7F; iff = iff or 8 }
+    }
+    private var linked = 0
     /** The sound chip, when wanted (LSDj songs to audio); without it sound registers just hold what's written. */
     var apu: GbApu? = null
         set(a) { hear(); field = a; a?.divCounter = div; a?.pc = { pc } }
@@ -111,7 +118,7 @@ class MiniGb(private val bankCount: Int, private val type: Int, private val supe
     private fun writeIo(r: Int, v: Int) {
         when (r) {
             0x00 -> lines(v)
-            0x02 -> { io[2] = v; if (v and 0x81 == 0x81) serial = 4096 }
+            0x02 -> { io[2] = v; linked = 0; if (v and 0x81 == 0x81) serial = 4096 }
             0x04 -> { hear(); div = 0; apu?.divReset() }
             0x0F -> iff = v and 0x1F
             0x40 -> { val was = io[0x40]; io[0x40] = v; if (was and 0x80 != 0 && v and 0x80 == 0) { line = 0; dot = 0 } }

@@ -37,14 +37,15 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** What a MIDI keyboard sends, byte by byte: [on] gets each key with its force (0: let go) and each push of the pedal. */
-class MidiStream(private val pedal: (Boolean) -> Unit = {}, private val on: (key: Int, force: Int) -> Unit) {
+class MidiStream(private val pedal: (Boolean) -> Unit = {}, /** Clocks, start and stop: single bytes that can come in between anything. */ private val clock: (Int) -> Unit = {}, /** Another sound picked. */ private val program: (Int) -> Unit = {}, private val on: (key: Int, force: Int) -> Unit) {
     private var status = 0; private var first = -1
     fun feed(b: ByteArray, from: Int, count: Int) { for (i in from until from + count) { val v = b[i].toInt() and 255
-        when { v >= 0xF8 -> {}
+        when { v >= 0xF8 -> clock(v)
             v >= 0xF0 -> { status = 0; first = -1 }
             v >= 0x80 -> { status = v; first = -1 }
             status == 0 -> {}
-            status shr 4 == 0xC || status shr 4 == 0xD -> {}
+            status shr 4 == 0xC -> program(v)
+            status shr 4 == 0xD -> {}
             first < 0 -> first = v
             else -> { val a = first; first = -1; when (status shr 4) { 9 -> on(a, v); 8 -> on(a, 0); 0xB -> if (a == 64) pedal(v >= 64) else if (a == 120 || a == 123) (0..127).forEach { on(it, 0) } } } } } }
 }
@@ -67,35 +68,44 @@ class KeysTake(val bpm: Int, /** Null: it starts with the first key. */ private 
     fun song(t: Long, name: String) = MidiSong.make(done(t), bpm.toDouble(), name)
 }
 
-/** The keyboard that's plugged in (or paired), what it plays heard at once, and the clicks. */
-class MidiKeys(ctx: Context) {
+/** The first MIDI device that's plugged in or paired, the next one when that goes; [gone] when it does. [hear] gets its bytes on its own thread, with when they came (nanoseconds). */
+class MidiPlug(ctx: Context, private val gone: () -> Unit = {}, private val hear: (msg: ByteArray, from: Int, count: Int, at: Long) -> Unit) {
     var name by mutableStateOf<String?>(null); private set
-    var take by mutableStateOf<KeysTake?>(null); private set
-    /** How many notes there are in it. */
-    var notes by mutableIntStateOf(0); private set
     private val main = Handler(Looper.getMainLooper()); private val midi = ctx.getSystemService(Context.MIDI_SERVICE) as? MidiManager
     private var device: MidiDevice? = null; private var port: MidiOutputPort? = null; private var id = -1; @Volatile private var closed = false
-    private val sound = KeySound()
-    private var now = 0L
-    private val stream = MidiStream({ on -> take?.pedal(on, now); sound.pedal(on) }) { key, force -> take?.let { it.key(key, force, now); val n = it.count; main.post { notes = n } }; sound.key(key, force) }
-    private val receiver = object : MidiReceiver() { override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) { now = System.nanoTime().let { if (timestamp in 1..it) timestamp else it }; stream.feed(msg, offset, count) } }
+    private val receiver = object : MidiReceiver() { override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) { hear(msg, offset, count, System.nanoTime().let { if (timestamp in 1..it) timestamp else it }) } }
     private val watch = object : MidiManager.DeviceCallback() {
         override fun onDeviceAdded(info: MidiDeviceInfo) { if (device == null) open(info) }
         override fun onDeviceRemoved(info: MidiDeviceInfo) { if (info.id == id) { drop(); look() } } }
 
-    init { midi?.registerDeviceCallback(watch, main); look(); sound.start() }
+    init { midi?.registerDeviceCallback(watch, main); look() }
     @Suppress("DEPRECATION") private fun look() { midi?.devices?.firstOrNull { it.outputPortCount > 0 && it.type != MidiDeviceInfo.TYPE_VIRTUAL }?.let(::open) }
     private fun open(info: MidiDeviceInfo) { if (info.outputPortCount == 0 || info.type == MidiDeviceInfo.TYPE_VIRTUAL) return
         midi?.openDevice(info, { d -> if (d == null) return@openDevice; if (closed || device != null) { d.close(); return@openDevice }
             device = d; id = info.id; port = d.openOutputPort(0)?.also { it.connect(receiver) }; val p = info.properties
             name = if (port == null) null else p.getString(MidiDeviceInfo.PROPERTY_NAME) ?: p.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: MidiSong.PROGRAM }, main) }
-    private fun drop() { runCatching { port?.close() }; runCatching { device?.close() }; port = null; device = null; id = -1; name = null; sound.quiet() }
+    private fun drop() { runCatching { port?.close() }; runCatching { device?.close() }; port = null; device = null; id = -1; name = null; gone() }
+    fun close() { closed = true; midi?.unregisterDeviceCallback(watch); drop() }
+}
+
+/** The keyboard that's plugged in (or paired), what it plays heard at once, and the clicks. */
+class MidiKeys(ctx: Context) {
+    var take by mutableStateOf<KeysTake?>(null); private set
+    /** How many notes there are in it. */
+    var notes by mutableIntStateOf(0); private set
+    private val main = Handler(Looper.getMainLooper()); private val sound = KeySound()
+    private var now = 0L
+    private val stream = MidiStream({ on -> take?.pedal(on, now); sound.pedal(on) }) { key, force -> take?.let { it.key(key, force, now); val n = it.count; main.post { notes = n } }; sound.key(key, force) }
+    private val plug = MidiPlug(ctx, { sound.quiet() }) { msg, from, count, at -> now = at; stream.feed(msg, from, count) }
+    val name get() = plug.name
+
+    init { sound.start() }
 
     /** [clicks]: four of them first, and then along with it. */
     fun record(bpm: Int, clicks: Boolean) { val from = if (clicks) System.nanoTime() + (4 * 60e9 / bpm).toLong() else null; notes = 0; take = KeysTake(bpm, from); sound.click(from, bpm) }
     /** Ends it: what was played, null when that was nothing. */
     fun stop(name: String): HugeSong? { val t = take; take = null; sound.click(null, 0); return t?.song(System.nanoTime(), name) }
-    fun close() { closed = true; midi?.unregisterDeviceCallback(watch); drop(); sound.stop() }
+    fun close() { plug.close(); sound.stop() }
 }
 
 /** The keys as they're pressed, on [ChipBand]'s piano, with as little wait as the phone can. */

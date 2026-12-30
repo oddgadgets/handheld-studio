@@ -1,6 +1,8 @@
 package dev.oddgadgets.handheldstudio
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
@@ -49,18 +53,22 @@ class SongScope : PartsEar {
     companion object { private const val SIZE = 1 shl 17; private const val CHUNK = 1 shl 14; /** The lowest note's one turn. */ private const val LONGEST = 1100; const val WIDE = 1200 }
 }
 
-/** What each channel does, live: [heard] is the sample the ear is at. [lanes]: how many there will be, until the first sound tells. */
+/** What each channel does, live; a [muted] one (a bit each) is dotted. [onTap] and [onHold] get the channel. [heard] is the sample the ear is at. [lanes]: how many there will be, until the first sound tells. */
 @Composable
-internal fun ScopeRow(s: SongScope, lanes: Int, paused: Boolean, modifier: Modifier = Modifier, heard: () -> Int) { var frame by remember { mutableLongStateOf(0L) }
+internal fun ScopeRow(s: SongScope, lanes: Int, paused: Boolean, modifier: Modifier = Modifier, muted: Int = 0, onTap: ((Int) -> Unit)? = null, onHold: (Int) -> Unit = {}, heard: () -> Int) { var frame by remember { mutableLongStateOf(0L) }
     DisposableEffect(s) { s.wants = true; onDispose { s.wants = false } }
     LaunchedEffect(paused) { do withFrameNanos { frame = it } while (!paused) }
     val ink = MaterialTheme.colorScheme.primary; val quiet = ink.copy(alpha = 0.3f); val cell = LocalScreenGrid.current?.cellPx?.toFloat()
     val look = remember { FloatArray(SongScope.WIDE) }
     Row(modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        repeat(s.channels.takeIf { it > 0 } ?: lanes) { c -> Canvas(Modifier.weight(1f).height(36.dp)) { frame
-            val u = cell ?: 1.5.dp.toPx(); val n = (size.width / u).toInt(); val rows = (size.height / u).toInt(); val there = s.look(c, heard(), look); var before = -1
-            for (x in 0 until n) { val y = if (there) ((1 - look[x * (look.size - 1) / n]) / 2 * (rows - 1)).toInt().coerceIn(0, rows - 1) else rows / 2
+        repeat(s.channels.takeIf { it > 0 } ?: lanes) { c -> val off = muted shr c and 1 != 0; val name = tr(CHANNELS.getOrElse(c) { "" }) + if (off) ", " + tr("Mute") else ""
+            val touch = if (onTap == null) Modifier else Modifier.semantics { contentDescription = name }.combinedClickable(remember { MutableInteractionSource() }, null, onLongClick = { onHold(c) }) { onTap(c) }
+            Canvas(Modifier.weight(1f).height(36.dp).then(touch)) { frame
+            val u = cell ?: 1.5.dp.toPx(); val n = (size.width / u).toInt(); val rows = (size.height / u).toInt(); val there = !off && s.look(c, heard(), look); var before = -1
+            for (x in 0 until n) { if (off && x / 3 % 2 == 1) continue; val y = if (there) ((1 - look[x * (look.size - 1) / n]) / 2 * (rows - 1)).toInt().coerceIn(0, rows - 1) else rows / 2
                 // One line without holes: from the row before to this one.
                 val a = if (before < 0) y else minOf(y, before); val b = if (before < 0) y else maxOf(y, before); before = y
                 drawRect(if (there) ink else quiet, Offset(x * u, a * u), Size(u, (b - a + 1) * u)) } } } }
 }
+
+private val CHANNELS = listOf("Pulse 1", "Pulse 2", "Wave", "Noise")

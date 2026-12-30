@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.FileCopy
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Tv
@@ -128,7 +130,7 @@ internal object Pad {
 @Composable
 fun LsdjDialog(vm: CamViewModel) {
     val m = vm.lsdjMachine ?: return
-    var asking by remember { mutableStateOf(false) }; var tuning by remember { mutableStateOf(false) }; var helping by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }; var tuning by remember { mutableStateOf(false) }; var helping by remember { mutableStateOf(false) }; var going by remember { mutableStateOf(false) }
     val rom = vm.machineRom; val help = remember(rom) { rom?.let(LsdjHelp::read).orEmpty() }
     // A recording being played back is all there is to hear.
     val quiet = asking || vm.takePlaying
@@ -141,7 +143,13 @@ fun LsdjDialog(vm: CamViewModel) {
         if (quiet) m.stop() else if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) m.start()
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
+    // A MIDI keyboard or anything else with a MIDI plug: into LSDj's link port, whichever machine is on now.
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val midi = remember { var at = 0L; val s = MidiStream(clock = { vm.lsdjMachine?.link?.clock(it, at) }, program = { vm.lsdjMachine?.link?.program(it, at) }) { k, force -> if (force > 0) vm.lsdjMachine?.link?.note(k, at) }
+        MidiPlug(ctx, { vm.lsdjMachine?.link?.unplugged() }) { msg, from, count, t -> at = t; s.feed(msg, from, count) } }
+    DisposableEffect(Unit) { onDispose { midi.close() } }
     FullWindow({ leave() }) { wide ->
+        PadKeysHere(remember(m) { PadKeys({ vm.lsdjSwap }) { m.pressKeys(it) } })
         // The phone going to sleep would stop the song.
         val view = androidx.compose.ui.platform.LocalView.current
         DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
@@ -152,7 +160,9 @@ fun LsdjDialog(vm: CamViewModel) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIconButton("Close LSDj", onClick = { leave() }) { SmallIcon(Icons.Default.Close) }
                 Text(vm.machineSong?.name?.ifBlank { null } ?: "LSDj", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = if (beside == null) Modifier.weight(1f) else Modifier.width(beside - 60.dp)); if (beside != null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                    modifier = if (beside == null) Modifier.weight(1f) else Modifier.width(beside - 108.dp))
+                AppIconButton("Go back", enabled = vm.lsdjPast.moments.isNotEmpty(), onClick = { vm.sfx(Sfx.OPEN); going = true }) { SmallIcon(Icons.Default.Restore) }
+                if (beside != null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 AppIconButton("Controls", onClick = { vm.sfx(Sfx.CLICK); helping = true }) { SmallIcon(Icons.Default.Gamepad) }
                 AppIconButton("Screen and sound", onClick = { vm.sfx(Sfx.CLICK); tuning = !tuning }) { SmallIcon(Icons.Default.Tune, if (tuning) MaterialTheme.colorScheme.primary else ink) }
                 if (vm.recording) Text("%d:%02d".format(vm.recordedSecs.toInt() / 60, vm.recordedSecs.toInt() % 60), style = MaterialTheme.typography.bodyMedium)
@@ -163,7 +173,7 @@ fun LsdjDialog(vm: CamViewModel) {
         }
         @Composable fun shortcuts(at: Modifier) { if (vm.lsdjShortcuts) { val haptic = LocalHapticFeedback.current; val keys = remember(help) { LsdjShortcut.of(help) }
             ChipRow(at) { keys.forEach { k -> PxChip(k == LsdjShortcut.SELECT && m.block, { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); m.shortcut(k) }, { Text(k.label) }) } } } }
-        @Composable fun waves(at: Modifier) { if (vm.lsdjScope) ScopeRow(m.scope, 4, quiet, at) { m.heard } }
+        @Composable fun waves(at: Modifier) { if (vm.lsdjScope) { val haptic = LocalHapticFeedback.current; ScopeRow(m.scope, 4, quiet, at, m.muted, { m.mute1(it) }, { haptic.performHapticFeedback(HapticFeedbackType.LongPress); m.solo(it) }) { m.heard } } }
         /** The picture between the buttons, [high] with its waves and shortcuts under it. */
         @Composable fun androidx.compose.foundation.layout.BoxScope.middle(high: androidx.compose.ui.unit.Dp) = Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
             LsdjPicture(vm, m, border, whole, Modifier.size(high * shape, high)); waves(Modifier.width(high * shape)); shortcuts(Modifier.width(high * shape).padding(top = 4.dp)) }
@@ -183,6 +193,7 @@ fun LsdjDialog(vm: CamViewModel) {
                     PxChip(vm.songHum, { vm.sfx(Sfx.CLICK); vm.toggleSongHum() }, { Text("Hum") }, icon = Icons.Default.MusicNote)
                     PxChip(vm.lsdjWhole, { vm.sfx(Sfx.CLICK); vm.toggleLsdjWhole() }, { Text("Edge to edge") }, icon = Icons.Default.Fullscreen)
                     PxChip(vm.lsdjScope, { vm.sfx(Sfx.CLICK); vm.toggleLsdjScope() }, { Text("Scope") }, icon = Icons.Default.GraphicEq)
+                    PxChip(vm.lsdjApart, { vm.sfx(Sfx.CLICK); vm.toggleLsdjApart() }, { Text("Record each channel") }, enabled = !vm.recording, icon = Icons.Default.FileCopy)
                     if (vm.borders.isNotEmpty()) MenuChip("Border: ${vm.lsdjBorder?.name ?: "None"}", Icons.Default.Tv, listOf("None") + vm.borders.map { it.name }, vm.borders.indexOfFirst { it.id == vm.lsdjBorder?.id } + 1) { i ->
                         vm.pickLsdjBorder(if (i == 0) 0L else vm.borders[i - 1].id) }
                 }
@@ -203,7 +214,8 @@ fun LsdjDialog(vm: CamViewModel) {
             }
         }
     }
-    if (helping) LsdjControls(vm, help) { vm.sfx(Sfx.CLOSE); helping = false }
+    if (going) LsdjBack(vm) { going = false }
+    if (helping) LsdjControls(vm, help, midi.name) { vm.sfx(Sfx.CLOSE); helping = false }
     if (asking) {
         val alone = vm.machineSong != null
         AppDialog(onDismissRequest = { asking = false },
@@ -217,13 +229,32 @@ fun LsdjDialog(vm: CamViewModel) {
     }
 }
 
+/** The song as it was before ([LsdjPast]), the latest first. */
+@Composable
+private fun LsdjBack(vm: CamViewModel, onClose: () -> Unit) {
+    val list = remember { val now = android.os.SystemClock.elapsedRealtime(); val l = vm.lsdjPast.moments
+        l.mapIndexed { i, m -> (if (i == 0) "When you opened it" else lsdjAgo(now - m.at)) to m }.asReversed().distinctBy { it.first } }
+    AppDialog(onDismissRequest = { vm.sfx(Sfx.CLOSE); onClose() }, title = { Text("Go back") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text("The song as it was. You can come back to now, too.", style = MaterialTheme.typography.bodySmall)
+            list.forEach { (name, m) -> AppOutlinedButton(shape = btnShape(), border = outlineBorder(), modifier = Modifier.fillMaxWidth(), onClick = { onClose(); vm.lsdjBack(m) }) { Text(name) } } } },
+        confirmButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); onClose() }) { Text("Close") } })
+}
+/** How long ago, in half minutes and then in whole ones. */
+internal fun lsdjAgo(ms: Long): String { val s = ms / 1000; return if (s < 60) "${maxOf(5, s / 5 * 5)} s ago" else "${s / 60} min ago" }
+
 /** What LSDj's buttons do, by its own help ([LsdjHelp]), and the switch for the [LsdjShortcut]s. The song plays on. */
 @Composable
-private fun LsdjControls(vm: CamViewModel, help: List<LsdjHelp.Page>, onClose: () -> Unit) {
+private fun LsdjControls(vm: CamViewModel, help: List<LsdjHelp.Page>, /** What's plugged in for MIDI. */ midi: String?, onClose: () -> Unit) {
     var page by remember { mutableIntStateOf(0) }; val links = androidx.compose.ui.platform.LocalUriHandler.current
     AppDialog(onDismissRequest = onClose, title = { Text("Controls") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CheckRow(vm.lsdjShortcuts, { vm.sfx(Sfx.CLICK); vm.showLsdjShortcuts(it) }, "Shortcut buttons")
+            // Only what's there to use now.
+            val small = MaterialTheme.typography.bodySmall; val (pad, keys) = remember { PadKeys.controller() to PadKeys.keyboard() }
+            if (vm.lsdjScope) Text("Tap a wave to mute it. Hold it to hear only that one.", style = small)
+            if (pad) { CheckRow(vm.lsdjSwap, { vm.sfx(Sfx.CLICK); vm.toggleLsdjSwap() }, "Swap A and B"); Text("Controller: L is Select, R is Start, X and Y are A+B.", style = small) }
+            if (keys) Text("Keyboard: X is A, Z is B, C is A+B, Enter is Start, Shift is Select.", style = small)
+            if (midi != null) Text("MIDI: set SYNC in LSDj to MIDI to follow the clock, or to KEYBD to play notes.", style = small)
             if (help.isNotEmpty()) {
                 ChipRow { help.forEachIndexed { i, p -> PxChip(page == i, { vm.sfx(Sfx.CLICK); page = i }, { Text(p.title, own = true) }) } }
                 help[page].lines.forEach { l ->
@@ -266,7 +297,6 @@ private fun LsdjPicture(vm: CamViewModel, m: LsdjMachine, border: KeptFrame?, wh
 @Composable
 private fun PadArea(m: LsdjMachine, ink: Color, modifier: Modifier, /** The picture between the buttons, how wide; 0 = it's above them. */ between: androidx.compose.ui.unit.Dp = 0.dp) {
     val haptic = LocalHapticFeedback.current; val mid = with(androidx.compose.ui.platform.LocalDensity.current) { between.toPx() }
-    var shown by remember { mutableIntStateOf(0) }
     // Leaving mid-press lets go.
     DisposableEffect(m) { onDispose { m.press(0) } }
     Box(modifier
@@ -277,17 +307,17 @@ private fun PadArea(m: LsdjMachine, ink: Color, modifier: Modifier, /** The pict
         awaitPointerEventScope {
             while (true) {
                 val e = awaitPointerEvent()
-                val was = m.held
+                val was = m.fingers
                 val mask = fingers.move(Pad.Layout(size.width.toFloat(), size.height.toFloat(), mid), e.changes.filter { it.pressed }.map { it.id.value to it.position })
                 e.changes.forEach { it.consume() }
                 if (mask != was) {
                     if (mask and was.inv() != 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    m.press(mask); shown = mask
+                    m.press(mask)
                 }
             }
         }
     }) {
-        Canvas(Modifier.fillMaxSize()) { drawPad(Pad.Layout(size.width, size.height, mid), shown, ink) }
+        Canvas(Modifier.fillMaxSize()) { drawPad(Pad.Layout(size.width, size.height, mid), m.shown, ink) }
     }
 }
 

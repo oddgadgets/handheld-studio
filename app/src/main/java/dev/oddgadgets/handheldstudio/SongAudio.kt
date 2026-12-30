@@ -32,15 +32,22 @@ object SongAudio {
     }
 
     /** Sound recorded as it's heard, straight into [file]: a set of an hour is 600 MB, and it's still there if the app was closed on the way. */
-    class Take(val file: File, val rate: Int = 44100, going: Boolean = true) {
+    class Take(val file: File, val rate: Int = 44100, going: Boolean = true, /** Each channel by itself too, as many as this. */ apart: Int = 0) {
+        private val partFiles = List(apart) { partOf(file, it) }; private var partOuts = partFiles.map { it.outputStream().buffered(1 shl 16) }
+        private val heard = BooleanArray(apart)
+        /** The channels that made any sound, by number; empty when they weren't kept. */
+        val parts get() = partFiles.indices.filter { heard[it] }.map { it to Pcm.of(partFiles[it], rate, frames, 0.0) }
         private var out: java.io.OutputStream? = if (going) file.outputStream().buffered(1 shl 16) else null
         var frames = if (going) 0 else (file.length() / 4).toInt(); private set
         val seconds get() = frames.toDouble() / rate
         /** From the thread that makes the sound; nothing once it's [done]. */
-        @Synchronized fun add(pcm: ShortArray) { val o = out ?: return; o.write(bytes(pcm)); frames += pcm.size / 2 }
+        @Synchronized fun add(pcm: ShortArray, parts: List<ShortArray>? = null) { val o = out ?: return; o.write(bytes(pcm)); frames += pcm.size / 2
+            // One that isn't given is silent there, so they all stay as long as the whole.
+            partOuts.forEachIndexed { i, p -> val s = parts?.getOrNull(i) ?: ShortArray(pcm.size); p.write(bytes(s)); if (!heard[i] && s.any { kotlin.math.abs(it.toInt()) > 60 }) heard[i] = true } }
         /** Ends it, with what got into the file. */
-        @Synchronized fun done(): Take { out?.let { runCatching { it.close() } }; out = null; frames = minOf(frames, (file.length() / 4).toInt()); return this }
+        @Synchronized fun done(): Take { out?.let { runCatching { it.close() } }; out = null; partOuts.forEach { runCatching { it.close() } }; partOuts = emptyList(); frames = minOf(frames, (file.length() / 4).toInt()); return this }
         val pcm get() = Pcm.of(file, rate, frames, 0.0)
+        companion object { private fun partOf(f: File, i: Int) = File(f.path + ".$i"); /** Throws away what [f]'s take left. */ fun delete(f: File) { f.delete(); parts(f) }; /** Only its channels. */ fun parts(f: File) { for (i in 0 until 4) partOf(f, i).delete() } }
     }
 
     fun bytes(pcm: ShortArray): ByteArray = ByteArray(pcm.size * 2).also { java.nio.ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(pcm) }

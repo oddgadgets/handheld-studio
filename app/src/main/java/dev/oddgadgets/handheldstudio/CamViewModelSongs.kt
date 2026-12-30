@@ -194,7 +194,7 @@ fun CamViewModel.forgetKept(k: KeptSong) = viewModelScope.launch {
 internal fun CamViewModel.openLsdj(song: LsdjSave.SongFile? = null, new: Boolean = lsdj == null, /** The card it came from. */ home: CardHome? = null) = viewModelScope.launch {
     if (lsdjMachine != null) return@launch
     val rom = lsdjRom() ?: run { message = "Pick your LSDj game file first."; lsdjRomWanted = true; return@launch }
-    stopSong(); lsdjTouched()
+    stopSong(); lsdjTouched(); lsdjPast.clear()
     val start = song?.let { LsdjSave.empty(it.song).bytes } ?: lsdj?.takeIf { !new }?.bytes?.let { b ->
         // No song being worked on: an empty one, or LSDj would first test the whole cartridge.
         if (LsdjSave.songLooksRight(b.copyOf(LsdjSave.SONG))) b.copyOf() else freshLsdj(rom).copyOf(LsdjSave.SONG) + b.copyOfRange(LsdjSave.SONG, b.size)
@@ -211,7 +211,7 @@ internal suspend fun CamViewModel.withKept(fresh: ByteArray): ByteArray {
     for (k in keptSongs.mapNotNull { it.song as? LsdjSave.SongFile }) cur = cur.with(k)?.first ?: break
     return cur.bytes
 }
-internal fun CamViewModel.machine(rom: ByteArray, save: ByteArray, color: Boolean) = LsdjMachine(rom, save, color, { songHum }) { pcm -> recordChunk(pcm); lsdjTouched() }
+internal fun CamViewModel.machine(rom: ByteArray, save: ByteArray, color: Boolean) = LsdjMachine(rom, save, color, { songHum }, lsdjPast, { taking != null && lsdjApart }) { pcm, parts -> recordChunk(pcm, parts); lsdjTouched() }.also { m -> lsdjMachine?.let { m.mute(it.muted); m.link.follow(it.link) } }
 
 fun CamViewModel.pickLsdjLcd(l: LcdSpec) { sfx(Sfx.CLICK); lsdjLcdPick = l; prefs.edit().putString("lsdjLcd", l.encode()).apply() }
 fun CamViewModel.showLsdjShortcuts(on: Boolean) { lsdjShortcuts = on; prefs.edit().putBoolean("lsdjShortcuts", on).apply() }
@@ -221,6 +221,13 @@ fun CamViewModel.toggleLsdjColor() {
     val on = !lsdjColor; lsdjColorPick = on; prefs.edit().putBoolean("lsdjColor", on).apply(); sfx(Sfx.CLICK)
     val m = lsdjMachine ?: return; val rom = machineRom ?: return
     m.stop(); lsdjMachine = machine(rom, m.save(), on)
+}
+
+/** The song as it was at [to]; how it is now can be gone back to as well. LSDj starts again with it, its file list as it is. */
+fun CamViewModel.lsdjBack(to: LsdjPast.Moment) {
+    val m = lsdjMachine ?: return; val rom = machineRom ?: return; sfx(Sfx.CLICK)
+    m.stop(); val now = m.save(); lsdjPast.see(now, android.os.SystemClock.elapsedRealtime())
+    lsdjMachine = machine(rom, to.song + now.copyOfRange(LsdjSave.SONG, now.size), m.color)
 }
 
 /** A new save as this LSDj makes it (it tests the cartridge first, so it's made once and kept). */
@@ -692,16 +699,16 @@ internal suspend fun CamViewModel.deliverAudio(sounds: List<Pair<String, SongAud
 
 fun CamViewModel.toggleRecord() {
     if (!recording) {
-        taking = runCatching { SongAudio.Take(takeFile) }.getOrElse { sfx(Sfx.ERROR); message = "Couldn't make the recording."; return }
+        taking = runCatching { SongAudio.Take.parts(takeFile); SongAudio.Take(takeFile, apart = if (lsdjApart && lsdjMachine != null) 4 else 0) }.getOrElse { sfx(Sfx.ERROR); message = "Couldn't make the recording."; return }
         pauseTake(); takeAt = 0.0; take = null; recordedSecs = 0.0; recording = true; sfx(Sfx.CLICK); return
     }
     endTake(); sfx(Sfx.CLOSE)
 }
-private fun CamViewModel.endTake() { recording = false; val t = taking?.done(); taking = null; if (t != null && t.frames > 0) take = t else takeFile.delete() }
-internal fun CamViewModel.recordChunk(pcm: ShortArray) {
+private fun CamViewModel.endTake() { recording = false; val t = taking?.done(); taking = null; if (t != null && t.frames > 0) take = t else SongAudio.Take.delete(takeFile) }
+internal fun CamViewModel.recordChunk(pcm: ShortArray, parts: List<ShortArray>? = null) {
     val t = taking ?: return
     // Full: what's there is kept, and the song goes on.
-    try { t.add(pcm); recordedSecs = t.seconds }
+    try { t.add(pcm, parts); recordedSecs = t.seconds }
     catch (e: java.io.IOException) { viewModelScope.launch { if (taking === t) { endTake(); sfx(Sfx.ERROR); message = "The phone is full. Recording stopped." } } }
 }
 /** Plays the take from where it is, or pauses it; at its end it's back at the start. LSDj waits meanwhile ([LsdjDialog]). */
@@ -735,16 +742,16 @@ fun CamViewModel.playTake() {
 }
 fun CamViewModel.pauseTake() { takeJob?.cancel(); takePlaying = false }
 fun CamViewModel.seekTake(secs: Double) { takeAt = secs; takeSeek = ((take?.rate ?: 0) * secs).toInt() }
-fun CamViewModel.dropTake() { pauseTake(); takeAt = 0.0; take = null; if (taking == null) takeFile.delete() }
+fun CamViewModel.dropTake() { pauseTake(); takeAt = 0.0; take = null; if (taking == null) SongAudio.Take.delete(takeFile) }
 
-fun CamViewModel.keepTake(wav: Boolean, onShare: ((List<Uri>) -> Unit)? = null) {
+fun CamViewModel.keepTake(wav: Boolean, /** Each channel a file. */ apart: Boolean = false, onShare: ((List<Uri>) -> Unit)? = null) {
     val t = take ?: return
     if (audioJob?.isActive == true) return
     pauseTake()
     audioJob = viewModelScope.launch {
         audioProgress = 0f
         val from = playingTune?.program ?: LsdjSave.PROGRAM; val name = "$from ${Storage.stamp()}"
-        try { deliverAudio(listOf(name to t.pcm), name, from, wav, 0f, onShare); dropTake() }
+        try { deliverAudio(if (apart) t.parts.map { (i, p) -> "$name ${CHIP_CHANNELS[i]}" to p } else listOf(name to t.pcm), name, from, wav, 0f, onShare); dropTake() }
         catch (e: Exception) { if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make the recording." } }
         finally { audioProgress = null }
     }
