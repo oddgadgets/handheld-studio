@@ -80,7 +80,7 @@ class CameraCart(private val cart: GbxCart) : CartIo {
             if (title.isBlank() || !SgbBorder.Header(header).valid) throw IOException("Can't read this cartridge. Reseat it.")
             // The EZ-Flash Junior's own loader: its games and saves live on its microSD card, out of the reader's reach.
             if (title == "GBOS") throw SdFlashCart()
-            throw NotACamera(title, SgbBorder.Header(header).let { it.valid && it.sgb }, type, GameSaves.size(type, header[0x149].toInt() and 0xFF))
+            throw NotACamera(title, SgbBorder.Header(header).let { it.valid && it.sgb }, type, if (NanoCart.isNano(title)) NanoCart.FLASH else GameSaves.size(type, header[0x149].toInt() and 0xFF))
         }
         onCamera?.invoke()
         return header.copyOfRange(0x134, 0x144).toString(Charsets.US_ASCII).trimEnd('\u0000', ' ').also { japanese = it.startsWith("POCKETCAMERA") }
@@ -269,6 +269,29 @@ class CameraCart(private val cart: GbxCart) : CartIo {
                 while (pos < n) { val k = minOf(CHUNK, n - pos); cart.readRam(pos, k).copyInto(out, from + pos); pos += k; progress.update(from + pos, size) } }
         } finally { endGameBanks(mbc); cart.endRamAccess() }
         return h.title to out
+    }
+
+    /**
+     * Everything on a nanoloop cartridge (one or mono), its program and all its music, read twice. Only reads: what it writes
+     * picks which part shows ([NanoCart.pick]), and it starts from a fresh power-on, so the cartridge counts along from nothing.
+     */
+    fun readNano(progress: Progress): Pair<Boolean, ByteArray> {
+        cart.cartPowerOff(); Thread.sleep(300); cart.setModeDmg()
+        val program = cart.readRom(0, NanoCart.SHOWN)
+        val h = SgbBorder.Header(program)
+        if (!h.valid || !NanoCart.isNano(h.title)) throw IOException("No cartridge found. Reseat it.")
+        val mono = NanoCart.mono(program) ?: throw IOException("This nanoloop isn't known yet.")
+        fun part(b: Int): ByteArray { NanoCart.pick(b, mono).forEach { cart.cartWrite(0, it) }; return cart.readRom(0, NanoCart.SHOWN) }
+        val parts = NanoCart.FLASH / NanoCart.SHOWN; val out = ByteArray(NanoCart.FLASH); var done = 0
+        // The program has to be where it belongs, and the music has to be something else: then the parts really switch.
+        val own = part(NanoCart.PROGRAM)
+        if (!NanoCart.isNano(SgbBorder.Header(own).title) || part(NanoCart.MUSIC).contentEquals(own)) throw IOException("Couldn't find its music. Nothing was changed.")
+        try {
+            repeat(2) { round -> for (b in 0 until parts) { val got = part(b); val at = b * NanoCart.SHOWN
+                if (round == 0) got.copyInto(out, at) else if (!got.contentEquals(out.copyOfRange(at, at + NanoCart.SHOWN))) throw IOException("Couldn't read the cartridge. Clean the contacts.")
+                progress.update(++done, parts * 2) } }
+        } finally { runCatching { NanoCart.pick(NanoCart.PROGRAM, mono).forEach { cart.cartWrite(0, it) } } }
+        return mono to out
     }
 
     /** Writes [save] over the game's save and reads it back to check. It must be the size the header says. */

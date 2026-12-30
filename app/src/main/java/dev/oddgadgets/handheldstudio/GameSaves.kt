@@ -1,7 +1,7 @@
 package dev.oddgadgets.handheldstudio
 
 /**
- * Saves of any game cartridge (Pokémon, LSDj, …; not nanoloop's own: that has no battery-backed RAM): which ones the reader can back up and restore, how big they are
+ * Saves of any game cartridge (Pokémon, LSDj, …; not nanoloop's own, see [NanoCart]): which ones the reader can back up and restore, how big they are
  * and how their banks are switched. Only battery-backed RAM; clock chips and EEPROMs (MBC7) are left out.
  */
 object GameSaves {

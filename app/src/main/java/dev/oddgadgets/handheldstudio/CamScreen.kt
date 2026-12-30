@@ -194,10 +194,11 @@ fun CamScreen(vm: CamViewModel) {
                     Text(if (game.saveSize > 0) "Not a camera. ${if (game.saveSize < 1024) "${game.saveSize} byte" else "${game.saveSize / 1024} KB"} save." else "Not a camera.")
                     if (game.border) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.gameOffer = null; vm.readBorder() }) { Text("Get the border") }
                     if (Carillon.isEditor(game.title)) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.gameOffer = null; vm.readSongs() }) { Text("Get the songs") }
-                    if (game.saveSize > 0) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { pickGameSave.launch(arrayOf("*/*")) }) { Text("Put a backup on it…") }
+                    // nanoloop: only read until it has been tried on a real one.
+                    if (game.saveSize > 0 && !NanoCart.isNano(game.title)) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { pickGameSave.launch(arrayOf("*/*")) }) { Text("Put a backup on it…") }
                 }
             },
-            confirmButton = { if (game.saveSize > 0) AppButton(shape = btnShape(), onClick = { vm.gameOffer = null; vm.backUpGame() }) { Text("Back up save") } },
+            confirmButton = { if (game.saveSize > 0) AppButton(shape = btnShape(), onClick = { vm.gameOffer = null; vm.backUpGame(game.title) }) { Text("Back up save") } },
             dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.gameOffer = null }) { Text("Close") } })
     }
     gameRestore?.let { (title, uri) ->

@@ -116,13 +116,14 @@ internal suspend fun <T> CamViewModel.forShare(tooBig: String = "Not enough memo
 
 fun CamViewModel.saveKept(l: List<KeptFrame>) = saveFile("Saved to Pictures/Handheld Studio.") { l.forEach { f -> Storage.savePng(ctx, KeptFrames.picture(ctx, f.id) ?: error("That frame is gone."), "${f.name.replace(Regex("[^A-Za-z0-9 _-]"), "")}-${Storage.stamp()}", "") } }
 
-/** Copies the game's save in the reader to Download/Handheld Studio/Saves. */
-fun CamViewModel.backUpGame() {
+/** Copies the save of the [game] in the reader (nanoloop: the whole cartridge) to Download/Handheld Studio/Saves. */
+fun CamViewModel.backUpGame(game: String) {
     if (!readerPresent) { sfx(Sfx.WARNING); message = "Plug in the reader first."; return }
     runOp("Copying the save…", onFile = false) { cart ->
-        val (title, data) = (cart as CameraCart).readGameSave(CameraCart.Progress { d, t -> progress = d.toFloat() / t })
+        val bar = CameraCart.Progress { d, t -> progress = d.toFloat() / t }
+        val (title, data) = if (NanoCart.isNano(game)) (cart as CameraCart).readNano(bar).let { (mono, d) -> "nanoloop ${if (mono) "mono" else "one"}" to d } else (cart as CameraCart).readGameSave(bar)
         withContext(Dispatchers.IO) { Storage.saveDownload(ctx, data, GameSaves.fileName(title, Storage.stamp()), "Saves") }
-        sfx(Sfx.SAVED); message = "Saved to Download/Handheld Studio/Saves."
+        sfx(Sfx.SAVED); message = if (NanoCart.isNano(game)) "Saved. ${NanoCart.banks(data).count { !it.empty }} of 8 banks have music." else "Saved to Download/Handheld Studio/Saves."
     }
 }
 /** Writes a backup over the game's save, after copying the save that's there. */

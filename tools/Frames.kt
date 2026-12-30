@@ -2790,6 +2790,15 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun songEditorA() = songEditor("songEditorA", null, IntroStyle.DMG)
   fun songEditorB() = songEditor("songEditorB", IntroStyle.GBC, IntroStyle.GBA)
   fun songEditorC() = songEditor("songEditorC", IntroStyle.SGB, IntroStyle.GBP)
+  /** The window for a nanoloop in the reader (no way to write to it), and what's said after its backup. */
+  fun nanoOffer() { val lang = listOf("en", "es", "ja", "nl", "de", "fr", "pt", "it")
+    for ((i, l) in (listOf(null) + IntroStyle.entries.filter { it != IntroStyle.OFF }).withIndex()) { val n = l?.name ?: "plain"
+      start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[i % lang.size]); hit("Later"); missed.clear()
+      vm.gameOffer = CamViewModel.GameOffer("NANOLOOP", false, NanoCart.FLASH); step(500); snap("$n nanoloop")
+      println("PAINT $n ${if (r.onAllNodes(hasText(tr("Put a backup on it…"), ignoreCase = true)).fetchSemanticsNodes().isEmpty()) "only reads" else "FAIL offers to write"}")
+      vm.gameOffer = null; vm.message = "Saved. ${3} of 8 banks have music."; step(500); snap("$n saved"); vm.message = "Couldn't find its music. Nothing was changed."; step(500); snap("$n not found")
+      println("PAINT $n done, no words for $missed"); scen.close() }
+    board("nanoOffer", 2, 6) }
   fun songEditorD() = songEditor("songEditorD", IntroStyle.CTR)
   fun paintSongsA() = paintSongs("paintSongsA", null, IntroStyle.DMG)
   fun paintSongsB() = paintSongs("paintSongsB", IntroStyle.GBC, IntroStyle.GBA)

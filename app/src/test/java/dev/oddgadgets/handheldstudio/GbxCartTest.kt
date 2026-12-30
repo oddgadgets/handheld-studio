@@ -22,6 +22,8 @@ class GbxCartTest {
         val speed: Int = 1_000_000,
         /** A Joey Jr: says hello to 55 AA and only takes the firmware commands after "LK". */
         val joey: Boolean = false,
+        /** A nanoloop in it instead. */
+        val nano: NanoCart? = null,
     ) : GbxCart.Link {
         /** 1 MB, like a Photo! flash cart. */
         val rom = ByteArray(0x100000).also {
@@ -41,6 +43,7 @@ class GbxCartTest {
         private val registers = ByteArray(0x80)
         val pictures = ArrayList<Pair<Int, Long>>()
         var chunkReads = 0
+        val nanoWrites = ArrayList<Pair<Int, Int>>()
 
         private var baud = 0
         private var lkMode = !joey
@@ -106,7 +109,8 @@ class GbxCartTest {
                 if (sendsBootByte) reply(0x00)
                 1
             }
-            0xA3, 0xA5, 0xA8, 0xB4, 0xF3 -> { reply(1); 1 }
+            0xF3 -> { cartPower = 0; nano?.reset(); reply(1); 1 }
+            0xA3, 0xA5, 0xA8, 0xB4 -> { reply(1); 1 }
             0xF2 -> { cartPower = 1; reply(1); 1 }
             0xF4 -> { reply(cartPower); 1 }
             0xA6 -> if (b.size < 10) 0 else {
@@ -119,7 +123,7 @@ class GbxCartTest {
                 reply(1); 10
             }
             0xB2 -> if (b.size < 6) 0 else {
-                val at = int32(b, 1)
+                val at = int32(b, 1); nano?.write(at.toInt(), u(b, 5)); if (nano != null) nanoWrites += at.toInt() to u(b, 5)
                 if (at == 0x4000L) ramBank = u(b, 5)
                 if (at in 0x2000L..0x2FFFL) romBank = u(b, 5)
                 reply(1); 6
@@ -128,7 +132,7 @@ class GbxCartTest {
                 chunkReads++
                 val chunk = ByteArray(transferSize) { i ->
                     val a = (address + i).toInt()
-                    if (accessMode == 3 && ramBank == 0x10) registers[(a - 0xA000) and 0x7F] else if (accessMode == 3) ram[ramBank * 0x2000 + (a - 0xA000)] else if (a < 0x4000) rom[a] else rom[romBank * 0x4000 + (a - 0x4000)]
+                    if (nano != null && a < 0x8000) nano.at(nano.bank * NanoCart.SHOWN + a) else if (accessMode == 3 && ramBank == 0x10) registers[(a - 0xA000) and 0x7F] else if (accessMode == 3) ram[ramBank * 0x2000 + (a - 0xA000)] else if (a < 0x4000) rom[a] else rom[romBank * 0x4000 + (a - 0x4000)]
                 }
                 address += transferSize
                 val sent = if (lossyReads > 0 && accessMode == 3) { lossyReads--; chunk.copyOf(transferSize - 5) } else chunk
@@ -198,6 +202,64 @@ class GbxCartTest {
         assertEquals("No space left on the phone.", why(java.io.IOException("write failed: ENOSPC (No space left on device)")))
         assertEquals("That didn't work.", why(NullPointerException()))
         assertEquals("Reseat it.", why(java.io.IOException("Reseat it.")))
+    }
+
+    /** A made-up nanoloop: a header, the kind of flash command its program sends, and music in [half]. */
+    private fun nanoloop(mono: Boolean, half: Int): NanoCart {
+        val program = ByteArray(0x10000) { (it * 31 + it / 0x8000).toByte() }
+        "NANOLOOP".toByteArray().copyInto(program, 0x134); for (i in 0x13C..0x14C) program[i] = 0
+        fun sum(at: Int) { var x = 0; for (i in 0x134..0x14C) x = x - program[at + i].toInt() - 1; program[at + 0x14D] = x.toByte() }
+        for (at in listOf(0x200, 0x206)) { val a = if (mono) listOf(0x55, 0x55, 0xAA, 0x2A) else listOf(0x55, 0x05, 0xAA, 0x02); val k = if (at == 0x200) 0 else 2
+            program[at] = 0xEA.toByte(); program[at + 1] = a[k].toByte(); program[at + 2] = a[k + 1].toByte() }
+        sum(0); program.copyInto(program, 0x8000, 0, 0x4000)
+        val c = NanoCart(program, mono); val at = half * NanoCart.SHOWN
+        fun page(n: Int, kind: Int, slot: Int, bank: Int, long: Int = 1) { for (i in 0 until 0x80 * long) c.put(at + n * 0x80 + i, 0x11); listOf(kind, slot, bank).forEachIndexed { i, v -> c.put(at + n * 0x80 + i, v.toByte()) } }
+        page(1, 0xAE, 0x01, 0); page(2, 0xAE, 0x2F, 0); page(3, 0xAB, 0x30, 0, long = 4); page(7, 0xAE, 0x12, 5); page(8, 0xAE, 0x01, 6); page(9, 0xA0, 0x01, 6); page(10, 0x82, 0x03, 7)
+        return c
+    }
+
+    @Test fun aNanoloopIsReadWholeWithoutTouchingIt() {
+        for (mono in listOf(true, false)) for (half in listOf(8, 12)) {
+            val nano = nanoloop(mono, half); val before = nano.whole(); val reader = FakeReader(nano = nano)
+            GbxCart(reader).use { cart -> cart.open(); val camera = CameraCart(cart)
+                val offered = runCatching { camera.checkCamera() }.exceptionOrNull() as NotACamera
+                assertEquals("NANOLOOP", offered.title); assertEquals(NanoCart.FLASH, offered.saveSize)
+                reader.nanoWrites.clear(); var last = 0 to 1
+                val (kind, whole) = camera.readNano { d, t -> last = d to t }
+                assertEquals(mono, kind); assertArrayEquals(before, whole); assertEquals(last.first, last.second)
+                // Only ones and zeros, to one address: nothing the flash listens to.
+                assertTrue(reader.nanoWrites.all { it.first == 0 && it.second in 0..1 }); assertArrayEquals(before, nano.whole())
+                val banks = NanoCart.banks(whole)
+                assertEquals(listOf(listOf(1), emptyList(), listOf(15), emptyList()), banks[0].patterns); assertTrue(banks[0].song)
+                assertEquals(listOf(emptyList(), listOf(2), emptyList(), emptyList()), banks[5].patterns); assertFalse(banks[5].song)
+                assertEquals(listOf(0, 5), banks.indices.filter { !banks[it].empty })
+            }
+        }
+    }
+
+    @Test fun aNanoloopThatDoesNotSwitchSaysSo() {
+        val nano = nanoloop(true, 8)
+        val stuck = object : GbxCart.Link { val real = FakeReader(nano = nano); override fun open(baud: Int) = real.open(baud); override fun baud(baud: Int) = real.baud(baud); override fun close() {}
+            override fun read(buffer: ByteArray, length: Int, timeoutMs: Int) = real.read(buffer, length, timeoutMs)
+            override fun write(data: ByteArray, timeoutMs: Int) { real.write(data, timeoutMs); nano.reset() } }
+        GbxCart(stuck).use { cart -> cart.open()
+            assertEquals("Couldn't find its music. Nothing was changed.", runCatching { CameraCart(cart).readNano { _, _ -> } }.exceptionOrNull()?.message) }
+    }
+
+    @Test fun everyNanoloopBankCanBePickedAfterAnyOther() {
+        for (mono in listOf(true, false)) { val c = NanoCart(ByteArray(0), mono)
+            for (a in 0..15) for (b in 0..15) { NanoCart.pick(a, mono).forEach { c.write(0, it) }; assertEquals(a, c.bank); NanoCart.pick(b, mono).forEach { c.write(0, it) }; assertEquals(b, c.bank) } }
+    }
+
+    /** The real programs, when they're there (NANO_FILES, a list of files): each starts and looks through all its music. */
+    @Test fun nanoloopItselfRunsOnTheImitatedCartridge() {
+        for (path in (System.getenv("NANO_FILES") ?: return).split(':')) {
+            val rom = java.io.File(path).readBytes(); val mono = NanoCart.mono(rom)!!; val cart = NanoCart(rom, mono); val before = cart.whole()
+            val gb = MiniGb(NanoCart.FLASH / NanoCart.PIECE, MiniGb.NANO, superGb = false) { cart.pieces[it] }; gb.nano = cart; val seen = sortedSetOf<Int>()
+            fun run(frames: Int, held: Int) { gb.held = held; val end = gb.clock + 70224L * frames; while (gb.clock < end) { gb.step(); seen += cart.bank } }
+            run(300, 0); run(4, Pad.START); run(200, 0)
+            assertFalse(path, gb.stuck); assertEquals(path, setOf(2, 3) + (8..15), seen.toSet()); assertArrayEquals(before, cart.whole())
+        }
     }
 
     @Test fun albumPhotosAreReadFirstAndTheSaveIsStillWhole() {

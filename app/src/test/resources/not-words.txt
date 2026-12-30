@@ -217,3 +217,5 @@ Vgm
 Furnace
 GameCube
 {}-heavy.ttf
+nanoloop mono
+nanoloop one
