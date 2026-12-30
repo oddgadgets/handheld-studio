@@ -26,7 +26,7 @@ class HugeSong(override val name: String, override val by: String?, val comment:
     val hz get() = timer?.let { 4096.0 / (256 - it) } ?: ChipSource.SCREEN
     val count get() = orders.maxOf { it.size }
     override val seconds by lazy { val p = HugePlayer(this) { _, _ -> }; val seen = HashSet<Int>(); var n = 0; while (n < hz * 1800) { if (p.top && !seen.add(p.at)) break; p.tick(); n++ }; n / hz }
-    override fun player(): TunePlayer = ChipTune(GbRecorder({ apart, _ -> lateinit var chip: GbApu; val p = HugePlayer(this) { r, v -> chip.write(r, v) }; ChipSource(hz) { p.tick() }.also { chip = it.apu; chip.apart = apart; p.start() } }, once = seconds), name) { Math.round(hz * 15 / (ticks and 255).let { if (it == 0) 256 else it }).toInt().coerceIn(20, 999) }
+    override fun player(): TunePlayer = ChipTune(GbRecorder({ apart, _ -> lateinit var chip: GbApu; val p = HugePlayer(this) { r, v -> chip.write(r, v) }; ChipSource(hz) { p.tick() }.also { chip = it.apu; chip.apart = apart; p.start() } }, once = seconds), this, hz) { Math.round(hz * 15 / (ticks and 255).let { if (it == 0) 256 else it }).toInt().coerceIn(20, 999) }
 
     private fun write(): ByteArray { val o = java.io.ByteArrayOutputStream()
         fun byte(v: Int) = o.write(v)

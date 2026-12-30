@@ -37,7 +37,7 @@ class GbRecorder(/** Up and ready to play; [apart]: each channel can be had by i
      * while it runs. Ends after [quiet] seconds of silence once it has played; one that makes no sound at all after [NOTHING_S]. [hum] can change while it plays.
      */
     fun stream(maxSeconds: Int = 600, quiet: Double = 3.0, cancel: () -> Boolean = { false }, hum: () -> Boolean = { false },
-               /** Each channel by itself too, just before the mix of that stretch. */ apart: ((List<ShortArray>) -> Unit)? = null, /** Hears the notes. */ notes: SongMidi? = null, onChunk: (ShortArray, Double) -> Unit) {
+               /** Each channel by itself too, just before the mix of that stretch. */ apart: ((List<ShortArray>) -> Unit)? = null, /** Hears the notes. */ notes: ChipEar? = null, onChunk: (ShortArray, Double) -> Unit) {
         val buzz = GbHum(RATE)
         val gb = start(apart != null, cancel); val apu = gb.apu
         if (cancel()) return
@@ -66,7 +66,7 @@ class GbRecorder(/** Up and ready to play; [apart]: each channel can be had by i
      * a song that loops stops once it has gone round once (the start of the repeat fading out over 3 s); cut at the limit it fades too. [progress] gets 0..1; [cancel] stops it.
      */
     fun record(maxSeconds: Int = 180, quiet: Double = 3.0, progress: (Float) -> Unit = {}, cancel: () -> Boolean = { false }, hum: Boolean = false,
-               onePass: Boolean = false, apart: ((List<ShortArray>) -> Unit)? = null, notes: SongMidi? = null, mix: (ShortArray) -> Unit): TunePlayer.Length {
+               onePass: Boolean = false, apart: ((List<ShortArray>) -> Unit)? = null, notes: ChipEar? = null, mix: (ShortArray) -> Unit): TunePlayer.Length {
         val loops = if (onePass && once == null) LoopFinder(RATE) else null; var looped: Int? = null; val end = once?.takeIf { onePass }?.let { Math.round(it * RATE).toInt() }
         var made = 0; var loud = 0
         stream(maxSeconds, quiet, { cancel() || looped != null }, { hum }, apart, notes) { pcm, t ->
@@ -138,15 +138,18 @@ class GbRecorder(/** Up and ready to play; [apart]: each channel can be had by i
     companion object { const val RATE = 44100; const val NOTHING_S = 15.0 }
 }
 
-/** A song on the Game Boy's sound chip, for the Songs page; [bpm]: what its MIDI file says. */
-class ChipTune(private val sound: GbRecorder, private val name: String, private val bpm: () -> Int = { 120 }) : TunePlayer {
+/** A song on the Game Boy's sound chip, for the Songs page. [hz]: how often a second its own player runs; [bpm]: what its MIDI file says. */
+class ChipTune(private val sound: GbRecorder, private val tune: Tune, private val hz: Double, private val bpm: () -> Int = { 120 }) : TunePlayer {
+    private val lsdj = tune is LsdjSave.SongFile
     override val channels = listOf("PU1", "PU2", "WAV", "NOI")
     override fun stream(cancel: () -> Boolean, hum: () -> Boolean, onChunk: (ShortArray, Double) -> Unit) = sound.stream(cancel = cancel, hum = hum, onChunk = onChunk)
     override fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit) =
         sound.record(maxSeconds, progress = progress, cancel = cancel, hum = hum, onePass = onePass, apart = apart, mix = mix)
-    override fun midi(maxSeconds: Int, onePass: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean): ByteArray? {
-        val notes = SongMidi(bpm())
-        val len = sound.record(maxSeconds, onePass = onePass, progress = progress, cancel = cancel, notes = notes) { }
-        return if (cancel()) null else notes.file(len.frames.toDouble() / GbRecorder.RATE - if (len.looped) len.fade else 0.0, name.ifBlank { "song" })
+    override fun score(kind: Score, maxSeconds: Int, onePass: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean): ByteArray? {
+        val midi = SongMidi(bpm(), lsdj); val uge = SongUge(hz, lsdj)
+        val len = sound.record(maxSeconds, onePass = onePass, progress = progress, cancel = cancel, notes = if (kind == Score.MIDI) midi else uge) { }
+        if (cancel()) return null
+        val until = len.frames.toDouble() / GbRecorder.RATE - if (len.looped) len.fade else 0.0; val name = tune.name.trim().ifEmpty { "song" }
+        return when (kind) { Score.MIDI -> midi.file(until, name); Score.UGE -> uge.song(name, tune.by, until)?.bytes() }
     }
 }

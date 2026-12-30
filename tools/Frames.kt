@@ -499,9 +499,9 @@ abstract class AnimBase {
       r.runOnUiThread { vm.openSongsFile(Uri.parse("content://example/lsdj.sav"), LsdjSave.empty(LsdjSave.readFile(files[0].readBytes()).song).bytes) }; step(1500)
       r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Not saved yet"), substring = true) and androidx.compose.ui.test.hasContentDescription(tr("More"), substring = true)).onLast().performClick(); step(400)
       r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Not saved yet"), substring = true) and androidx.compose.ui.test.hasContentDescription(tr("Audio"), substring = true)).onLast().performClick(); step(800); hit("MIDI"); step(400); snap("midi $n")
-      if (t == null) for (f in files) { val song = LsdjSave.readFile(f.readBytes()); val got = ArrayList<android.net.Uri>(); val t0 = System.nanoTime(); vm.message = null; r.runOnUiThread { vm.songAudio(song, false, 0, midi = true) { got += it } }; var k = 0; while (got.isEmpty() && vm.message == null && k++ < 1500) { Thread.sleep(20); step(20) }
+      if (t == null) for (f in files) { val song = LsdjSave.readFile(f.readBytes()); val got = ArrayList<android.net.Uri>(); val t0 = System.nanoTime(); vm.message = null; r.runOnUiThread { vm.songAudio(song, false, 0, score = Score.MIDI) { got += it } }; var k = 0; while (got.isEmpty() && vm.message == null && k++ < 1500) { Thread.sleep(20); step(20) }
         println("\nMIDI ${f.name} tempo ${SongMidi.tempo(song.song)} in ${(System.nanoTime() - t0) / 1_000_000} ms ${vm.message} $got"); File(app.cacheDir, "share").listFiles()?.filter { it.extension == "mid" }?.forEach { it.copyTo(File(out, "../${f.nameWithoutExtension}.mid"), true) } }
-      if (t == IntroStyle.DMG) { r.runOnUiThread { vm.songAudio(LsdjSave.readFile(files[0].readBytes()), false, 60, midi = true) }; repeat(400) { if (vm.message == null) { Thread.sleep(20); step(20) } }; println("\nMIDI saved: ${vm.message}"); snap("saved") }
+      if (t == IntroStyle.DMG) { r.runOnUiThread { vm.songAudio(LsdjSave.readFile(files[0].readBytes()), false, 60, score = Score.MIDI) }; repeat(400) { if (vm.message == null) { Thread.sleep(20); step(20) } }; println("\nMIDI saved: ${vm.message}"); snap("saved") }
       back() }
     board("songMidi", 2, 4) }
   /** Record inside LSDj: it goes on until it's stopped (it plays by itself, no song of the page does), then the take's window over it. */
@@ -2648,7 +2648,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       val before = vm.playingSong; r.runOnUiThread { val s = vm.paintSound!!.songs; vm.playSong("paint:${s[0].name}", s[0], s.map { "paint:${it.name}" to it }) }; wait(6); println("PAINT $n from $before to ${vm.playingSong} skip ${vm.canSkip}"); r.runOnUiThread { vm.stopSong() }; wait(3)
       r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("More"), substring = true) and androidx.compose.ui.test.hasContentDescription("Mario Paint 1", substring = true)).onLast().performClick(); step(500); snap("$n more")
       r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Audio"), substring = true) and androidx.compose.ui.test.hasContentDescription("Mario Paint 1", substring = true)).onLast().performClick(); step(900); snap("$n audio"); hit("Cancel"); step(500)
-      for (k in 0..3) { val got = ArrayList<Uri>(); vm.message = null; r.runOnUiThread { val s = vm.paintSound!!.songs[0]; when (k) { 0 -> vm.songAudio(s, true, 0); 1 -> vm.songAudio(s, true, 0, apart = true); 2 -> vm.songAudio(s, false, 0, midi = true); else -> vm.songAudio(s, true, 0) { got += it } } }; until(600) { vm.message != null || got.isNotEmpty() }; println("PAINT $n file $k: ${vm.message} $got") }
+      for (k in 0..3) { val got = ArrayList<Uri>(); vm.message = null; r.runOnUiThread { val s = vm.paintSound!!.songs[0]; when (k) { 0 -> vm.songAudio(s, true, 0); 1 -> vm.songAudio(s, true, 0, apart = true); 2 -> vm.songAudio(s, false, 0, score = Score.MIDI); else -> vm.songAudio(s, true, 0) { got += it } } }; until(600) { vm.message != null || got.isNotEmpty() }; println("PAINT $n file $k: ${vm.message} $got") }
       snap("$n made"); vm.message = null
       r.runOnUiThread { vm.renameKept(vm.keptSongs[0], "Été, new") }; until { vm.keptSongs.firstOrNull()?.song?.name == "Été, new" }; println("PAINT $n named ${vm.keptSongs.map { it.file.name + " " + it.song.name }}")
       // The same save again: nothing twice; then one with only a song.
@@ -3101,6 +3101,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       missed.clear(); r.runOnUiThread { vm.openSaveFile(file("two.gbs", GbsTest.file())) }; until { vm.keptSongs.isNotEmpty() && MenuPages.songs }; wait(30); check("opened", vm.keptSongs.size == 1 && vm.message?.contains("GBS") == true); snap("$n opened"); vm.message = null
       val k = vm.keptSongs[0]; hit(tr("Play") + " Two tones"); until { vm.playedSecs > 0.2 }; check("plays the first", vm.playingName == "Two tones 2" && k.playing(vm.playingSong)); r.runOnUiThread { vm.skipSong(1) }; until { vm.playingName == "Two tones 3" }; check("next ${vm.playingName}", vm.playingName == "Two tones 3")
       hit(tr("Stop") + " Two tones"); wait(4); check("stops", vm.playingSong == null)
+      hit(tr("More") + " Two tones"); hit("Audio"); hit("hUGETracker"); snap("$n as uge"); hit("Cancel"); wait(2)
       hit(tr("More") + " Two tones"); snap("$n menu"); hit("All songs"); hit("${tr("Play")} ${tr("Song 1")}"); until { vm.playedSecs > 0.2 }; snap("$n list"); check("one picked", vm.playingName == "Two tones 1"); hit("Close"); r.runOnUiThread { vm.stopSong() }; wait(3)
       r.runOnUiThread { vm.renameKept(vm.keptSongs[0], "Été") }; until { vm.keptSongs[0].song.title == "Été" }; check("renamed ${vm.keptSongs[0].file.name}", vm.keptSongs.size == 1)
       r.runOnUiThread { vm.addSongs(listOf(file("again.gbs", GbsTest.file()))) }; until { vm.message != null }; check("again", vm.message == "Already kept." && vm.keptSongs.size == 1); vm.message = null
@@ -3111,7 +3112,9 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.saveSong(u.song) }; until { vm.message != null }; check("uge saved", vm.message == "Saved Scale in C to Download/Handheld Studio/hUGETracker."); vm.message = null
       r.runOnUiThread { vm.addSongs(listOf(file("bad.gbs", ByteArray(600)))) }; until { vm.message != null }; check("bad", vm.message == "No song in that file."); vm.message = null
       r.runOnUiThread { vm.songAudio(k.song, wav = true, seconds = 2) }; until { vm.message != null }; check("audio", vm.message == "Saved Two tones 2.wav to Download/Handheld Studio/GBS."); vm.message = null
-      r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, midi = true) }; until { vm.message != null }; check("midi", vm.message == "Saved Two tones 2.mid to Download/Handheld Studio/GBS."); vm.message = null
+      r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, score = Score.MIDI) }; until { vm.message != null }; check("midi", vm.message == "Saved Two tones 2.mid to Download/Handheld Studio/GBS."); vm.message = null
+      r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, score = Score.UGE) }; until { vm.message != null }; check("as uge ${vm.message}", vm.message == "Saved Two tones 2.uge to Download/Handheld Studio/GBS."); vm.message = null
+      run { val got = ArrayList<Uri>(); r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, score = Score.UGE) { got += it } }; until { got.isNotEmpty() || vm.message != null }; val b = got.firstOrNull()?.let { app.contentResolver.openInputStream(it)!!.readBytes() }; check("shared uge", b != null && HugeSong.read(b, "x")?.name == "Two tones 2") }
       check("for a video ${vm.videoSongs.size}", vm.videoSongs.size == 49)
       println("PAINT $n done, no words for $missed"); scen.close() }
     board(name, 2, 10) }

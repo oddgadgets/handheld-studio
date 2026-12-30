@@ -500,7 +500,7 @@ fun CamViewModel.skipSong(by: Int) {
 internal suspend fun CamViewModel.tunePlayer(f: Tune, then: (() -> Unit)? = null): TunePlayer? {
     f.player()?.let { return it }
     when (f) {
-        is LsdjSave.SongFile -> lsdjRom()?.let { return ChipTune(lsdjPlayer(it).song(LsdjSave.empty(f.song).bytes), f.name) { SongMidi.tempo(f.song) } }
+        is LsdjSave.SongFile -> lsdjRom()?.let { return SongMidi.tempo(f.song).let { bpm -> ChipTune(lsdjPlayer(it).song(LsdjSave.empty(f.song).bytes), f, bpm * LsdjPlayer.TICKS / 60.0) { bpm } } }
         is PaintSong -> { if (paintSound == null) cardPaint?.games?.forEach { u -> if (paintSound == null) runCatching { keepPaint(bytes(u)) } }
             paintSound?.let { return PaintPlayer(it, f).also { p -> songEdit?.takeIf { playingSong == EDITING }?.let { e -> p.from = e.start; p.live = { e.song } } } } }
     }
@@ -615,17 +615,17 @@ fun CamViewModel.stopSong() { playJob?.cancel(); playJob = null; playingSong = n
  * as long as the song (without the hum; one that never plays is left out). Saved to Download/Handheld Studio/LSDj, or handed to
  * [onShare]. The sound goes through files: ten minutes of it is more than a phone has memory for.
  */
-fun CamViewModel.songAudio(f: Tune, wav: Boolean, seconds: Int, apart: Boolean = false, /** Its notes instead, as a MIDI file ([SongMidi]). */ midi: Boolean = false, onShare: ((List<Uri>) -> Unit)? = null) {
+fun CamViewModel.songAudio(f: Tune, wav: Boolean, seconds: Int, apart: Boolean = false, /** Written down instead. */ score: Score? = null, onShare: ((List<Uri>) -> Unit)? = null) {
     if (audioJob?.isActive == true) return
     audioJob = viewModelScope.launch {
         val p = tunePlayer(f) ?: return@launch; val longest = if (seconds <= 0) 600 else seconds
         audioProgress = 0f
         val dir = java.io.File(ctx.cacheDir, "song"); val name = f.name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "song" }
         try {
-            if (midi) {
-                val file = withContext(Dispatchers.Default) { p.midi(longest, seconds <= 0, { audioProgress = it }, { !isActive }).also { ensureActive() } } ?: throw java.io.IOException("$name makes no sound.")
-                if (onShare != null) onShare(listOf(Storage.uriOf(ctx, Storage.shareBytes(ctx, "$name.mid", file))))
-                else { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "$name.mid", "audio/midi", f.program) { it.write(file) } }; sfx(Sfx.SAVED); message = "Saved $name.mid to Download/Handheld Studio/${f.program}." }
+            if (score != null) { val named = "$name.${score.ending}"
+                val file = withContext(Dispatchers.Default) { p.score(score, longest, seconds <= 0, { audioProgress = it }, { !isActive }).also { ensureActive() } } ?: throw java.io.IOException("$name makes no sound.")
+                if (onShare != null) onShare(listOf(Storage.uriOf(ctx, Storage.shareBytes(ctx, named, file))))
+                else { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, named, score.mime, f.program) { it.write(file) } }; sfx(Sfx.SAVED); message = "Saved $named to Download/Handheld Studio/${f.program}." }
                 return@launch
             }
             val sounds = withContext(Dispatchers.Default) {

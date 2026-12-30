@@ -46,6 +46,8 @@ class LsdjPlayer(private val banks: Int, private val type: Int, /** Runs as a Ga
         /** A ROM that's LSDj (by its header's title). */
         fun isLsdjRom(b: ByteArray) = b.size >= 0x8000 && b.size % 0x4000 == 0 && LsdjSave.isLsdj(String(b, 0x134, 11, Charsets.US_ASCII))
         const val START = 0x08
+        /** How many there are to a beat. */
+        const val TICKS = 24
         const val BOOT_S = 4.0
     }
 }

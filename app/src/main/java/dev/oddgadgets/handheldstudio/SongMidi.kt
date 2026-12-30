@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
  * half tones to a key, as it goes from 5 Hz to 500 kHz). One tempo for the whole file: the times are right after a change of it too,
  * the bars aren't.
  */
-class SongMidi(private val bpm: Int) {
+class SongMidi(private val bpm: Int, /** Made by LSDj; the others set a wave going once a note. */ private val lsdj: Boolean = true) : ChipEar {
     /** [pitch]: where it is now, in keys; [bends]: when and how far from [key] it went. */
     class Note(val track: Int, val start: Double, var pitch: Double) { val key get() = first.roundToInt().coerceIn(0, 127); var first = pitch; var end = -1.0; var peak = 0; var level = 0; var moved = start; val bends = ArrayList<Pair<Double, Double>>() }
     /** What a track is called, the channel it plays on, and whether its notes bend. */
@@ -40,23 +40,21 @@ class SongMidi(private val bpm: Int) {
         }
         n.pitch = p; n.moved = t }
 
-    /** The chip is told [v] in [reg] (0x10 = NR10), [t] seconds in. */
-    fun write(t: Double, reg: Int, v: Int) {
+    override fun write(t: Double, reg: Int, v: Int) {
         when (reg) {
             0x13, 0x18, 0x1D -> low[(reg - 0x13) / 5] = v
             // Triggers twice within a moment are one note.
             0x14, 0x19 -> { val c = (reg - 0x14) / 5; high[c] = v and 7; if (v and 0x80 != 0 && t - (on[c]?.start ?: -1.0) > 0.004) start(c, t, pitch(c)) else move(c, t) }
-            // Setting a wave going comes with a made-up pitch; the real one follows.
-            0x1E -> { high[2] = v and 7; if (v and 0x80 == 0) move(2, t) }
-            0x1B -> if (hit >= 0) { stop(KIT, hit); start(2, hit, pitch(2)); hit = -1.0 }
+            // Setting a wave going comes with a made-up pitch in LSDj; the real one follows. Elsewhere it's a note, unless only its wave changed.
+            0x1E -> { high[2] = v and 7; if (v and 0x80 == 0) move(2, t) else if (!lsdj) { if (hit >= 0 || on[2]?.pitch != pitch(2)) start(2, t, pitch(2)); hit = -1.0 } }
+            0x1B -> if (lsdj && hit >= 0) { stop(KIT, hit); start(2, hit, pitch(2)); hit = -1.0 }
             0x1C -> if (v and 0x60 != 0) hit = t
-            0x30 -> { if (hit >= 0 && t - hit > 0.004 && waves >= 0 && t - waves < 0.004) { stop(2, hit); start(KIT, hit, 36.0); hit = -1.0 }; waves = t }
+            0x30 -> if (lsdj) { if (hit >= 0 && t - hit > 0.004 && waves >= 0 && t - waves < 0.004) { stop(2, hit); start(KIT, hit, 36.0); hit = -1.0 }; waves = t }
             0x22 -> noise = v
             0x23 -> if (v and 0x80 != 0 && t - (on[NOI]?.start ?: -1.0) > 0.004) start(NOI, t, 24 + key(524288.0 / (if (noise and 7 == 0) 0.5 else (noise and 7).toDouble()) / (1 shl (noise shr 4) + 1)) / 2)
         }
     }
-    /** Now and then (every few ms): how loud each channel is, 0..15 ([GbApu.level]). */
-    fun look(t: Double, level: (Int) -> Int) {
+    override fun look(t: Double, level: (Int) -> Int) {
         for (track in 0..4) { val n = on[track] ?: continue
             n.level = if (track == KIT) (if (t - waves > 0.008) 0 else level(2)) else level(if (track == NOI) 3 else track)
             if (n.level > 0) { quiet[track] = -1.0; if (t - n.start < 0.1) n.peak = maxOf(n.peak, n.level) }

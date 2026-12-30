@@ -23,7 +23,7 @@ class UgeTest {
         // Eight rows of 5 ticks a note: C-5, D-5, E-5…
         for ((k, note) in listOf(24, 26, 28).withIndex()) assertEquals(131072.0 / (2048 - HugePlayer.period(note)), hz(p, k * 0.67 + 0.1, k * 0.67 + 0.6), 6.0)
         assertTrue(len!!.looped); assertEquals(5.36, len!!.frames / 44100.0 - 3, 0.02)
-        val midi = HugeSong.read(file(), "x")!!.player()!!.midi(60, true, {}, { false })!!; assertEquals("MThd", String(midi, 0, 4))
+        val midi = HugeSong.read(file(), "x")!!.player()!!.score(Score.MIDI, 60, true, {}, { false })!!; assertEquals("MThd", String(midi, 0, 4))
         assertEquals(64 * 5 / 256.0, HugeSong.read(file(timer = 240), "x")!!.seconds, 0.001)
     }
     /** The driver itself (`hugedriver.bin`: hUGEDriver, public domain, assembled for 0480) on the made-up Game Boy, next to [HugePlayer]: everything written to the sound chip has to be the same. */

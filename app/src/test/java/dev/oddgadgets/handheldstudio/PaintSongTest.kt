@@ -52,7 +52,7 @@ class PaintSongTest {
     }
     @Test fun `its notes as MIDI, a track for each instrument`() {
         val sound = PaintSound.read(game(0xC00E4, 0x17310, song(8, true, 80, listOf(0, 0, 0, 1))))!!; val s = PaintSong.of(song(4, true, 46, listOf(0, 0, 0, 2), listOf(1, 1, 14, 7), listOf(2, 0, 0, 13)), 0, "t")!!
-        val m = PaintPlayer(sound, s).midi(600, true, {}, { false })!!; assertEquals("MThd", String(m, 0, 4)); assertEquals(3, m[11].toInt()); val text = String(m, Charsets.ISO_8859_1); assertTrue("Mario" in text && "Heart" in text && "Yoshi" !in text)
+        val m = PaintPlayer(sound, s).score(Score.MIDI, 600, true, {}, { false })!!; assertEquals("MThd", String(m, 0, 4)); assertEquals(3, m[11].toInt()); val text = String(m, Charsets.ISO_8859_1); assertTrue("Mario" in text && "Heart" in text && "Yoshi" !in text)
         fun has(vararg b: Int) = String(ByteArray(b.size) { b[it].toByte() }, Charsets.ISO_8859_1) in text
         assertTrue(has(0x90, 60)); assertTrue(has(0x90, 79)); assertTrue(has(0x9F, 69)); assertFalse(has(0xB0, 101))
     }
@@ -100,7 +100,7 @@ class PaintSongTest {
             val rows = java.io.File(dir, "rows.txt").readLines(); assertEquals(195, rows.size); for (l in rows) { val r = l.split(' '); val v = s.voicing(r[0].toInt(), r[1].toInt()); assertEquals(l, r.subList(2, 8).map { it.toInt() }, listOf(v.left, v.right, v.pitch, v.sample, v.adsr, v.slope)); assertEquals(l, r[8].toDouble(), v.length * 1000, 5.0) } }
         val s = PaintSound.read(java.io.File(dir, "us.sfc").readBytes())!!; val made = MarioPaint.read(java.io.File(dir, "sf/marpaint.srm").readBytes())!!.song!!.named("sf")
         for (t in s.songs + made) { val t0 = System.nanoTime(); val (pcm, len) = play(PaintPlayer(s, t), true); val ms = (System.nanoTime() - t0) / 1_000_000; val peak = pcm.maxOf { kotlin.math.abs(it.toInt()) }; val rms = Math.sqrt(pcm.sumOf { it.toDouble() * it } / pcm.size)
-            println("SOUND ${t.name} ${t.steps} steps %.1f s made in $ms ms peak $peak rms ${rms.toInt()}".format(len.frames / 44100.0)); java.io.File(dir, "out").mkdirs(); java.io.File(dir, "out/${t.name}.wav").outputStream().use { SongAudio.wav(SongAudio.Pcm.of(pcm, 44100), it) }; java.io.File(dir, "out/${t.name}.mid").writeBytes(PaintPlayer(s, t).midi(600, true, {}, { false })!!) }
+            println("SOUND ${t.name} ${t.steps} steps %.1f s made in $ms ms peak $peak rms ${rms.toInt()}".format(len.frames / 44100.0)); java.io.File(dir, "out").mkdirs(); java.io.File(dir, "out/${t.name}.wav").outputStream().use { SongAudio.wav(SongAudio.Pcm.of(pcm, 44100), it) }; java.io.File(dir, "out/${t.name}.mid").writeBytes(PaintPlayer(s, t).score(Score.MIDI, 600, true, {}, { false })!!) }
     }
     private fun play(p: PaintPlayer, once: Boolean): Pair<ShortArray, TunePlayer.Length> { val parts = ArrayList<ShortArray>(); val l = p.record(600, once, false, {}, { false }, null) { parts += it }; val all = ShortArray(parts.sumOf { it.size }); var o = 0; parts.forEach { it.copyInto(all, o); o += it.size }; return all to l }
 

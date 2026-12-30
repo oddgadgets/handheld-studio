@@ -11,6 +11,7 @@ class GbsSong private constructor(private val data: ByteArray, val number: Int) 
     private val load get() = word(6)
     private val timer get() = byte(15)
     override val program get() = PROGRAM
+    override val scores get() = Score.entries
     override val title get() = text(TITLE) ?: ""
     override val by get() = text(0x30)
     override val name get() = if (count > 1) "$title $number" else title
@@ -21,7 +22,9 @@ class GbsSong private constructor(private val data: ByteArray, val number: Int) 
     override fun named(name: String): GbsSong { val b = data.copyOf(); val t = textBytes(name, TEXT); for (i in 0 until TEXT) b[TITLE + i] = t.getOrElse(i) { 0 }; return GbsSong(b, number) }
     override val key by lazy { tuneKey(plain(data), byteArrayOf(number.toByte())) }
     override val all: List<Tune> get() = (1..count).map { GbsSong(data, it) }
-    override fun player(): TunePlayer = ChipTune(GbRecorder({ apart, _ -> GbConsole(console(apart)) }), name)
+    override fun player(): TunePlayer = ChipTune(GbRecorder({ apart, _ -> GbConsole(console(apart)) }), this, hz)
+    /** How often its player is called: by the timer, or each time the screen is done. */
+    private val hz get() = if (timer and 4 == 0 || timer and 0x78 == 0x40) ChipSource.SCREEN else 262144.0 / intArrayOf(64, 1, 4, 16)[timer and 3] / (256 - byte(14)) * if (timer and 0x80 != 0) 2 else 1
 
     private fun text(at: Int): String? = tuneText(data.copyOfRange(at, at + TEXT).takeWhile { it.toInt() != 0 }.toByteArray())
 

@@ -246,7 +246,7 @@ class PaintPlayer(private val sound: PaintSound, private val song: PaintSong) : 
     }
 
     /** The notes as they stand on the staff, one to a step; a track for each instrument. */
-    override fun midi(maxSeconds: Int, onePass: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean): ByteArray? {
+    override fun score(kind: Score, maxSeconds: Int, onePass: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean): ByteArray? {
         val rounds = if (onePass || !song.loops) 1 else Math.ceil(maxSeconds / song.seconds).toInt().coerceAtLeast(1)
         val until = if (rounds == 1) song.seconds + 1 else maxSeconds.toDouble(); val notes = ArrayList<SongMidi.Note>()
         for (v in 0 until PaintSong.VOICES) { var on: SongMidi.Note? = null

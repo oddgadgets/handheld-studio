@@ -23,6 +23,8 @@ interface Tune {
     fun player(): TunePlayer? = null
     /** Whether the Game Boy's hum can be in it. */
     val hums: Boolean get() = true
+    /** What it can be written down as. */
+    val scores: List<Score> get() = listOf(Score.MIDI)
     /** Known by its notes, whatever it's called: what an animation keeps of its song. */
     val key: String
 }
@@ -46,8 +48,14 @@ interface TunePlayer {
     fun stream(cancel: () -> Boolean, hum: () -> Boolean, onChunk: (ShortArray, Double) -> Unit)
     /** For a file: [mix], or each channel [apart]. [onePass]: once round. */
     fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit): Length
-    /** Its notes as a MIDI file; null when there are none. */
-    fun midi(maxSeconds: Int, onePass: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean): ByteArray?
+    /** Its notes as a file; null when there are none. */
+    fun score(kind: Score, maxSeconds: Int, onePass: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean): ByteArray?
+}
+
+/** A song written down instead of sounding: what the Audio window has next to the sound files. */
+enum class Score(val label: String, val ending: String, val mime: String, val about: String) {
+    MIDI("MIDI", "mid", "audio/midi", "The notes, for music software. Each channel is a track."),
+    UGE(HugeSong.PROGRAM, HugeSong.ENDING, "application/octet-stream", "A song to go on with in hUGETracker or GB Studio. Samples stay behind."),
 }
 
 /** The files songs are kept in, all kinds: the one place that knows them by their endings and by what's in them. */
