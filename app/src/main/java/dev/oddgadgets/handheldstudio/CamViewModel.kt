@@ -169,9 +169,17 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal var goneFrames: List<KeptFrame>? = null
     /** Another game is in the reader, and it has a Super Game Boy border: asks whether to get it. */
     /** A game in the reader that isn't a camera, and what it has: a Super Game Boy border, a save (bytes). */
-    class GameOffer(val title: String, val border: Boolean, val saveSize: Int, /** A Game Boy Advance cartridge: only nanoloop two can be read. */ val advance: Boolean = false, /** An EZ-Flash Junior: its SD card can be looked at. */ val card: Boolean = false)
-    /** The saves found on the card of the Junior in the reader, to open one. */
-    internal var juniorSaves by mutableStateOf<List<CardSaves.Found>?>(null)
+    class GameOffer(val title: String, val border: Boolean, val saveSize: Int, /** A Game Boy Advance cartridge: only nanoloop two can be read. */ val advance: Boolean = false, /** A flash cart: its SD card can be looked at. */ val card: Boolean = false)
+    /** The window with what's on an SD card ([CardWindow]); the save opened from a flash cart; a song opened from a card, and one that can go back there. */
+    internal var cardView by mutableStateOf<CardView?>(null)
+    internal var cartHome by mutableStateOf<CardHome?>(null); internal var homeNewer by mutableStateOf(false)
+    /** Songs being put into an LSDj song ([mixIn]); how far listening to one is. */
+    var mix by mutableStateOf<SongMix?>(null); internal set
+    var mixing by mutableStateOf<Float?>(null); internal set
+    internal var mixJob: kotlinx.coroutines.Job? = null; internal var mixFresh: Pair<ByteArray, ByteArray>? = null
+    internal var songHome: CardHome? = null; internal var songBack by mutableStateOf<Pair<LsdjSave.SongFile, CardHome>?>(null)
+    /** Copies of LSDj on a card can be made, named and deleted. */
+    var lsdjTool by mutableStateOf(prefs.getBoolean("lsdjTool", false)); internal set
     var gameOffer by mutableStateOf<GameOffer?>(null)
     /** The borders and frames kept from one or more games, and how many of them are new. */
     internal class Kept(val all: List<KeptFrame>, val new: List<KeptFrame>)
@@ -232,6 +240,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         fun playing(key: String?) = key != null && (key == "kept:${file.name}" || key.startsWith("kept:${file.name}#"))
     }
     var keptSongs by mutableStateOf<List<KeptSong>>(emptyList()); internal set
+    /** The playlists ([SongList]). Up here: the kept songs are read while the rest is still being made. */
+    var songLists by mutableStateOf<List<SongList>>(emptyList()); internal set
+    internal val listsLock = kotlinx.coroutines.sync.Mutex()
     internal val keptDir get() = java.io.File(ctx.filesDir, "songs").apply { mkdirs() }
     // At the start, not only on Songs: an animation's song is one of them.
     init { loadKept() }
@@ -412,8 +423,15 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Mario Paint's instruments and the songs in it, once its game file was opened: kept in the app's files only. */
     var paintSound by mutableStateOf<PaintSound?>(null); internal set
     /** Our instruments also when the game's are there (Settings → Songs), for songs that don't say themselves. */
-    var ownBand by mutableStateOf(prefs.getBoolean("ownBand", false)); private set
-    fun pickBand(own: Boolean) { if (own == ownBand) return; stopSong(); ownBand = own; prefs.edit().putBoolean("ownBand", own).apply(); hearNote(0, 8) }
+    var ownBand by mutableStateOf(prefs.getBoolean("ownBand", false)); internal set
+    /** Picked in the player: for every song it plays, also those that say themselves; not in the editor. */
+    internal var bandNow by mutableStateOf<Boolean?>(null)
+    internal fun heardBand(s: PaintSong?): Band = paintSound.takeIf { !(bandNow ?: onOurs(s)) } ?: OwnSounds
+    fun hearOn(own: Boolean) { bandNow = own; ownBand = own; prefs.edit().putBoolean("ownBand", own).apply(); sfx(Sfx.CLICK) }
+    /** How songs sound ([SongSound]), heard at once. */
+    var songSound by mutableStateOf(SongSound.of(prefs.getString("songSound", null))); private set
+    fun sound(s: SongSound) { songSound = s; prefs.edit().putString("songSound", s.text()).apply(); sfx(Sfx.CLICK) }
+    fun pickBand(own: Boolean) { bandNow = null; if (own == ownBand) return; stopSong(); ownBand = own; prefs.edit().putBoolean("ownBand", own).apply(); hearNote(0, 8) }
     /** Whether [s] plays on ours; only on the game's once its file was opened. */
     internal fun onOurs(s: PaintSong?) = paintSound == null || (s?.ours ?: ownBand)
     internal fun band(s: PaintSong?): Band = paintSound.takeIf { !onOurs(s) } ?: OwnSounds
@@ -430,6 +448,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Mario Paint on the card: its game files, and saves with something in them. */
     var cardPaint by mutableStateOf<CardPaint?>(null); internal set
     class CardPaint(val games: List<Uri>, val saves: List<Uri>)
+    /** The Mario Paint save opened or written last, and the saves there are to save into. */
+    internal var paintOpened by mutableStateOf<Uri?>(null)
+    internal val paintSaves get() = (listOfNotNull(paintOpened) + cardPaint?.saves.orEmpty()).distinct()
 
     /** The game file read last and the card's files it was picked from, so each Play doesn't read them all again. */
     // The sample kits in it ([openKits]): all of them while the window is open, the one opened, which songs play each, what's going on and came of it, and what to go back to.
@@ -450,15 +471,35 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var lsdjRomName by mutableStateOf<String?>(null); internal set
     init { viewModelScope.launch(Dispatchers.IO) { lsdjRomFile.takeIf { it.exists() }?.readBytes()?.takeIf(LsdjPlayer::isLsdjRom)?.let { lsdjRomName = romTitle(it) } } }
     // What plays next: the page's list in order (saved songs, then the working one).
-    internal var playQueue: List<Pair<String, Tune>> = emptyList()
+    internal var playQueue by mutableStateOf<List<Pair<String, Tune>>>(emptyList())
     /** What plays, or played last. */
     var playingTune by mutableStateOf<Tune?>(null); internal set
     var playingName by mutableStateOf(""); internal set
     /** Seconds of the song played so far. */
     var playedSecs by mutableStateOf(0.0); internal set
-    val canSkip get() = playQueue.size > 1
+    /** On hold: it's still the one that plays. */
+    var songPaused by mutableStateOf(false); internal set
+    // How the list goes ([PlayOrder]): mixed up, over again, and only what belongs together.
+    var songShuffle by mutableStateOf(prefs.getBoolean("songShuffle", false)); internal set
+    var songRepeat by mutableStateOf(Repeat.entries.firstOrNull { it.name == prefs.getString("songRepeat", null) } ?: Repeat.OFF); internal set
+    var songAlbum by mutableStateOf(prefs.getBoolean("songAlbum", false)); internal set
+    var songLoops by androidx.compose.runtime.mutableIntStateOf(prefs.getInt("songLoops", 2)); internal set
+    /** The playlist that plays ([SongList.name]). */
+    var playingList by mutableStateOf<String?>(null); internal set
+    // The sleep timer ([sleepAfter]): minutes to go, or only this song.
+    var sleepLeft by androidx.compose.runtime.mutableIntStateOf(0); internal set
+    var sleepSong by mutableStateOf(false); internal set
+    @Volatile internal var sleepGain = 1f; internal var sleepJob: kotlinx.coroutines.Job? = null
+    /** The channels drawn while they play ([ScopeRow]). */
+    val songScope = SongScope()
+    var scopeOn by mutableStateOf(prefs.getBoolean("scopeOn", false)); private set
+    fun turnScope() { scopeOn = !scopeOn; prefs.edit().putBoolean("scopeOn", scopeOn).apply(); sfx(Sfx.CLICK) }
+    internal var playFirst by mutableStateOf(""); internal var playSeed by mutableStateOf(0L)
+    val canSkip get() = playingSong?.let { playOrder.around(it).size > 1 } == true
 
     @Volatile internal var songTrack: android.media.AudioTrack? = null
+    /** One song at a time: the next one waits until the one before has put everything away. */
+    internal val onePlays = kotlinx.coroutines.sync.Mutex()
 
     /** How far making an audio file is (0..1), or null when none is being made. */
     var audioProgress by mutableStateOf<Float?>(null); internal set
@@ -1378,7 +1419,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     fun introSkipped() { fx.hushIntro(); buzz.stop() }
     /** The menu's page hitting its stop: a thunk and a firm knock. */
     fun navHit() { if (sounds) fx.play(Sfx.LAND); if (haptics) buzz.hit() }
-    override fun onCleared() {
+    init { followSongs() }
+    override fun onCleared() { SongService.remote = null; SongService.stop(ctx)
         stream.stop(); liveJob?.cancel(); lightOff(); fx.release() }
 
     // ----- Live View: the camera cart takes pictures through the reader, no Game Boy needed -----

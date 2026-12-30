@@ -365,8 +365,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                             GbIcon(if (kept) Icons.Default.LibraryAddCheck else Icons.Default.LibraryAdd); Text(if (kept) "Kept" else "Keep")
                         }
                     }
-                    if (onCartOnly) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.savePhoto(p) }) { GbIcon(Icons.Default.Download); Text("Save") }
-                    else AppButton(shape = btnShape(), onClick = { vm.savePhoto(p) }) { GbIcon(Icons.Default.Download); Text("Save") }
+                    SaveToButton(onClick = { vm.savePhoto(p) }) { GbIcon(Icons.Default.Download); Text("Save") }
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { sharePhotos(context, scope, vm, listOf(p), posted = false) }) {
                         GbIcon(Icons.Default.Share); Text("Share")
                     }
@@ -438,7 +437,7 @@ private fun CommentDialog(now: String, japanese: Boolean?, onDismiss: () -> Unit
     AppDialog(onDismissRequest = onDismiss, title = { Text("Comment") },
         text = { AppTextField(text, { t -> PhotoInfo.fit(t, japanese).let { no = it.length < t.length && it.length < PhotoInfo.COMMENT_MAX; text = it } }, Modifier.fillMaxWidth(), singleLine = true,
             supportingText = { Text(if (no) "The camera doesn't have that letter." else "${text.length} / ${PhotoInfo.COMMENT_MAX}") }) },
-        confirmButton = { AppButton(shape = btnShape(), enabled = text.trim() != now, onClick = { onWrite(text); onDismiss() }) { Text("Write") } },
+        confirmButton = { SaveToButton(enabled = text.trim() != now, onClick = { onWrite(text); onDismiss() }) { Text("Write") } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = onDismiss) { Text("Cancel") } })
 }
 

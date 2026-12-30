@@ -250,10 +250,9 @@ fun CamViewModel.openCardSave(u: Uri) = viewModelScope.launch {
 suspend fun CamViewModel.cardSong(f: CardFile): Tune? = try {
     val b = withContext(Dispatchers.IO) { bytes(f.uri).let { if (f.kind == CardKind.WORKING) PocketCard.plain(it) else it } }
     if (f.kind == CardKind.WORKING) {
-        val stem = f.path.substringAfterLast('/').substringBeforeLast('.')
-        LsdjSave.SongFile(String(LsdjSave.nameBytes(Regex("\\(([^)]+)\\)").findAll(stem).lastOrNull()?.groupValues?.get(1) ?: stem)).trimEnd('\u0000'), 0, b)
+        LsdjSave.SongFile(songName(f.path.substringAfterLast('/').substringBeforeLast('.')), 0, b)
     } else if (f.program == LsdjSave.PROGRAM) LsdjSave.readFile(b) else songsIn(f.uri, b)?.first() ?: throw java.io.IOException("No song in that file.")
 } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); null }
-fun CamViewModel.saveCardSong(f: CardFile) = viewModelScope.launch { cardSong(f)?.let { saveSong(it) } }
-/** Into the save that's open (cartridge, backup or the card's own save). */
-fun CamViewModel.addCardSong(f: CardFile) = viewModelScope.launch { (cardSong(f) as? LsdjSave.SongFile)?.let { addSongFiles(listOf(it)) } }
+/** A card's song into LSDj; a one-song save can go back to the card after. */
+fun CamViewModel.openCardSong(f: CardFile) = viewModelScope.launch { val song = cardSong(f) as? LsdjSave.SongFile ?: return@launch
+    openLsdj(song, home = if (f.kind != CardKind.WORKING) null else { val i = GameCard.Item(f.path.substringBeforeLast('/', ""), f.path.substringAfterLast('/'), LsdjSave.SONG.toLong(), null); CardHome(false, CardGames.Entry(i.stem, CardGames.Kind.SONG, i, null), JuniorCard.sha1(song.song)) }) }

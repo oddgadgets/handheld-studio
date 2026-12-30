@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
  */
 class SongMidi(private val bpm: Int, /** Made by LSDj; the others set a wave going once a note. */ private val lsdj: Boolean = true) : ChipEar {
     /** [pitch]: where it is now, in keys; [bends]: when and how far from [key] it went. */
-    class Note(val track: Int, val start: Double, var pitch: Double) { val key get() = first.roundToInt().coerceIn(0, 127); var first = pitch; var end = -1.0; var peak = 0; var level = 0; var moved = start; val bends = ArrayList<Pair<Double, Double>>() }
+    class Note(val track: Int, val start: Double, var pitch: Double) { val key get() = first.roundToInt().coerceIn(0, 127); var first = pitch; var end = -1.0; var peak = 0; var level = 0; var moved = start; val bends = ArrayList<Pair<Double, Double>>(); /** It came out of the one before without being struck: a chord's next tone, a leap. */ var slid = false }
     /** What a track is called, the channel it plays on, and whether its notes bend. */
     class Part(val name: String, val channel: Int, val bends: Boolean)
     val notes = ArrayList<Note>()
@@ -24,6 +24,8 @@ class SongMidi(private val bpm: Int, /** Made by LSDj; the others set a wave goi
     private val low = IntArray(3); private val high = IntArray(3)
     private var noise = 0; private var hit = -1.0; private var waves = -1.0
 
+    /** What sounds on [track] now. */
+    fun now(track: Int): Note? = on[track]
     private fun pitch(c: Int): Double = key((if (c == 2) 65536.0 else 131072.0) / (2048 - (low[c] or (high[c] shl 8))))
     private fun key(hz: Double) = 69 + 12 * ln(hz / 440) / ln(2.0)
 
@@ -35,7 +37,7 @@ class SongMidi(private val bpm: Int, /** Made by LSDj; the others set a wave goi
             // Set right just after the note's trigger.
             t - n.start < 0.004 -> n.first = p
             // A leap out of rest is a note of its own; a slide or vibrato bends the one there is.
-            abs(p - n.pitch) >= 0.8 && t - n.moved > 0.006 || abs(p - n.key) > BEND -> { val loud = n.level; start(track, t, p).peak = loud; return }
+            abs(p - n.pitch) >= 0.8 && t - n.moved > 0.006 || abs(p - n.key) > BEND -> { val loud = n.level; start(track, t, p).let { it.peak = loud; it.slid = true }; return }
             else -> n.bends += t to p - n.key
         }
         n.pitch = p; n.moved = t }

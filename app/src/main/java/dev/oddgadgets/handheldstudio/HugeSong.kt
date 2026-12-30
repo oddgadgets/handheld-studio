@@ -16,6 +16,7 @@ class HugeSong(override val name: String, override val by: String?, val comment:
     }
     override val program get() = PROGRAM
     override val hums get() = false
+    override val scores get() = Score.entries - Score.UGE
     override val fileName get() = "${name.ifBlank { "Song" }}.$ENDING"
     override fun bytes() = file
     private val file by lazy { write() }

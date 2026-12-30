@@ -151,6 +151,6 @@ internal fun HotspotsDialog(vm: CamViewModel, p: CameraSave.Photo, onDismiss: ()
                 if (spots.isNotEmpty()) PxChip(trying, { vm.sfx(Sfx.CLICK); trying = !trying; at = p; from = p; how = null }, { Text("Try") }, icon = Icons.Default.PlayArrow)
             }
         } },
-        confirmButton = { AppButton(shape = btnShape(), enabled = vm.canEditCart && spots != was, onClick = { vm.setHotspots(p, spots); onDismiss() }) { Text("Write") } },
+        confirmButton = { SaveToButton(enabled = vm.canEditCart && spots != was, onClick = { vm.setHotspots(p, spots); onDismiss() }) { Text("Write") } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = onDismiss) { Text("Cancel") } })
 }

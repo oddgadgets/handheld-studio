@@ -550,6 +550,7 @@ private fun FoundSettings(vm: CamViewModel, songs: Boolean) {
         SettingRow("LSDj game file", icon = Icons.Default.VideogameAsset, subtitle = vm.lsdjRomName ?: "To play songs") {
             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); pick.launch(arrayOf("*/*")) }) { Text(if (vm.lsdjRomName == null) "Add…" else "Change…") }
         }
+        SettingRow("LSDj copies", icon = Icons.Default.SdCard, subtitle = "Copy, rename and delete them on the SD card") { PxSwitch(vm.lsdjTool, { vm.turnLsdjTool(!vm.lsdjTool) }) }
         // Its licence doesn't allow passing it on: only the way to its maker.
         val links = androidx.compose.ui.platform.LocalUriHandler.current
         SettingRow("Get LSDj", icon = Icons.Default.Download, subtitle = "On its maker's site") {

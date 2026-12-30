@@ -26,6 +26,7 @@ class FurSong private constructor(/** Unpacked: Furnace opens those too. */ priv
     override val scores get() = Score.entries
     override val title get() = tuneText(module.name.toByteArray()) ?: module.parts.singleOrNull()?.let { tuneText(it.name.toByteArray()) } ?: ""
     override val by get() = tuneText(module.by.toByteArray())
+    override val album get() = title.takeIf { module.parts.size > 1 && it.isNotEmpty() }
     override val own get() = tuneText(part.name.toByteArray())?.takeIf { module.parts.size > 1 }
     override val name get() = if (module.parts.size > 1) own ?: "$title $number" else title
     override val fileName get() = "${title.ifEmpty { "Song" }}.$ENDING"

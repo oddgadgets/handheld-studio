@@ -223,3 +223,9 @@ GameCube
 nanoloop mono
 nanoloop one
 EZ-Flash Junior
+LSDj.gb
+EverDrive GB
+System Volume Information
+little sound
+{}.gb
+Handheld Studio:songs

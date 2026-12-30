@@ -49,7 +49,8 @@ internal fun readUpTo(s: java.io.InputStream, most: Int, short: Boolean = false)
 /** A changed save back into its file; the byte a Pocket has before it stays. */
 internal fun CamViewModel.writeSave(uri: Uri, data: ByteArray) {
     val first = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { readUpTo(it, data.size + 2, short = true) } }.getOrNull()?.takeIf { it.size == data.size + 1 && PocketCard.ahead(it.size.toLong()) }?.get(0)
-    ctx.contentResolver.openOutputStream(uri, "wt")!!.use { o -> first?.let { o.write(it.toInt()) }; o.write(data) }
+    // Synced, or a card taken out right after has an empty one.
+    ctx.contentResolver.openFileDescriptor(uri, "wt")!!.use { fd -> java.io.FileOutputStream(fd.fileDescriptor).run { first?.let { write(it.toInt()) }; write(data); flush() }; runCatching { fd.fileDescriptor.sync() } }
 }
 /** Borders and frames out of several files at once. */
 fun CamViewModel.openGames(uris: List<Uri>, fromCard: Boolean = false) {
@@ -189,7 +190,7 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
             if (disc != null) { framesKept(disc, "Game Boy Player"); return@launch }
         }
         val data = PocketCard.plain(bytes(uri))
-        MarioPaint.read(data)?.let { bringPaint(listOf(stem(uri) to it)); return@launch }
+        MarioPaint.read(data)?.let { paintOpened = uri; bringPaint(listOf(stem(uri) to it)); return@launch }
         if (MarioPaint.isGame(data)) { openPaint(data); return@launch }
         // A GameCube's BIOS: its font, and the look it's for.
         if (openCube(data)) { unlock(IntroStyle.GBP); return@launch }
@@ -444,16 +445,25 @@ fun CamViewModel.paintPicture(uri: Uri) = viewModelScope.launch {
 /** The save picked for [job]; then [write]. */
 internal fun CamViewModel.pickPaintSave(job: Painting, uri: Uri, write: () -> Unit) = viewModelScope.launch {
     try { val b = bytes(uri); if (!withContext(Dispatchers.Default) { MarioPaint.looksLike(b) }) throw java.io.IOException("That's not a Mario Paint save.")
-        job.save = (fileName(uri) ?: MarioPaint.SAVE_NAME) to b; seenPaintSave(); write() } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } }
+        job.save = uri; seenPaintSave(); write() } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } }
 private fun CamViewModel.seenPaintSave() { if (!paintSaveSeen) { paintSaveSeen = true; prefs.edit().putBoolean("paintSaveSeen", true).apply() } }
-/** What [make] makes of it into Downloads, by the same [name]: a game looks for its save by that. The one that was picked stays as it is. */
-internal fun CamViewModel.keepPainting(job: Painting, name: String, make: () -> ByteArray?) = viewModelScope.launch {
+/**
+ * The Mario Paint save at [uri] with something new in it: [make] gets it as it is now, and gives null when it's too much ([full]). Written into that
+ * file itself, the SD card's say, once a copy of the old one is in Downloads. A file that can't be written stays, and the new one goes to Downloads.
+ */
+internal fun CamViewModel.intoPaintSave(uri: Uri, full: () -> Unit, done: () -> Unit = {}, make: (ByteArray) -> ByteArray?) = viewModelScope.launch {
     if (busy != null) return@launch
-    busy = "Saving photos…"
-    val out = try { withContext(Dispatchers.Default) { make() } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch } finally { busy = null }
-    if (out == null) { job.full = true; sfx(Sfx.ERROR); return@launch }
-    painting = null
-    saveFile("In Download/Handheld Studio/Mario Paint.") { Storage.saveDownload(ctx, out, name, MarioPaint.NAME) }
+    busy = "Saving…"
+    val (name, wrote) = try { withContext(Dispatchers.IO) { val name = fileName(uri) ?: MarioPaint.SAVE_NAME
+        val old = bytes(uri); val out = make(old) ?: return@withContext name to null
+        fun keep(b: ByteArray, n: String) { Storage.saveDownload(ctx, b, n, MarioPaint.NAME) }
+        if (out.contentEquals(old)) return@withContext name to true
+        keep(old, "${name.substringBeforeLast('.')} ${Storage.stamp()}.${name.substringAfterLast('.', "srm")}")
+        name to runCatching { writeSave(uri, out); bytes(uri).contentEquals(out) }.getOrDefault(false).also { ok -> if (!ok) { runCatching { if (!bytes(uri).contentEquals(old)) writeSave(uri, old) }; keep(out, name) } }
+    } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch } finally { busy = null }
+    if (wrote == null) { full(); sfx(Sfx.ERROR); return@launch }
+    done(); paintOpened = uri; if (cardPaint?.saves?.contains(uri) == true) scanCard()
+    if (wrote) { sfx(Sfx.SAVED); message = "Saved in $name. The old one is in Download." } else { sfx(Sfx.WARNING); message = "Couldn't write $name. The new one is in Download/Handheld Studio/Mario Paint." }
 }
 
 /** [pics] into the library, the ones that aren't there yet; [lost]: how many of the file couldn't be read. */

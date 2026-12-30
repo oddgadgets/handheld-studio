@@ -10,6 +10,8 @@ interface Tune {
     val program: String
     /** Once round, when that's known without playing it. */
     val seconds: Double? get() = null
+    /** How long once round is, for one known to start over from its beginning. */
+    val turn: Double? get() = null
     /** Whether [file] (kept before) is this song. */
     fun same(file: ByteArray): Boolean = file.contentEquals(bytes())
     fun named(name: String): Tune
@@ -19,6 +21,8 @@ interface Tune {
     val all: List<Tune> get() = listOf(this)
     /** What it's called there, when it has a name of its own. */
     val own: String? get() = null
+    /** The game or collection it's from, when it says so. */
+    val album: String? get() = null
     /** What that file is called. */
     val title: String get() = name
     /** What plays it, when nothing else is needed for that; null: a game file is ([tunePlayer]). */
@@ -46,29 +50,34 @@ interface TunePlayer {
     class Length(val frames: Int, val fade: Double, /** It went round: the fade is the start of the repeat. */ val looped: Boolean = false)
     /** What each channel is called when they're saved one by one. */
     val channels: List<String>
-    /** Plays it as it's made: a quarter second at a time, with the time so far. */
-    fun stream(cancel: () -> Boolean, hum: () -> Boolean, onChunk: (ShortArray, Double) -> Unit)
+    /** Plays it as it's made: a quarter second at a time, with the time so far; [parts] gets the channels of it just before. */
+    fun stream(cancel: () -> Boolean, hum: () -> Boolean, parts: PartsEar? = null, onChunk: (ShortArray, Double) -> Unit)
     /** For a file: [mix], or each channel [apart]. [onePass]: once round. */
     fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit): Length
     /** Its notes as a file; null when there are none. */
     fun score(kind: Score, maxSeconds: Int, onePass: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean): ByteArray?
+    companion object { /** How long one song goes on at most, in seconds, when nothing else ends it. */ const val LONGEST = 3600 }
 }
+
+/** Why a song can't be made into that, in words for the user. */
+class Unmakable(why: String) : java.io.IOException(why)
 
 /** A song written down instead of sounding: what the Audio window has next to the sound files. */
 enum class Score(val label: String, val ending: String, val mime: String, val about: String) {
     MIDI("MIDI", "mid", "audio/midi", "The notes, for music software. Each channel is a track."),
     UGE(HugeSong.PROGRAM, HugeSong.ENDING, "application/octet-stream", "A song to go on with in hUGETracker or GB Studio. Samples stay behind."),
+    GBS(GbsSong.PROGRAM, GbsSong.ENDING, "application/octet-stream", "Plays on a Game Boy and in anything that plays game music."),
 }
 
 /** The files songs are kept in, all kinds: the one place that knows them by their endings and by what's in them. */
 object TuneFiles {
-    private val PROGRAMS = mapOf("lsdsng" to LsdjSave.PROGRAM, "lsdprj" to LsdjSave.PROGRAM, PaintSong.ENDING to MarioPaint.NAME, GbsSong.ENDING to GbsSong.PROGRAM, HugeSong.ENDING to HugeSong.PROGRAM, TbmSong.ENDING to TbmSong.PROGRAM, VgmSong.ENDING to VgmSong.PROGRAM, VgmSong.PACKED to VgmSong.PROGRAM, FurSong.ENDING to FurSong.PROGRAM)
+    private val PROGRAMS = mapOf("lsdsng" to LsdjSave.PROGRAM, "lsdprj" to LsdjSave.PROGRAM, PaintSong.ENDING to MarioPaint.NAME, GbsSong.ENDING to GbsSong.PROGRAM, HugeSong.ENDING to HugeSong.PROGRAM, TbmSong.ENDING to TbmSong.PROGRAM, VgmSong.ENDING to VgmSong.PROGRAM, VgmSong.PACKED to VgmSong.PROGRAM, FurSong.ENDING to FurSong.PROGRAM, MidiSong.ENDING to MidiSong.PROGRAM, "midi" to MidiSong.PROGRAM)
     /** What the app keeps them as. */
-    val ENDINGS = PROGRAMS.keys - "lsdprj" - VgmSong.PACKED
+    val ENDINGS = PROGRAMS.keys - "lsdprj" - VgmSong.PACKED - MidiSong.ENDING - "midi"
     /** What a song file ending in [ending] was made with; null when that's no song. */
     fun program(ending: String): String? = PROGRAMS[ending.lowercase()]
     /** [data] as a song, called [stem] when it has no name of its own; null when it isn't one that says so (LSDj's don't: [LsdjSave.readFile]). */
-    fun read(data: ByteArray, stem: String): Tune? = GbsSong.read(data, stem) ?: HugeSong.read(data, stem) ?: TbmSong.read(data, stem) ?: Carillon.read(data, stem) ?: VgmSong.read(data, stem) ?: FurSong.read(data, stem)
+    fun read(data: ByteArray, stem: String): Tune? = GbsSong.read(data, stem) ?: HugeSong.read(data, stem) ?: TbmSong.read(data, stem) ?: Carillon.read(data, stem) ?: VgmSong.read(data, stem) ?: FurSong.read(data, stem) ?: MidiSong.read(data, stem)
     /** One the app kept, by its [ending]. */
     fun kept(data: ByteArray, ending: String, stem: String): Tune? = when (ending) { PaintSong.ENDING -> PaintSong.read(data); "lsdsng" -> LsdjSave.readFile(data); else -> read(data, stem) }
     /** Every song in a zip, as they're shared; empty when [data] is none, or has none. */

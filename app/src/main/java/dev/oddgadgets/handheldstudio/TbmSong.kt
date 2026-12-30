@@ -21,6 +21,7 @@ class TbmSong private constructor(private val data: ByteArray, private val modul
     override val scores get() = Score.entries
     override val title get() = text(TITLE) ?: module.parts.singleOrNull()?.name ?: ""
     override val by get() = text(TITLE + TEXT)
+    override val album get() = title.takeIf { module.parts.size > 1 && it.isNotEmpty() }
     override val own get() = part.name?.takeIf { module.parts.size > 1 }
     override val name get() = if (module.parts.size > 1) own ?: "$title $number" else title
     override val fileName get() = "${title.ifEmpty { "Song" }}.$ENDING"

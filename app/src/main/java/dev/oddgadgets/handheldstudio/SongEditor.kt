@@ -140,7 +140,7 @@ fun SongEditor(vm: CamViewModel) {
                     if (!wide) speed(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
                 }
     }
-    if (naming) NameDialog(song.name, null, { n -> naming = false; e.change(song.named(n)) }) { vm.sfx(Sfx.CLOSE); naming = false }
+    if (naming) NameDialog(song.name, null, onDone = { n -> naming = false; e.change(song.named(n)) }) { vm.sfx(Sfx.CLOSE); naming = false }
     if (asking) KeepChanges(vm, { asking = false }, "Kept in Handheld Studio.") { asking = false; vm.closeEdit(it) }
 }
 

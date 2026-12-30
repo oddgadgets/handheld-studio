@@ -127,6 +127,8 @@ class LsdjSave(bytes: ByteArray) {
         const val NAME = 8
         const val VERSIONS = 0x8100
         const val INIT = 0x813E
+        /** Where a song says "rb". */
+        val SONG_MARKS = listOf(0x1E78, 0x3E80, 0x7FF0)
         const val ACTIVE = 0x8140
         const val BAT = 0x8141
         const val FIRST = 0x8200
@@ -150,7 +152,7 @@ class LsdjSave(bytes: ByteArray) {
         fun isLsdj(title: String) = title.startsWith("LSDj")
 
         /** A song looks like LSDj's: "rb" at one of its three marks. */
-        fun songLooksRight(song: ByteArray) = song.size == SONG && listOf(0x1E78, 0x3E80, 0x7FF0).any { song[it] == 'r'.code.toByte() && song[it + 1] == 'b'.code.toByte() }
+        fun songLooksRight(song: ByteArray) = song.size == SONG && SONG_MARKS.any { song[it] == 'r'.code.toByte() && song[it + 1] == 'b'.code.toByte() }
 
         /** Reads a .lsdsng file. */
         fun readFile(b: ByteArray): SongFile {

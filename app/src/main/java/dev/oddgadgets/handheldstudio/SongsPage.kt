@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Piano
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Loop
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -99,8 +111,8 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     val card = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let(vm::useCard) }
     // The card may have been put in or taken out since.
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.scanCard() }
-    // Songs play only while the page is open.
-    androidx.compose.runtime.DisposableEffect(Unit) { vm.lsdjTouched(); onDispose { vm.stopSong(); vm.lsdjTouched() } }
+    // Songs go on when the page closes; a recording ends with it.
+    androidx.compose.runtime.DisposableEffect(Unit) { vm.lsdjTouched(); onDispose { if (vm.recording) vm.toggleRecord(); vm.lsdjTouched() } }
     var deleting by remember { mutableStateOf<LsdjSave.Song?>(null) }
     // A song being renamed, how long its name can be in LSDj (null: any), and what to do with the new one.
     var naming by remember { mutableStateOf<Triple<String, Int?, (String) -> Unit>?>(null) }
@@ -109,17 +121,22 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     // The songs of a kept file that has more than one, and which long lists are shown whole.
     var listing by remember { mutableStateOf<CamViewModel.KeptSong?>(null) }
     var whole by remember { mutableStateOf(emptySet<String>()) }
+    // Whose playlists are asked for, and the playlist that's open.
+    var listed by remember { mutableStateOf<Pair<String, Tune>?>(null) }
+    var listOpen by remember { mutableStateOf<String?>(null) }
+    fun lists(key: String, f: Tune) = RowAct("Playlists…", Icons.Default.LibraryMusic) { vm.sfx(Sfx.OPEN); listed = key to f }
     fun <T> LazyListScope.fold(id: String, all: List<T>, key: (T) -> Any, row: @Composable androidx.compose.foundation.lazy.LazyItemScope.(T) -> Unit) { val few = all.size > FEW + 2 && id !in whole
         items(if (few) all.take(FEW) else all, key = key, itemContent = row)
         if (few) item(key = "more$id") { AppTextButton(shape = btnShape(), modifier = movesOver(vm), onClick = { vm.sfx(Sfx.OPEN); whole = whole + id }) { Text("Show all ${all.size}") } } }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadKept() }
     val s = vm.lsdj
     val idle = vm.busy == null
-    // A Mario Paint song on its way into a save that's being picked.
+    // A song on its way out: where to is asked ([SaveSong]); a Mario Paint one, whose save is being picked.
+    var out by remember { mutableStateOf<Pair<Tune, Boolean>?>(null) }
     var saving by remember { mutableStateOf<PaintSong?>(null) }
-    val paintSave = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> val f = saving; saving = null; if (u != null && f != null) vm.songToSave(f, u) }
-    fun painted(f: PaintSong, file: java.io.File? = null) = listOf(RowAct(if (file != null) "Edit" else "Edit a copy", Icons.Default.Edit) { vm.editSong(f, file) }, RowAct("Audio", Icons.Default.MusicNote) { vm.sfx(Sfx.CLICK); audioOf = f },
-        RowAct("Into a save…", Icons.Default.SaveAlt) { vm.sfx(Sfx.CLICK); saving = f; paintSave.launch(arrayOf("*/*")) })
+    var keys by remember { mutableStateOf(false) }
+    val paintSave = rememberPaintSave(vm) { u -> val f = saving; saving = null; if (f != null) vm.songToSave(f, u) }
+    fun painted(f: PaintSong, file: java.io.File? = null) = listOf(RowAct(if (file != null) "Edit" else "Edit a copy", Icons.Default.Edit) { vm.editSong(f, file) })
     // Deleted songs that are still there, and what's left of damaged ones.
     val found by androidx.compose.runtime.produceState(emptyList<LsdjRescue.Found>(), s) { value = if (s == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LsdjRescue.found(s) } }
     // The list Play moves through: saved songs in order, then the working one.
@@ -130,14 +147,9 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             shareUris(context, arrayListOf(u), "application/octet-stream")
         }
     }
-    fun audio(get: ((Tune) -> Unit) -> Unit) = RowAct("Audio", Icons.Default.MusicNote) { get { vm.sfx(Sfx.CLICK); audioOf = it } }
-    // What every song can do from its ⋮ menu; [get] hands over the song when it's there.
-    fun common(get: ((Tune) -> Unit) -> Unit, keep: Boolean = true, edit: Boolean = false) = listOfNotNull(
-        if (edit) RowAct("Open in LSDj", Icons.Default.VideogameAsset) { get { f -> (f as? LsdjSave.SongFile)?.let { vm.openLsdj(it) } } } else null,
-        audio { then -> get(then) },
-        RowAct("Save", Icons.Default.Download) { get { vm.saveSong(it) } },
-        RowAct("Share", Icons.Default.Share) { get { share(it) } },
-        if (keep) RowAct("Keep in Handheld Studio", Icons.Default.LibraryAdd) { get { vm.keepSongs(listOf(it)) } } else null)
+    /** Asks where a song goes; [kept]: it's in Handheld Studio already. */
+    fun save(f: Tune, kept: Boolean = false) { vm.sfx(Sfx.OPEN); out = f to kept }
+    fun inLsdj(get: ((Tune) -> Unit) -> Unit) = RowAct("Open in LSDj", Icons.Default.VideogameAsset) { get { f -> (f as? LsdjSave.SongFile)?.let { vm.openLsdj(it) } } }
     Scaffold(topBar = {
         TopAppBar(title = { BarTitle(vm, Page.SONGS.label) }, navigationIcon = { if (!vm.menuRight) NavButton(vm, onMenu) },
             actions = { if (vm.menuRight) NavButton(vm, onMenu) }, modifier = Modifier.gridCover().barEdge(), colors = gbBarColors(vm.gbTheme))
@@ -157,15 +169,18 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                         Column(Modifier.padding(vertical = 4.dp)) { PxProgress(vm.progress) }
                     }
                     ChipRow(Modifier.padding(top = 4.dp)) {
+                        if (s != null && vm.cartHome?.copy.let { it != null && it == vm.songsUri }) SaveToButton({ vm.saveHome() }, enabled = idle) { GbIcon(Icons.Default.SdCard); Text("Save to cart") }
                         AppButton(shape = btnShape(), enabled = vm.readerPresent && idle, onClick = { vm.readSongs() }) { GbIcon(Icons.Default.SdCard); Text(if (s == null) "Read cartridge" else "Read again") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); add.launch(arrayOf("*/*")) }) { GbIcon(Icons.Default.Add); Text("Add songs…") }
-                        if (s != null && s.songs.isNotEmpty()) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.saveAllSongs() }) { GbIcon(Icons.Default.Download); Text("Save all") }
+                        if (s != null && s.songs.isNotEmpty()) SaveToButton(onClick = { vm.saveAllSongs() }) { GbIcon(Icons.Default.Download); Text("Save all") }
                         if (s != null && s.songs.isNotEmpty()) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.keepSongs(s.songs.map { s.file(it.slot) }) }) { GbIcon(Icons.Default.LibraryAdd); Text("Keep all") }
-                        if (s != null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.backUpSongs() }) { GbIcon(Icons.Default.SaveAlt); Text("Back up") }
+                        if (s != null) SaveToButton(onClick = { vm.backUpSongs() }) { GbIcon(Icons.Default.SaveAlt); Text("Back up") }
                         if (s != null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.openLsdj() }) { GbIcon(Icons.Default.VideogameAsset); Text("LSDj") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.openKits() }) { GbIcon(Icons.Default.GraphicEq); Text("Kits") }
+                        AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.OPEN); keys = true }) { GbIcon(Icons.Default.Piano); Text("MIDI keyboard") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); open.launch(arrayOf("*/*")) }) { GbIcon(Icons.Default.FolderOpen); Text("Open a backup…") }
                         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); card.launch(vm.cardTree) }) { GbIcon(Icons.Default.SdCard); Text(if (vm.cardTree == null) "SD card…" else "Other SD card…") }
+                        if (vm.lsdjTool && vm.cardTree != null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.lookOnCard(false) }) { GbIcon(Icons.Default.SdCard); Text("LSDj copies") }
                     }
                 } }
             }
@@ -180,24 +195,23 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                         HorizontalDivider()
                     } else SongRow(vm, f.path, about(f.program, more = if (f.kind == CamViewModel.CardKind.WORKING) tr("One song (working)") else null),
                         vm.playingSong == "card:${f.uri}", { scope.launch { vm.cardSong(f)?.let { vm.playSong("card:${f.uri}", it, listOf("card:${f.uri}" to it)) } } },
-                        common({ scope.launch { vm.cardSong(f)?.let(it) } }, edit = f.program == LsdjSave.PROGRAM),
-                        add = if (s != null && idle && f.program == LsdjSave.PROGRAM) RowAct("Add to songs", Icons.Default.Add) { vm.addCardSong(f) } else null)
+                        listOfNotNull(if (f.program == LsdjSave.PROGRAM) RowAct("Open in LSDj", Icons.Default.VideogameAsset) { vm.openCardSong(f) } else null), { scope.launch { vm.cardSong(f)?.let { save(it) } } })
                 }
             }
             if (s != null) {
                 item(key = "workingLabel") { GroupLabel("Working on") }
                 item(key = "working") { SongRow(vm, s.workingName?.ifBlank { null } ?: tr("Not saved yet"), about(LsdjSave.PROGRAM), vm.playingSong == "working", { vm.playSong("working", s.working(), queue()) },
-                    listOf(RowAct("Open in LSDj", Icons.Default.VideogameAsset) { vm.openLsdj() }) + common({ it(s.working()) })) }
+                    listOf(RowAct("Open in LSDj", Icons.Default.VideogameAsset) { vm.openLsdj() }, lists("working", s.working())), { save(s.working()) }) }
                 item(key = "savedLabel") { GroupLabel("Saved songs") }
                 if (s.songs.isEmpty()) item(key = "none") { Text("None yet.", style = MaterialTheme.typography.bodyMedium) }
                 items(s.songs, key = { "song${it.blocks.firstOrNull() ?: "s${it.slot}"}" }) { song ->
                     SongRow(vm, "%02d  %s".format(song.slot + 1, song.name.ifEmpty { "(no name)" }), about(LsdjSave.PROGRAM, more = "v.%02X · %d bl.".format(song.version, song.blocks.size)),
                         vm.playingSong == "slot:${song.slot}", { vm.playSong("slot:${song.slot}", s.file(song.slot), queue()) },
-                        common({ it(s.file(song.slot)) }, edit = true) + listOfNotNull(
+                        listOfNotNull(inLsdj { it(s.file(song.slot)) }, lists("slot:${song.slot}", s.file(song.slot)),
                             if (idle) RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(song.name, LsdjSave.NAME) { n -> vm.renameSong(song.slot, n) } } else null,
                             if (idle && song !== s.songs.first()) RowAct("Move up", Icons.Default.KeyboardArrowUp) { vm.moveSong(song.slot, -1) } else null,
                             if (idle && song !== s.songs.last()) RowAct("Move down", Icons.Default.KeyboardArrowDown) { vm.moveSong(song.slot, 1) } else null,
-                            if (idle) RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = song } else null), moves = movesOver(vm))
+                            if (idle) RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = song } else null), { save(s.file(song.slot)) }, moves = movesOver(vm))
                 }
             }
             if (s != null && found.isNotEmpty()) {
@@ -205,7 +219,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 items(found, key = { "found${it.blocks.first()}" }) { f -> val id = "found:${f.blocks.first()}"
                     SongRow(vm, f.song.name.ifBlank { "(no name)" }, f.song.about(tr(if (f.whole) "Deleted" else "Damaged, ${(f.read * 100).toInt()}% read")), vm.playingSong == id,
                         { vm.playSong(id, f.song, found.map { "found:${it.blocks.first()}" to it.song }) },
-                        common({ it(f.song) }, edit = true) + listOfNotNull(f.slot?.takeIf { idle }?.let { n -> RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = LsdjSave.Song(n, f.song.name, f.song.version, f.blocks) } }),
+                        listOfNotNull(inLsdj { it(f.song) }, f.slot?.takeIf { idle }?.let { n -> RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = LsdjSave.Song(n, f.song.name, f.song.version, f.blocks) } }), { save(f.song) },
                         add = if (idle) RowAct("Put back", Icons.Default.Add) { vm.putBackSong(f) } else null, moves = movesOver(vm))
                 }
             }
@@ -215,10 +229,15 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     SongRow(vm, name.ifBlank { "(no name)" }, k.song.about(k.file.nameWithoutExtension.takeIf { lsdj != null && it != name.trim() }), k.playing(vm.playingSong),
                         { if (k.playing(vm.playingSong)) vm.stopSong() else k.first.let { (id, f) -> vm.playSong(id, f, queue) } },
                         listOfNotNull(if (k.queue.size > 1) RowAct("All songs", Icons.Default.MusicNote) { vm.sfx(Sfx.OPEN); listing = k } else null) +
-                        ((k.song as? PaintSong)?.let { painted(it, k.file) } ?: common({ it(k.first.second) }, keep = false, edit = lsdj != null)) +
-                        RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(name, when (k.song) { is LsdjSave.SongFile -> LsdjSave.NAME; is GbsSong -> GbsSong.TEXT; is TbmSong -> TbmSong.TEXT; else -> null }) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
-                        add = if (lsdj != null && s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null, moves = movesOver(vm))
+                        ((k.song as? PaintSong)?.let { painted(it, k.file) } ?: listOfNotNull(if (lsdj != null) inLsdj { it(lsdj) } else null)) +
+                        listOfNotNull(k.queue.singleOrNull()?.let { (id, f) -> lists(id, f) }) + RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(name, when (k.song) { is LsdjSave.SongFile -> LsdjSave.NAME; is GbsSong -> GbsSong.TEXT; is TbmSong -> TbmSong.TEXT; else -> null }) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k }, { save(k.first.second, kept = true) }, moves = movesOver(vm))
                 }
+                if (vm.songLists.isNotEmpty()) item(key = "listsLabel") { GroupLabel("Playlists", movesOver(vm)) }
+                items(vm.songLists, key = { "list${it.name}" }) { l -> val n = vm.songsOf(l).size; val on = vm.playingSong != null && vm.playingList == l.name
+                    SongRow(vm, l.label, if (n == 1) tr("1 song") else tr("$n songs"), on, { if (on) vm.stopSong() else vm.playList(l) },
+                        listOf(RowAct("All songs", Icons.Default.MusicNote) { vm.sfx(Sfx.OPEN); listOpen = l.name }) + if (l.favorites) emptyList() else listOf(
+                            RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(l.name, null) { to -> if (vm.songLists.none { it.name == to }) { if (vm.playingList == l.name) vm.playingList = to; vm.changeList(l) { it.copy(name = to) } } else vm.message = "There's one called $to already." } },
+                            RowAct("Remove", Icons.Default.Delete) { vm.changeList(l) { null } }), moves = movesOver(vm)) }
                 item(key = "keptLabel") { GroupLabel("Kept in Handheld Studio", movesOver(vm)) }
                 // Making one works for everybody ([OwnSounds]); the songs that come with Mario Paint are out of the user's own game file.
                 val l = vm.paintSound?.songs.orEmpty()
@@ -229,7 +248,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 // The icons they have on an SD card's page too.
                 kind(LsdjSave.PROGRAM, Icons.Default.VideogameAsset, { vm.openLsdj(new = true) }); kept("lsdj", lsdjs)
                 kind(MarioPaint.NAME, Icons.Default.Brush, { vm.editSong() }); kept("paint", paints)
-                items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, f.about(), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f), moves = movesOver(vm)) }
+                items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, f.about(), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f) + lists("paint:${f.name}", f), { save(f) }, moves = movesOver(vm)) }
                 if (others.isNotEmpty()) { kind("Other songs", Icons.Default.MusicNote); kept("others", others) }
             }
         }
@@ -239,6 +258,9 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
         if (!vm.soundGoing && vm.recording) { kotlinx.coroutines.delay(1500); if (!vm.soundGoing && vm.recording) vm.toggleRecord() }
     }
     fun shareAudio(u: List<android.net.Uri>) = shareUris(context, ArrayList(u), context.contentResolver.getType(u[0]) ?: "audio/*")
+    out?.let { (f, kept) -> SaveSong(vm, f, kept, onAudio = { audioOf = f }, onShare = { share(f) }, onPaint = { saving = it; paintSave() }) { out = null } }
+    if (keys) KeysWindow(vm, { save(it) }) { keys = false }
+    if (vm.mix != null || vm.mixing != null) MixWindow(vm, s?.songs.orEmpty().map { s!!.file(it.slot).let { f -> f to listOf(f) } } + vm.keptSongs.map { k -> k.song to k.queue.map { it.second } } + vm.paintSound?.songs.orEmpty().map { it to listOf(it) }) { save(it) }
     // A finished recording: share, save or throw away.
     vm.take?.let { t -> val secs = t.seconds.toInt()
         AudioDialog(vm, "Recording %d:%02d".format(secs / 60, secs % 60), drop = "Delete", top = { TakeBar(vm, t) },
@@ -247,11 +269,13 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     audioOf?.let { f -> AudioDialog(vm, "${f.name.ifBlank { "Song" }} as audio", scores = f.scores, drop = "Cancel",
         make = { wav, minutes, apart, score, share -> if (share) vm.songAudio(f, wav, minutes * 60, apart, score) { u -> shareAudio(u); audioOf = null } else { vm.songAudio(f, wav, minutes * 60, apart, score); audioOf = null } },
         onDrop = { audioOf = null }) }
-    naming?.let { (old, most, rename) -> NameDialog(old, most, { naming = null; rename(it) }) { vm.sfx(Sfx.CLOSE); naming = null } }
+    naming?.let { (old, most, rename) -> NameDialog(old, most, onDone = { naming = null; rename(it) }) { vm.sfx(Sfx.CLOSE); naming = null } }
     listing?.let { k -> AppDialog(onDismissRequest = { vm.sfx(Sfx.CLOSE); listing = null }, title = { Text(k.song.title, own = true) },
         text = { val at = k.queue.indexOf(k.first); LazyColumn(Modifier.heightIn(max = 420.dp), androidx.compose.foundation.lazy.rememberLazyListState(at)) { items(k.queue.size, key = { it }) { i -> val (id, f) = k.queue[i]
-            SongRow(vm, f.own ?: tr("Song ${i + 1}"), null, vm.playingSong == id, { vm.playSong(id, f, k.queue) }, listOf(audio { it(f) })) } } },
+            SongRow(vm, f.own ?: tr("Song ${i + 1}"), null, vm.playingSong == id, { vm.playSong(id, f, k.queue) }, listOf(lists(id, f)), { save(f, kept = true) }) } } },
         confirmButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); listing = null }) { Text("Close") } }) }
+    listOpen?.let { ListWindow(vm, it, { f -> save(f, kept = true) }) { listOpen = null } }
+    listed?.let { (k, f) -> ListsOfSong(vm, k, f) { listed = null } }
     forgetting?.let { k ->
         AppDialog(onDismissRequest = { forgetting = null },
             title = { Text("Remove ${k.song.title.ifBlank { "this song" }}?") },
@@ -298,6 +322,7 @@ private fun AudioDialog(vm: CamViewModel, title: String, /** For a song: what it
                 ChipRow { PxChip(!wav && score == null, { vm.sfx(Sfx.CLICK); wav = false; score = null }, { Text("M4A") }); PxChip(wav && score == null, { vm.sfx(Sfx.CLICK); wav = true; score = null }, { Text("WAV") })
                     scores?.forEach { s -> PxChip(score == s, { vm.sfx(Sfx.CLICK); score = s }, { Text(s.label) }) } }
                 score?.let { Text(it.about, style = MaterialTheme.typography.bodySmall) }
+                if (scores != null && score == null && !vm.songSound.plain) Text("With the sound picked in the player.", style = MaterialTheme.typography.bodySmall)
                 if (scores != null && score == null) {
                     Text("Sound", style = MaterialTheme.typography.titleSmall)
                     ChipRow { PxChip(!apart, { vm.sfx(Sfx.CLICK); apart = false }, { Text("Whole song") }); PxChip(apart, { vm.sfx(Sfx.CLICK); apart = true }, { Text("Each channel") }) }
@@ -306,7 +331,7 @@ private fun AudioDialog(vm: CamViewModel, title: String, /** For a song: what it
         } },
         confirmButton = { if (making == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { make(wav, minutes, apart, score, true) }) { Text("Share") }
-            AppButton(shape = btnShape(), onClick = { make(wav, minutes, apart, score, false) }) { Text("Save") }
+            SaveToButton(onClick = { make(wav, minutes, apart, score, false) }) { Text("Save") }
         } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); if (making != null) vm.cancelSongAudio() else onDrop() }) { Text(if (making != null) "Cancel" else drop) } })
 }
@@ -321,56 +346,106 @@ private fun TakeBar(vm: CamViewModel, t: SongAudio.Take) {
     }
 }
 
-/** What's playing: name, time, previous / stop / next and the Game Boy hum. */
+/** What's playing: name, where it's from and time; the buttons; and under them how the list goes and how it sounds. */
 @Composable
 private fun NowPlaying(vm: CamViewModel) {
-    AppCard(Modifier.fillMaxWidth().gridCover().padding(horizontal = 12.dp, vertical = 8.dp)
+    var sound by remember { mutableStateOf(false) }
+    // The Player's dock has its picked page's name standing out above it.
+    AppCard(Modifier.fillMaxWidth().gridCover().padding(12.dp, 8.dp, 12.dp, if (LocalPlayerLook.current) 24.dp else 8.dp)
         .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars)
         // A console's own box is only an outline: the list went on behind the words.
         .then(if (LocalSuper.current != null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)) {
         Column(Modifier.padding(12.dp, 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(vm.playingName, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(vm.playingName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (vm.recording) { val r = vm.recordedSecs.toInt()
                     Text("REC %d:%02d  ".format(r / 60, r % 60), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
                 val t = vm.playedSecs.toInt()
                 Text("%d:%02d".format(t / 60, t % 60), style = MaterialTheme.typography.bodyMedium)
             }
+            vm.playingTune?.album?.takeIf { it != vm.playingName }?.let { Text(it, own = true, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 @Composable fun act(label: String, icon: ImageVector, enabled: Boolean = true, quiet: Boolean = false, onClick: () -> Unit) =
-                    AppIconButton(label, onClick = onClick, enabled = enabled, quiet = quiet) { GbIcon(icon) }
+                    AppIconButton(label, onClick = onClick, enabled = enabled, quiet = quiet) { GbIcon(icon, gap = false) }
                 act("Previous", Icons.Default.SkipPrevious, quiet = true) { vm.skipSong(-1) }
-                act("Stop", Icons.Default.Stop) { vm.sfx(Sfx.CLOSE); if (vm.recording) vm.toggleRecord(); vm.stopSong() }
+                act(if (vm.songPaused) "Play" else "Pause", if (vm.songPaused) Icons.Default.PlayArrow else Icons.Default.Pause, quiet = true) { vm.pauseSong() }
                 act("Next", Icons.Default.SkipNext, vm.canSkip, quiet = true) { vm.skipSong(1) }
+                act("Stop", Icons.Default.Stop) { vm.sfx(Sfx.CLOSE); if (vm.recording) vm.toggleRecord(); vm.endSongs() }
+                vm.playingTune?.takeIf { vm.playingSong !in listOf(EDITING, SongMix.KEY, KEYS) }?.let { f -> val key = vm.playingSong; val kept = remember(vm.keptSongs, key, f) { vm.keptAs(key, f) }
+                    val star = kept != null && vm.songLists.any { it.favorites && kept in it.songs }
+                    act(if (star) "Unfavorite" else "Favorite", if (star) Icons.Default.Star else Icons.Default.StarBorder, quiet = true) { vm.putInList("", key, f, !star) } }
                 act(if (vm.recording) "Stop recording" else "Record", if (vm.recording) Icons.Default.StopCircle else Icons.Default.FiberManualRecord) { vm.toggleRecord() }
-                if (vm.playingTune?.hums != false) { Spacer(Modifier.weight(1f)); PxChip(vm.songHum, { vm.sfx(Sfx.CLICK); vm.toggleSongHum() }, { Text("Hum") }, icon = Icons.Default.MusicNote) }
+                if (vm.canEditPlaying) { Spacer(Modifier.weight(1f)); act(if (vm.playingTune is PaintSong) "Edit" else "Open in LSDj", if (vm.playingTune is PaintSong) Icons.Default.Edit else Icons.Default.VideogameAsset) { vm.editPlaying() } }
+            }
+            if (vm.scopeOn) ScopeRow(vm)
+            ChipRow {
+                PxChip(vm.songShuffle, { vm.turnShuffle() }, { Text("Shuffle") }, icon = Icons.Default.Shuffle)
+                PxChip(vm.songRepeat != Repeat.OFF, { vm.turnRepeat() }, { Text(if (vm.songRepeat == Repeat.ONE) "Repeat song" else "Repeat") }, icon = if (vm.songRepeat == Repeat.ONE) Icons.Default.RepeatOne else Icons.Default.Repeat)
+                PickChip(vm, "Loops: ${vm.songLoops}", false, Icons.Default.Loop, listOf(1, 2, 3, 5).map { n -> "Loops: $n" to { vm.pickLoops(n) } })
+                if (vm.playingList == null) PxChip(vm.songAlbum, { vm.turnAlbum() }, { Text("Album only") }, icon = Icons.Default.Album)
+                PxChip(!vm.songSound.plain, { vm.sfx(Sfx.OPEN); sound = true }, { Text("Sound") }, icon = Icons.Default.Tune)
+                PxChip(vm.scopeOn, { vm.turnScope() }, { Text("Scope") }, icon = Icons.Default.GraphicEq)
+                PickChip(vm, if (vm.sleepSong) "After this song" else if (vm.sleepLeft > 0) "${vm.sleepLeft} min" else "Sleep timer", vm.sleepSong || vm.sleepLeft > 0, Icons.Default.Bedtime,
+                    listOf("Off" to { vm.sleepAfter() }, "After this song" to { vm.sleepAfter(song = true) }) + listOf(15, 30, 45, 60).map { m -> "$m min" to { vm.sleepAfter(m) } })
+                if (vm.playingTune?.hums != false) PxChip(vm.songHum, { vm.sfx(Sfx.CLICK); vm.toggleSongHum() }, { Text("Hum") }, icon = Icons.Default.MusicNote)
             }
         }
     }
+    if (sound) SoundWindow(vm) { sound = false }
 }
+
+/** A chip that opens what there is to pick. */
+@Composable
+private fun PickChip(vm: CamViewModel, label: String, on: Boolean, icon: ImageVector, picks: List<Pair<String, () -> Unit>>) = Box { var open by remember { mutableStateOf(false) }
+    PxChip(on, { vm.sfx(Sfx.CLICK); open = true }, { Text(label) }, icon = icon)
+    AppMenu(open, { open = false }) { picks.forEach { (l, pick) -> androidx.compose.material3.DropdownMenuItem(text = { Text(l) }, onClick = { open = false; pick() }) } } }
 
 /** How much of a long list shows at first. */
 private const val FEW = 6
 
 internal class RowAct(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 
-/** A song: Play and Add (or Put back) in reach, the rest under ⋮. */
+/** Where a song goes: everywhere it can, in one window. [kept]: it's in Handheld Studio already. */
 @Composable
-internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Boolean, onPlay: () -> Unit, more: List<RowAct>, add: RowAct? = null, moves: Modifier = Modifier) {
+private fun SaveSong(vm: CamViewModel, f: Tune, kept: Boolean, onAudio: () -> Unit, onShare: () -> Unit, onPaint: (PaintSong) -> Unit, onClose: () -> Unit) {
+    val idle = vm.busy == null; val lsdj = f as? LsdjSave.SongFile; val s = vm.lsdj; val u = vm.songsUri
+    @Composable fun to(what: String, icon: ImageVector, go: () -> Unit) = SaveToButton({ onClose(); go() }, Modifier.fillMaxWidth(), idle) { GbIcon(icon); Text(what, maxLines = 1) }
+    AppDialog(onDismissRequest = { vm.sfx(Sfx.CLOSE); onClose() }, title = { Text("Save ${f.title.ifBlank { "the song" }} to") },
+        text = { Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            to("Phone", Icons.Default.Download) { vm.saveSong(f) }
+            to("Audio file…", Icons.Default.MusicNote) { vm.sfx(Sfx.CLICK); onAudio() }
+            if (!kept) to("Handheld Studio", Icons.Default.LibraryAdd) { vm.keepSongs(listOf(f)) }
+            to(if (lsdj != null) "LSDj mix…" else "LSDj song…", Icons.Default.Tune) { vm.sfx(Sfx.CLICK); vm.mixIn(f) }
+            if (lsdj != null) {
+                // The save that's open; the cartridge's own is under Cart.
+                if (s != null && u != null) to(if (vm.cardSaves.any { it.uri == u }) "The open save" else "The open backup", Icons.Default.FolderOpen) { vm.addSongFiles(listOf(lsdj)) }
+                if (vm.readerPresent) to("Cart", Icons.Default.VideogameAsset) { vm.songToCart(lsdj) }
+                if (vm.cardTree != null) to("SD card…", Icons.Default.SdCard) { vm.lookOnCard(false, lsdj) }
+            }
+            if (f is PaintSong) to("Mario Paint save…", Icons.Default.SaveAlt) { onPaint(f) }
+            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), modifier = Modifier.fillMaxWidth(), onClick = { onClose(); onShare() }) { GbIcon(Icons.Default.Share); Text("Share") }
+        } },
+        confirmButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); onClose() }) { Text("Cancel") } })
+}
+
+/** A song: Save to and Play in reach (and Put back for one that was deleted), the rest under ⋮. */
+@Composable
+internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Boolean, onPlay: () -> Unit, more: List<RowAct>, onSave: (() -> Unit)? = null, add: RowAct? = null, moves: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Column(moves) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Tapped: what it can do, the same as ⋮.
-            Column(Modifier.weight(1f).clickable(onClickLabel = tr("Actions")) { vm.sfx(Sfx.CLICK); open = true }.padding(vertical = 4.dp)) {
+            Column(Modifier.weight(1f).clickable(onClickLabel = tr("Actions")) { if (more.isEmpty()) onSave?.invoke() else { vm.sfx(Sfx.CLICK); open = true } }.padding(vertical = 4.dp)) {
                 Text(name, own = name != "(no name)", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             @Composable fun act(label: String, icon: ImageVector, quiet: Boolean = false, onClick: () -> Unit) =
                 AppIconButton("${tr(label)} $name", onClick = onClick, modifier = Modifier.size(40.dp), quiet = quiet) { SmallIcon(icon) }
-            // Add first, so Play and ⋮ line up down the page.
+            // Put back first, so the others line up down the page.
             add?.let { act(it.label, it.icon, onClick = it.onClick) }
+            onSave?.let { act("Save to", Icons.Default.SaveAlt, onClick = it) }
             act(if (playing) "Stop" else "Play", if (playing) Icons.Default.Stop else Icons.Default.PlayArrow, quiet = !playing, onClick = onPlay)
-            Box {
+            if (more.isEmpty()) androidx.compose.foundation.layout.Spacer(Modifier.size(40.dp)) else Box {
                 act("More", Icons.Default.MoreVert) { vm.sfx(Sfx.CLICK); open = true }
                 AppMenu(open, { open = false }) {
                     more.forEach { a ->

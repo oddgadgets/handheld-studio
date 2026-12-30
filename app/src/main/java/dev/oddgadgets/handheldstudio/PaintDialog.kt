@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -27,8 +28,8 @@ import androidx.compose.ui.unit.dp
 /** What's on its way into a Mario Paint save: a picture, or an animation's [count], [ms] each. [photo]: the phone's own. */
 class Painting(val count: Int = 1, val ms: Int = 0, val photo: Boolean = false, val pic: (Int) -> PaintSave.Still) {
     val moves get() = count > 1
-    /** The save it goes into a copy of, once picked: its name and what's in it. */
-    var save by mutableStateOf<Pair<String, ByteArray>?>(null)
+    /** The save it goes into, once picked. */
+    var save by mutableStateOf<android.net.Uri?>(null)
     /** It didn't fit into that one. */
     var full by mutableStateOf(false)
 }
@@ -62,8 +63,8 @@ internal fun PaintDialog(vm: CamViewModel, job: Painting) {
     val others = remember(dots) { dots.values.any(PaintSave::others) }
     val drawn = remember(dots, mixed) { dots.mapValues { (_, a) -> PaintSave.colors(a, w, mixed && others) } }
     val reel = remember(drawn, which) { Reel(which.size) { evenPixels(android.graphics.Bitmap.createBitmap(PaintSave.shown(drawn.getValue(which[it])), w, h, android.graphics.Bitmap.Config.ARGB_8888)).asImageBitmap() } }
-    fun write() { job.save?.let { (name, file) -> vm.keepPainting(job, name) { if (job.moves) PaintSave.write(file, moving = PaintSave.Moving(sheet, which.map(drawn::getValue), ms), alone = alone) else PaintSave.write(file, drawn.getValue(0), alone = alone) } } }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.pickPaintSave(job, u) { write() } }
+    fun write() { job.save?.let { u -> vm.intoPaintSave(u, { job.full = true }, { vm.painting = null }) { file -> if (job.moves) PaintSave.write(file, moving = PaintSave.Moving(sheet, which.map(drawn::getValue), ms), alone = alone) else PaintSave.write(file, drawn.getValue(0), alone = alone) } } }
+    val pick = rememberPaintSave(vm) { u -> vm.pickPaintSave(job, u) { write() } }
     val other = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u -> if (u != null) vm.paintPicture(u) }
     fun click(f: () -> Unit) { vm.sfx(Sfx.CLICK); f() }
     AppDialog(onDismissRequest = { vm.painting = null }, title = { Text(MarioPaint.NAME) },
@@ -81,10 +82,25 @@ internal fun PaintDialog(vm: CamViewModel, job: Painting) {
                 if (others) ChipRow { PxChip(mixed, { click { mixed = true } }, { Text("Dithered") }); PxChip(!mixed, { click { mixed = false } }, { Text("Flat") }) }
                 if (job.full) { Text("Too much for one save.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     SettingRow(if (job.moves) "Leave out its drawing" else "Leave out its animation", icon = null, subtitle = null) { PxSwitch(alone, { click { alone = it } }) } }
-                Text(if (job.moves) "You get a copy of your save, with this as its animation." else "You get a copy of your save, with this as its drawing.", style = MaterialTheme.typography.bodySmall)
+                Text(if (job.moves) "This becomes the animation in your save." else "This becomes the drawing in your save.", style = MaterialTheme.typography.bodySmall)
                 if (!job.moves) AppTextButton(shape = btnShape(), onClick = { other.launch("image/*") }) { GbIcon(Icons.Default.FolderOpen); Text("Other picture…") }
             }
         },
-        confirmButton = { AppButton(shape = btnShape(), enabled = vm.busy == null, onClick = { if (job.save == null) pick.launch(arrayOf("*/*")) else write() }) { GbIcon(Icons.Default.SaveAlt); Text(if (job.save == null) "Pick save" else "Save") } },
+        confirmButton = { SaveToButton({ if (job.save == null) pick() else write() }, enabled = vm.busy == null) { GbIcon(Icons.Default.SaveAlt); Text(if (job.save == null) "Save to…" else "Save") } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.painting = null }) { Text("Cancel") } })
+}
+
+/** Asks which Mario Paint save to write into: one opened before or on the SD card, or any other file. Call what it gives back to ask; [picked] gets the save. */
+@Composable
+internal fun rememberPaintSave(vm: CamViewModel, picked: (android.net.Uri) -> Unit): () -> Unit {
+    var asking by remember { mutableStateOf(false) }
+    val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) picked(u) }
+    if (asking) { val names by androidx.compose.runtime.produceState(emptyList<Pair<android.net.Uri, String>>(), vm.paintSaves) { value = vm.paintSaves.map { it to (vm.fileName(it) ?: MarioPaint.SAVE_NAME) } }
+        AppDialog(onDismissRequest = { asking = false }, title = { Text("Save to") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("The old one is kept in Download.", style = MaterialTheme.typography.bodySmall)
+                names.forEach { (u, n) -> SaveToButton({ asking = false; picked(u) }, Modifier.fillMaxWidth()) { Text(n, own = true, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } }
+                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), modifier = Modifier.fillMaxWidth(), onClick = { vm.sfx(Sfx.CLICK); asking = false; other.launch(arrayOf("*/*")) }) { GbIcon(Icons.Default.FolderOpen); Text("Other file…") } } },
+            confirmButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); asking = false }) { Text("Cancel") } }) }
+    return { if (vm.paintSaves.isEmpty()) other.launch(arrayOf("*/*")) else { vm.sfx(Sfx.OPEN); asking = true } }
 }

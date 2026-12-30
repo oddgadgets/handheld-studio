@@ -82,7 +82,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                         if (shelf == Shelf.CARD) pickedPhotos.filter { !vm.stereoKept(it) }.mapNotNull { it.stereo }.takeIf { it.isNotEmpty() }?.let { fs ->
                             AppButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLICK); vm.keepStereo(fs); picked = emptySet() }) { GbIcon(Icons.Default.LibraryAdd); Text("Keep") } }
                         if (shelf != Shelf.CARD && onlyFiles) pickedPhotos.filter { !it.deleted && it.stereo?.let { f -> !f.flat || dsName(f.name) } == true }.mapNotNull { it.stereo }.takeIf { it.isNotEmpty() }?.let { fs ->
-                            AppButton(shape = btnShape(), onClick = { toCard(fs); picked = emptySet() }) { GbIcon(Icons.Default.SdCard); Text("To SD card") } }
+                            SaveToButton(onClick = { toCard(fs); picked = emptySet() }) { GbIcon(Icons.Default.SdCard); Text("To SD card") } }
                     }) {
                     val binned = pickedPhotos.filter { it.deleted }; val kept = pickedPhotos.filter { !it.deleted }
                     if (binned.isNotEmpty()) {
@@ -267,7 +267,7 @@ internal fun SaveAllDialog(vm: CamViewModel, list: List<CameraSave.Photo>, onCha
                 if (list.any { GbPrinterWeb.fits(it) }) AppTextButton(shape = btnShape(), onClick = { val l = list; vm.saveAsk = null; vm.pickDone++; vm.saveForPrinterWeb(l) }) { GbIcon(Icons.Default.Download); Text("For gb-printer-web") }
             }
         },
-        confirmButton = { AppButton(shape = btnShape(), onClick = { val l = list; vm.saveAsk = null; vm.pickDone++; if (l.size == 1) vm.savePhoto(l[0]) else vm.saveAll(l) }) { Text("Save") } },
+        confirmButton = { SaveToButton(onClick = { val l = list; vm.saveAsk = null; vm.pickDone++; if (l.size == 1) vm.savePhoto(l[0]) else vm.saveAll(l) }) { Text("Save") } },
         dismissButton = { if (p.stereo == null) AppTextButton(shape = btnShape(), onClick = { onChangeLook(p) }) { Text("Change look") } },
     )
 }

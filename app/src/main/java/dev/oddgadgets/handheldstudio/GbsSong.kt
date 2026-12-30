@@ -11,9 +11,10 @@ class GbsSong private constructor(private val data: ByteArray, val number: Int) 
     private val load get() = word(6)
     private val timer get() = byte(15)
     override val program get() = if (Carillon.made(data)) Carillon.NAME else PROGRAM
-    override val scores get() = Score.entries
+    override val scores get() = Score.entries - Score.GBS
     override val title get() = text(TITLE) ?: ""
     override val by get() = text(0x30)
+    override val album get() = title.ifEmpty { null }
     override val name get() = if (count > 1) "$title $number" else title
     override val fileName get() = "${title.ifEmpty { "Song" }}.$ENDING"
     override fun bytes() = data

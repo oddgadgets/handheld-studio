@@ -11,6 +11,7 @@ class VgmSong private constructor(private val data: ByteArray, private val log: 
     override val scores get() = Score.entries
     override val name get() = tag(0) ?: ""
     override val by get() = tag(6)
+    override val album get() = tag(2)
     private fun tag(n: Int) = tags.getOrNull(n)?.trim()?.ifEmpty { null } ?: tags.getOrNull(n + 1)?.trim()?.ifEmpty { null }
     override val seconds get() = log.end / RATE
     override val fileName get() = "${name.ifEmpty { "Song" }}.$ENDING"

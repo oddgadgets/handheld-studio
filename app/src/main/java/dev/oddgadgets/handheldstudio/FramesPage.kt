@@ -128,7 +128,7 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit) {
     }, bottomBar = {
         PickSlot(vm, picked) { now -> PickBar(vm, now.size, all = vm.kept.all { it.id in picked }, onAll = { picked = vm.kept.map { it.id }.toSet() }, onCancel = { picked = emptySet() }) {
             val l = vm.kept.filter { it.id in now }
-            AppTonalButton(shape = btnShape(), border = pxBorder(), onClick = { picked = emptySet(); vm.saveKept(l) }) { GbIcon(Icons.Default.Download); Text("Save") }
+            SaveToButton(onClick = { picked = emptySet(); vm.saveKept(l) }) { GbIcon(Icons.Default.Download); Text("Save") }
             AppButton(shape = btnShape(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error), onClick = { picked = emptySet(); vm.deleteKept(l) }) { GbIcon(Icons.Default.Delete); Text("Delete") }
         } }
     }) { pad ->

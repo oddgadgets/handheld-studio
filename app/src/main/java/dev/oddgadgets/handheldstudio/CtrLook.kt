@@ -200,6 +200,8 @@ object CtrLook {
         else Triple(androidx.compose.ui.graphics.lerp(fill, Color.White, 0.42f), fill, androidx.compose.ui.graphics.lerp(fill, Color.Black, 0.38f))
     /** The main button of something that deletes. */
     val danger = Color(0xFFDA3A34)
+    /** One that saves something somewhere. */
+    val go = Color(0xFF4AA535)
     /** How far a button's lip shows under its face. */
     val LIP = 3.dp
     /** A button's corner: a third of a small one's height, and no more than [CORNER] on big ones (never a half-circle). */

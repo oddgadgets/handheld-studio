@@ -195,6 +195,7 @@ class GbxCart(private val port: Link) : AutoCloseable {
     // ---------- firmware variables ----------
 
     private fun setVar(v: Var, value: Long) {
+        if (v == Var.DMG_WRITE_CS_PULSE) ramWrites = value != 0L
         val b = ByteArray(10)
         b[0] = SET_VARIABLE.toByte()
         b[1] = v.size.toByte()
@@ -288,13 +289,47 @@ class GbxCart(private val port: Link) : AutoCloseable {
     }
 
     /** Write one byte to a cartridge (mapper) address. */
-    fun cartWrite(address: Int, value: Int) {
+    fun cartWrite(address: Int, value: Int) { if (ramWrites) setVar(Var.DMG_WRITE_CS_PULSE, 0); oneByte(address, value) }
+    private fun oneByte(address: Int, value: Int) {
         val b = ByteArray(6)
         b[0] = DMG_CART_WRITE.toByte()
         putInt(b, 1, address.toLong())
         b[5] = value.toByte()
         write(b)
         waitAck()
+    }
+
+    /** Whether the reader writes to the RAM window now; anything else turns it off first. */
+    private var ramWrites = false
+    /** How often a stretch was read or written the ordinary way: a [Port] sets itself up again after one. */
+    private var turns = 0
+
+    /**
+     * One address in the cartridge's RAM window where bytes go in and out one after the other (an EverDrive's SD card). Several
+     * commands go to the reader in one go, and it answers them together: asking for each on its own takes three times as long.
+     */
+    inner class Port(private val address: Int) {
+        private var size = -1; private var mode = -1; private var turn = -1
+        private fun ready(n: Int, m: Int) {
+            // Something else was read meanwhile.
+            if (turn != turns) { size = -1; mode = -1 }
+            if (n != size) { setVar(Var.TRANSFER_SIZE, n.toLong()); size = n }
+            if (m != mode) { setVar(Var.DMG_ACCESS_MODE, m.toLong()); if (mode < 0) { setVar(Var.DMG_READ_CS_PULSE, 1); setVar(Var.DMG_WRITE_CS_PULSE, 1) }; mode = m }
+            turn = turns
+        }
+        private fun at() = ByteArray(10).also { it[0] = SET_VARIABLE.toByte(); it[1] = Var.ADDRESS.size.toByte(); putInt(it, 2, Var.ADDRESS.key.toLong()); putInt(it, 6, address.toLong()) }
+        private fun byte(at: Int, v: Int) = ByteArray(6).also { it[0] = DMG_CART_WRITE.toByte(); putInt(it, 1, at.toLong()); it[5] = v.toByte() }
+        private fun acks(n: Int, b: ByteArray) { for (i in 0 until n) if (b[i].toInt() != 1 && b[i].toInt() != 3) throw IOException("Couldn't read the cartridge. Clean the contacts.") }
+        /** Bytes to addresses in the window, in order. */
+        fun put(vararg what: Pair<Int, Int>) { ready(1, MODE_READ); what.toList().chunked(8).forEach { l -> write(l.fold(ByteArray(0)) { b, (a, v) -> b + byte(a, v) }); acks(l.size, read(l.size)) } }
+        /** Sends [v]; what came back for it. */
+        fun swap(v: Int): Int { ready(1, MODE_READ); write(byte(address, v) + at() + DMG_CART_READ.toByte()); return read(3).let { acks(2, it); it[2].toInt() and 0xFF } }
+        /** The next [CHUNK] bytes. */
+        fun next(): ByteArray { ready(CHUNK, MODE_READ); write(at() + DMG_CART_READ.toByte()); return read(CHUNK + 1).let { acks(1, it); it.copyOfRange(1, CHUNK + 1) } }
+        fun send(data: ByteArray) { ready(CHUNK, MODE_WRITE); for (o in data.indices step CHUNK) { write(at() + DMG_CART_WRITE_SRAM.toByte()); write(data.copyOfRange(o, o + CHUNK)); acks(2, read(2)) } }
+        /** Something went missing: the line is cleared, and everything set again. */
+        fun again() { drain(); size = -1; mode = -1 }
+        fun close() { setVar(Var.DMG_READ_CS_PULSE, 0); setVar(Var.DMG_WRITE_CS_PULSE, 0); size = -1; mode = -1 }
     }
 
     fun readRom(address: Int, length: Int): ByteArray =
@@ -320,7 +355,9 @@ class GbxCart(private val port: Link) : AutoCloseable {
     private fun readChunks(address: Long, length: Int, accessMode: Int?, csPulse: Boolean = false, onChunk: ((Int) -> Unit)? = null): ByteArray {
         val out = ByteArray(length)
         var pos = 0
-        var size = -1
+        var size = -1; turns++
+        if (ramWrites) setVar(Var.DMG_WRITE_CS_PULSE, 0)
+        if (!csPulse && accessMode == 1) setVar(Var.DMG_READ_CS_PULSE, 0)
         fun setUp(at: Long, n: Int) {
             setVar(Var.TRANSFER_SIZE, n.toLong()); size = n
             setVar(Var.ADDRESS, if (accessMode == null) at / 2 else at)
@@ -366,6 +403,7 @@ class GbxCart(private val port: Link) : AutoCloseable {
     }
 
     fun writeRam(address: Int, data: ByteArray) {
+        turns++
         var size = minOf(data.size, MAX_WRITE)
         setVar(Var.TRANSFER_SIZE, size.toLong())
         setVar(Var.ADDRESS, 0xA000L + address)
@@ -482,6 +520,7 @@ class GbxCart(private val port: Link) : AutoCloseable {
         private val readSize get() =
             if (fastReads && !fastReadsFailed && !runCatching { Log.isLoggable("GBCamSlowReads", Log.DEBUG) }.getOrDefault(false)) FAST_READ else MAX_READ
         private const val MAX_WRITE = 64
+        private const val CHUNK = 64; private const val MODE_READ = 3; private const val MODE_WRITE = 4
         private const val READ_TIMEOUT_MS = 2000
         private const val WRITE_TIMEOUT_MS = 2000
         // 64 bytes take under 1 ms at 1 Mbaud; anything still missing after this is lost, not late.

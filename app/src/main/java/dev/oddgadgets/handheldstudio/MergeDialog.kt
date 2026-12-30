@@ -218,7 +218,7 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                         // Up here, so the window ends in the same two buttons as the other kinds.
                         ChipRow {
                             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.shareAnimation(lined, delays[speed], vm.songOf(vm.mergeItem?.song)) }) { GbIcon(androidx.compose.material.icons.Icons.Default.Share); Text("Share") }
-                            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.saveAnimation(lined, delays[speed], vm.songOf(vm.mergeItem?.song)); onDismiss() }) { GbIcon(androidx.compose.material.icons.Icons.Default.Download); Text("Export") }
+                            SaveToButton(onClick = { vm.saveAnimation(lined, delays[speed], vm.songOf(vm.mergeItem?.song)); onDismiss() }) { GbIcon(androidx.compose.material.icons.Icons.Default.Download); Text("Export") }
                             ClipChips(vm)
                         }
                     }

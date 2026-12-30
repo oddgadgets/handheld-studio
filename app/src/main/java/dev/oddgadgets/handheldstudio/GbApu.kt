@@ -170,6 +170,8 @@ class GbApu(val rate: Int = 44100, private val color: Boolean = false) {
 
     /** Each channel by itself too ([drainApart]): its share of the mix, through a capacitor of its own, so the four add up to it. */
     var apart = false
+        // Halfway a song each capacitor begins with its part of the charge, or it'd be a loud pop.
+        set(on) { if (on && !field) { val l = (hpDiffL - chL.sum()) / 4; val r = (hpDiffR - chR.sum()) / 4; for (i in 0 until 4) { apDiffL[i] = chL[i] + l; apDiffR[i] = chR[i] + r } }; field = on }
     private val apartOut = Array(4) { ShortArray(0) }
     private val apDiffL = DoubleArray(4); private val apDiffR = DoubleArray(4)
     private val chL = IntArray(4); private val chR = IntArray(4)

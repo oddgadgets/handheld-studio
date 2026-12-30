@@ -32,6 +32,7 @@ class PaintSong private constructor(override val name: String, val data: ByteArr
     private val pace = (word(NOTES + 4).coerceAtMost(FASTEST) + 14) * PACE
     val stepSeconds = 4294967296.0 / pace / PICTURES
     override val seconds = steps * stepSeconds
+    override val turn get() = seconds.takeIf { loops }
     /** When step [n] sounds, counted from the first: on a picture of the game's, as it does. */
     fun at(n: Int): Double = (picture(n + 1L) - picture(1L)) / PICTURES
     private fun picture(step: Long): Long = ((step shl 32) + pace - 1) / pace
@@ -152,23 +153,26 @@ class PaintSound private constructor(private val ram: ByteArray, val songs: List
 class PaintPlayer(private val sound: Band, private val song: PaintSong) : TunePlayer {
     /** The step it starts at; and its notes as they are by now, while it's being changed. */
     var from = 0; var live: (() -> PaintSong)? = null
+    /** Whose instruments it's on by now, when that can change while it plays. */
+    var swap: (() -> Band)? = null
     override val channels = listOf("1", "2", "3")
-    override fun stream(cancel: () -> Boolean, hum: () -> Boolean, onChunk: (ShortArray, Double) -> Unit) { play(600, false, cancel, null, onChunk) }
+    override fun stream(cancel: () -> Boolean, hum: () -> Boolean, parts: PartsEar?, onChunk: (ShortArray, Double) -> Unit) { play(TunePlayer.LONGEST, false, cancel, { parts?.takeIf { it.wants }?.let { it::hear } }, onChunk) }
     override fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit): TunePlayer.Length {
         val all = if (onePass || !song.loops) song.seconds + 1 else maxSeconds.toDouble()
-        return play(maxSeconds, onePass, cancel, apart) { pcm, t -> mix(pcm); progress((t / all).toFloat().coerceAtMost(1f)) }
+        return play(maxSeconds, onePass, cancel, { apart }) { pcm, t -> mix(pcm); progress((t / all).toFloat().coerceAtMost(1f)) }
     }
 
     /** The song from the top: once ([onePass], or when it doesn't start over), else for [maxSeconds]. What still sounds at its end rings out. */
-    private fun play(maxSeconds: Int, onePass: Boolean, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, out: (ShortArray, Double) -> Unit): TunePlayer.Length {
-        val voices = List(PaintSong.VOICES) { sound.voice() }; val off = LongArray(PaintSong.VOICES) { Long.MAX_VALUE }
+    private fun play(maxSeconds: Int, onePass: Boolean, cancel: () -> Boolean, /** Who gets each voice, asked every time. */ apartNow: () -> ((List<ShortArray>) -> Unit)?, out: (ShortArray, Double) -> Unit): TunePlayer.Length {
+        var sound = swap?.invoke() ?: sound; var voices = List(PaintSong.VOICES) { sound.voice() }; val off = LongArray(PaintSong.VOICES) { Long.MAX_VALUE }
         val whole = Resampler(320); val each = List(PaintSong.VOICES) { Resampler(320) }
         fun at(n: Int) = Math.round(song.at(n) * PaintSound.RATE)
         fun last(n: Int) = n >= song.steps && (onePass || !song.loops)
         var step = from.coerceIn(0, song.steps - 1); var due = at(step); var t = due; var frames = 0; val limit = t + maxSeconds.toLong() * PaintSound.RATE
         fun note(v: Int) = (live?.invoke() ?: song).note(step % song.steps, v)
         val mix = ShortArray(CHUNK * 2); val parts = List(PaintSong.VOICES) { ShortArray(CHUNK * 2) }
-        while (t < limit && !cancel()) {
+        while (t < limit && !cancel()) { val apart = apartNow()
+            swap?.invoke()?.let { b -> if (b !== sound) { sound = b; voices = List(PaintSong.VOICES) { b.voice() } } }
             for (i in 0 until CHUNK) {
                 if (!last(step)) {
                     // The game lets go of a note just before the next one on the same voice.

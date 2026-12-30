@@ -38,11 +38,11 @@ class AdvanceCart : IOException("That's a Game Boy Advance cartridge.") {
 }
 
 /** A flash cart that keeps games and saves on an SD card (only its loader shows in the reader; an EZ-Flash Junior's card can be read all the same). */
-class SdFlashCart(/** An EZ-Flash Junior: its card can be read ([JuniorCard]). */ val junior: Boolean = false) : IOException("Flash cart with an SD card." + if (MenuPages.songs) " Open its card on the Songs page." else "") {
+class SdFlashCart(/** What it is: its card can be read ([CameraCart.flashCard]). */ val name: String = JuniorCard.NAME) : IOException("Flash cart with an SD card." + if (MenuPages.songs) " Open its card on the Songs page." else "") {
     companion object {
         /** What these say they are: the EZ-Flash Junior's loader (firmware 4 to 6; read off a real one with 6), and an EverDrive GB's menu. */
-        val TITLES = setOf(JuniorCard.TITLE, "GBOS")
-        fun of(title: String) = if (title in TITLES) SdFlashCart(title == JuniorCard.TITLE) else null
+        private val NAMES = mapOf(JuniorCard.TITLE to JuniorCard.NAME, EverDriveCard.TITLE to EverDriveCard.NAME)
+        fun of(title: String) = NAMES[title]?.let(::SdFlashCart)
     }
 }
 
@@ -368,8 +368,11 @@ class CameraCart(private val cart: GbxCart) : CartIo {
         return h.title
     }
 
-    /** The SD card in an EZ-Flash Junior. */
-    internal fun juniorCard(): FatCard = JuniorCard(cart).open()
+    /** The SD card in the EZ-Flash Junior or EverDrive in the reader. */
+    internal fun flashCard(): FatCard {
+        cart.setModeDmg()
+        return if (SgbBorder.Header(cart.readRom(0, 0x150)).title == EverDriveCard.TITLE) EverDriveCard(cart).open() else JuniorCard(cart).open()
+    }
 
     override fun game(): Pair<SgbBorder.Header, (Int) -> ByteArray> {
         cart.setModeDmg()

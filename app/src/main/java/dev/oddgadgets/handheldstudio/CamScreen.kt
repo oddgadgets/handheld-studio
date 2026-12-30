@@ -199,16 +199,16 @@ fun CamScreen(vm: CamViewModel) {
                     if (game.saveSize > 0 && !NanoCart.isNano(game.title)) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { pickGameSave.launch(arrayOf("*/*")) }) { Text("Put a backup on it…") }
                 }
             },
-            confirmButton = { if (game.card) AppButton(shape = btnShape(), onClick = { vm.gameOffer = null; vm.lookOnJunior() }) { Text("Find saves") }
-                else if (game.advance) AppButton(shape = btnShape(), onClick = { vm.gameOffer = null; vm.backUpNanoTwo() }) { Text("Back up nanoloop two") }
-                else if (game.saveSize > 0) AppButton(shape = btnShape(), onClick = { vm.gameOffer = null; vm.backUpGame(game.title) }) { Text("Back up save") } },
+            confirmButton = { if (game.card) AppButton(shape = btnShape(), onClick = { vm.gameOffer = null; vm.lookOnCard(true) }) { Text("Find saves") }
+                else if (game.advance) SaveToButton(onClick = { vm.gameOffer = null; vm.backUpNanoTwo() }) { Text("Back up nanoloop two") }
+                else if (game.saveSize > 0) SaveToButton(onClick = { vm.gameOffer = null; vm.backUpGame(game.title) }) { Text("Back up save") } },
             dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.gameOffer = null }) { Text("Close") } })
     }
-    vm.juniorSaves?.let { JuniorSavesDialog(vm, it) }
+    CardWindow(vm)
     gameRestore?.let { (title, uri) ->
         AppDialog(onDismissRequest = { gameRestore = null }, title = { Text("Write over $title's save?") },
             text = { Text("The save on it is copied first.") },
-            confirmButton = { AppButton(shape = btnShape(), onClick = { gameRestore = null; vm.restoreGame(uri) }) { Text("Write") } },
+            confirmButton = { SaveToButton(onClick = { gameRestore = null; vm.restoreGame(uri) }) { Text("Write") } },
             dismissButton = { AppTextButton(shape = btnShape(), onClick = { gameRestore = null }) { Text("Cancel") } })
     }
 

@@ -296,6 +296,8 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
         awaitDispose { t?.run { runCatching { stop() }; release() } }
     }
     var now by remember(f.uri) { mutableStateOf<Pair<Bitmap, Bitmap>?>(null) }; var nowAt by remember(f.uri) { mutableIntStateOf(0) }
+    // Its sound, not a song over it.
+    LaunchedEffect(playing, track) { if (playing && track != null) vm.pauseSong(true) }
     LaunchedEffect(video, playing, track) {
         val (b, a) = video ?: return@LaunchedEffect
         track?.let { t -> runCatching { if (playing) t.play() else t.pause() } }
@@ -459,9 +461,9 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
         if (!p.inLibrary) { val kept = vm.stereoKept(f)
             AppButton(shape = btnShape(), enabled = !kept, onClick = { vm.sfx(Sfx.CLICK); vm.keepStereo(listOf(f)) }) {
                 GbIcon(if (kept) Icons.Default.LibraryAddCheck else Icons.Default.LibraryAdd); Text(if (kept) "Kept" else "Keep") }
-        } else if (!f.flat || dsName(f.name)) AppButton(shape = btnShape(), onClick = { toCard(listOf(f)) }) { GbIcon(Icons.Default.SdCard); Text("To SD card") }
+        } else if (!f.flat || dsName(f.name)) SaveToButton(onClick = { toCard(listOf(f)) }) { GbIcon(Icons.Default.SdCard); Text("To SD card") }
         if (f.flat) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { onDismiss(); vm.startConvert(f.uri) }) { GbIcon(Icons.Default.PhotoCamera); Text("Game Boy picture…") }
-        AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.saveStereoFiles(listOf(p)) }) { GbIcon(Icons.Default.Download); Text("Save") }
+        SaveToButton(onClick = { vm.saveStereoFiles(listOf(p)) }) { GbIcon(Icons.Default.Download); Text("Save") }
         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { busy { shareStereo(context, vm, listOf(p)) } }) {
             GbIcon(Icons.Default.Share); Text("Share") }
         showButton()
@@ -493,7 +495,7 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
         }
     }
     ChipRow {
-        AppButton(shape = btnShape(), enabled = ready, onClick = { save(false) }) { GbIcon(Icons.Default.Download); Text("Export") }
+        SaveToButton(enabled = ready, onClick = { save(false) }) { GbIcon(Icons.Default.Download); Text("Export") }
         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = ready, onClick = { save(true) }) { GbIcon(Icons.Default.Share); Text("Share") }
     }
     if (made) vm.busy?.let { b -> Text(b, style = MaterialTheme.typography.bodySmall); PxProgress(vm.progress) }

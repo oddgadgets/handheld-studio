@@ -17,7 +17,7 @@ Your handheld's photos, songs and saves on your Android phone.
 - **For cartridges:** a **GBxCart RW** (v1.4 or newer) with [Lesserkuma's firmware](https://github.com/Lesserkuma/FlashGBX) and a USB OTG cable. FlashGBX on a computer installs the firmware. GBFlash and Joey Jr should work too, but nobody has tried them yet. No reader? Backups (`.sav`) work too
 - **For LSDj:** your own LSDj game file (`.gb`), to play and edit songs
 - **For DSi and 3DS:** the console's SD card in the phone or a card reader, or a New 3DS or homebrew 3DS on the same Wi-Fi
-- **For an EZ-Flash Junior** with firmware 6: LSDj and Game Boy Camera saves off its SD card, straight through the reader
+- **For an EZ-Flash Junior** with firmware 6, **or an EverDrive GB** (the first one, or a copy of it): their SD card is read and written straight through the reader. Slow, but handy without a card reader
 - **For an Analogue Pocket:** its SD card, for screenshots, Game Boy Camera photos and LSDj songs (new, not tried with a real one yet)
 
 ## Start
@@ -39,19 +39,27 @@ Your handheld's photos, songs and saves on your Android phone.
 - **Live camera:** see what the camera sees, on your phone. Take pictures, HDR and time-lapses, or stream it to OBS.
 - **Print:** Brother QL and PT label printers and the Epson TM-T70II, over Wi-Fi or USB, calibrated for your paper. Only the QL-710W has been tried so far.
 - **gb-printer-web:** export to it and import from it.
-- **Mario Paint:** open its save (.srm or .sav, from a flash cart or emulator) to get the drawing, the animation and the song. Play and export songs (M4A, WAV, MIDI), or make your own on a staff and put them into a copy of your save: it works right away on instruments of our own. Drag a note up or down to change its pitch. Open your own game file for the game's instruments and its four songs, and to use its stamps, letters, colors and fill patterns in Draw, its font in Retro mode and its coloring pages. Both are found on an SD card too. Photos and animations also go the other way, into a copy of your save. An animation can take a song along when you save it as a video. Its pictures have their own tab in the Library.
+- **Mario Paint:** open its save (.srm or .sav, from a flash cart or emulator) to get the drawing, the animation and the song. Play and export songs (M4A, WAV, MIDI), or make your own on a staff and put them into your save: it works right away on instruments of our own. Drag a note up or down to change its pitch. Open your own game file for the game's instruments and its four songs, and to use its stamps, letters, colors and fill patterns in Draw, its font in Retro mode and its coloring pages. Both are found on an SD card too. Photos and animations also go the other way, into the save you open (the old one is kept in Download). An animation can take a song along when you save it as a video. Its pictures have their own tab in the Library.
 
 **LSDj**
-- List, save, add, rename and delete songs on the cartridge, a backup or a flash cart's SD card.
+- List, save, add, rename and delete songs on the cartridge, a backup or a flash cart's SD card. **Save to** puts a song back on the cart, the card or a file.
 - Play them as LSDj does, and save them as M4A, WAV, MIDI, a hUGETracker song or one file per channel.
 - Run your own LSDj in the app with on-screen buttons, and edit songs as on the console. Its controls are a tap away, with optional shortcut buttons (copy, paste, clone, solo…).
 - Record a set, and hear it back before you save it.
 - Put your own samples into its kits, from a sound file or the microphone.
 - Bring back deleted songs and repair damaged saves.
+- **Turn other songs into LSDj songs:** GBS, VGM, hUGETracker, Trackerboy, Furnace and MIDI files. Pick the part you want, or put up to 16 songs into one to remix them. Needs your own LSDj 9.4. Samples stay behind.
+- **LSDj copies** (off by default, Settings → Songs): copy, rename, delete or update the LSDj files on a flash cart's SD card, for carts that keep one save per game.
 
 **More music**
 - Read Carillon's songs from its cartridge or its save, and keep them as GBS files.
-- Play GBS files, VGM files (.vgm, .vgz: DefleMask and others make them), hUGETracker songs (.uge, also GB Studio's), Trackerboy songs (.tbm) and Furnace songs for one Game Boy (.fur), from the phone, an SD card or a zip, and save them as M4A, WAV, MIDI or one file per channel. GBS, VGM, Trackerboy and Furnace songs can be saved as one for hUGETracker, too.
+- Play GBS files, VGM files (.vgm, .vgz: DefleMask and others make them), hUGETracker songs (.uge, also GB Studio's), Trackerboy songs (.tbm) and Furnace songs for one Game Boy (.fur), from the phone, an SD card or a zip, and save them as M4A, WAV, MIDI, GBS, one for hUGETracker or one file per channel.
+- Open MIDI files as Game Boy songs, or play one in on a MIDI keyboard over USB (new, not tried with a real keyboard yet).
+
+**Player**
+- Shuffle, repeat, one album only, favorites and playlists, a sleep timer, and how often a song loops before the next one. It keeps playing in the background, with Android's own controls.
+- **Sound:** take the sharp edge off, turn channels off, or play them on a piano, music box, flute, strings, organ, guitar, bass or drums. It's in what you save, too.
+- **Scope:** see what each channel does while it plays.
 
 **DSi and 3DS**
 - 3D photos and videos as a wiggle, for VR, cross-eyed, a 3D TV or 3D glasses.

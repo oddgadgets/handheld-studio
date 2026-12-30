@@ -79,6 +79,7 @@ object AppBackup {
             val fresh = tree(File(from, "stereo")).map { it.first }.filterNot { File(files, "stereo/$it").exists() }.toSet()
             val binned = StereoBin.read(File(from, "stereo/.bin.txt")).filterKeys { it in fresh }.mapValues { now }
             if (binned.isNotEmpty()) File(files, "stereo/.bin.txt").let { it.parentFile!!.mkdirs(); StereoBin.write(it, binned + StereoBin.read(it)) }
+            File(from, SongList.FILE).takeIf { it.exists() }?.let { f -> val to = File(files, SongList.FILE); if (to.exists()) { to.writeText(SongList.encode(SongList.both(SongList.decode(to.readText()), SongList.decode(f.readText())))) } }
             val came = tree(from).filterNot { it.first.startsWith("frames/") || it.first.startsWith("library/") }.mapNotNull { (n, f) ->
                 val to = File(files, n); if (to.exists()) null else { to.parentFile?.mkdirs(); f.copyTo(to); n } }
             return Done(photos, moved.size, songs(came), three(came)) to merge(prefs, here, settings, moved)

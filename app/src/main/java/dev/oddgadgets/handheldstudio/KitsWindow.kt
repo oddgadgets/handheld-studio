@@ -61,7 +61,7 @@ internal fun KitsWindow(vm: CamViewModel) {
                 ChipRow {
                     AppTonalButton(shape = btnShape(), border = pxBorder(), enabled = idle, onClick = { vm.newKit() }) { GbIcon(Icons.Default.Add); Text("New kit") }
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); newer.launch(arrayOf("*/*")) }) { GbIcon(Icons.Default.VideogameAsset); Text("Newer LSDj…") }
-                    if (vm.kitsChanged && vm.cardRoms.isNotEmpty()) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); vm.lsdjToCard() }) { GbIcon(Icons.Default.SdCard); Text("Put on SD card") }
+                    if (vm.kitsChanged && vm.cardRoms.isNotEmpty()) SaveToButton(enabled = idle, onClick = { vm.sfx(Sfx.CLICK); vm.lsdjToCard() }) { GbIcon(Icons.Default.SdCard); Text("Put on SD card") }
                     if (vm.kitsChanged) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); scope.launch { vm.shareLsdj()?.let { shareUris(context, arrayListOf(it), "application/octet-stream") } } }) { GbIcon(Icons.Default.Share); Text("Share") }
                 }
                 Say(vm, vm.lsdjRomName.orEmpty())
@@ -95,9 +95,9 @@ internal fun KitsWindow(vm: CamViewModel) {
         }
     }, confirmButton = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (vm.kitsBefore.isNotEmpty()) AppTextButton(shape = btnShape(), enabled = idle, onClick = { vm.stopSample(); vm.undoKits() }) { Text("Undo") }
-        if (kit == null) AppButton(shape = btnShape(), enabled = idle && vm.kitsChanged, onClick = { vm.saveLsdj() }) { Text("Save") } }
+        if (kit == null) SaveToButton(enabled = idle && vm.kitsChanged, onClick = { vm.saveLsdj() }) { Text("Save") } }
     }, dismissButton = { AppTextButton(shape = btnShape(), onClick = ::back) { Text(if (kit != null) "Back" else "Close") } })
-    naming?.let { (old, most, done) -> NameDialog(old, most, { naming = null; done(it) }) { vm.sfx(Sfx.CLOSE); naming = null } }
+    naming?.let { (old, most, done) -> NameDialog(old, most, onDone = { naming = null; done(it) }) { vm.sfx(Sfx.CLOSE); naming = null } }
 }
 
 /** What's going on, or came of it; else [what]. Always there, so nothing moves. */
@@ -105,10 +105,10 @@ internal fun KitsWindow(vm: CamViewModel) {
 
 /** A new name: of what LSDj can write (capitals and numbers, [most] of them), or any when that's null. */
 @Composable
-internal fun NameDialog(old: String, most: Int?, onDone: (String) -> Unit, onClose: () -> Unit) {
+internal fun NameDialog(old: String, most: Int?, /** What it does, on its title and button; for something new [old] is only an idea. */ does: String = "Rename", new: Boolean = false, onDone: (String) -> Unit, onClose: () -> Unit) {
     var name by remember(old) { mutableStateOf(old) }
-    AppDialog(onDismissRequest = onClose, title = { Text("Rename") },
+    AppDialog(onDismissRequest = onClose, title = { Text(does) },
         text = { AppTextField(name, { t -> name = if (most == null) t.replace('\n', ' ').take(40) else t.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == ' ' }.take(most) }, Modifier.fillMaxWidth()) },
-        confirmButton = { AppButton(shape = btnShape(), enabled = name.isNotBlank() && name.trim() != old, onClick = { onDone(name.trim()) }) { Text("Rename") } },
+        confirmButton = { AppButton(shape = btnShape(), enabled = name.isNotBlank() && (new || name.trim() != old), onClick = { onDone(name.trim()) }) { Text(does) } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = onClose) { Text("Cancel") } })
 }

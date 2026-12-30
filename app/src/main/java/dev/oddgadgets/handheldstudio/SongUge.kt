@@ -7,6 +7,8 @@ import kotlin.math.roundToInt
 
 /** Hears what a song does on the sound chip while it plays ([GbRecorder]): [SongMidi] and [SongUge]. */
 interface ChipEar {
+    /** What's in its registers when it begins. */
+    fun before(read: (Int) -> Int) {}
     /** The chip is told [v] in [reg] (0x10 = NR10), [t] seconds in. */
     fun write(t: Double, reg: Int, v: Int)
     /** Every 5 ms: how loud each channel is, 0..15 ([GbApu.level]). */

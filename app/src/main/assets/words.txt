@@ -105,7 +105,7 @@ Where are the two pictures?|¿Dónde están las dos imágenes?|2枚の画像の�
 Make it 3D|Hacer en 3D|3Dにする|3D van maken|In 3D umwandeln|Passer en 3D|Passar para 3D|Fai in 3D
 Pixels|Píxeles|ピクセル|Pixels|Pixel|Pixels|Pixels|Pixel
 Rows drop|Caen filas|行が落ちる|Vallende rijen|Zeilen fallen|Lignes qui tombent|Linhas caindo|Righe che cadono
-Shuffle|Mezclar|シャッフル|Schudden|Mischen|Mélange|Embaralhar|Mescola
+Shuffle|Aleatorio|シャッフル|Shuffle|Zufall|Aléatoire|Aleatório|Casuale
 Pop|Aparecer|ポップ|Opduiken|Plopp|Pop|Pop|Pop
 Printer|Impresora|プリンター|Printer|Drucker|Imprimante|Impressora|Stampante
 Mosaic|Mosaico|モザイク|Mozaïek|Mosaik|Mosaïque|Mosaico|Mosaico
@@ -1489,3 +1489,110 @@ Furnace songs, and how they play|Canciones de Furnace y cómo suenan|Furnaceの�
 How Carillon's player is called|Cómo se llama al reproductor de Carillon|Carillonのプレーヤーの呼び出し方|Hoe je Carillons speler aanroept|Wie man Carillons Player aufruft|Comment appeler le lecteur de Carillon|Como chamar o player do Carillon|Come si chiama il player di Carillon
 What an Analogue Pocket keeps on its card|Lo que guarda una Analogue Pocket en su tarjeta|Analogue PocketのSDカードの中身|Wat een Analogue Pocket op zijn kaartje bewaart|Was eine Analogue Pocket auf ihrer Karte speichert|Ce qu'une Analogue Pocket garde sur sa carte|O que um Analogue Pocket guarda no cartão|Cosa tiene un Analogue Pocket sulla sua scheda
 How nanoloop keeps its music|Cómo guarda nanoloop su música|nanoloopの曲の保存のしくみ|Hoe nanoloop muziek bewaart|Wie nanoloop Musik speichert|Comment nanoloop garde sa musique|Como o nanoloop guarda a música|Come nanoloop conserva la musica
+Saved in {}. The old one is in Download.|Guardado en {}. El anterior está en Download.|{}に保存しました。前のものはDownloadにあります。|Opgeslagen in {}. De oude staat in Download.|In {} gespeichert. Das alte liegt in Download.|Enregistré dans {}. L'ancien est dans Download.|Salvo em {}. O antigo está em Download.|Salvato in {}. Quello vecchio è in Download.
+Couldn't write {}. The new one is in Download/Handheld Studio/Mario Paint.|No se pudo escribir {}. El nuevo está en Download/Handheld Studio/Mario Paint.|{}に書き込めませんでした。新しいものはDownload/Handheld Studio/Mario Paintにあります。|{} schrijven lukte niet. De nieuwe staat in Download/Handheld Studio/Mario Paint.|{} ließ sich nicht schreiben. Das neue liegt in Download/Handheld Studio/Mario Paint.|Impossible d'écrire {}. Le nouveau est dans Download/Handheld Studio/Mario Paint.|Não deu para gravar {}. O novo está em Download/Handheld Studio/Mario Paint.|Impossibile scrivere {}. Quello nuovo è in Download/Handheld Studio/Mario Paint.
+The save on the card is another size.|La partida de la tarjeta tiene otro tamaño.|カードのセーブとサイズが違います。|De save op de kaart is een andere grootte.|Der Spielstand auf der Karte hat eine andere Größe.|La sauvegarde de la carte a une autre taille.|O save do cartão tem outro tamanho.|Il salvataggio sulla scheda ha un'altra dimensione.
+Couldn't delete it.|No se pudo borrar.|削除できませんでした。|Verwijderen lukte niet.|Löschen ging nicht.|Suppression impossible.|Não deu para apagar.|Impossibile eliminarlo.
+The card didn't take it.|La tarjeta no lo aceptó.|カードに書き込めませんでした。|De kaart nam het niet aan.|Die Karte hat es nicht angenommen.|La carte n'en a pas voulu.|O cartão não aceitou.|La scheda non l'ha accettato.
+On the cart.|En el cartucho.|カートリッジに保存しました。|Staat op de cartridge.|Ist auf dem Modul.|C'est sur la cartouche.|Está no cartucho.|È sulla cartuccia.
+No LSDj saves there. Start LSDj on your Game Boy once.|No hay partidas de LSDj. Abre LSDj una vez en tu Game Boy.|LSDjのセーブがありません。一度ゲームボーイでLSDjを起動してください。|Geen LSDj-saves gevonden. Start LSDj een keer op je Game Boy.|Keine LSDj-Spielstände da. Starte LSDj einmal auf deinem Game Boy.|Pas de sauvegarde LSDj. Lance LSDj une fois sur ta Game Boy.|Nenhum save do LSDj ali. Abra o LSDj uma vez no seu Game Boy.|Nessun salvataggio LSDj. Avvia LSDj una volta sul tuo Game Boy.
+Start LSDj on your Game Boy once first.|Antes, abre LSDj una vez en tu Game Boy.|先に一度ゲームボーイでLSDjを起動してください。|Start LSDj eerst een keer op je Game Boy.|Starte LSDj erst einmal auf deinem Game Boy.|Lance d'abord LSDj une fois sur ta Game Boy.|Abra antes o LSDj uma vez no seu Game Boy.|Avvia prima LSDj una volta sul tuo Game Boy.
+Writing to the card…|Escribiendo en la tarjeta…|カードに書き込み中…|Schrijven naar de kaart…|Schreibt auf die Karte…|Écriture sur la carte…|Gravando no cartão…|Scrittura sulla scheda…
+Copying LSDj…|Copiando LSDj…|LSDjをコピー中…|LSDj kopiëren…|Kopiert LSDj…|Copie de LSDj…|Copiando o LSDj…|Copia di LSDj…
+Copied to {}.|Copiado a {}.|{}にコピーしました。|Gekopieerd naar {}.|Nach {} kopiert.|Copié vers {}.|Copiado para {}.|Copiato in {}.
+Writing LSDj…|Escribiendo LSDj…|LSDjを書き込み中…|LSDj schrijven…|Schreibt LSDj…|Écriture de LSDj…|Gravando o LSDj…|Scrittura di LSDj…
+Changed the LSDj of {}.|LSDj de {} cambiado.|{}のLSDjを変更しました。|LSDj van {} gewijzigd.|LSDj von {} geändert.|LSDj de {} changé.|LSDj de {} trocado.|LSDj di {} cambiato.
+Replace the save on the cart?|¿Reemplazar la partida del cartucho?|カートリッジのセーブを置き換えますか？|De save op de cartridge vervangen?|Spielstand auf dem Modul ersetzen?|Remplacer la sauvegarde de la cartouche ?|Substituir o save do cartucho?|Sostituire il salvataggio sulla cartuccia?
+It changed since you opened it. The old one is kept on your phone.|Ha cambiado desde que lo abriste. El anterior se guarda en tu móvil.|開いた後に変わっています。前のものはスマホに残ります。|Hij is veranderd sinds je hem opende. De oude blijft op je telefoon.|Er hat sich geändert, seit du ihn geöffnet hast. Der alte bleibt auf deinem Handy.|Elle a changé depuis que tu l'as ouverte. L'ancienne reste sur ton téléphone.|Mudou desde que você abriu. O antigo fica no seu celular.|È cambiato da quando l'hai aperto. Quello vecchio resta sul telefono.
+Replace|Reemplazar|置き換える|Vervangen|Ersetzen|Remplacer|Substituir|Sostituisci
+Save {} to the cart?|¿Guardar {} en el cartucho?|{}をカートリッジに保存しますか？|{} op de cartridge opslaan?|{} auf dem Modul speichern?|Enregistrer {} sur la cartouche ?|Salvar {} no cartucho?|Salvare {} sulla cartuccia?
+Save {} to the SD card?|¿Guardar {} en la tarjeta SD?|{}をSDカードに保存しますか？|{} op de SD-kaart opslaan?|{} auf der SD-Karte speichern?|Enregistrer {} sur la carte SD ?|Salvar {} no cartão SD?|Salvare {} sulla scheda SD?
+The old one is kept on your phone.|El anterior se guarda en tu móvil.|前のものはスマホに残ります。|De oude blijft op je telefoon.|Der alte bleibt auf deinem Handy.|L'ancienne reste sur ton téléphone.|O antigo fica no seu celular.|Quello vecchio resta sul telefono.
+Not now|Ahora no|今はしない|Nu niet|Nicht jetzt|Pas maintenant|Agora não|Non ora
+Duplicate|Duplicar|複製|Dupliceren|Duplizieren|Dupliquer|Duplicar|Duplica
+LSDj and its songs. The save is kept on your phone.|LSDj y sus canciones. La partida se guarda en tu móvil.|LSDjと曲。セーブはスマホに残ります。|LSDj en de nummers. De save blijft op je telefoon.|LSDj und seine Songs. Der Spielstand bleibt auf deinem Handy.|LSDj et ses morceaux. La sauvegarde reste sur ton téléphone.|O LSDj e suas músicas. O save fica no seu celular.|LSDj e i suoi brani. Il salvataggio resta sul telefono.
+From the SD card.|De la tarjeta SD.|SDカードから。|Van de SD-kaart.|Von der SD-Karte.|De la carte SD.|Do cartão SD.|Dalla scheda SD.
+the song|la canción|曲|het nummer|den Song|le morceau|a música|il brano
+Save {} to|Guardar {} en|{}の保存先|{} opslaan naar|{} speichern in|Enregistrer {} dans|Salvar {} em|Salva {} in
+Slow through the reader: a copy takes about 10 minutes.|Por el lector va lento: una copia tarda unos 10 minutos.|リーダー経由は遅く、コピーに約10分かかります。|Via de lezer gaat het langzaam: een kopie duurt zo'n 10 minuten.|Über den Leser dauert es: eine Kopie braucht etwa 10 Minuten.|C'est lent par le lecteur : une copie prend environ 10 minutes.|Pelo leitor é lento: uma cópia leva uns 10 minutos.|Dal lettore è lento: una copia richiede circa 10 minuti.
+Just played? Start it on your Game Boy once first.|¿Acabas de jugar? Ábrelo antes una vez en tu Game Boy.|遊んだばかりなら、先に一度ゲームボーイで起動してください。|Net gespeeld? Start het eerst nog een keer op je Game Boy.|Gerade gespielt? Starte es erst noch einmal auf deinem Game Boy.|Tu viens de jouer ? Relance-le d'abord une fois sur ta Game Boy.|Acabou de jogar? Abra antes mais uma vez no seu Game Boy.|Hai appena giocato? Riavvialo prima una volta sul tuo Game Boy.
+Replaces its song|Reemplaza su canción|中の曲を置き換えます|Vervangt het nummer|Ersetzt den Song|Remplace son morceau|Substitui a música|Sostituisce il brano
+Adds it to its songs|Se añade a sus canciones|曲に追加します|Komt bij de nummers|Kommt zu den Songs|S'ajoute à ses morceaux|Entra nas músicas dele|Si aggiunge ai brani
+One song|Una canción|1曲|Eén nummer|Ein Song|Un morceau|Uma música|Un brano
+No save yet|Aún sin partida|まだセーブなし|Nog geen save|Noch kein Spielstand|Pas encore de sauvegarde|Ainda sem save|Ancora nessun salvataggio
+Change LSDj…|Cambiar LSDj…|LSDjを変更…|LSDj wijzigen…|LSDj ändern…|Changer LSDj…|Trocar o LSDj…|Cambia LSDj…
+Add LSDj…|Añadir LSDj…|LSDjを追加…|LSDj toevoegen…|LSDj hinzufügen…|Ajouter LSDj…|Adicionar o LSDj…|Aggiungi LSDj…
+This EverDrive can't be read yet.|Este EverDrive aún no se puede leer.|このEverDriveはまだ読み取れません。|Deze EverDrive kan nog niet gelezen worden.|Diese EverDrive lässt sich noch nicht lesen.|Cette EverDrive ne peut pas encore être lue.|Este EverDrive ainda não pode ser lido.|Questa EverDrive non si può ancora leggere.
+There's a {} already.|Ya hay un {}.|{}はすでにあります。|Er is al een {}.|{} gibt es schon.|Il y a déjà un {}.|Já existe um {}.|C'è già un {}.
+This card can only be read.|Esta tarjeta solo se puede leer.|このカードは読み取り専用です。|Deze kaart is alleen te lezen.|Diese Karte lässt sich nur lesen.|Cette carte est en lecture seule.|Este cartão é só para leitura.|Questa scheda si può solo leggere.
+That folder is full.|Esa carpeta está llena.|そのフォルダはいっぱいです。|Die map is vol.|Der Ordner ist voll.|Ce dossier est plein.|Essa pasta está cheia.|Quella cartella è piena.
+The card is full.|La tarjeta está llena.|カードがいっぱいです。|De kaart is vol.|Die Karte ist voll.|La carte est pleine.|O cartão está cheio.|La scheda è piena.
+That's another SD card.|Es otra tarjeta SD.|別のSDカードです。|Dat is een andere SD-kaart.|Das ist eine andere SD-Karte.|C'est une autre carte SD.|É outro cartão SD.|È un'altra scheda SD.
+Pick another name.|Elige otro nombre.|別の名前にしてください。|Kies een andere naam.|Nimm einen anderen Namen.|Choisis un autre nom.|Escolha outro nome.|Scegli un altro nome.
+That's the same LSDj.|Es el mismo LSDj.|同じLSDjです。|Dat is dezelfde LSDj.|Das ist dasselbe LSDj.|C'est le même LSDj.|É o mesmo LSDj.|È lo stesso LSDj.
+It isn't on the card anymore.|Ya no está en la tarjeta.|もうカードにありません。|Het staat niet meer op de kaart.|Es ist nicht mehr auf der Karte.|Ce n'est plus sur la carte.|Não está mais no cartão.|Non è più sulla scheda.
+MIDI keyboard|Teclado MIDI|MIDIキーボード|MIDI-keyboard|MIDI-Keyboard|Clavier MIDI|Teclado MIDI|Tastiera MIDI
+Plug one in over USB.|Conecta uno por USB.|USBでつないでください。|Sluit er een aan via USB.|Schließ eins über USB an.|Branche-en un en USB.|Conecte um por USB.|Collegane una via USB.
+Play!|¡Toca!|弾いてください！|Speel maar!|Spiel los!|Joue !|Toque!|Suona!
+{} notes|{} notas|{}音|{} noten|{} Noten|{} notes|{} notas|{} note
+Tempo|Tempo|テンポ|Tempo|Tempo|Tempo|Andamento|Tempo
+Metronome|Metrónomo|メトロノーム|Metronoom|Metronom|Métronome|Metrônomo|Metronomo
+Keys|Teclas|キーボード|Toetsen|Tasten|Clavier|Teclas|Tasti
+Nothing was played.|No se tocó nada.|何も弾かれませんでした。|Er is niets gespeeld.|Es wurde nichts gespielt.|Rien n'a été joué.|Nada foi tocado.|Non è stato suonato nulla.
+Record again|Grabar otra vez|もう一度録音|Opnieuw opnemen|Noch mal aufnehmen|Réenregistrer|Gravar de novo|Registra di nuovo
+Save to|Guardar en|保存先|Opslaan naar|Speichern in|Enregistrer dans|Salvar em|Salva in
+Save to…|Guardar en…|保存先…|Opslaan naar…|Speichern in…|Enregistrer dans…|Salvar em…|Salva in…
+This needs LSDj 9.4. Yours is another version.|Esto necesita LSDj 9.4. El tuyo es otra versión.|LSDj 9.4が必要です。お使いのものは別のバージョンです。|Hiervoor is LSDj 9.4 nodig. Die van jou is een andere versie.|Dafür brauchst du LSDj 9.4. Deins ist eine andere Version.|Il faut LSDj 9.4. Le tien est une autre version.|Isto precisa do LSDj 9.4. O seu é outra versão.|Serve LSDj 9.4. Il tuo è un'altra versione.
+Listening to the song…|Escuchando la canción…|曲を聴いています…|Luistert naar het nummer…|Hört sich den Song an…|Écoute du morceau…|Ouvindo a música…|Ascolto del brano…
+To LSDj|A LSDj|LSDjへ|Naar LSDj|Nach LSDj|Vers LSDj|Para o LSDj|In LSDj
+LSDj mix|Mezcla de LSDj|LSDjミックス|LSDj-mix|LSDj-Mix|Mix LSDj|Mix do LSDj|Mix LSDj
+From|Desde|開始|Van|Von|De|De|Da
+Until|Hasta|終了|Tot|Bis|À|Até|A
+No room left for this one.|No queda sitio para esta.|この曲の空きがありません。|Hier is geen plek meer voor.|Dafür ist kein Platz mehr.|Plus de place pour celui-ci.|Não há mais espaço para esta.|Non c'è più posto per questo.
+Fits until {}.|Cabe hasta {}.|{}まで入ります。|Past tot {}.|Passt bis {}.|Tient jusqu'à {}.|Cabe até {}.|Ci sta fino a {}.
+Add a song|Añadir una canción|曲を追加|Nummer toevoegen|Song hinzufügen|Ajouter un morceau|Adicionar uma música|Aggiungi un brano
+Samples stay behind.|Los samples no se incluyen.|サンプルは含まれません。|Samples gaan niet mee.|Samples kommen nicht mit.|Les samples ne suivent pas.|Os samples ficam de fora.|I campioni restano fuori.
+No other songs yet.|Aún no hay más canciones.|ほかの曲はまだありません。|Nog geen andere nummers.|Noch keine anderen Songs.|Pas encore d'autres morceaux.|Ainda não há outras músicas.|Ancora nessun altro brano.
+This becomes the animation in your save.|Será la animación de tu partida.|セーブのアニメーションになります。|Dit wordt de animatie in je save.|Das wird die Animation in deinem Spielstand.|Ce sera l'animation de ta sauvegarde.|Vira a animação do seu save.|Diventa l'animazione del tuo salvataggio.
+This becomes the drawing in your save.|Será el dibujo de tu partida.|セーブの絵になります。|Dit wordt de tekening in je save.|Das wird die Zeichnung in deinem Spielstand.|Ce sera le dessin de ta sauvegarde.|Vira o desenho do seu save.|Diventa il disegno del tuo salvataggio.
+The old one is kept in Download.|El anterior se guarda en Download.|前のものはDownloadに残ります。|De oude blijft in Download.|Der alte bleibt in Download.|L'ancienne reste dans Download.|O antigo fica em Download.|Quello vecchio resta in Download.
+Other file…|Otro archivo…|ほかのファイル…|Ander bestand…|Andere Datei…|Autre fichier…|Outro arquivo…|Altro file…
+LSDj copies|Copias de LSDj|LSDjのコピー|LSDj-kopieën|LSDj-Kopien|Copies de LSDj|Cópias do LSDj|Copie di LSDj
+Copy, rename and delete them on the SD card|Cópialas, renómbralas y bórralas en la tarjeta SD|SDカードでコピー、名前変更、削除|Kopiëren, hernoemen en verwijderen op de SD-kaart|Auf der SD-Karte kopieren, umbenennen und löschen|Les copier, renommer et supprimer sur la carte SD|Copiar, renomear e apagar no cartão SD|Copiarle, rinominarle ed eliminarle sulla scheda SD
+Piano|Piano|ピアノ|Piano|Klavier|Piano|Piano|Pianoforte
+Music box|Caja de música|オルゴール|Speeldoos|Spieluhr|Boîte à musique|Caixinha de música|Carillon
+Flute|Flauta|フルート|Fluit|Flöte|Flûte|Flauta|Flauto
+Strings|Cuerdas|ストリングス|Strijkers|Streicher|Cordes|Cordas|Archi
+Organ|Órgano|オルガン|Orgel|Orgel|Orgue|Órgão|Organo
+Guitar|Guitarra|ギター|Gitaar|Gitarre|Guitare|Violão|Chitarra
+Bass|Bajo|ベース|Bas|Bass|Basse|Baixo|Basso
+Drums|Batería|ドラム|Drums|Schlagzeug|Batterie|Bateria|Batteria
+Tone|Tono|音色|Klank|Klang|Timbre|Timbre|Timbro
+As it is|Tal cual|そのまま|Zoals het is|Wie es ist|Tel quel|Como é|Così com'è
+Softer|Más suave|やわらかめ|Zachter|Weicher|Plus doux|Mais suave|Più morbido
+Softest|El más suave|いちばんやわらかく|Zachtst|Am weichsten|Le plus doux|O mais suave|Il più morbido
+Pulse 1|Pulso 1|パルス1|Puls 1|Puls 1|Pulse 1|Pulso 1|Pulse 1
+Pulse 2|Pulso 2|パルス2|Puls 2|Puls 2|Pulse 2|Pulso 2|Pulse 2
+Wave|Onda|波形|Golf|Wave|Onde|Onda|Onda
+Noise|Ruido|ノイズ|Ruis|Rauschen|Bruit|Ruído|Rumore
+Save to cart|Guardar en el cartucho|カートリッジに保存|Op cartridge opslaan|Auf Modul speichern|Vers la cartouche|Salvar no cartucho|Salva su cartuccia
+With the sound picked in the player.|Con el sonido elegido en el reproductor.|プレーヤーで選んだ音色で。|Met het geluid uit de speler.|Mit dem Klang aus dem Player.|Avec le son choisi dans le lecteur.|Com o som escolhido no player.|Con il suono scelto nel lettore.
+Repeat song|Repetir canción|1曲リピート|Nummer herhalen|Song wiederholen|Répéter le morceau|Repetir música|Ripeti brano
+Album only|Solo el álbum|アルバムのみ|Alleen album|Nur Album|Album seul|Só o álbum|Solo album
+Audio file…|Archivo de audio…|音声ファイル…|Audiobestand…|Audiodatei…|Fichier audio…|Arquivo de áudio…|File audio…
+LSDj mix…|Mezcla de LSDj…|LSDjミックス…|LSDj-mix…|LSDj-Mix…|Mix LSDj…|Mix do LSDj…|Mix LSDj…
+LSDj song…|Canción de LSDj…|LSDjの曲…|LSDj-nummer…|LSDj-Song…|Morceau LSDj…|Música do LSDj…|Brano LSDj…
+The open save|La partida abierta|開いているセーブ|De open save|Der offene Spielstand|La sauvegarde ouverte|O save aberto|Il salvataggio aperto
+The open backup|La copia abierta|開いているバックアップ|De open back-up|Das offene Backup|La copie ouverte|O backup aberto|Il backup aperto
+Cart|Cartucho|カートリッジ|Cartridge|Modul|Cartouche|Cartucho|Cartuccia
+Mario Paint save…|Partida de Mario Paint…|マリオペイントのセーブ…|Mario Paint-save…|Mario-Paint-Spielstand…|Sauvegarde Mario Paint…|Save do Mario Paint…|Salvataggio Mario Paint…
+Plays on a Game Boy and in anything that plays game music.|Suena en una Game Boy y en todo lo que toca música de juegos.|ゲームボーイやゲーム音楽プレーヤーで再生できます。|Speelt op een Game Boy en in alles wat gamemuziek afspeelt.|Läuft auf einem Game Boy und in allem, was Spielemusik abspielt.|Se lit sur une Game Boy et dans tout lecteur de musique de jeux.|Toca em um Game Boy e em tudo que toca música de jogos.|Suona su un Game Boy e in tutto ciò che legge musica di giochi.
+New playlist|Nueva lista|新しいプレイリスト|Nieuwe afspeellijst|Neue Playlist|Nouvelle playlist|Nova playlist|Nuova playlist
+Playlists|Listas|プレイリスト|Afspeellijsten|Playlists|Playlists|Playlists|Playlist
+Playlists…|Listas…|プレイリスト…|Afspeellijsten…|Playlists…|Playlists…|Playlists…|Playlist…
+Sleep timer|Temporizador|スリープタイマー|Slaaptimer|Sleep-Timer|Minuterie|Timer|Timer
+After this song|Tras esta canción|この曲のあと|Na dit nummer|Nach diesem Song|Après ce morceau|Depois desta música|Dopo questo brano
+Scope|Ondas|波形|Golven|Wellen|Ondes|Ondas|Onde
+Loops: {}|Vueltas: {}|ループ: {}|Rondes: {}|Runden: {}|Boucles : {}|Voltas: {}|Giri: {}
+There's one called {} already.|Ya hay una que se llama {}.|{}はもうあります。|Er is al een {}.|{} gibt es schon.|Il y en a déjà une appelée {}.|Já existe uma chamada {}.|Ce n'è già una che si chiama {}.
+Too much for a GBS file. Pick a shorter time.|Demasiado para un archivo GBS. Elige menos tiempo.|GBSファイルには長すぎます。短い時間を選んでください。|Te veel voor een GBS-bestand. Kies een kortere tijd.|Zu viel für eine GBS-Datei. Nimm eine kürzere Zeit.|Trop long pour un fichier GBS. Choisis une durée plus courte.|Demais para um arquivo GBS. Escolha um tempo menor.|Troppo per un file GBS. Scegli un tempo più breve.

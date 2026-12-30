@@ -21,10 +21,24 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes as nodesOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+/** A speaker that takes sound and gets through it, [FAST] times as quick as a real one: Robolectric's own takes none, so songs stood still at 0:00. */
+@Implements(android.media.AudioTrack::class)
+class Speaker : org.robolectric.shadows.ShadowAudioTrack() {
+  @RealObject private lateinit var track: android.media.AudioTrack
+  private var given = 0L; private var heard = 0.0; private var last = 0L
+  private fun on() = track.playState == android.media.AudioTrack.PLAYSTATE_PLAYING
+  @Synchronized private fun go() { val now = System.nanoTime(); if (on() && last > 0) heard = minOf(given.toDouble(), heard + (now - last) / 1e9 * track.sampleRate * FAST); last = now }
+  @Implementation protected fun native_write_short(pcm: ShortArray, from: Int, count: Int, format: Int, wait: Boolean): Int { val ch = track.channelCount
+    if (track.playState == android.media.AudioTrack.PLAYSTATE_STOPPED) { given += count / ch; return count }
+    while (true) { go(); val room = track.sampleRate / 2 - (given - heard).toInt(); if (room > 0) { val n = minOf(room, count / ch); given += n; return n * ch }; if (!wait || !on()) return 0; Thread.sleep(2) } }
+  @Implementation override fun getPlaybackHeadPosition(): Int { go(); return heard.toInt() }
+  companion object { const val FAST = 6 }
+}
 /**
  * Draws the app without a phone: each function here is a scene that ends in a picture (frames next to each other).
  * Run with tools/frames.sh; not part of the app or its tests. The photos are made up in code.
  */
+@Config(shadows = [Speaker::class])
 abstract class AnimBase {
   @get:Rule val r = createEmptyComposeRule()
   var tag = ""
@@ -567,8 +581,7 @@ abstract class AnimBase {
     for (gb in listOf(true, false)) { rom.copyTo(File(app.filesDir, "lsdj.gb"), overwrite = true); start("nosave" to true, "gbMode" to gb); hit("Later")
       val sav = LsdjSave.empty(LsdjSave.readFile(files[0].readBytes()).song)
       r.runOnUiThread { vm.openSongsFile(Uri.parse("content://example/lsdj.sav"), sav.bytes) }; step(1500)
-      r.onAllNodes(androidx.compose.ui.test.hasContentDescription("More Not saved yet")).onLast().performClick(); step(400)
-      r.onAllNodes(androidx.compose.ui.test.hasContentDescription("Audio Not saved yet")).onLast().performClick(); step(800); snap("audio $gb")
+      r.onAllNodes(androidx.compose.ui.test.hasContentDescription("Save to Not saved yet")).onLast().performClick(); step(800); hit("Audio file…"); snap("audio $gb")
       if (gb) for (wav in listOf(true, false)) { r.runOnUiThread { vm.songAudio(vm.lsdj!!.working(), wav, 20) }
         for (k in 1..40) { Thread.sleep(500); step(100); if (vm.audioProgress == null) break }
         println("AUDIO wav=$wav progress=${vm.audioProgress} message=${vm.message}") }
@@ -581,8 +594,7 @@ abstract class AnimBase {
       app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
       start("nosave" to true, "gbMode" to (t != null), "intro" to (t?.name ?: "OFF"), "theme" to (t?.name ?: "DMG"), "language" to lang[i]); hit("Later")
       r.runOnUiThread { vm.openSongsFile(Uri.parse("content://example/lsdj.sav"), LsdjSave.empty(LsdjSave.readFile(files[0].readBytes()).song).bytes) }; step(1500)
-      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Not saved yet"), substring = true) and androidx.compose.ui.test.hasContentDescription(tr("More"), substring = true)).onLast().performClick(); step(400)
-      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Not saved yet"), substring = true) and androidx.compose.ui.test.hasContentDescription(tr("Audio"), substring = true)).onLast().performClick(); step(800); hit("MIDI"); step(400); snap("midi $n")
+      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Not saved yet"), substring = true) and androidx.compose.ui.test.hasContentDescription(tr("Save to"), substring = true)).onLast().performClick(); step(800); hit("Audio file…"); hit("MIDI"); step(400); snap("midi $n")
       if (t == null) for (f in files) { val song = LsdjSave.readFile(f.readBytes()); val got = ArrayList<android.net.Uri>(); val t0 = System.nanoTime(); vm.message = null; r.runOnUiThread { vm.songAudio(song, false, 0, score = Score.MIDI) { got += it } }; var k = 0; while (got.isEmpty() && vm.message == null && k++ < 1500) { Thread.sleep(20); step(20) }
         println("\nMIDI ${f.name} tempo ${SongMidi.tempo(song.song)} in ${(System.nanoTime() - t0) / 1_000_000} ms ${vm.message} $got"); File(app.cacheDir, "share").listFiles()?.filter { it.extension == "mid" }?.forEach { it.copyTo(File(out, "../${f.nameWithoutExtension}.mid"), true) } }
       if (t == IntroStyle.DMG) { r.runOnUiThread { vm.songAudio(LsdjSave.readFile(files[0].readBytes()), false, 60, score = Score.MIDI) }; repeat(400) { if (vm.message == null) { Thread.sleep(20); step(20) } }; println("\nMIDI saved: ${vm.message}"); snap("saved") }
@@ -1689,7 +1701,7 @@ abstract class AnimBase {
       r.runOnUiThread { vm.keepSongs(vm.lsdj!!.songs.map { vm.lsdj!!.file(it.slot) }) }; for (k in 1..30) { Thread.sleep(100); step(100); if (vm.keptSongs.size == 3) break }; vm.message = null; step(300)
       r.runOnUiThread { vm.deleteSong(0) }; Thread.sleep(400); step(600); vm.message = null
       r.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onLast().performScrollToKey("keptLabel"); step(800); snap("kept $gb")
-      r.runOnUiThread { vm.putBack(vm.keptSongs.first { it.song.name == "FIRST" }) }; Thread.sleep(400); step(600); println("KEPT ${vm.keptSongs.map { it.file.name }} slots ${vm.lsdj!!.songs.map { it.name }} msg ${vm.message}")
+      r.runOnUiThread { vm.addSongFiles(listOf(vm.keptSongs.first { it.song.name == "FIRST" }.song as LsdjSave.SongFile)) }; Thread.sleep(400); step(600); println("KEPT ${vm.keptSongs.map { it.file.name }} slots ${vm.lsdj!!.songs.map { it.name }} msg ${vm.message}")
       vm.keptSongs.forEach { it.file.delete() }; back() }
     board("songs", 3, 6) }
   /** A made-up LSDj save gone wrong: one song deleted, one damaged; then its header wiped, opened from a file, a song put back into the repaired copy. */
@@ -2605,7 +2617,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     for (l in looks) { val n = l?.name ?: "plain"; start("gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
       val c = shots(); val g = c.grey(); fun photo(l2: ColorCombine.Layers?, moves: Int = 0) = CameraSave.Photo(97, -1, 128, 112, g, deleted = false, empty = false, color = l2, parts = if (moves > 0) List(moves) { k -> CameraSave.Part(128, 112, ByteArray(g.size) { i -> g[(i + k * 6) % g.size] }, null) } else null, frameMs = if (moves > 0) 200 else 0)
       fun open(p: CameraSave.Photo) { r.runOnUiThread { vm.toPaint(p) }; step(900) }
-      open(photo(null)); snap("$n photo"); hit("×1"); snap("$n as it is"); hit("Filled"); snap("$n edge"); r.runOnUiThread { vm.painting!!.save = "Mario Paint.srm" to file }; step(300); hit("Save"); repeat(40) { if (vm.message == null) { Thread.sleep(60); step(100) } }; println("PAINT $n saved: ${vm.message}, busy ${vm.busy}, open ${vm.painting != null}"); vm.message = null; r.runOnUiThread { vm.painting = null }; step(500)
+      open(photo(null)); snap("$n photo"); hit("×1"); snap("$n as it is"); hit("Filled"); snap("$n edge"); r.runOnUiThread { vm.painting!!.save = Uri.fromFile(File(RuntimeEnvironment.getApplication().cacheDir, "Mario Paint.srm").also { it.writeBytes(file) }) }; step(300); hit("Save"); repeat(40) { if (vm.message == null) { Thread.sleep(60); step(100) } }; println("PAINT $n saved: ${vm.message}, busy ${vm.busy}, open ${vm.painting != null}"); vm.message = null; r.runOnUiThread { vm.painting = null }; step(500)
       open(photo(c)); snap("$n color"); hit("Dithered"); snap("$n dithered"); r.runOnUiThread { vm.painting!!.full = true }; step(300); snap("$n too much"); hit("Leave out its animation"); hit("Cancel"); println("PAINT $n closed ${vm.painting == null}")
       open(photo(null, 5)); snap("$n moving"); hit("9 pictures"); snap("$n nine"); hit("Cancel"); println("PAINT $n no words for $missed"); scen.close() }
     board(name, 3, 9) }
@@ -2736,14 +2748,14 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       val sav = file("my tune.srm", save); val rom = file("paint.sfc", game)
       r.runOnUiThread { vm.openSaveFile(sav) }; until { vm.message != null }; wait(8); println("PAINT $n save: ${vm.message} | songs ${vm.songsUnlocked} kept ${vm.keptSongs.map { it.file.name + " " + it.song.name }}"); snap("$n save")
       r.runOnUiThread { vm.message = null; vm.wantPage = Page.SONGS }; wait(20); snap("$n songs")
-      r.runOnUiThread { vm.playSong("kept:${vm.keptSongs[0].file.name}", vm.keptSongs[0].song) }; until { vm.message != null }; println("PAINT $n play without the game: ${vm.message}"); snap("$n asks")
+      r.runOnUiThread { vm.playSong("kept:${vm.keptSongs[0].file.name}", vm.keptSongs[0].song) }; until { vm.playedSecs > 0.2 }; println("PAINT $n play without the game: ${vm.playingSong}"); r.runOnUiThread { vm.stopSong() }; wait(3)
       r.runOnUiThread { vm.message = null; vm.usePaintGame(sav) }; until { vm.message != null }; println("PAINT $n wrong file: ${vm.message}")
       r.runOnUiThread { vm.message = null; vm.playSong("kept:${vm.keptSongs[0].file.name}", vm.keptSongs[0].song) }; until { vm.playedSecs > 0.2 }; println("PAINT $n ours ${vm.playingSong} ${vm.playedSecs} says ${vm.message} asks ${vm.lsdjRomWanted}"); snap("$n ours")
       r.runOnUiThread { vm.stopSong(); vm.message = null; vm.usePaintGame(rom) }; until { vm.message != null }; println("PAINT $n added: ${vm.message}"); r.runOnUiThread { vm.message = null; vm.playSong("kept:${vm.keptSongs[0].file.name}", vm.keptSongs[0].song) }
       until { vm.playedSecs > 0.2 }; println("PAINT $n plays ${vm.playingSong} ${vm.playedSecs} says ${vm.message} own ${vm.paintSound?.songs?.map { it.name }}"); vm.message = null; snap("$n plays"); toEnd(); snap("$n end")
       val before = vm.playingSong; r.runOnUiThread { val s = vm.paintSound!!.songs; vm.playSong("paint:${s[0].name}", s[0], s.map { "paint:${it.name}" to it }) }; wait(6); println("PAINT $n from $before to ${vm.playingSong} skip ${vm.canSkip}"); r.runOnUiThread { vm.stopSong() }; wait(3)
       r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("More"), substring = true) and androidx.compose.ui.test.hasContentDescription("Mario Paint 1", substring = true)).onLast().performClick(); step(500); snap("$n more")
-      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Audio"), substring = true) and androidx.compose.ui.test.hasContentDescription("Mario Paint 1", substring = true)).onLast().performClick(); step(900); snap("$n audio"); hit("Cancel"); step(500)
+      r.onAllNodes(androidx.compose.ui.test.hasContentDescription(tr("Save to"), substring = true) and androidx.compose.ui.test.hasContentDescription("Mario Paint 1", substring = true)).onLast().performClick(); step(900); hit("Audio file…"); snap("$n audio"); hit("Cancel"); step(500)
       for (k in 0..3) { val got = ArrayList<Uri>(); vm.message = null; r.runOnUiThread { val s = vm.paintSound!!.songs[0]; when (k) { 0 -> vm.songAudio(s, true, 0); 1 -> vm.songAudio(s, true, 0, apart = true); 2 -> vm.songAudio(s, false, 0, score = Score.MIDI); else -> vm.songAudio(s, true, 0) { got += it } } }; until(600) { vm.message != null || got.isNotEmpty() }; println("PAINT $n file $k: ${vm.message} $got") }
       snap("$n made"); vm.message = null
       r.runOnUiThread { vm.renameKept(vm.keptSongs[0], "Été, new") }; until { vm.keptSongs.firstOrNull()?.song?.name == "Été, new" }; println("PAINT $n named ${vm.keptSongs.map { it.file.name + " " + it.song.name }}")
@@ -2802,11 +2814,11 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.editSong(k.song as PaintSong, k.file) }; wait(4); hit("Close"); wait(4); check("$n closes by itself", vm.songEdit == null)
       r.runOnUiThread { vm.editSong(vm.paintSound!!.songs[0]) }; wait(); snap("$n game's"); hit("Clear"); hit("Mario"); tap(1, 3); hit("Close"); wait(3); hit("Throw away"); wait(4); check("$n thrown away", vm.songEdit == null && vm.keptSongs.size == 2)
       // Into a save: its drawing stays.
-      val uri = file("into.srm", save); r.runOnUiThread { vm.message = null; vm.songToSave(made, uri) }; until { vm.message != null }; println("PAINT $n into a save: ${vm.message}"); check("$n written ${vm.message}", vm.message!!.startsWith("In Download")); vm.message = null
+      val uri = file("into.srm", save); r.runOnUiThread { vm.message = null; vm.songToSave(made, uri) }; until { vm.message != null }; println("PAINT $n into a save: ${vm.message}"); check("$n written ${vm.message}", vm.message!!.startsWith("Saved in") && MarioPaint.read(File(uri.path!!).readBytes()) != null && !File(uri.path!!).readBytes().contentEquals(save)); vm.message = null
       // Parked when the app goes away, and there again after.
       r.runOnUiThread { vm.editSong() }; wait(4); tap(2, 6); r.runOnUiThread { vm.parkEdit() }; val f = File(app.filesDir, "song-open.paintsong"); check("$n parked", f.exists() && PaintSong.read(f.readBytes())!!.has(2, 6)); hit("Close"); wait(3); hit("Throw away"); wait(4); check("$n not parked any more", !f.exists())
       println("PAINT $n done, no words for $missed"); scen.close() }
-    board(name, 2, 13) }
+    board(name, 2, 12) }
   /** Fill with Mario Paint's colours and patterns: on a drawing of its in full colour (its own, then a palette, then our dots), undone; the pen after it; then on a grey photo in shades. */
   private fun paintFill(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
     fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
@@ -2888,17 +2900,19 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun juniorA() = junior("juniorA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
   fun juniorB() = junior("juniorB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
   private fun junior(name: String, vararg looks: IntroStyle?) { val lang = listOf("en", "nl", "de", "ja", "es", "fr", "it", "pt")
-    fun save(n: String, cam: Boolean = false) = CardSaves.Found(FatCard.Entry("$n.sav", false, 0x20000, 3), cam)
-    for (l in looks) { val n = l?.name ?: "plain"; val i = l?.ordinal ?: 0
+    fun entry(n: String, kind: CardGames.Kind, game: Boolean = false) = CardGames.Entry(n, kind, if (kind == CardGames.Kind.NONE) null else GameCard.Item("SAVER", "$n.sav", 0x20000, null), if (game) GameCard.Item("", "$n.gb", 0x100000, null) else null)
+    val song = LsdjSave.SongFile("NIGHT", 0, ByteArray(LsdjSave.SONG))
+    for (l in looks) { val n = l?.name ?: "plain"; val i = l?.ordinal ?: 0; fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $n $what") }
       start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[i % lang.size]); hit("Later"); missed.clear()
       vm.gameOffer = CamViewModel.GameOffer(JuniorCard.NAME, false, 0, card = true); step(500); snap("$n offer"); vm.gameOffer = null
-      vm.juniorSaves = listOf(save("lsdj9_2_L"), save("photo", true)); step(500); snap("$n two")
-      vm.juniorSaves = List(14) { save(if (it == 1) "A very long name for a save that goes on and on (World) (Rev 2)" else "Save $it", it % 3 == 0) }; step(500); snap("$n many")
-      if (r.onAllNodes(hasText(tr("Open"), ignoreCase = true)).fetchSemanticsNodes().isEmpty()) println("PAINT FAIL $n no Open")
-      hit("Close"); step(400); if (vm.juniorSaves != null) println("PAINT FAIL $n stays open")
-      for (m in listOf("No LSDj or camera saves there.", FatCard.NONE, "Only an EZ-Flash Junior with firmware 6 can be read so far.")) { vm.message = m; step(500) }; snap("$n said"); vm.message = null
+      vm.cardView = CardView(true, listOf(entry("lsdj9_2_L", CardGames.Kind.SONGS), entry("photo", CardGames.Kind.CAMERA))); step(500); snap("$n two")
+      vm.cardView = CardView(true, listOf(entry("lsdj9_2_L", CardGames.Kind.SONGS), entry("lsdj(SAV3)", CardGames.Kind.SONG)), song); step(500); snap("$n put")
+      r.runOnUiThread { vm.turnLsdjTool(true) }; val all = List(12) { k -> entry(if (k == 1) "A very long name for a copy that goes on and on (World) (Rev 2)" else "lsdj(SAV${k + 1})", CardGames.Kind.entries[k % 4], game = k % 4 != 2) }
+      vm.cardView = CardView(false, all); step(500); snap("$n tool"); hit(tr("More") + " lsdj(SAV1)"); snap("$n menu"); hit("Duplicate"); snap("$n copy"); hit("Cancel"); hit(tr("More") + " lsdj(SAV1)"); hit("Delete"); snap("$n delete"); hit("Cancel")
+      hit("Close"); step(400); check("stays open", vm.cardView == null)
+      r.runOnUiThread { vm.homeNewer = true }; step(400); snap("$n newer"); hit("Cancel"); check("asks on", !vm.homeNewer); vm.songBack = song to CardHome(true, all[0], ""); step(400); snap("$n back"); hit("Not now"); check("back stays", vm.songBack == null)
       println("PAINT $n done, no words for $missed"); scen.close() }
-    board(name, 2, 8) }
+    board(name, 2, 10) }
   fun nanoOffer() { val lang = listOf("en", "es", "ja", "nl", "de", "fr", "pt", "it")
     for ((i, l) in (listOf(null) + IntroStyle.entries.filter { it != IntroStyle.OFF }).withIndex()) { val n = l?.name ?: "plain"
       start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[i % lang.size]); hit("Later"); missed.clear()
@@ -3259,7 +3273,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       missed.clear(); r.runOnUiThread { vm.openSaveFile(file("two.gbs", GbsTest.file())) }; until { vm.keptSongs.isNotEmpty() && MenuPages.songs }; wait(30); check("opened", vm.keptSongs.size == 1 && vm.message?.contains("GBS") == true); snap("$n opened"); vm.message = null
       val k = vm.keptSongs[0]; hit(tr("Play") + " Two tones"); until { vm.playedSecs > 0.2 }; check("plays the first", vm.playingName == "Two tones 2" && k.playing(vm.playingSong)); r.runOnUiThread { vm.skipSong(1) }; until { vm.playingName == "Two tones 3" }; check("next ${vm.playingName}", vm.playingName == "Two tones 3")
       hit(tr("Stop") + " Two tones"); wait(4); check("stops", vm.playingSong == null)
-      hit(tr("More") + " Two tones"); hit("Audio"); hit("hUGETracker"); snap("$n as uge"); hit("Cancel"); wait(2)
+      hit(tr("Save to") + " Two tones"); snap("$n save to"); hit("Audio file…"); hit("hUGETracker"); snap("$n as uge"); hit("Cancel"); wait(2)
       hit(tr("More") + " Two tones"); snap("$n menu"); hit("All songs"); hit("${tr("Play")} ${tr("Song 1")}"); until { vm.playedSecs > 0.2 }; snap("$n list"); check("one picked", vm.playingName == "Two tones 1"); hit("Close"); r.runOnUiThread { vm.stopSong() }; wait(3)
       r.runOnUiThread { vm.renameKept(vm.keptSongs[0], "Été") }; until { vm.keptSongs[0].song.title == "Été" }; check("renamed ${vm.keptSongs[0].file.name}", vm.keptSongs.size == 1)
       r.runOnUiThread { vm.addSongs(listOf(file("again.gbs", GbsTest.file()))) }; until { vm.message != null }; check("again", vm.message == "Already kept." && vm.keptSongs.size == 1); vm.message = null
@@ -3291,6 +3305,54 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     board(name, 2, 10) }
   fun songFilesA() = songFiles("songFilesA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
   fun songFilesB() = songFiles("songFilesB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
+  /** Favorites, playlists, the scope, loops and the sleep timer; then the music bar with what it can do, the Sound window, Save to, the way into LSDj, and the MIDI keyboard's window. */
+  private fun lists(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it", "pt"); val rom = System.getenv("LSDJ_ROM")?.let { File(it) }
+    fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
+    for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      start("nosave" to true, "songsUnlocked" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later")
+      fun wait(k: Int = 12) = repeat(k) { Thread.sleep(40); step(100) }
+      fun until(k: Int = 400, ok: () -> Boolean) { var i = 0; while (!ok() && i++ < k) { Thread.sleep(25); step(40) } }
+      fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $n $what | ${vm.message}") }
+      missed.clear(); val tune = MidiSong.make(List(64) { MidiSong.Hit(0, 60 + it % 12, 100, it / 2.0, it / 2.0 + 0.4) }, 120.0, "Evening walk")!!
+      r.runOnUiThread { vm.addSongs(listOf(file("two.gbs", GbsTest.file()), file("walk.uge", tune.bytes()))) }; until { vm.keptSongs.size == 2 }; r.runOnUiThread { vm.wantPage = Page.SONGS }; wait(20); vm.message = null
+      val g = vm.keptSongs.first { it.song is GbsSong }; val u = vm.keptSongs.first { it.song is HugeSong }; r.runOnUiThread { vm.playSong(u.first.first, u.first.second, g.queue + u.queue) }; until { vm.playedSecs > 0.2 }; snap("$n bar")
+      hit("Pause"); hit("Favorite"); until { vm.songLists.isNotEmpty() }; wait(3); check("star ${vm.songLists}", vm.songLists == listOf(SongList("", listOf(vm.playingSong!!)))); hit(tr("More") + " Two tones"); hit("All songs"); hit("${tr("More")} ${tr("Song 2")}"); hit("Playlists…"); snap("$n lists"); r.runOnUiThread { vm.putInList("On the bus", g.queue[1].first, g.queue[1].second, true) }; until { vm.songLists.size == 2 }; wait(4); snap("$n in lists"); hit("Close"); wait(2); hit("Close"); wait(3)
+      r.runOnUiThread { vm.putInList("On the bus", u.first.first, u.first.second, true) }; until { vm.songLists[1].songs.size == 2 }; wait(2); hit(tr("Play") + " On the bus"); until { vm.playingName == "Two tones 2" && vm.playedSecs > 0.2 }; check("list plays ${vm.playingName}", vm.playingList == "On the bus"); r.runOnUiThread { vm.skipSong(1) }; until { vm.playedSecs > 0.2 && vm.playingName == "Evening walk" }; check("list goes on ${vm.playingName}", vm.playingName == "Evening walk"); hit("Scope"); until { vm.songScope.channels == 4 && vm.playedSecs > 1.5 }; snap("$n scope"); check("scope", vm.songScope.look(0, vm.heardFrames(), FloatArray(SongScope.WIDE))); hit("Loops: 2"); hit("Loops: 3"); check("loops ${vm.songLoops}", vm.songLoops == 3); hit("Sleep timer"); hit("30 min"); wait(2); check("sleeps ${vm.sleepLeft}", vm.sleepLeft == 30); snap("$n timer"); r.runOnUiThread { vm.pickLoops(1) }; until(600) { vm.playingName != "Evening walk" }; check("goes on by itself ${vm.playingName} ${vm.playedSecs}", vm.playingName != "Evening walk" || vm.playingSong == null); r.runOnUiThread { vm.playList(vm.songLists[1]) }; until(600) { vm.playingName == "Evening walk" }; check("goes on to the next ${vm.playingName}", vm.playingName == "Evening walk"); r.runOnUiThread { vm.pickLoops(3) }
+      hit(tr("More") + " On the bus"); hit("All songs"); snap("$n list open"); hit(tr("More") + " Evening walk"); hit("Move up"); until { vm.songLists[1].songs[0] == u.first.first }; check("moved ${vm.songLists}", vm.songLists[1].songs[0] == u.first.first); hit("Close"); wait(2); r.runOnUiThread { vm.renameKept(vm.keptSongs.first { it.song is HugeSong }, "Night walk") }; until { vm.songLists.all { l -> l.songs.any { "Night" in it } } && vm.songsOf(vm.songLists[1]).size == 2 }; check("follows ${vm.songLists}", vm.songLists.all { l -> l.songs.any { "Night" in it } } && vm.songsOf(vm.songLists[1]).size == 2)
+      hit("Stop", last = true); wait(2); check("timer off", vm.sleepLeft == 0); r.runOnUiThread { vm.pickLoops(2); vm.turnScope(); vm.renameKept(vm.keptSongs.first { it.song is HugeSong }, "Evening walk") }; wait(12); r.runOnUiThread { vm.playSong(u.first.first, u.first.second, g.queue + u.queue) }; until { vm.playedSecs > 0.2 }
+      // A one-line field in a window never comes to rest here (Google's own neither): last.
+      hit(tr("More") + " Evening walk"); hit("Playlists…"); hit("New playlist"); snap("$n new list")
+      println("PAINT $n done, no words for $missed"); scen.close() }
+    board(name, 2, 7) }
+  fun listsA() = lists("listsA", null)
+  fun listsB() = lists("listsB", IntroStyle.DMG); fun listsE() = lists("listsE", IntroStyle.GBC)
+  fun listsC() = lists("listsC", IntroStyle.GBA, IntroStyle.SGB)
+  fun listsD() = lists("listsD", IntroStyle.GBP, IntroStyle.CTR)
+  /** The rest of it. */
+  private fun music(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it", "pt"); val rom = System.getenv("LSDJ_ROM")?.let { File(it) }
+    fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
+    for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      start("nosave" to true, "songsUnlocked" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later")
+      fun wait(k: Int = 12) = repeat(k) { Thread.sleep(40); step(100) }
+      fun until(k: Int = 400, ok: () -> Boolean) { var i = 0; while (!ok() && i++ < k) { Thread.sleep(25); step(40) } }
+      fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $n $what | ${vm.message}") }
+      missed.clear(); val tune = MidiSong.make(List(64) { MidiSong.Hit(0, 60 + it % 12, 100, it / 2.0, it / 2.0 + 0.4) }, 120.0, "Evening walk")!!
+      r.runOnUiThread { vm.addSongs(listOf(file("two.gbs", GbsTest.file()), file("walk.uge", tune.bytes()))) }; until { vm.keptSongs.size == 2 }; r.runOnUiThread { vm.wantPage = Page.SONGS }; wait(20); vm.message = null
+      val g = vm.keptSongs.first { it.song is GbsSong }; val u = vm.keptSongs.first { it.song is HugeSong }; r.runOnUiThread { vm.playSong(u.first.first, u.first.second, g.queue + u.queue) }; until { vm.playedSecs > 0.2 }; snap("$n bar")
+      hit("Shuffle"); hit("Repeat"); check("turned", vm.songShuffle && vm.songRepeat == Repeat.ALL); hit("Pause"); check("paused", vm.songPaused); snap("$n paused"); hit("Play", last = true); wait(3)
+      hit("Sound"); snap("$n sound"); hit("Softer"); check("softer", vm.songSound.soft == 1); hit("Close"); r.runOnUiThread { vm.stopSong(); vm.sound(SongSound()) }; wait(3)
+      hit(tr("Save to") + " Evening walk"); snap("$n save to"); hit("Audio file…"); hit("GBS"); snap("$n as gbs"); hit("Cancel"); wait(2)
+      r.runOnUiThread { vm.songAudio(tune, wav = false, seconds = 0, score = Score.GBS) }; until { vm.message != null }; check("gbs ${vm.message}", vm.message == "Saved Evening walk.gbs to Download/Handheld Studio/hUGETracker."); vm.message = null
+      val part = SongMix.Part(tune, tune); vm.mix = SongMix(listOf(part), SongLsdj.Made(ByteArray(LsdjSave.SONG), listOf(128), listOf(1, 1, 1, 1))); wait(3); snap("$n to lsdj")
+      vm.mix = SongMix(listOf(part.with(from = 2, to = 6), SongMix.Part(g.queue[1].second, tune), part), SongLsdj.Made(ByteArray(LsdjSave.SONG), listOf(64, 48, 0), listOf(1, 1, 1, 1))); wait(3); snap("$n mix"); hit("Add a song"); snap("$n add"); hit("Cancel"); hit("Cancel"); check("mix closed", vm.mix == null)
+      vm.mixing = 0.4f; wait(2); snap("$n listening"); vm.mixing = null; wait(2)
+      hit("MIDI keyboard"); wait(3); snap("$n keys"); hit("Cancel"); wait(2)
+      if (rom != null && l == looks[0]) { rom.copyTo(vm.lsdjRomFile, overwrite = true); r.runOnUiThread { vm.mixIn(tune) }; until(1600) { vm.mix?.made != null }; check("into lsdj ${vm.mix?.made?.parts}", vm.mix?.made?.parts == listOf(128)); hit("Play"); until(1200) { vm.playedSecs > 0.5 }; check("sounds ${vm.playedSecs}", vm.playingSong == SongMix.KEY); snap("$n real"); hit("Save to"); wait(4); snap("$n on"); check("closed", vm.mix == null && vm.playingSong == null); hit("Handheld Studio"); until { vm.keptSongs.size == 3 }; check("kept ${vm.keptSongs.map { it.song.name }}", vm.keptSongs.any { it.song.name == "EVENINGW" }) }
+      println("PAINT $n done, no words for $missed"); scen.close() }
+    board(name, 2, 12) }
+  fun musicA() = music("musicA", null, IntroStyle.DMG)
+  fun musicB() = music("musicB", IntroStyle.GBC, IntroStyle.GBA)
+  fun musicC() = music("musicC", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
   /** The line under every song: what it was made with, its length if known. */
   fun songLines() { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
     for (l in listOf(null) + IntroStyle.entries.drop(1)) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }

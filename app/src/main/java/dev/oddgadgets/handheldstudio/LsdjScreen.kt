@@ -205,7 +205,7 @@ fun LsdjDialog(vm: CamViewModel) {
         AppDialog(onDismissRequest = { asking = false },
             title = { Text("Keep your changes?") },
             text = { Text(when { alone -> "Kept in Handheld Studio."; vm.songsUri != null -> "Written to the backup."; else -> "Written to the cartridge." }) },
-            confirmButton = { AppButton(shape = btnShape(), onClick = { asking = false; vm.closeLsdj(true) }) { Text(if (alone) "Keep" else "Write") } },
+            confirmButton = { SaveToButton(onClick = { asking = false; vm.closeLsdj(true) }) { Text(if (alone) "Keep" else "Write") } },
             dismissButton = { Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 AppTextButton(shape = btnShape(), onClick = { asking = false; vm.closeLsdj(false) }) { Text("Throw away") }
                 AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); asking = false }) { Text("Back") }
