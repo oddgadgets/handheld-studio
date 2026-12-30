@@ -25,8 +25,9 @@ class HugeSong(override val name: String, override val by: String?, val comment:
     /** How often a second its player runs. */
     val hz get() = timer?.let { 4096.0 / (256 - it) } ?: ChipSource.SCREEN
     val count get() = orders.maxOf { it.size }
-    override val seconds by lazy { val p = HugePlayer(this) { _, _ -> }; val seen = HashSet<Int>(); var n = 0; while (n < hz * 1800) { if (p.top && !seen.add(p.at)) break; p.tick(); n++ }; n / hz }
-    override fun player(): TunePlayer = ChipTune(GbRecorder({ apart, _ -> lateinit var chip: GbApu; val p = HugePlayer(this) { r, v -> chip.write(r, v) }; ChipSource(hz) { p.tick() }.also { chip = it.apu; chip.apart = apart; p.start() } }, once = seconds), this, hz) { Math.round(hz * 15 / (ticks and 255).let { if (it == 0) 256 else it }).toInt().coerceIn(20, 999) }
+    private val round by lazy { ChipDriver.round(hz, HugePlayer(this) { _, _ -> }) }
+    override val seconds get() = round.first
+    override fun player(): TunePlayer = ChipTune.of(this, hz, round, Math.round(hz * 15 / (ticks and 255).let { if (it == 0) 256 else it }).toInt().coerceIn(20, 999)) { HugePlayer(this, it) }
 
     private fun write(): ByteArray { val o = java.io.ByteArrayOutputStream()
         fun byte(v: Int) = o.write(v)
@@ -93,20 +94,19 @@ class HugeSong(override val name: String, override val by: String?, val comment:
 }
 
 /** hUGEDriver, line by line: what it writes to the sound chip ([chip]: register, value) each [tick]. Its oddities are part of the songs, so they're here too. Calls to a song's own code (effect 6) do nothing. */
-class HugePlayer(private val song: HugeSong, private val chip: (Int, Int) -> Unit) {
+class HugePlayer(private val song: HugeSong, private val chip: (Int, Int) -> Unit) : ChipDriver {
     private class Channel { var period = 0; var target = 0; var note = 0; /** What goes with the high bits: start, and whether its length counts. */ var mask = 0; var table: IntArray? = null; var row = 0 }
     private val channels = List(4) { Channel() }
     /** What was last written; the first volume is what a Game Boy's own start leaves there. */
     private val io = IntArray(0x40).also { it[0x12] = 0xF3 }
     private var perRow = song.ticks and 255; private var counter = 0; private var tick = 0; private var rowBreak = 0; private var nextOrder = 0; private var row = 0; private var order = 0; private var wave = -1; private var step = 0
-    /** At the start of a row, and which that is (with the tempo). */
-    val top get() = tick == 0
-    val at get() = (order shl 14) or (row shl 8) or perRow
+    /** The row it's at the start of, with the tempo. */
+    override val begins get() = if (tick == 0) (order shl 14) or (row shl 8) or perRow else null
 
     private fun out(r: Int, v: Int) { io[r] = v and 255; chip(r, v and 255) }
-    fun start() { out(0x26, 0x80); out(0x25, 0xFF); out(0x24, 0x77) }
+    override fun start() { out(0x26, 0x80); out(0x25, 0xFF); out(0x24, 0x77) }
 
-    fun tick() = with(HugeSong) {
+    override fun tick(): Unit = with(HugeSong) {
         for ((c, k) in channels.withIndex()) {
             val x = song.orders[c].getOrNull(order)?.let { song.patterns[it] }?.get(row) ?: NOTHING
             if (tick == 0) {

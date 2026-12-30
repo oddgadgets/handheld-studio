@@ -17,6 +17,21 @@ class GbConsole(private val gb: MiniGb) : GbSource {
     override fun hum(on: GbHum?) { apu.hum = on; if (on != null) gb.draws = true }
     private companion object { const val SECOND = 4194304.0 }
 }
+/** A song's own player, for the chip alone: writes to it each [tick]. */
+interface ChipDriver {
+    fun start()
+    fun tick()
+    /** Where in the song the next tick begins, as a number of its own; null when that's halfway something. */
+    val begins: Int?
+    /** It stopped, for good. */
+    val done: Boolean get() = false
+    companion object {
+        /** How many seconds [p] takes once round, and whether it goes on after that. */
+        fun round(hz: Double, p: ChipDriver): Pair<Double, Boolean> { val seen = HashSet<Int>(); var n = 0
+            while (n < hz * 1800) { if (p.done) return n / hz to false; if (p.begins?.let(seen::add) == false) break; p.tick(); n++ }
+            return n / hz to true }
+    }
+}
 /** The chip alone; [tick] writes to it [hz] times a second. */
 class ChipSource(hz: Double, color: Boolean = false, private val tick: (GbApu) -> Unit) : GbSource {
     override val apu = GbApu(GbRecorder.RATE, color)
@@ -30,11 +45,11 @@ class ChipSource(hz: Double, color: Boolean = false, private val tick: (GbApu) -
 
 /** The sound of a [GbSource] as it's made, or for a file: LSDj's songs, GBS files and those of the trackers all go through here. */
 class GbRecorder(/** Up and ready to play; [apart]: each channel can be had by itself. */ private val start: (apart: Boolean, cancel: () -> Boolean) -> GbSource,
-                 /** How long once round takes, when that's known without listening. */ private val once: Double? = null,
+                 /** How long once round takes and whether it goes on after that, when that's known without listening ([ChipDriver.round]). */ private val round: Pair<Double, Boolean>? = null,
                  /** What sets it going, when that's part of the song ([GbSource.go] for a while). */ private val begin: (GbSource, (Double) -> Boolean) -> Unit = { _, _ -> }) {
     /**
      * Hands over each quarter second as it's made ([onChunk] gets the stereo samples, 16-bit at [RATE], and the time played so far): for playing
-     * while it runs. Ends after [quiet] seconds of silence once it has played; one that makes no sound at all after [NOTHING_S]. [hum] can change while it plays.
+     * while it runs. Ends after [quiet] seconds of silence once it has played (not when it's known to go on); one that makes no sound at all after [NOTHING_S]. [hum] can change while it plays.
      */
     fun stream(maxSeconds: Int = 600, quiet: Double = 3.0, cancel: () -> Boolean = { false }, hum: () -> Boolean = { false },
                /** Each channel by itself too, just before the mix of that stretch. */ apart: ((List<ShortArray>) -> Unit)? = null, /** Hears the notes. */ notes: ChipEar? = null, onChunk: (ShortArray, Double) -> Unit) {
@@ -57,7 +72,7 @@ class GbRecorder(/** Up and ready to play; [apart]: each channel can be had by i
             val pcm = apu.drain()
             if (peak > 300) { played = true; silent = 0.0 } else if (played) silent += chunk
             t += chunk; onChunk(pcm, t)
-            if (played && silent >= quiet || !played && t >= NOTHING_S) break
+            if (played && silent >= quiet && round?.second != true || !played && t >= NOTHING_S) break
         }
     }
 
@@ -67,7 +82,7 @@ class GbRecorder(/** Up and ready to play; [apart]: each channel can be had by i
      */
     fun record(maxSeconds: Int = 180, quiet: Double = 3.0, progress: (Float) -> Unit = {}, cancel: () -> Boolean = { false }, hum: Boolean = false,
                onePass: Boolean = false, apart: ((List<ShortArray>) -> Unit)? = null, notes: ChipEar? = null, mix: (ShortArray) -> Unit): TunePlayer.Length {
-        val loops = if (onePass && once == null) LoopFinder(RATE) else null; var looped: Int? = null; val end = once?.takeIf { onePass }?.let { Math.round(it * RATE).toInt() }
+        val loops = if (onePass && round == null) LoopFinder(RATE) else null; var looped: Int? = null; val end = round?.takeIf { onePass && it.second }?.let { Math.round(it.first * RATE).toInt() }
         var made = 0; var loud = 0
         stream(maxSeconds, quiet, { cancel() || looped != null }, { hum }, apart, notes) { pcm, t ->
             mix(pcm); progress((t / maxSeconds).toFloat())
@@ -151,5 +166,10 @@ class ChipTune(private val sound: GbRecorder, private val tune: Tune, private va
         if (cancel()) return null
         val until = len.frames.toDouble() / GbRecorder.RATE - if (len.looped) len.fade else 0.0; val name = tune.name.trim().ifEmpty { "song" }
         return when (kind) { Score.MIDI -> midi.file(until, name); Score.UGE -> uge.song(name, tune.by, until)?.bytes() }
+    }
+    companion object {
+        /** For a song that has a [driver] in the app: [round] is what [ChipDriver.round] says of it. */
+        fun of(tune: Tune, hz: Double, round: Pair<Double, Boolean>, bpm: Int, driver: (chip: (Int, Int) -> Unit) -> ChipDriver) = ChipTune(GbRecorder({ apart, _ -> lateinit var chip: GbApu; val p = driver { r, v -> chip.write(r, v) }
+            ChipSource(hz) { p.tick() }.also { chip = it.apu; chip.apart = apart; p.start() } }, round), tune, hz) { bpm }
     }
 }

@@ -3,6 +3,7 @@ MIT License (Expat)
 SameBoy: Copyright (c) 2015-2026 Lior Halphon
 usb-serial-for-android: Copyright (c) 2011-2013 Google Inc., Copyright (c) 2013 Mike Wakerly
 liblsdj: Copyright (c) 2018 Stijn Frishert
+Trackerboy: Copyright (c) 2019 stoneface
 LSDPatcher: Copyright (c) 2001 Johan Kotlinski, 2017 Florian Dormont
 gb-printer-web: Copyright (c) 2020 Andreas Hahn
 

@@ -214,7 +214,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                         { if (k.playing(vm.playingSong)) vm.stopSong() else k.first.let { (id, f) -> vm.playSong(id, f, vm.keptSongs.flatMap { it.queue }) } },
                         listOfNotNull(if (k.queue.size > 1) RowAct("All songs", Icons.Default.MusicNote) { vm.sfx(Sfx.OPEN); listing = k } else null) +
                         ((k.song as? PaintSong)?.let { painted(it, k.file) } ?: common({ it(k.first.second) }, keep = false, edit = lsdj != null)) +
-                        RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(name, when (k.song) { is LsdjSave.SongFile -> LsdjSave.NAME; is GbsSong -> GbsSong.TEXT; else -> null }) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
+                        RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(name, when (k.song) { is LsdjSave.SongFile -> LsdjSave.NAME; is GbsSong -> GbsSong.TEXT; is TbmSong -> TbmSong.TEXT; else -> null }) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
                         add = if (lsdj != null && s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null, moves = movesOver(vm))
                 }
             }
@@ -242,7 +242,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     naming?.let { (old, most, rename) -> NameDialog(old, most, { naming = null; rename(it) }) { vm.sfx(Sfx.CLOSE); naming = null } }
     listing?.let { k -> AppDialog(onDismissRequest = { vm.sfx(Sfx.CLOSE); listing = null }, title = { Text(k.song.title, own = true) },
         text = { val at = k.queue.indexOf(k.first); LazyColumn(Modifier.heightIn(max = 420.dp), androidx.compose.foundation.lazy.rememberLazyListState(at)) { items(k.queue.size, key = { it }) { i -> val (id, f) = k.queue[i]
-            SongRow(vm, tr("Song ${i + 1}"), null, vm.playingSong == id, { vm.playSong(id, f, k.queue) }, listOf(audio { it(f) })) } } },
+            SongRow(vm, f.own ?: tr("Song ${i + 1}"), null, vm.playingSong == id, { vm.playSong(id, f, k.queue) }, listOf(audio { it(f) })) } } },
         confirmButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); listing = null }) { Text("Close") } }) }
     forgetting?.let { k ->
         AppDialog(onDismissRequest = { forgetting = null },

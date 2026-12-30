@@ -17,6 +17,8 @@ interface Tune {
     val by: String? get() = null
     /** A file with more songs in it: all of them, in order; else only this one. */
     val all: List<Tune> get() = listOf(this)
+    /** What it's called there, when it has a name of its own. */
+    val own: String? get() = null
     /** What that file is called. */
     val title: String get() = name
     /** What plays it, when nothing else is needed for that; null: a game file is ([tunePlayer]). */
@@ -60,13 +62,13 @@ enum class Score(val label: String, val ending: String, val mime: String, val ab
 
 /** The files songs are kept in, all kinds: the one place that knows them by their endings and by what's in them. */
 object TuneFiles {
-    private val PROGRAMS = mapOf("lsdsng" to LsdjSave.PROGRAM, "lsdprj" to LsdjSave.PROGRAM, PaintSong.ENDING to MarioPaint.NAME, GbsSong.ENDING to GbsSong.PROGRAM, HugeSong.ENDING to HugeSong.PROGRAM)
+    private val PROGRAMS = mapOf("lsdsng" to LsdjSave.PROGRAM, "lsdprj" to LsdjSave.PROGRAM, PaintSong.ENDING to MarioPaint.NAME, GbsSong.ENDING to GbsSong.PROGRAM, HugeSong.ENDING to HugeSong.PROGRAM, TbmSong.ENDING to TbmSong.PROGRAM)
     /** What the app keeps them as. */
     val ENDINGS = PROGRAMS.keys - "lsdprj"
     /** What a song file ending in [ending] was made with; null when that's no song. */
     fun program(ending: String): String? = PROGRAMS[ending.lowercase()]
     /** [data] as a song, called [stem] when it has no name of its own; null when it isn't one that says so (LSDj's don't: [LsdjSave.readFile]). */
-    fun read(data: ByteArray, stem: String): Tune? = GbsSong.read(data, stem) ?: HugeSong.read(data, stem)
+    fun read(data: ByteArray, stem: String): Tune? = GbsSong.read(data, stem) ?: HugeSong.read(data, stem) ?: TbmSong.read(data, stem)
     /** One the app kept, by its [ending]. */
     fun kept(data: ByteArray, ending: String, stem: String): Tune? = when (ending) { PaintSong.ENDING -> PaintSong.read(data); "lsdsng" -> LsdjSave.readFile(data); else -> read(data, stem) }
     /** Every song in a zip, as they're shared; empty when [data] is none, or has none. */

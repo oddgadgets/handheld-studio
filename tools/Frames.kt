@@ -3110,12 +3110,15 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.playSong(u.first.first, u.first.second, u.queue) }; until { vm.playedSecs > 0.2 }; check("uge plays", vm.playingName == "Scale in C"); snap("$n uge"); r.runOnUiThread { vm.stopSong() }; wait(3)
       r.runOnUiThread { vm.songAudio(u.song, wav = true, seconds = 60) }; until { vm.message != null }; check("uge audio ${vm.message}", vm.message == "Saved Scale in C.wav to Download/Handheld Studio/hUGETracker."); vm.message = null
       r.runOnUiThread { vm.saveSong(u.song) }; until { vm.message != null }; check("uge saved", vm.message == "Saved Scale in C to Download/Handheld Studio/hUGETracker."); vm.message = null
+      r.runOnUiThread { vm.addSongs(listOf(file("scale.tbm", TbmTest.file(songs = listOf("Up", "Down"), title = "A pair")))) }; until { vm.keptSongs.size == 12 }; wait(4); vm.message = null; val b = vm.keptSongs.first { it.song is TbmSong }; check("tbm about ${b.song.about()}", b.song.about() == "Trackerboy · 0:01 · ${tr("2 songs")} · Nobody")
+      r.runOnUiThread { vm.playSong(b.first.first, b.first.second, b.queue) }; until { vm.playingName == "Down" }; check("tbm plays on", vm.playingName == "Down"); snap("$n tbm"); hit(tr("More") + " A pair"); hit("All songs"); snap("$n tbm list"); hit("Close"); r.runOnUiThread { vm.stopSong() }; wait(3)
+      r.runOnUiThread { vm.songAudio(b.first.second, wav = false, seconds = 0, score = Score.UGE) }; until { vm.message != null }; check("tbm as uge ${vm.message}", vm.message == "Saved Up.uge to Download/Handheld Studio/Trackerboy."); vm.message = null
       r.runOnUiThread { vm.addSongs(listOf(file("bad.gbs", ByteArray(600)))) }; until { vm.message != null }; check("bad", vm.message == "No song in that file."); vm.message = null
       r.runOnUiThread { vm.songAudio(k.song, wav = true, seconds = 2) }; until { vm.message != null }; check("audio", vm.message == "Saved Two tones 2.wav to Download/Handheld Studio/GBS."); vm.message = null
       r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, score = Score.MIDI) }; until { vm.message != null }; check("midi", vm.message == "Saved Two tones 2.mid to Download/Handheld Studio/GBS."); vm.message = null
       r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, score = Score.UGE) }; until { vm.message != null }; check("as uge ${vm.message}", vm.message == "Saved Two tones 2.uge to Download/Handheld Studio/GBS."); vm.message = null
       run { val got = ArrayList<Uri>(); r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, score = Score.UGE) { got += it } }; until { got.isNotEmpty() || vm.message != null }; val b = got.firstOrNull()?.let { app.contentResolver.openInputStream(it)!!.readBytes() }; check("shared uge", b != null && HugeSong.read(b, "x")?.name == "Two tones 2") }
-      check("for a video ${vm.videoSongs.size}", vm.videoSongs.size == 49)
+      check("for a video ${vm.videoSongs.size}", vm.videoSongs.size == 51)
       println("PAINT $n done, no words for $missed"); scen.close() }
     board(name, 2, 10) }
   fun songFilesA() = songFiles("songFilesA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
