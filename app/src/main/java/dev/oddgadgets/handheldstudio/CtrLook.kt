@@ -226,7 +226,7 @@ object CtrLook {
 
     /** Each page's own colour for its tile in the dock. */
     fun tint(p: Page) = when (p) {
-        Page.ALBUM -> Color(0xFFF59A23); Page.LIBRARY -> Color(0xFF2AA6E0); Page.FRAMES -> Color(0xFFE8508C)
+        Page.ALBUM -> Color(0xFFF59A23); Page.LIBRARY, Page.PAINT -> Color(0xFF2AA6E0); Page.FRAMES -> Color(0xFFE8508C)
         Page.SONGS -> Color(0xFF9A6AD8); Page.STEREO -> Color(0xFF3DB8A8); Page.CAMERA -> Color(0xFF5DBB46); Page.SETTINGS -> Color(0xFF7A7A7A)
     }
 }

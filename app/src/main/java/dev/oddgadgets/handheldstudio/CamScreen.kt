@@ -72,10 +72,11 @@ fun CamScreen(vm: CamViewModel) {
     var trail by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(arrayListOf<Page>()) }
     fun go(want: Page, tapped: Boolean = false) {
         // With the SD card open, Library opens on its 3D photos (the tab still switches to Photos). Library tapped again
-        // in the bar flips between Photos and 3D photos (owner); from the menu it only closes it, as any page does.
+        // in the bar goes on to its next tab (owner); from the menu it only closes it, as any page does.
+        val tabs = vm.libraryTabs
         val to = when {
-            tapped && want == Page.LIBRARY && page == Page.LIBRARY && !navOpen && MenuPages.stereo -> Page.STEREO
-            want == Page.LIBRARY && page != Page.STEREO && vm.sdOpen && MenuPages.stereo -> Page.STEREO
+            tapped && want == Page.LIBRARY && page.home == Page.LIBRARY && !navOpen -> tabs[(tabs.indexOf(page) + 1) % tabs.size]
+            want == Page.LIBRARY && page.home != Page.LIBRARY && vm.sdOpen && MenuPages.stereo -> Page.STEREO
             else -> want
         }
         // Camera tapped again goes on to the next kind of camera, as Library does with its tabs (owner).
@@ -253,6 +254,10 @@ fun CamScreen(vm: CamViewModel) {
         BackHandler { vm.sfx(Sfx.CLOSE); vm.wantPage = Page.LIBRARY }
         shelfScreen(Shelf.THREE_D)
     }
+    Page.PAINT -> {
+        BackHandler { vm.sfx(Sfx.CLOSE); vm.wantPage = Page.LIBRARY }
+        shelfScreen(Shelf.PAINT)
+    }
     Page.SONGS -> {
         BackHandler { vm.sfx(Sfx.CLOSE); back() }
         SongsScreen(vm, onMenu = { navOpen = true })
@@ -424,12 +429,12 @@ fun CamScreen(vm: CamViewModel) {
     }
     vm.saveAsk?.let { list -> SaveAllDialog(vm, list, onChangeLook = { p -> vm.saveAsk = null; viewing = p }) }
     // Gone to the Library while something was on its way there: the rest plays from that side.
-    LaunchedEffect(page) { vm.shownPage = page; vm.libraryPage(page == Page.LIBRARY); vm.onFramesPage = page == Page.FRAMES; if (page != Page.ALBUM) vm.letGo() }
+    LaunchedEffect(page) { vm.shownPage = page; vm.libraryPage(page == Page.LIBRARY || page == Page.PAINT); vm.onFramesPage = page == Page.FRAMES; if (page != Page.ALBUM) vm.letGo() }
     // Super draws its effects as a paint program does: outlined, with a hard shadow.
     Box(Modifier.fillMaxSize().paintInk(LocalSuper.current?.kind == IntroStyle.SGB, (LocalScreenGrid.current?.cellPx ?: vm.gridCell).toFloat()) { vm.fxPlaying || FlyIn.flights.isNotEmpty() || Parcel.drops.isNotEmpty() }) {
         SendOverlay(vm, centers)
         CombineOverlay(vm, centers)
-        ArrivalOverlay(vm, centers, onLibrary = page == Page.LIBRARY && !navOpen)
+        ArrivalOverlay(vm, centers, tab = page.takeIf { (it == Page.LIBRARY || it == Page.PAINT) && !navOpen })
         SaveOverlay(vm, inside = false, centers)
         PrintOverlay(vm)
         ShotOverlay(vm)
@@ -469,7 +474,7 @@ fun CamScreen(vm: CamViewModel) {
             open == null -> emptyList()
             open.stereo != null && vm.stereoFresh?.uri == open.stereo?.uri -> emptyList()
             open.stereo != null -> if (open.inLibrary) vm.shownOf(vm.stereoShown) else vm.cardPhotos
-            open.inLibrary -> vm.shownOf(vm.libraryPhotos)
+            open.inLibrary -> vm.shownOf(vm.libraryPhotos.filter { it.paint == open.paint })
             open.index >= 30 -> listOf(open)
             else -> vm.live?.let { l -> l.photos.values.sortedBy { q -> q.index } } ?: vm.cartPhotos
         }

@@ -56,6 +56,8 @@ class CameraSave(val data: ByteArray, fromJapan: Boolean = false) {
         }
         /** Whether this photo lives in the library rather than on the camera. */
         val inLibrary: Boolean get() = index in LIBRARY_BASE until CARD3D_BASE
+        /** See [Library.Item.paint]. */
+        val paint: Boolean get() = MarioPaint.owns(width, height, parts, frameMs)
     }
 
     /** One of the photos an animation or merge is made of ([color]: a colour picture, [pixels] its grey version). */

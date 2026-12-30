@@ -434,11 +434,11 @@ private fun DrawScope.drawPacket(bundle: Bundle, shades: List<Color>, gt: Float,
  * The other side of a trip to the library, on the Library page: the photos that just came in ([CamViewModel.arrivals])
  * fly in from the menu's side in their [Bundle], which turns over, opens and is shaken until they've all fallen onto
  * their spots. Waits for the send
- * (or combine) on the other page to finish first; [onLibrary] = the Library page is showing.
+ * (or combine) on the other page to finish first; [tab] = the Library's tab that's showing, if one is.
  */
 @Composable
-fun ArrivalOverlay(vm: CamViewModel, centers: Map<Int, Offset>, onLibrary: Boolean) {
-    if (!vm.gbMode || !onLibrary) return
+fun ArrivalOverlay(vm: CamViewModel, centers: Map<Int, Offset>, tab: Page?) {
+    if (!vm.gbMode || tab == null) return
     val cell = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
     val shades = vm.fxShades()
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -448,15 +448,15 @@ fun ArrivalOverlay(vm: CamViewModel, centers: Map<Int, Offset>, onLibrary: Boole
     var t by remember { mutableFloatStateOf(0f) }
     var bundle by remember { mutableStateOf<Bundle?>(null) }
     var fat by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        fun ready() = size != IntSize.Zero && vm.arrivals.isNotEmpty() && vm.sending == null && vm.combining == null && vm.splitting == null && !vm.menuPeek && vm.shots.none { it.onto != null }
+    LaunchedEffect(tab) {
+        fun ready() = size != IntSize.Zero && vm.arrivals.isNotEmpty() && vm.wantPage == null && vm.pageTurn == null && vm.pageSwap == null && vm.sending == null && vm.combining == null && vm.splitting == null && !vm.menuPeek && vm.shots.none { it.onto != null }
         while (true) {
             snapshotFlow { ready() }.first { it }
             // The page has slid in and nothing else is flying.
             kotlinx.coroutines.delay(260)
             if (!ready()) continue
             // Only the ones on screen fly in (up to SHOWN); the rest are just there.
-            val new = vm.library.withIndex().filter { (_, it) -> it.id in vm.arrivals }.map { (i, it) -> it.id to it.photo(i) }
+            val new = vm.library.withIndex().filter { (_, it) -> it.id in vm.arrivals && vm.tabOf(it) == tab }.map { (i, it) -> it.id to it.photo(i) }
             val batch = new.filter { (_, p) -> centers[p.index]?.let { c -> c.y in origin.y..(origin.y + size.height) } == true }.take(PICKED_UP)
             val ids = batch.map { it.first }
             vm.arrivals.keys.filter { it !in ids }.forEach { vm.arrivals.remove(it) }

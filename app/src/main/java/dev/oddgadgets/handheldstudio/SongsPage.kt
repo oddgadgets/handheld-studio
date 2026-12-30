@@ -67,22 +67,20 @@ import kotlinx.coroutines.launch
 object MenuPages {
     var songs by mutableStateOf(false)
     var stereo by mutableStateOf(false)
-    // 3D photos is a tab of the Library ([LibraryTabs]), not a page of its own in menus.
-    val shown get() = Page.entries.filter { (it != Page.SONGS || songs) && it != Page.STEREO }
+    // The Library's tabs ([LibraryTabs]) are no pages of their own in menus.
+    val shown get() = Page.entries.filter { (it != Page.SONGS || songs) && it.home == it }
 }
 
-/** The menu or dock entry a page sits under: 3D photos under Library. */
-val Page.home get() = if (this == Page.STEREO) Page.LIBRARY else this
+/** The menu or dock entry a page sits under: the Library's tabs under Library. */
+val Page.home get() = if (this == Page.STEREO || this == Page.PAINT) Page.LIBRARY else this
 
-/** Library's two tabs, once 3D photos are found: Photos and 3D photos. */
+/** The Library's tabs, once there's something for a second one: Photos, 3D photos, Mario Paint. */
 @Composable
 fun LibraryTabs(vm: CamViewModel, page: Page) {
-    if (!MenuPages.stereo) return
-    ChipRow {
-        listOf(Page.LIBRARY to "Photos", Page.STEREO to "3D photos").forEach { (p, n) ->
-            PxChip(page == p, { if (page != p) { vm.sfx(Sfx.CLICK); vm.wantPage = p } }, { Text(n) }, icon = if (p == Page.STEREO) Icons.Default.ViewInAr else Icons.Default.PhotoLibrary)
-        }
-    }
+    // The one you're on stays when its last picture goes.
+    val tabs = Page.entries.filter { it == page || it in vm.libraryTabs }
+    if (tabs.size < 2) return
+    ChipRow { tabs.forEach { p -> PxChip(page == p, { if (page != p) { vm.sfx(Sfx.CLICK); vm.wantPage = p } }, { Text(if (p == Page.LIBRARY) "Photos" else p.label) }, icon = p.icon) } }
 }
 
 /** LSDj's songs: on the cartridge in the reader, or in an opened backup. Save, share, add, delete. */

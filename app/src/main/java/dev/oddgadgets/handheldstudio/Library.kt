@@ -33,6 +33,8 @@ object Library {
             return CameraSave.Photo(CameraSave.LIBRARY_BASE + n, -1, width, height, pixels, deleted = binnedAt != null, empty = false,
                 label = "$from · $day", stem = "Handheld-Studio-library-$id", color = color, binnedAt = binnedAt, parts = parts, frameMs = frameMs, info = info)
         }
+        /** In the Library's Mario Paint tab instead of between the photos. */
+        val paint = MarioPaint.owns(width, height, parts, frameMs)
         fun samePicture(p: CameraSave.Photo) = p.width == width && p.height == height && p.pixels.contentEquals(pixels) && p.color?.over contentEquals color?.over && samePictures(parts, p.parts)
     }
 

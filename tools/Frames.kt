@@ -2473,6 +2473,30 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       open(photo(c)); snap("$n color"); hit("Dithered"); snap("$n dithered"); r.runOnUiThread { vm.painting!!.full = true }; step(300); snap("$n too much"); hit("Leave out its animation"); hit("Cancel"); println("PAINT $n closed ${vm.painting == null}")
       open(photo(null, 5)); snap("$n moving"); hit("9 pictures"); snap("$n nine"); hit("Cancel"); println("PAINT $n no words for $missed"); scen.close() }
     board(name, 3, 9) }
+  /** The Library's Mario Paint tab: none before there's something for it; a save opened goes there and lands there, Photos keeps to photos, the Library's button goes round the tabs, what's removed can be recovered there, a colouring page lands there, and the viewer stays in its tab. */
+  private fun paintTab(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    val d = MarioPaintTest.blank(); for (y in 30 until 90) for (x in 40 until 160) MarioPaintTest.dot(d, 0x6000, x, y, 1 + x / 20); for (k in 0..3) for (y in 20 until 50) for (x in 20 + k * 12 until 50 + k * 12) MarioPaintTest.dot(d, 0, x + k % 2 * 128, y + k / 2 * 88, 7); d[0x5FFE] = 6
+    val save = File(app.cacheDir, "paint.srm").also { it.writeBytes(MarioPaintTest.pack(d)) }; val game = File(app.cacheDir, "paint.sfc").also { it.writeBytes(MarioPaintTest.game(0x50000, 0x72400)) }
+    for (l in looks) { val n = l?.name ?: "plain"; Library.load(app).forEach { Library.remove(app, it.id) }; File(app.filesDir, MarioPaint.FILE).delete(); app.filesDir.listFiles()!!.filter { it.name.startsWith("album_") }.forEach { it.delete() }
+      start("gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
+      fun wait(ms: Int = 24) = repeat(ms) { Thread.sleep(40); step(120) }
+      fun tell(w: String) = println("PAINT $n $w: page ${vm.shownPage} tabs ${vm.libraryTabs} library ${vm.library.map { "${it.width}x${it.height}${if (it.binnedAt != null) " bin" else ""}" }} arriving ${vm.arrivals.size} says ${vm.message}")
+      vm.addToLibrary(photos.filter { !it.empty }.take(4)); wait(40); vm.message = null
+      r.runOnUiThread { vm.wantPage = Page.LIBRARY }; wait(12); tell("before"); got += "$n before" to front()
+      r.runOnUiThread { vm.openSaveFile(Uri.fromFile(save)) }; for (k in 0..60) { if (vm.shownPage == Page.PAINT) break; Thread.sleep(40); step(60) }; step(500); got += "$n landing" to allWindows(); wait(30); tell("opened"); vm.message = null; step(300); got += "$n tab" to front()
+      r.onAllNodes(hasClickAction() and hasContentDescription(tr("Mario Paint") + " · ", substring = true)).onFirst().performClick(); Thread.sleep(300); step(900); got += "$n viewer" to front(); back(); step(500)
+      hit("Photos"); wait(10); tell("photos"); got += "$n photos" to front()
+      if (vm.docked) { val seen = ArrayList<Page>(); repeat(2) { r.onAllNodes(hasClickAction() and hasContentDescription(tr("Library"))).onFirst().performClick(); wait(10); seen += vm.shownPage }; println("PAINT $n button goes $seen") }
+      r.runOnUiThread { vm.wantPage = Page.PAINT }; wait(10); r.runOnUiThread { vm.removeFromLibrary(vm.libraryPhotos.filter { it.paint }.take(1)) }; wait(30); vm.message = null; tell("removed"); got += "$n removed" to front(); r.runOnUiThread { if (!vm.showDeletedOn) vm.toggleShowDeleted() }; wait(6); r.runOnUiThread { vm.recoverPhotos(vm.libraryPhotos.filter { it.deleted }) }; wait(30); tell("recovered"); r.runOnUiThread { if (vm.showDeletedOn) vm.toggleShowDeleted() }
+      vm.message = null; r.runOnUiThread { vm.wantPage = Page.LIBRARY }; wait(10); r.runOnUiThread { vm.openSaveFile(Uri.fromFile(game)) }; for (k in 0..80) { if (vm.albumOpen) break; Thread.sleep(40); step(60) }; step(700); tell("game"); got += "$n game" to front()
+      r.onAllNodes(hasContentDescription(tr("Mario Paint")) and hasClickAction()).onLast().performClick(); step(300); hit("Keep"); wait(30); tell("kept"); vm.message = null; step(300); got += "$n kept" to front()
+      r.runOnUiThread { vm.findStereo(); vm.wantPage = Page.LIBRARY }; wait(10); got += "$n three" to front(); if (vm.docked) { val seen = ArrayList<Page>(); repeat(3) { r.onAllNodes(hasClickAction() and hasContentDescription(tr("Library"))).onFirst().performClick(); wait(10); seen += vm.shownPage }; println("PAINT $n three tabs go $seen") }
+      r.runOnUiThread { vm.turnStereo(false) }; println("PAINT $n no words for $missed"); scen.close() }
+    board(name, 2, 9) }
+  fun paintTabA() = paintTab("paintTabA", null, IntroStyle.DMG)
+  fun paintTabB() = paintTab("paintTabB", IntroStyle.GBC, IntroStyle.GBA)
+  fun paintTabC() = paintTab("paintTabC", IntroStyle.SGB, IntroStyle.GBP)
+  fun paintTabD() = paintTab("paintTabD", IntroStyle.CTR)
   /** GIFs opened: one of Game Boy photos (its first is in the library as a still) comes in as it is, opened again it's there already; any other is framed while it plays, in grey and in colour. */
   private fun gifs(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
     fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)

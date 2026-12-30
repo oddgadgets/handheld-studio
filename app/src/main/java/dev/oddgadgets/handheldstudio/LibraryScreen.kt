@@ -40,16 +40,17 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                           onRemove: (List<CameraSave.Photo>) -> Unit, onPut: (List<CameraSave.Photo>) -> Unit, onOpen: (CameraSave.Photo) -> Unit,
                           onRecover: (List<CameraSave.Photo>) -> Unit, onForget: (List<CameraSave.Photo>) -> Unit,
                           shove: (Int) -> Offset, onPlaced: (Int, Offset) -> Unit,
-                          /** Which photos: the Library's, its 3D photos tab, or the SD card's (on the Cartridge page). One screen for all three. */
+                          /** Which photos: the Library's, one of its other tabs', or the SD card's (on the Cartridge page). One screen for all. */
                           shelf: Shelf = Shelf.PHOTOS, onDelete: (List<CameraSave.Photo>) -> Unit = {}) {
     var fromPrinter by remember { mutableStateOf(false) }
     // Your own picture: picked here, turned into a camera photo in the convert dialog, kept in the library.
     val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::startConvert) }
+    val openSave = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::openSaveFile) }
     // Each photo once: the grid crashes on a key used twice (owner's phone).
-    val everything = when (shelf) { Shelf.PHOTOS -> vm.libraryPhotos; Shelf.THREE_D -> vm.stereoShown; Shelf.CARD -> vm.cardPhotos }
+    val everything = when (shelf) { Shelf.PHOTOS, Shelf.PAINT -> vm.libraryPhotos.filter { it.paint == (shelf == Shelf.PAINT) }; Shelf.THREE_D -> vm.stereoShown; Shelf.CARD -> vm.cardPhotos }
     val photos = (if (shelf == Shelf.CARD) everything else vm.shownOf(everything))
         .distinctBy { it.stereo?.uri?.toString() ?: "#${it.index}" }
-    val three = shelf != Shelf.PHOTOS
+    val three = shelf == Shelf.THREE_D || shelf == Shelf.CARD; val paint = shelf == Shelf.PAINT
     val filters = if (shelf == Shelf.CARD) emptyList() else vm.filtersOf(everything)
     // A photo on its way in must have a place to land.
     LaunchedEffect(vm.arrivingIdx.isNotEmpty()) { if (vm.arrivingIdx.isNotEmpty()) vm.only = null }
@@ -102,8 +103,8 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
         }
     }, topBar = {
         TopAppBar(
-            // The 3D shelf says so: it's in the Library, but a page of its own to look at.
-            title = { BarTitle(vm, when (shelf) { Shelf.CARD -> Page.ALBUM.label; Shelf.THREE_D -> Page.STEREO.label; else -> Page.LIBRARY.label }) },
+            // Another shelf says so: it's in the Library, but a page of its own to look at.
+            title = { BarTitle(vm, when (shelf) { Shelf.CARD -> Page.ALBUM.label; Shelf.THREE_D -> Page.STEREO.label; Shelf.PAINT -> Page.PAINT.label; else -> Page.LIBRARY.label }) },
             navigationIcon = { if (!vm.menuRight) NavButton(vm, onMenu) },
             actions = { if (vm.menuRight) NavButton(vm, onMenu) },
             modifier = Modifier.gridCover().barEdge(),
@@ -116,7 +117,8 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
         val grid = rememberLazyGridState(); val held = remember { mutableStateOf<String?>(null) }
         if (!three) KeepReady(grid, photos, vm.palette, vm.garbles)
         TileGrid(vm, grid, held, remember(photos) { photos.map { pickKey(it) to pickKey(it) } }, picked, { picked = it }, pad.calculateTopPadding(), pad.calculateBottomPadding()) {
-            if (MenuPages.stereo && shelf != Shelf.CARD) item(span = { GridItemSpan(maxLineSpan) }) { LibraryTabs(vm, if (three) Page.STEREO else Page.LIBRARY) }
+            val tab = when (shelf) { Shelf.THREE_D -> Page.STEREO; Shelf.PAINT -> Page.PAINT; else -> Page.LIBRARY }
+            if (shelf != Shelf.CARD && (vm.libraryTabs + tab).distinct().size > 1) item(span = { GridItemSpan(maxLineSpan) }) { LibraryTabs(vm, tab) }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 run {
                     val ready = vm.busy == null && photos.isNotEmpty()
@@ -133,30 +135,34 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                             showAll = live.isNotEmpty(), hint = if (photos.isEmpty()) "" else null,
                             showDeleted = if (shelf == Shelf.THREE_D && vm.stereoBin.isNotEmpty() || shelf == Shelf.CARD && vm.cardBin.isNotEmpty() && vm.binHours != 0) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
                             more = { StereoShelfButtons(vm, card = shelf == Shelf.CARD) })
-                    } else
+                    } else {
+                    val bin = vm.library.count { it.binnedAt != null && it.paint == paint }
                     PhotosHeader(null,
-                        photos.count { !it.deleted }.let { n -> if (n == 0 && photos.isEmpty()) "" else if (n == 1) "1 photo on this phone" else "$n photos on this phone" } +
-                            vm.library.count { it.binnedAt != null }.let { b -> if (b > 0) " · $b in the bin" else "" },
+                        photos.count { !it.deleted }.let { n -> if (n == 0 && photos.isEmpty()) "" else if (paint) (if (n == 1) "1 picture on this phone" else "$n pictures on this phone") else if (n == 1) "1 photo on this phone" else "$n photos on this phone" } +
+                            bin.let { b -> if (b > 0) " · $b in the bin" else "" },
                         onSaveAll = if (ready) ({ vm.askSaveAll(photos) }) else null,
                         onShareAll = if (ready) ({ sharePhotos(context, scope, vm, photos); Unit }) else null,
                         showAll = photos.isNotEmpty(), hint = if (photos.isEmpty()) "" else null,
-                        showDeleted = if (vm.libraryHasBin) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
+                        showDeleted = if (bin > 0) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
                         more = {
                             ChipRow {
-                                if (vm.phoneCamera) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { pickPicture.launch("image/*") }) {
+                                if (paint) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.CLICK); openSave.launch(arrayOf("*/*")) }) {
+                                    GbIcon(Icons.Default.FolderOpen); Text("Open save…")
+                                }
+                                if (!paint && vm.phoneCamera) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { pickPicture.launch("image/*") }) {
                                     GbIcon(Icons.Default.FolderOpen); Text("Add a picture…")
                                 }
-                                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { fromPrinter = true }) {
+                                if (!paint) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { fromPrinter = true }) {
                                     GbIcon(Icons.Default.Print); Text("From printer…")
                                 }
-                                // The camera's own pictures and Mario Paint's, once the cartridge or game file has been read.
-                                if (vm.cameraAlbum.isNotEmpty()) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.OPEN); vm.albumOpen = true }) {
+                                // The camera's own pictures, or Mario Paint's on its tab, once the cartridge or game file has been read.
+                                if (vm.cameraAlbum.keys.any { (it == MarioPaint.NAME) == paint }) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.OPEN); vm.albumOpen = true }) {
                                     GbIcon(Icons.Default.Collections); Text("Game pictures…")
                                 }
                             }
-                        })
+                        }) }
                     if (fromPrinter) PrinterAdapterDialog(vm) { vm.stopPrinter(); fromPrinter = false }
-                    if (vm.albumOpen) GamePicturesDialog(vm) { vm.albumOpen = false }
+                    if (vm.albumOpen) GamePicturesDialog(vm, paint) { vm.albumOpen = false }
                 }
             }
             if (photos.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -196,8 +202,8 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
     }
 }
 
-/** What a [LibraryScreen] shows: the Library's photos, its 3D photos, or an SD card's (on the Cartridge page). */
-internal enum class Shelf { PHOTOS, THREE_D, CARD }
+/** What a [LibraryScreen] shows: the Library's photos, its 3D photos, what's Mario Paint's, or an SD card's (on the Cartridge page). */
+internal enum class Shelf { PHOTOS, THREE_D, PAINT, CARD }
 /** What picks a photo in a grid: its file name, or for a 3D photo where it is (two cards can both have HNI_0001). */
 internal fun pickKey(p: CameraSave.Photo) = p.stereo?.uri?.toString() ?: p.fileStem
 
@@ -279,10 +285,10 @@ internal fun EmptyPlace() = if (LocalPlayerLook.current) with(PlayerLook) { Empt
     else Box(Modifier.fillMaxWidth().aspectRatio(128f / 112f).border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f), pxShape(6.dp)))
 
 @Composable
-private fun GamePicturesDialog(vm: CamViewModel, onDismiss: () -> Unit) {
+private fun GamePicturesDialog(vm: CamViewModel, paint: Boolean, onDismiss: () -> Unit) {
     // Each edition's pictures, in the palette; tap to pick, Keep copies them to the library.
     // Pictures two editions share are shown once.
-    val all = remember(vm.cameraAlbum) { vm.cameraAlbum.flatMap { (ed, l) -> l.map { ed to it } }.distinctBy { it.second.contentHashCode() } }
+    val all = remember(vm.cameraAlbum) { vm.cameraAlbum.filterKeys { (it == MarioPaint.NAME) == paint }.flatMap { (ed, l) -> l.map { ed to it } }.distinctBy { it.second.contentHashCode() } }
     var picked by remember { mutableStateOf(emptySet<Int>()) }
     val pal = vm.palette
     val pics = remember(all, pal) { all.map { (ed, px) -> PhotoRenderer.render(CameraSave.Photo(0, -1, CartAlbum.size(ed).first, CartAlbum.size(ed).second, px, deleted = false, empty = false, label = ed), pal).asImageBitmap() } }
@@ -293,7 +299,7 @@ private fun GamePicturesDialog(vm: CamViewModel, onDismiss: () -> Unit) {
             LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.heightIn(max = 420.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(all.size) { k ->
                     Box(Modifier.aspectRatio(CartAlbum.size(all[k].first).let { (w, h) -> w / h.toFloat() }).noGrid().clickable { vm.sfx(Sfx.CLICK); picked = if (k in picked) picked - k else picked + k }) {
-                        Image(pics[k], all[k].first, Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
+                        Image(pics[k], tr(all[k].first), Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
                         if (k in picked) PickedMark(ring = true)
                     }
                 }

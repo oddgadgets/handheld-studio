@@ -626,7 +626,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         return CtrMusic.Tune.HOME to (when (shownPage) {
             Page.FRAMES -> setOf(CtrMusic.Part.KEYS, CtrMusic.Part.BASS, CtrMusic.Part.ARP)
             Page.STEREO -> setOf(CtrMusic.Part.KEYS, CtrMusic.Part.BASS, CtrMusic.Part.ARP)
-            Page.LIBRARY -> setOf(CtrMusic.Part.KEYS, CtrMusic.Part.BASS, CtrMusic.Part.LEAD, CtrMusic.Part.ARP)
+            Page.LIBRARY, Page.PAINT -> setOf(CtrMusic.Part.KEYS, CtrMusic.Part.BASS, CtrMusic.Part.LEAD, CtrMusic.Part.ARP)
             else -> setOf(CtrMusic.Part.KEYS, CtrMusic.Part.BASS, CtrMusic.Part.LEAD)
         } + drums)
     }
@@ -832,7 +832,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal val combineFx = FxPick(prefs, "combineLook", CombineLook.entries, { it in CombineLook.shownIn(playerLook, ctrLook) }) { lookFx.combine }
     val combineLookNow: CombineLook get() = combineFx.now
     var combining by mutableStateOf<Combining?>(null)
-    /** The Library page is showing: new pictures land on their own spot there instead of on the menu. */
+    /** The Library page (its photos or Mario Paint) is showing: new pictures land on their own spot there instead of on the menu. */
     var onLibraryPage = false; internal set
     /** Saves ([save] sets [library]); a combine still showing its result then lands it on the new entry's spot. */
     internal suspend fun landing(c: Combining?, done: String = "It's in the library.", save: suspend () -> Unit) {
@@ -994,7 +994,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var onFramesPage = false
     /** The photos to try a look on: the cartridge's, else the library's, else the made-up one. */
     val tryPhotos: List<CameraSave.Photo> get() = save?.let { s -> s.photos.filter { !it.deleted && !it.empty } + listOfNotNull(s.gameFace, s.lastSeen) }?.ifEmpty { null }
-        ?: libraryPhotos.filter { !it.deleted }.take(60).ifEmpty { listOf(effectPhoto) }
+        ?: libraryPhotos.filter { !it.deleted && !it.paint }.take(60).ifEmpty { listOf(effectPhoto) }
     /** The one on the Frames page now. */
     val tryPhoto: CameraSave.Photo get() = tryPhotos.let { it[previewPhoto.mod(it.size)] }
     /** So many fly at most; the rest is just there. */
@@ -1460,8 +1460,17 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
                     if (!stayWrapped) fresh.forEach { if (it !in arrivalPlaying && arrivals[it] == now) arrivals.remove(it) }
                 }
             }
+            // What comes in while the Library is open is shown on its own tab.
+            if (libraryLoaded && onLibraryPage) { val old = libraryState.mapTo(HashSet()) { it.id }; val new = v.filter { it.id !in old }
+                if (new.isNotEmpty() && new.none { tabOf(it) == shownPage }) wantPage = tabOf(new[0]) }
             libraryState = v
         }
+    /** The Library's tab a kept picture is on. */
+    internal fun tabOf(i: Library.Item) = if (i.paint) Page.PAINT else Page.LIBRARY
+    /** The Library's tabs that have something: Photos always. */
+    val libraryTabs: List<Page> by androidx.compose.runtime.derivedStateOf {
+        listOfNotNull(Page.LIBRARY, Page.STEREO.takeIf { MenuPages.stereo }, Page.PAINT.takeIf { MarioPaint.NAME in cameraAlbum || library.any { it.paint } })
+    }
     init { viewModelScope.launch { library = withContext(Dispatchers.IO) { Library.load(ctx) }; libraryLoaded = true } }
     init { moveCartFrames(); moveMadeBorders(); viewModelScope.launch(Dispatchers.IO) { KeptFrames.tidy(ctx) } }
     /**
@@ -1512,7 +1521,6 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     val canEditCart get() = (readerPresent || fileCart != null) && busy == null && !partial
     /** Goes up when a confirmed action on a selection is done, so the page's selection clears. */
     var selectionDone by mutableIntStateOf(0)
-    val libraryHasBin get() = library.any { it.binnedAt != null }
     /** Pictures in the library (not the bin) and on the cartridge (album), for the tiles' "also there" marks. */
     val libraryHashes: Set<Int> by androidx.compose.runtime.derivedStateOf { library.filter { it.binnedAt == null }.map { it.pixels.contentHashCode() }.toSet() }
     val cartHashes: Set<Int> by androidx.compose.runtime.derivedStateOf { save?.photos?.filter { !it.deleted && !it.empty }?.map { it.pixels.contentHashCode() }?.toSet() ?: emptySet() }

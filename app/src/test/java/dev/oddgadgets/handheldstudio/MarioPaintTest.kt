@@ -6,6 +6,16 @@ import org.junit.Test
 class MarioPaintTest {
     private val red = 0xFFFF0000.toInt()
 
+    @Test fun `only its own pictures are on its tab`() {
+        fun part(w: Int, h: Int) = CameraSave.Part(w, h, ByteArray(w * h), null)
+        assertTrue(MarioPaint.owns(248, 168, null, 0)); for (e in MarioPaint.Sheet.entries) assertTrue(MarioPaint.owns(e.w, e.h, List(e.count) { part(e.w, e.h) }, 200))
+        for ((w, h) in listOf(128 to 112, 160 to 144, 256 to 224, 128 to 123, 640 to 480)) assertFalse(MarioPaint.owns(w, h, null, 0))
+        // A merge is by what it's made of: a panorama of photos can come out in any size, one of drawings stays theirs.
+        assertFalse(MarioPaint.owns(248, 168, List(4) { part(128, 112) }, 0)); assertTrue(MarioPaint.owns(480, 168, List(2) { part(248, 168) }, 0))
+        assertFalse(MarioPaint.owns(248, 168, listOf(part(248, 168), part(128, 112)), 0))
+        // No contact sheet is one of its sizes either.
+        for (n in 1..Merge.SHEET_MAX) for (a in 1..minOf(n, 8)) for (num in listOf(true, false)) Merge.sheetSize(n, a, num).let { (w, h) -> assertFalse("$n $a", MarioPaint.owns(w, h, null, 0)) } }
+
     @Test fun `a drawing comes out in its colours, on white paper, without the edge`() {
         val d = blank(); dot(d, 0x6000, 4, 4, 1); dot(d, 0x6000, 251, 171, 13); dot(d, 0x6000, 100, 50, 7); dot(d, 0x6000, 0, 0, 1)
         val s = MarioPaint.read(pack(d))!!; val p = s.drawing!!; val px = p.argb()

@@ -56,6 +56,12 @@ object MarioPaint {
 
     const val NAME = "Mario Paint"
     const val SAVE_NAME = "Mario Paint.srm"
+    /**
+     * Whether a kept picture is Mario Paint's, by its size: nothing else in the app comes in these, so it needs no mark that a
+     * rename, a backup or an older version could lose. A merge is when all it's made of is (a panorama can have any size).
+     */
+    fun owns(w: Int, h: Int, parts: List<CameraSave.Part>?, ms: Int): Boolean = if (parts != null && ms == 0) parts.all { sized(it.width, it.height) } else sized(w, h)
+    private fun sized(w: Int, h: Int) = w == W && h == H || Sheet.entries.any { it.w == w && it.h == h }
     const val FILE = "mariopaint.bin"
     /** Its stamps and letters come fifteen to a page of 16 × 16, on a sheet 16 tiles wide: 8 pages of stamps, then 16 of letters. */
     private const val PAGE = 0x800; private const val STAMPS = 8; private const val ON_PAGE = 15

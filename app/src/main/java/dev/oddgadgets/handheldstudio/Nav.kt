@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MusicNote
@@ -83,6 +84,7 @@ enum class Page(val label: String, val icon: ImageVector, val hint: String) {
     FRAMES("Frames", FrameIcon, "What goes around your photos"),
     SONGS("Songs", Icons.Default.LibraryMusic, "LSDj songs"),
     STEREO("3D photos", Icons.Default.ViewInAr, "From a 3DS or DSi"),
+    PAINT("Mario Paint", Icons.Default.Brush, "Mario Paint"),
     SETTINGS("Settings", Icons.Default.Settings, "Pictures, printing, app, cartridge"),
 }
 

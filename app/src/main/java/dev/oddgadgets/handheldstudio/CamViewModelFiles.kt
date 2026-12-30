@@ -367,9 +367,9 @@ private fun CamViewModel.songsCame(song: Boolean = false, go: Boolean = false, q
 private suspend fun CamViewModel.stem(uri: Uri) = fileName(uri)?.substringBeforeLast('.')?.trim()?.take(40)?.ifEmpty { null } ?: MarioPaint.NAME
 private suspend fun CamViewModel.showPaint(had: Boolean) {
     sfx(Sfx.SAVED); message = if (had) "You already have these." else "Its stamps and letters are in Draw."
-    wantPage = Page.LIBRARY
-    for (n in 0 until 24) { if (onLibraryPage && wantPage == null && pageTurn == null && pageSwap == null) break; kotlinx.coroutines.delay(50) }
-    if (onLibraryPage) { sfx(Sfx.OPEN); albumOpen = cameraAlbum.containsKey(MarioPaint.NAME) }
+    wantPage = Page.PAINT
+    for (n in 0 until 40) { if (shownPage == Page.PAINT && wantPage == null && pageTurn == null && pageSwap == null) break; kotlinx.coroutines.delay(50) }
+    if (shownPage == Page.PAINT) { sfx(Sfx.OPEN); albumOpen = cameraAlbum.containsKey(MarioPaint.NAME) }
 }
 /** The card's Mario Paint: what's drawn in its saves; its stamps the first time. */
 fun CamViewModel.openCardPaint() = viewModelScope.launch {
@@ -428,7 +428,7 @@ internal fun CamViewModel.keepPainting(job: Painting, name: String, make: () -> 
 internal suspend fun CamViewModel.bringPics(pics: List<GbPrinterWeb.Pic>, lost: Int = 0) {
     val new = pics.filter { !inLibrary(it.photo) }.distinctBy { it.photo.pixels.contentHashCode() to it.photo.color?.over.contentHashCode() }
     if (new.isEmpty()) { sfx(if (pics.isEmpty()) Sfx.ERROR else Sfx.CLICK); message = if (pics.isEmpty()) "No photos in that file." else "They're all in the library already."; return }
-    wantPage = Page.LIBRARY
+    wantPage = if (new.all { it.photo.paint }) Page.PAINT else Page.LIBRARY
     val now = System.currentTimeMillis()
     // Without a day of its own: today, in its order.
     val (ids, items) = withContext(Dispatchers.IO) {
