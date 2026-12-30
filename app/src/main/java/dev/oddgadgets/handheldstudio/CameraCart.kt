@@ -38,7 +38,12 @@ class AdvanceCart : IOException("That's a Game Boy Advance cartridge.") {
 }
 
 /** A flash cart that keeps games and saves on an SD card (only its loader shows in the reader). */
-class SdFlashCart : IOException("Flash cart with an SD card." + if (MenuPages.songs) " Open its card on the Songs page." else "")
+class SdFlashCart : IOException("Flash cart with an SD card." + if (MenuPages.songs) " Open its card on the Songs page." else "") {
+    companion object {
+        /** What these say they are: the EZ-Flash Junior's loader (firmware 4 to 6; read off a real one with 6), and one seen before (0.2.79). */
+        val TITLES = setOf("BOOTLOADER", "GBOS")
+    }
+}
 
 /** An opened backup (.sav) as a cartridge: jobs read and write these bytes; nothing to check or verify. */
 class FileCart(val data: ByteArray) : CartIo {
@@ -87,8 +92,8 @@ class CameraCart(private val cart: GbxCart) : CartIo {
             // Anything else that fails the header's own checksum is a cartridge the reader can't read: a loose one, or a flash
             // cart it can't drive (the EZ-Flash Junior answers 0x80 everywhere).
             if (title.isBlank() || !SgbBorder.Header(header).valid) throw IOException("Can't read this cartridge. Reseat it.")
-            // The EZ-Flash Junior's own loader: its games and saves live on its microSD card, out of the reader's reach.
-            if (title == "GBOS") throw SdFlashCart()
+            // An EZ-Flash Junior's own loader: its games and saves live on its microSD card, out of the reader's reach.
+            if (title in SdFlashCart.TITLES) throw SdFlashCart()
             throw NotACamera(title, SgbBorder.Header(header).let { it.valid && it.sgb }, type, if (NanoCart.isNano(title)) NanoCart.FLASH else GameSaves.size(type, header[0x149].toInt() and 0xFF))
         }
         onCamera?.invoke()

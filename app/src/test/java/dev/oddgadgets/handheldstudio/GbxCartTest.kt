@@ -247,9 +247,9 @@ class GbxCartTest {
     }
 
     /** A made-up nanoloop: a header, the kind of flash command its program sends, and music in [half]. */
-    private fun nanoloop(mono: Boolean, half: Int): NanoCart {
+    private fun nanoloop(mono: Boolean, half: Int, title: String = "NANOLOOP", sgb: Boolean = false): NanoCart {
         val program = ByteArray(0x10000) { (it * 31 + it / 0x8000).toByte() }
-        "NANOLOOP".toByteArray().copyInto(program, 0x134); for (i in 0x13C..0x14C) program[i] = 0
+        title.padEnd(0x19, '\u0000').toByteArray().copyInto(program, 0x134); if (sgb) { program[0x146] = 3; program[0x14B] = 0x33 }
         fun sum(at: Int) { var x = 0; for (i in 0x134..0x14C) x = x - program[at + i].toInt() - 1; program[at + 0x14D] = x.toByte() }
         for (at in listOf(0x200, 0x206)) { val a = if (mono) listOf(0x55, 0x55, 0xAA, 0x2A) else listOf(0x55, 0x05, 0xAA, 0x02); val k = if (at == 0x200) 0 else 2
             program[at] = 0xEA.toByte(); program[at + 1] = a[k].toByte(); program[at + 2] = a[k + 1].toByte() }
@@ -277,6 +277,12 @@ class GbxCartTest {
                 assertEquals(listOf(0, 5), banks.indices.filter { !banks[it].empty })
             }
         }
+    }
+
+    @Test fun aFlashCartWithACardSaysSo() {
+        // The Junior's loader gets its Super Game Boy marks a second after power on: never a border to read.
+        for (title in SdFlashCart.TITLES) for (sgb in listOf(false, true)) GbxCart(FakeReader(nano = nanoloop(true, 8, title, sgb))).use { cart -> cart.open()
+            assertThrows(SdFlashCart::class.java) { CameraCart(cart).checkCamera() } }
     }
 
     @Test fun aNanoloopThatDoesNotSwitchSaysSo() {
