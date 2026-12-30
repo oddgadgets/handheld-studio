@@ -169,7 +169,7 @@ class ChipTune(private val sound: GbRecorder, private val tune: Tune, private va
     }
     companion object {
         /** For a song that has a [driver] in the app: [round] is what [ChipDriver.round] says of it. */
-        fun of(tune: Tune, hz: Double, round: Pair<Double, Boolean>, bpm: Int, driver: (chip: (Int, Int) -> Unit) -> ChipDriver) = ChipTune(GbRecorder({ apart, _ -> lateinit var chip: GbApu; val p = driver { r, v -> chip.write(r, v) }
-            ChipSource(hz) { p.tick() }.also { chip = it.apu; chip.apart = apart; p.start() } }, round), tune, hz) { bpm }
+        fun of(tune: Tune, hz: Double, round: Pair<Double, Boolean>, bpm: Int, /** How often its notes can change, when that isn't [hz]. */ ticks: Double = hz, driver: (chip: (Int, Int) -> Unit) -> ChipDriver) = ChipTune(GbRecorder({ apart, _ -> lateinit var chip: GbApu; val p = driver { r, v -> chip.write(r, v) }
+            ChipSource(hz) { p.tick() }.also { chip = it.apu; chip.apart = apart; p.start() } }, round), tune, ticks) { bpm }
     }
 }

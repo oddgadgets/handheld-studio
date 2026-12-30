@@ -3115,6 +3115,8 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.songAudio(b.first.second, wav = false, seconds = 0, score = Score.UGE) }; until { vm.message != null }; check("tbm as uge ${vm.message}", vm.message == "Saved Up.uge to Download/Handheld Studio/Trackerboy."); vm.message = null
       r.runOnUiThread { vm.openSaveFile(file("tune.sav", CarillonTest.save(0x00 to 2, 0x80 to 1))) }; until { vm.keptSongs.size == 13 }; wait(4); vm.message = null; val c = vm.keptSongs.first { it.song.program == Carillon.NAME }; check("carillon about ${c.song.about()}", c.song.about() == "Carillon · ${tr("2 songs")}" && c.song.title == "tune")
       r.runOnUiThread { vm.playSong(c.first.first, c.first.second, c.queue) }; until { vm.playedSecs > 0.2 }; check("carillon plays ${vm.playingName}", vm.playingName == "tune 1"); snap("$n carillon"); r.runOnUiThread { vm.stopSong() }; wait(3)
+      r.runOnUiThread { vm.addSongs(listOf(file("log.vgz", java.io.ByteArrayOutputStream().also { o -> java.util.zip.GZIPOutputStream(o).use { it.write(VgmTest.file(loop = true)) } }.toByteArray()))) }; until { vm.keptSongs.size == 14 }; wait(4); vm.message = null; val g = vm.keptSongs.first { it.song is VgmSong }; check("vgm about ${g.song.about()} ${g.file.name}", g.song.about() == "VGM · 0:02 · Someone" && g.file.extension == "vgm")
+      r.runOnUiThread { vm.playSong(g.first.first, g.first.second, g.queue) }; until { vm.playedSecs > 0.2 }; check("vgm plays", vm.playingName == "Two notes"); r.runOnUiThread { vm.stopSong() }; wait(3)
       vm.gameOffer = CamViewModel.GameOffer("CARILLON EDITOR", false, 0x8000); step(400); snap("$n carillon cart"); vm.gameOffer = null; step(300)
       run { val card = File(app.cacheDir, "card$n").apply { mkdirs() }; File(card, "CARILLON.SAV").writeBytes(CarillonTest.save(0x00 to 2)); File(card, "EMPTY.SAV").writeBytes(CarillonTest.save()); File(card, "x.gbs").writeBytes(GbsTest.file())
         org.robolectric.Robolectric.setupContentProvider(TestCard::class.java, "card"); TestCard.root = card; r.runOnUiThread { vm.useCard(android.provider.DocumentsContract.buildTreeDocumentUri("card", "card:")) }; until { vm.cardSaves.isNotEmpty() }; val l = vm.cardSaves.associate { it.path to it.program }
@@ -3124,7 +3126,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, score = Score.MIDI) }; until { vm.message != null }; check("midi", vm.message == "Saved Two tones 2.mid to Download/Handheld Studio/GBS."); vm.message = null
       r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, score = Score.UGE) }; until { vm.message != null }; check("as uge ${vm.message}", vm.message == "Saved Two tones 2.uge to Download/Handheld Studio/GBS."); vm.message = null
       run { val got = ArrayList<Uri>(); r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, score = Score.UGE) { got += it } }; until { got.isNotEmpty() || vm.message != null }; val b = got.firstOrNull()?.let { app.contentResolver.openInputStream(it)!!.readBytes() }; check("shared uge", b != null && HugeSong.read(b, "x")?.name == "Two tones 2") }
-      check("for a video ${vm.videoSongs.size}", vm.videoSongs.size == 53)
+      check("for a video ${vm.videoSongs.size}", vm.videoSongs.size == 54)
       println("PAINT $n done, no words for $missed"); scen.close() }
     board(name, 2, 10) }
   fun songFilesA() = songFiles("songFilesA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
