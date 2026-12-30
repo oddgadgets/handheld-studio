@@ -1041,7 +1041,7 @@ abstract class AnimBase {
    * Photos off a made-up New 3DS over Wi-Fi: wants an SMB 1 server on this computer (127.0.0.1:4450, share microSD =
    * the folder `card` next to `out`, user player, password sesame), reached through a line that can be cut. WIFI lines say what each try did.
    */
-  fun wifi() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+  fun wifi() { check(runCatching { java.net.Socket("127.0.0.1", 4450).close() }.isSuccess) { "tools/pretend_3ds.py isn't running" }; val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     val nin = File(out, "../card/DCIM/100NIN03"); nin.listFiles()?.forEach { it.delete() }; nin.mkdirs()
     fun eye(dx: Int, k: Int) = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); val rnd = java.util.Random(k * 7L); c.drawColor(0xFF000000.toInt() or rnd.nextInt(0xFFFFFF)); val p = android.graphics.Paint()
       repeat(60) { p.color = 0xFF000000.toInt() or rnd.nextInt(0xFFFFFF); c.drawCircle(rnd.nextInt(640) + dx * (1 + it % 3f), rnd.nextInt(480).toFloat(), 10f + rnd.nextInt(50), p) } }
@@ -1076,7 +1076,7 @@ abstract class AnimBase {
     r.runOnUiThread { vm.wifiForget() }; step(200); println("\nWIFI forgotten ${vm.wifiLogin} seen ${File(app.filesDir, "wifi-seen.txt").exists()}")
     board("wifi", 3, 6) }
   /** A homebrew 3DS over FTP, through the window: wants any FTP server over the folder `card` next to `out` on 127.0.0.1:4451, and one with the login player / sesame on 4452. */
-  fun wifiHomebrew() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
+  fun wifiHomebrew() { check(runCatching { java.net.Socket("127.0.0.1", 4452).close() }.isSuccess) { "tools/pretend_3ds.py isn't running" }; val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     val nin = File(out, "../card/DCIM/100NIN03"); nin.mkdirs(); nin.listFiles()?.forEach { it.delete() }
     for (k in 1..3) File(nin, "HNI_000$k.MPO").writeBytes(Stereo.mpo(jpeg(Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888).also { it.eraseColor(-0x1000000 or k * 0x305020) }), jpeg(Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888))))
     val cm = app.getSystemService(android.net.ConnectivityManager::class.java); for (n in cm.allNetworks) { val c = org.robolectric.shadows.ShadowNetworkCapabilities.newInstance(); Shadows.shadowOf(c).addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI); Shadows.shadowOf(cm).setNetworkCapabilities(n, c) }
