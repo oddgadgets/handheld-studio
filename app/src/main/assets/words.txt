@@ -1399,6 +1399,7 @@ Unmute all|Activar todos|ミュート解除|Alles aan|Alle an|Tout réactiver|At
 Play/stop|Reproducir/parar|再生/停止|Afspelen/stoppen|Start/Stopp|Lire/arrêter|Tocar/parar|Avvia/ferma
 Queue row|Poner fila en cola|行を予約|Rij klaarzetten|Reihe vormerken|Mettre la ligne en file|Enfileirar linha|Accoda riga
 Live mode|Modo live|ライブモード|Livemodus|Live-Modus|Mode live|Modo live|Modalità live
+Other songs|Otras canciones|ほかの曲|Andere nummers|Andere Songs|Autres morceaux|Outras músicas|Altri brani
 New drawing|Dibujo nuevo|新しいイラスト|Nieuwe tekening|Neue Zeichnung|Nouveau dessin|Novo desenho|Nuovo disegno
 Photo|Foto|写真|Foto|Foto|Photo|Foto|Foto
 Big|Grande|大きい|Groot|Groß|Grand|Grande|Grande

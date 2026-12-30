@@ -3,6 +3,7 @@ package dev.oddgadgets.handheldstudio
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -207,25 +208,26 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                         add = if (idle) RowAct("Put back", Icons.Default.Add) { vm.putBackSong(f) } else null, moves = movesOver(vm))
                 }
             }
-            if (vm.keptSongs.isNotEmpty()) {
-                item(key = "keptLabel") { GroupLabel("Kept in Handheld Studio", movesOver(vm)) }
-                fold("kept", vm.keptSongs, key = { "kept${it.file.name}" }) { k -> val lsdj = k.song as? LsdjSave.SongFile; val name = k.song.title
+            // Everything kept, each song under what made it, where New song is too (in one list of their own it looked as if nothing was saved).
+            run { val (lsdjs, rest) = vm.keptSongs.partition { it.song is LsdjSave.SongFile }; val (paints, others) = rest.partition { it.song is PaintSong }; val queue = (lsdjs + paints + others).flatMap { it.queue }
+                fun kept(of: String, l: List<CamViewModel.KeptSong>) = fold("kept$of", l, key = { "kept${it.file.name}" }) { k -> val lsdj = k.song as? LsdjSave.SongFile; val name = k.song.title
                     SongRow(vm, name.ifBlank { "(no name)" }, k.song.about(k.file.nameWithoutExtension.takeIf { lsdj != null && it != name.trim() }), k.playing(vm.playingSong),
-                        { if (k.playing(vm.playingSong)) vm.stopSong() else k.first.let { (id, f) -> vm.playSong(id, f, vm.keptSongs.flatMap { it.queue }) } },
+                        { if (k.playing(vm.playingSong)) vm.stopSong() else k.first.let { (id, f) -> vm.playSong(id, f, queue) } },
                         listOfNotNull(if (k.queue.size > 1) RowAct("All songs", Icons.Default.MusicNote) { vm.sfx(Sfx.OPEN); listing = k } else null) +
                         ((k.song as? PaintSong)?.let { painted(it, k.file) } ?: common({ it(k.first.second) }, keep = false, edit = lsdj != null)) +
                         RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(name, when (k.song) { is LsdjSave.SongFile -> LsdjSave.NAME; is GbsSong -> GbsSong.TEXT; is TbmSong -> TbmSong.TEXT; else -> null }) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
                         add = if (lsdj != null && s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null, moves = movesOver(vm))
                 }
-            }
-            // Making one works for everybody ([OwnSounds]); the songs that come with Mario Paint are out of the user's own game file.
-            run { val l = vm.paintSound?.songs.orEmpty()
-                fun make(what: String, new: () -> Unit) = item(key = "make$what") { Row(movesOver(vm).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { GroupLabel(what) }
+                item(key = "keptLabel") { GroupLabel("Kept in Handheld Studio", movesOver(vm)) }
+                // Making one works for everybody ([OwnSounds]); the songs that come with Mario Paint are out of the user's own game file.
+                val l = vm.paintSound?.songs.orEmpty()
+                fun make(what: String, new: () -> Unit) = item(key = "make$what") { Row(movesOver(vm).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Text(what, style = MaterialTheme.typography.titleSmall) }
                     val says = tr("New song") + ", " + what
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = new, modifier = Modifier.semantics { contentDescription = says }) { GbIcon(Icons.Default.Add); Text("New song") } } }
-                make(LsdjSave.PROGRAM) { vm.openLsdj(new = true) }
-                make(MarioPaint.NAME) { vm.editSong() }
+                make(LsdjSave.PROGRAM) { vm.openLsdj(new = true) }; kept("lsdj", lsdjs)
+                make(MarioPaint.NAME) { vm.editSong() }; kept("paint", paints)
                 items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, f.about(), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f), moves = movesOver(vm)) }
+                if (others.isNotEmpty()) { item(key = "others") { Text("Other songs", style = MaterialTheme.typography.titleSmall, modifier = movesOver(vm)) }; kept("others", others) }
             }
         }
     }
@@ -320,7 +322,9 @@ private fun TakeBar(vm: CamViewModel, t: SongAudio.Take) {
 @Composable
 private fun NowPlaying(vm: CamViewModel) {
     AppCard(Modifier.fillMaxWidth().gridCover().padding(horizontal = 12.dp, vertical = 8.dp)
-        .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars)) {
+        .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars)
+        // A console's own box is only an outline: the list went on behind the words.
+        .then(if (LocalSuper.current != null) Modifier.background(MaterialTheme.colorScheme.background) else Modifier)) {
         Column(Modifier.padding(12.dp, 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(vm.playingName, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
@@ -336,9 +340,7 @@ private fun NowPlaying(vm: CamViewModel) {
                 act("Stop", Icons.Default.Stop) { vm.sfx(Sfx.CLOSE); if (vm.recording) vm.toggleRecord(); vm.stopSong() }
                 act("Next", Icons.Default.SkipNext, vm.canSkip, quiet = true) { vm.skipSong(1) }
                 act(if (vm.recording) "Stop recording" else "Record", if (vm.recording) Icons.Default.StopCircle else Icons.Default.FiberManualRecord) { vm.toggleRecord() }
-                if (vm.playingTune?.hums != false) { Text("Hum", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(start = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
-                Spacer(Modifier.width(8.dp))
-                androidx.compose.runtime.CompositionLocalProvider(LocalSwitchRow provides remember { SwitchRow("Hum") }) { PxSwitch(vm.songHum) { vm.toggleSongHum() } } }
+                if (vm.playingTune?.hums != false) { Spacer(Modifier.weight(1f)); PxChip(vm.songHum, { vm.sfx(Sfx.CLICK); vm.toggleSongHum() }, { Text("Hum") }, icon = Icons.Default.MusicNote) }
             }
         }
     }
