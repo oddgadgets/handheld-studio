@@ -241,6 +241,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         IntroStyle.GBP -> l.copy(enabled = true, crt = true)
         else -> ConsoleScreens.forTheme(theme, l) ?: l } }
     /** -1 = the theme's: on Super and Player the border picked on the Frames page, or the first of theirs. */
+    /** The row of [LsdjShortcut]s over the buttons. */
+    var lsdjShortcuts by mutableStateOf(prefs.getBoolean("lsdjShortcuts", false)); internal set
     internal var lsdjBorderPick by mutableStateOf(prefs.getLong("lsdjBorder", -1L))
     val lsdjBorder: KeptFrame? get() = if (lsdjBorderPick >= 0) borders.firstOrNull { it.id == lsdjBorderPick }
         else if (gbMode && (theme == IntroStyle.SGB || theme == IntroStyle.GBP)) (theme == IntroStyle.GBP).let { tv -> pickedBorder?.takeIf { it.player == tv } ?: borders.firstOrNull { it.player == tv } ?: pickedBorder ?: borders.firstOrNull() } else null
@@ -442,6 +444,10 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var recording by mutableStateOf(false); internal set
     var recordedSecs by mutableStateOf(0.0); internal set
     /** Whether anything makes sound to record: a song of the Songs page, or LSDj itself, open and played by hand. */
+    /** The take being played back ([playTake]) and where it is, in seconds. */
+    var takePlaying by mutableStateOf(false); internal set
+    var takeAt by mutableStateOf(0.0); internal set
+    internal var takeJob: kotlinx.coroutines.Job? = null; @Volatile internal var takeSeek = -1
     val soundGoing get() = playingSong != null || lsdjMachine != null
     internal val takeFile get() = java.io.File(ctx.noBackupFilesDir, "take.pcm")
     @Volatile internal var taking: SongAudio.Take? = null
@@ -644,7 +650,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             val chunk = MenuMusic.RATE / 10 * 2; val buf = ShortArray(chunk)
             try {
                 while (isActive) {
-                    if (playingSong != null || recording || micOn || kitOpen != null || audioProgress != null) lsdjTouched()
+                    if (playingSong != null || takePlaying || recording || micOn || kitOpen != null || audioProgress != null) lsdjTouched()
                     val want = musicWanted
                     if (!want && gain <= 0.0) ctr.reset()
                     if (!want && gain <= 0.0) { if (track?.playState == android.media.AudioTrack.PLAYSTATE_PLAYING) track.pause(); kotlinx.coroutines.delay(250); continue }

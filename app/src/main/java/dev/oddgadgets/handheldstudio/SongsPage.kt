@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.SdCard
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.MusicNote
@@ -218,7 +219,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     fun shareAudio(u: List<android.net.Uri>) = shareUris(context, ArrayList(u), context.contentResolver.getType(u[0]) ?: "audio/*")
     // A finished recording: share, save or throw away.
     vm.take?.let { t -> val secs = t.seconds.toInt()
-        AudioDialog(vm, "Recording %d:%02d".format(secs / 60, secs % 60), lengths = false, drop = "Delete",
+        AudioDialog(vm, "Recording %d:%02d".format(secs / 60, secs % 60), lengths = false, drop = "Delete", top = { TakeBar(vm, t) },
             make = { wav, _, _, _, share -> vm.keepTake(wav, if (share) ::shareAudio else null) }, onDrop = { vm.dropTake() }) }
     // A song as an audio file.
     audioOf?.let { f -> AudioDialog(vm, "${f.name.ifBlank { "Song" }} as audio", lengths = true, drop = "Cancel",
@@ -250,7 +251,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
  * WAV (a song also as MIDI: its notes), then Share or Save ([make] with the length in minutes, 0 = once); [drop] ends it ([onDrop]), or cancels while making.
  */
 @Composable
-private fun AudioDialog(vm: CamViewModel, title: String, lengths: Boolean, drop: String, make: (wav: Boolean, minutes: Int, apart: Boolean, midi: Boolean, share: Boolean) -> Unit, onDrop: () -> Unit) {
+private fun AudioDialog(vm: CamViewModel, title: String, lengths: Boolean, drop: String, /** Over the choices. */ top: @Composable () -> Unit = {}, make: (wav: Boolean, minutes: Int, apart: Boolean, midi: Boolean, share: Boolean) -> Unit, onDrop: () -> Unit) {
     var minutes by remember { mutableStateOf(0) }
     var wav by remember { mutableStateOf(false) }
     var apart by remember { mutableStateOf(false) }
@@ -261,6 +262,7 @@ private fun AudioDialog(vm: CamViewModel, title: String, lengths: Boolean, drop:
         text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (making != null) { Text("Making it…", style = MaterialTheme.typography.bodyMedium); PxProgress(making) }
             else {
+                top()
                 if (lengths) {
                     Text("Length", style = MaterialTheme.typography.titleSmall)
                     ChipRow { listOf(0, 1, 3, 5, 10).forEach { m -> PxChip(minutes == m, { vm.sfx(Sfx.CLICK); minutes = m }, { Text(if (m == 0) "Once" else "$m min") }) } }
@@ -280,6 +282,16 @@ private fun AudioDialog(vm: CamViewModel, title: String, lengths: Boolean, drop:
             AppButton(shape = btnShape(), onClick = { make(wav, minutes, apart, midi, false) }) { Text("Save") }
         } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); if (making != null) vm.cancelSongAudio() else onDrop() }) { Text(if (making != null) "Cancel" else drop) } })
+}
+
+/** Hears a recording before it's kept: play, pause and anywhere in it. */
+@Composable
+private fun TakeBar(vm: CamViewModel, t: SongAudio.Take) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        AppIconButton(if (vm.takePlaying) "Pause" else "Play", onClick = { vm.playTake() }) { GbIcon(if (vm.takePlaying) Icons.Default.Pause else Icons.Default.PlayArrow) }
+        AppSlider("Position", vm.takeAt.toFloat(), { vm.seekTake(it.toDouble()) }, Modifier.weight(1f).padding(horizontal = 8.dp), valueRange = 0f..t.seconds.toFloat())
+        val s = vm.takeAt.toInt(); Text("%d:%02d".format(s / 60, s % 60), style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 /** What's playing: name, time, previous / stop / next and the Game Boy hum. */

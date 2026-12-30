@@ -204,6 +204,7 @@ internal suspend fun CamViewModel.withKept(fresh: ByteArray): ByteArray {
 internal fun CamViewModel.machine(rom: ByteArray, save: ByteArray, color: Boolean) = LsdjMachine(rom, save, color, { songHum }) { pcm -> recordChunk(pcm); lsdjTouched() }
 
 fun CamViewModel.pickLsdjLcd(l: LcdSpec) { sfx(Sfx.CLICK); lsdjLcdPick = l; prefs.edit().putString("lsdjLcd", l.encode()).apply() }
+fun CamViewModel.showLsdjShortcuts(on: Boolean) { lsdjShortcuts = on; prefs.edit().putBoolean("lsdjShortcuts", on).apply() }
 fun CamViewModel.pickLsdjBorder(id: Long) { sfx(Sfx.CLICK); lsdjBorderPick = id; prefs.edit().putLong("lsdjBorder", id).apply() }
 /** Starts LSDj again as the other console, on the same song (it works in the save itself). */
 fun CamViewModel.toggleLsdjColor() {
@@ -518,12 +519,7 @@ fun CamViewModel.playSong(key: String, f: Tune, queue: List<Pair<String, Tune>>?
             val player = tunePlayer(f, key) ?: return@launch
             withContext(Dispatchers.Default) {
                 val rate = 44100
-                val track = android.media.AudioTrack.Builder()
-                    .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                    .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate)
-                        .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build())
-                    .setTransferMode(android.media.AudioTrack.MODE_STREAM)
-                    .setBufferSizeInBytes(rate * 4 / 2).build()
+                val track = streamTrack(rate, rate / 2)
                 songTrack = track
                 try {
                     track.play()
@@ -545,6 +541,12 @@ fun CamViewModel.playSong(key: String, f: Tune, queue: List<Pair<String, Tune>>?
     }
     playJob = me; me.start()
 }
+
+/** Music as it's made or read: writing waits while its buffer ([frames]) is full. */
+private fun streamTrack(rate: Int, frames: Int) = android.media.AudioTrack.Builder()
+    .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
+    .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build())
+    .setTransferMode(android.media.AudioTrack.MODE_STREAM).setBufferSizeInBytes(frames * 4).build()
 
 /** Stops what's playing at once, or what was about to. */
 fun CamViewModel.stopSong() { playJob?.cancel(); playJob = null; playingSong = null; songTrack?.let { runCatching { it.pause(); it.flush() } } }
@@ -612,7 +614,7 @@ internal suspend fun CamViewModel.deliverAudio(sounds: List<Pair<String, SongAud
 fun CamViewModel.toggleRecord() {
     if (!recording) {
         taking = runCatching { SongAudio.Take(takeFile) }.getOrElse { sfx(Sfx.ERROR); message = "Couldn't make the recording."; return }
-        take = null; recordedSecs = 0.0; recording = true; sfx(Sfx.CLICK); return
+        pauseTake(); takeAt = 0.0; take = null; recordedSecs = 0.0; recording = true; sfx(Sfx.CLICK); return
     }
     endTake(); sfx(Sfx.CLOSE)
 }
@@ -623,11 +625,43 @@ internal fun CamViewModel.recordChunk(pcm: ShortArray) {
     try { t.add(pcm); recordedSecs = t.seconds }
     catch (e: java.io.IOException) { viewModelScope.launch { if (taking === t) { endTake(); sfx(Sfx.ERROR); message = "The phone is full. Recording stopped." } } }
 }
-fun CamViewModel.dropTake() { take = null; if (taking == null) takeFile.delete() }
+/** Plays the take from where it is, or pauses it; at its end it's back at the start. LSDj waits meanwhile ([LsdjDialog]). */
+fun CamViewModel.playTake() {
+    if (takePlaying) { pauseTake(); return }
+    val t = take ?: return; val before = takeJob; stopSong(); takePlaying = true
+    lateinit var me: kotlinx.coroutines.Job
+    me = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+        try {
+            before?.join(); if (takeAt >= t.seconds - 0.05) takeAt = 0.0
+            takeSeek = (takeAt * t.rate).toInt()
+            withContext(Dispatchers.IO) {
+                val track = streamTrack(t.rate, t.rate / 5); val pcm = t.pcm; var at = 0; val piece = t.rate / 20
+                try {
+                    track.play()
+                    while (isActive) {
+                        val s = takeSeek; if (s >= 0) { takeSeek = -1; at = s.coerceIn(0, t.frames) }
+                        val n = minOf(piece, t.frames - at); if (n <= 0) break
+                        val p = pcm.read(at, n); track.write(p, 0, p.size); at += n
+                        if (isActive && takeSeek < 0) takeAt = at.toDouble() / t.rate
+                    }
+                    if (isActive) { track.stop(); kotlinx.coroutines.delay(200) } else track.pause()
+                } finally { track.release() }
+            }
+            takeAt = 0.0
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Exception) { sfx(Sfx.ERROR); message = "Couldn't play the recording."
+        } finally { if (takeJob === me) { takeJob = null; takePlaying = false } }
+    }
+    takeJob = me; me.start()
+}
+fun CamViewModel.pauseTake() { takeJob?.cancel(); takePlaying = false }
+fun CamViewModel.seekTake(secs: Double) { takeAt = secs; takeSeek = ((take?.rate ?: 0) * secs).toInt() }
+fun CamViewModel.dropTake() { pauseTake(); takeAt = 0.0; take = null; if (taking == null) takeFile.delete() }
 
 fun CamViewModel.keepTake(wav: Boolean, onShare: ((List<Uri>) -> Unit)? = null) {
     val t = take ?: return
     if (audioJob?.isActive == true) return
+    pauseTake()
     audioJob = viewModelScope.launch {
         audioProgress = 0f
         val from = playingTune?.folder ?: "LSDj"; val name = "$from ${Storage.stamp()}"

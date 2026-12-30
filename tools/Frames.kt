@@ -515,6 +515,30 @@ abstract class AnimBase {
       if (gb) { r.runOnUiThread { vm.keepTake(true) }; for (k in 1..60) { Thread.sleep(200); step(100); if (vm.audioProgress == null && vm.take == null) break }; println("PAINT rec saved: ${vm.message} take=${vm.take != null}") } else r.runOnUiThread { vm.dropTake() }
       r.runOnUiThread { vm.closeLsdj(false) }; step(400); println("PAINT rec $gb closed: recording=${vm.recording} take=${vm.take != null}"); scen.close() }
     board("lsdjRecord", 2, 2) }
+  /** LSDj's Controls and shortcut row in every look; then a take played back over it: LSDj waits, seeking and the end. */
+  fun lsdjKeys() { val rom = File(out, "../lsdj.gb"); if (!rom.exists()) { println("REC none"); return }
+    val app = RuntimeEnvironment.getApplication(); val looks = listOf(null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA, IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
+    fun open(vararg p: Pair<String, Any>) { rom.copyTo(File(app.filesDir, "lsdj.gb"), overwrite = true); start("nosave" to true, *p); hit("Later")
+      r.runOnUiThread { vm.wantPage = Page.SONGS }; step(1500); r.runOnUiThread { vm.openLsdj() }; for (k in 1..200) { Thread.sleep(50); step(50); if (vm.lsdjMachine != null) break }; step(600) }
+    for (t in looks) { open("gbMode" to (t != null), "lsdjShortcuts" to true); if (t != null) { r.runOnUiThread { vm.pickTheme(t) }; step(1200); vm.message = null }
+      hit("Select"); step(300); println("PAINT keys $t block=${vm.lsdjMachine?.block}"); snap("row $t"); hit("Controls"); step(600); snap("controls $t"); hit("Select/copy/paste"); step(300); if (t in listOf(null, IntroStyle.DMG, IntroStyle.CTR)) snap("copy $t")
+      r.runOnUiThread { vm.closeLsdj(false) }; step(300); scen.close() }
+    board("lsdjKeys", 2, 7) }
+  fun takeBack() { val rom = File(out, "../lsdj.gb"); if (!rom.exists()) { println("REC none"); return }
+    val app = RuntimeEnvironment.getApplication()
+    for (gb in listOf(true, false)) { rom.copyTo(File(app.filesDir, "lsdj.gb"), overwrite = true); start("nosave" to true, "gbMode" to gb); hit("Later")
+      r.runOnUiThread { vm.wantPage = Page.SONGS }; step(1500); r.runOnUiThread { vm.openLsdj() }; for (k in 1..200) { Thread.sleep(50); step(50); if (vm.lsdjMachine != null) break }; step(600)
+      r.runOnUiThread { vm.toggleRecord() }; for (k in 1..12) { Thread.sleep(50); step(100) }; r.runOnUiThread { vm.toggleRecord() }; step(500)
+      val m = vm.lsdjMachine!!; fun runs(): Boolean { Thread.sleep(150); step(50); val f = m.frames; Thread.sleep(300); step(50); return m.frames != f }
+      println("PAINT take $gb secs=${vm.take?.seconds} lsdj runs=${runs()}"); snap("take $gb")
+      // The stand-in sound card plays a minute at once, so "playing" is held by hand to see LSDj wait.
+      r.runOnUiThread { vm.takePlaying = true; vm.takeAt = 21.0 }; step(200); println("PAINT held lsdj runs=${runs()}"); snap("held $gb"); r.runOnUiThread { vm.takePlaying = false; vm.takeAt = 0.0 }; step(200); println("PAINT let go lsdj runs=${runs()}")
+      r.runOnUiThread { vm.playTake(); vm.seekTake(1.0) }; step(100); println("PAINT playing=${vm.takePlaying} at=${vm.takeAt} lsdj runs=${runs()}"); snap("playing $gb")
+      for (k in 1..200) { Thread.sleep(50); step(50); if (!vm.takePlaying) break }; println("PAINT end playing=${vm.takePlaying} at=${vm.takeAt} lsdj runs=${runs()}")
+      r.runOnUiThread { vm.playTake(); vm.playTake() }; step(200); println("PAINT paused playing=${vm.takePlaying} lsdj runs=${runs()}")
+      r.runOnUiThread { vm.playTake() }; step(100); r.runOnUiThread { vm.dropTake() }; step(300); println("PAINT dropped playing=${vm.takePlaying} take=${vm.take} lsdj runs=${runs()}")
+      r.runOnUiThread { vm.closeLsdj(false) }; step(300); scen.close() }
+    board("takeBack", 3, 2) }
   /** Record on the music bar: play, record across a skip, stop, the take's window, save it as WAV. */
   fun songRecord() { val rom = File(out, "../lsdj.gb"); val files = File(out, "../prj").listFiles()?.sortedBy { it.name }; if (!rom.exists() || files.isNullOrEmpty()) { println("REC none"); return }
     val app = RuntimeEnvironment.getApplication()

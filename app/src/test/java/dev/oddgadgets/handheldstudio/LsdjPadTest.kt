@@ -20,6 +20,43 @@ class LsdjPadTest {
         q.press(Pad.A); q.clear(); assertEquals(0, q.frame()); assertEquals(0, q.held)
     }
 
+    private fun PadQueue.all() = List(60) { frame() }.fold(ArrayList<Int>()) { l, m -> if (l.lastOrNull() != m) l += m; l }
+
+    /** What's held when a shortcut comes doesn't mix in, and doesn't come back by itself; presses made meanwhile wait. */
+    @Test fun fingersDontTripAShortcut() {
+        val q = PadQueue(); q.press(Pad.A); q.combo(LsdjShortcut.PASTE.steps(q.block))
+        q.press(Pad.A or Pad.RIGHT); q.press(Pad.A); q.press(0); q.press(Pad.A)
+        val s = Pad.SELECT
+        assertEquals(listOf(Pad.A, 0, s, s or Pad.A, s, 0, Pad.RIGHT, 0, Pad.A), q.all())
+    }
+
+    /** A marked block, as LSDj has it: that decides what Copy, Cut and Paste press. */
+    @Test fun aMarkedBlockIsKnown() {
+        val s = Pad.SELECT; val b = Pad.B; val a = Pad.A
+        fun after(vararg m: Int) = PadQueue().apply { m.forEach(::press); press(0) }.block
+        assertTrue(after(s, s or b, s)); assertTrue("moved", after(s, s or b, s, 0, Pad.DOWN, 0, a, a or Pad.UP)); assertTrue("bigger", after(s, s or b, s, 0, s, s or b, s))
+        assertTrue("copied", !after(s, s or b, s, 0, b)); assertTrue("cut", !after(s, s or b, s, 0, s, s or a, s)); assertTrue("let go", !after(s, s or b, s, 0, s))
+        assertTrue("cloned", !after(s, s or b, s, s or a, s)); assertTrue("four", !after(s, s or b, s, s or b, s, s or b, s, s or b, s)); assertTrue("muted", !after(b, b or s, s))
+        assertTrue("another screen", !after(s, s or b, s, 0, s, s or Pad.RIGHT, s))
+        val q = PadQueue(); q.combo(LsdjShortcut.SELECT.steps(q.block)); assertTrue(q.block); q.all()
+        q.combo(LsdjShortcut.PASTE.steps(q.block)); assertEquals("not a cut", listOf(s, 0, s, s or a, s, 0), q.all()); assertTrue(!q.block)
+        for (k in LsdjShortcut.entries) for (on in listOf(false, true)) { val p = PadQueue(); if (on) p.combo(LsdjShortcut.SELECT.steps(false)); p.combo(k.steps(p.block))
+            assertEquals("$k $on", k == LsdjShortcut.SELECT && !on || k == LsdjShortcut.LINE || k == LsdjShortcut.ALL, p.block) }
+    }
+
+    /** LSDj's help out of a game file, and only the shortcuts that version has. */
+    @Test fun theHelpComesFromTheGame() {
+        val text = "HELP / V1.2\u0000\u0000SONG\u0000COMMAND LIST\u0000SONG SCREEN\n\n<A>....PUT CHAIN\n<SEL+[B,A]><\n".replace("><\n", ">\n   COPY IT [ALL]\n") +
+            "\nWHILE BUSY...\n<L/R+DPAD> GO\n\nLET GO OF <B>\nTO KEEP!\u0000<L> SLIDE\n<Z> DICE\u0000"
+        val rom = ByteArray(5000) { 0x77 } + text.toByteArray() + byteArrayOf(0xC5.toByte(), 0, 65, 10, 0)
+        val p = LsdjHelp.read(rom)
+        assertEquals(listOf("Song", "Commands"), p.map { it.title })
+        assertEquals(listOf("A" to "Put chain", "Select+(B,A)" to "Copy it (all)", "" to "While busy", "Left/Right+D-pad" to "Go", "" to "Let go of B to keep!"), p[0].lines.map { it.keys to it.what })
+        assertEquals(listOf("L" to "Slide", "Z" to "Dice"), p[1].lines.map { it.keys to it.what })
+        assertEquals(listOf(LsdjShortcut.CLONE), LsdjShortcut.of(p))
+        assertTrue(LsdjHelp.read(ByteArray(100)).isEmpty()); assertEquals(LsdjShortcut.entries.toList(), LsdjShortcut.of(emptyList()))
+    }
+
     @Test fun theCrossGivesOneDirection() {
         for (deg in 0 until 360 step 5) { val a = Math.toRadians(deg.toDouble())
             val m = l.at(l.cross + Offset(kotlin.math.cos(a).toFloat(), kotlin.math.sin(a).toFloat()) * (l.r * 0.7f))

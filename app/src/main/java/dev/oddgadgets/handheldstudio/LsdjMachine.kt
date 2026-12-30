@@ -24,7 +24,10 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
     var failed by mutableStateOf(false); private set
     private val pad = PadQueue()
     /** The buttons held from now on: A B Select Start in the low four bits, Right Left Up Down in the high four. */
-    fun press(mask: Int) = pad.press(mask)
+    fun press(mask: Int) { pad.press(mask); block = pad.block }
+    /** A block is marked in LSDj, as far as the buttons tell. */
+    var block by mutableStateOf(false); private set
+    internal fun shortcut(k: LsdjShortcut) { pad.combo(k.steps(pad.block)); block = pad.block }
     val held get() = pad.held
     @Volatile private var running = false
     @Volatile private var track: android.media.AudioTrack? = null
@@ -44,7 +47,7 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
 
     /** Stops at once (what's waiting to be heard is dropped) and lets go of every button. */
     fun stop() {
-        running = false; pad.clear()
+        running = false; pad.clear(); block = pad.block
         track?.let { runCatching { it.pause(); it.flush() } }
         thread?.join(2000); thread = null
     }
@@ -100,12 +103,36 @@ internal class PadQueue {
     private var now = 0; private var shown = 2
     /** What the fingers hold now (the machine may still be a tap behind). */
     var held = 0; private set
-    @Synchronized fun press(mask: Int) { if (mask != held) { held = mask; next.addLast(mask) } }
+    /** The last one queued; what was held when a shortcut came. */
+    private var last = 0; private var stale = 0
+    @Synchronized fun press(mask: Int) { if (mask != held) { held = mask; stale = stale and mask; push(mask and stale.inv()) } }
+    /**
+     * A shortcut: [steps] with nothing else held. What the fingers held is let go of and doesn't count until it's pressed
+     * again (coming back by itself, A would put in a note and Select would drop the block); presses made meanwhile come after it.
+     */
+    @Synchronized fun combo(steps: List<Int>) { push(0); steps.forEach(::push); push(0); stale = held }
     /** The buttons for the frame about to be made. */
     @Synchronized fun frame(): Int {
         if (next.isNotEmpty() && shown >= 2) { now = next.removeFirst(); shown = 0 }
         shown++
         return now
     }
-    @Synchronized fun clear() { next.clear(); held = 0; now = 0; shown = 2 }
+    @Synchronized fun clear() { push(0); next.clear(); held = 0; stale = 0; now = 0; shown = 2 }
+
+    /**
+     * A block is marked. LSDj doesn't tell, so it's worked out from the buttons, by its own rules: Select + B marks one
+     * (each B more a bigger one, the fourth copies), and copying, cutting, Select alone or another screen ends it.
+     */
+    var block = false; private set
+    private var marks = 0; private var used = false
+    private fun push(mask: Int) {
+        if (mask == last) return
+        val down = mask and last.inv(); val up = last and mask.inv(); last = mask; next.addLast(mask)
+        if (down and Pad.SELECT != 0) used = false
+        if (mask and Pad.SELECT != 0) {
+            if (down and Pad.SELECT.inv() != 0) used = true
+            if (down and Pad.B != 0) { marks = if (block) marks + 1 else 1; block = marks < 4 }
+            if (down and (Pad.A or Pad.UP or Pad.DOWN or Pad.LEFT or Pad.RIGHT) != 0) block = false
+        } else if (down and Pad.B != 0 || up and Pad.SELECT != 0 && !used) block = false
+    }
 }

@@ -42,7 +42,8 @@ Your handheld's photos, songs and saves on your Android phone.
 **LSDj**
 - List, save, add, rename and delete songs on the cartridge, a backup or a flash cart's SD card.
 - Play them as LSDj does, and save them as M4A, WAV, MIDI or one file per channel.
-- Run your own LSDj in the app with on-screen buttons, and edit songs as on the console.
+- Run your own LSDj in the app with on-screen buttons, and edit songs as on the console. Its controls are a tap away, with optional shortcut buttons (copy, paste, clone, solo…).
+- Record a set, and hear it back before you save it.
 - Put your own samples into its kits, from a sound file or the microphone.
 - Bring back deleted songs and repair damaged saves.
 

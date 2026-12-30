@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.Tune
@@ -116,14 +117,17 @@ internal object Pad {
 @Composable
 fun LsdjDialog(vm: CamViewModel) {
     val m = vm.lsdjMachine ?: return
-    var asking by remember { mutableStateOf(false) }; var tuning by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf(false) }; var tuning by remember { mutableStateOf(false) }; var helping by remember { mutableStateOf(false) }
+    val rom = vm.machineRom; val help = remember(rom) { rom?.let(LsdjHelp::read).orEmpty() }
+    // A recording being played back is all there is to hear.
+    val quiet = asking || vm.takePlaying
     fun leave() { if (vm.lsdjChanged()) asking = true else vm.closeLsdj(false) }
     // Runs only while Handheld Studio is on screen; stops for the question.
     val owner = LocalLifecycleOwner.current
-    DisposableEffect(m, owner, asking) {
-        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) { m.stop(); vm.parkLsdj() } else if (e == Lifecycle.Event.ON_START && !asking) m.start() }
+    DisposableEffect(m, owner, quiet) {
+        val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) { m.stop(); vm.parkLsdj() } else if (e == Lifecycle.Event.ON_START && !quiet) m.start() }
         owner.lifecycle.addObserver(obs)
-        if (!asking && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) m.start()
+        if (quiet) m.stop() else if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) m.start()
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
     Dialog(onDismissRequest = { leave() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -136,6 +140,7 @@ fun LsdjDialog(vm: CamViewModel) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIconButton("Close LSDj", onClick = { leave() }) { SmallIcon(Icons.Default.Close) }
                 Text(vm.machineSong?.name?.ifBlank { null } ?: "LSDj", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                AppIconButton("Controls", onClick = { vm.sfx(Sfx.CLICK); helping = true }) { SmallIcon(Icons.Default.Gamepad) }
                 AppIconButton("Screen and sound", onClick = { vm.sfx(Sfx.CLICK); tuning = !tuning }) { SmallIcon(Icons.Default.Tune, if (tuning) MaterialTheme.colorScheme.primary else ink) }
                 if (vm.recording) Text("%d:%02d".format(vm.recordedSecs.toInt() / 60, vm.recordedSecs.toInt() % 60), style = MaterialTheme.typography.bodyMedium)
                 AppIconButton(if (vm.recording) "Stop recording" else "Record", onClick = { vm.toggleRecord() }) {
@@ -159,12 +164,16 @@ fun LsdjDialog(vm: CamViewModel) {
                 val high = minOf((if (border != null) maxWidth else maxWidth - 16.dp) / shape, maxHeight * 0.6f)
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     LsdjPicture(vm, m, border, Modifier.size(high * shape, high))
+                    if (vm.lsdjShortcuts) { val haptic = LocalHapticFeedback.current; val keys = remember(help) { LsdjShortcut.of(help) }
+                        ChipRow(Modifier.padding(horizontal = 12.dp).padding(top = 4.dp)) { keys.forEach { k ->
+                            PxChip(k == LsdjShortcut.SELECT && m.block, { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); m.shortcut(k) }, { Text(k.label) }) } } }
                     PadArea(m, ink, Modifier.fillMaxWidth().weight(1f))
                 }
             }
         }
         }
     }
+    if (helping) LsdjControls(vm, help) { vm.sfx(Sfx.CLOSE); helping = false }
     if (asking) {
         val alone = vm.machineSong != null
         AppDialog(onDismissRequest = { asking = false },
@@ -176,6 +185,26 @@ fun LsdjDialog(vm: CamViewModel) {
                 AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); asking = false }) { Text("Back") }
             } })
     }
+}
+
+/** What LSDj's buttons do, by its own help ([LsdjHelp]), and the switch for the [LsdjShortcut]s. The song plays on. */
+@Composable
+private fun LsdjControls(vm: CamViewModel, help: List<LsdjHelp.Page>, onClose: () -> Unit) {
+    var page by remember { mutableIntStateOf(0) }; val links = androidx.compose.ui.platform.LocalUriHandler.current
+    AppDialog(onDismissRequest = onClose, title = { Text("Controls") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CheckRow(vm.lsdjShortcuts, { vm.sfx(Sfx.CLICK); vm.showLsdjShortcuts(it) }, "Shortcut buttons")
+            if (help.isNotEmpty()) {
+                ChipRow { help.forEachIndexed { i, p -> PxChip(page == i, { vm.sfx(Sfx.CLICK); page = i }, { Text(p.title, own = true) }) } }
+                help[page].lines.forEach { l ->
+                    if (l.keys.isEmpty()) Text(l.what, own = true, style = MaterialTheme.typography.titleSmall)
+                    else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(l.keys, own = true, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                        Text(l.what, own = true, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1.1f)) } }
+            }
+        } },
+        confirmButton = { AppButton(shape = btnShape(), onClick = onClose) { Text("Close") } },
+        dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLICK); links.openUri(LsdjHelp.MANUALS) }) { Text("Full manual") } })
 }
 
 /** The picture, in whole pixels as big as fits, on the picked screen and in its border ([LiveScreen]). */

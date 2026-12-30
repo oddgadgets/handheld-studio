@@ -1362,3 +1362,21 @@ Other picture…|Otra imagen…|別の画像…|Andere afbeelding…|Anderes Bil
 Pick save|Elegir|セーブを選ぶ|Kies save|Wählen|Choisir|Escolher|Scegli
 That's not a Mario Paint save.|No es una partida de Mario Paint.|マリオペイントのセーブではありません。|Dat is geen save van Mario Paint.|Das ist kein Spielstand von Mario Paint.|Ce n'est pas une sauvegarde de Mario Paint.|Isso não é um save do Mario Paint.|Non è un salvataggio di Mario Paint.
 In Download/Handheld Studio/Mario Paint.|En Download/Handheld Studio/Mario Paint.|Download/Handheld Studio/Mario Paintにあります。|In Download/Handheld Studio/Mario Paint.|In Download/Handheld Studio/Mario Paint.|Dans Download/Handheld Studio/Mario Paint.|Em Download/Handheld Studio/Mario Paint.|In Download/Handheld Studio/Mario Paint.
+Controls|Controles|操作方法|Bediening|Steuerung|Commandes|Controles|Comandi
+Shortcut buttons|Botones de atajo|ショートカットボタン|Snelknoppen|Kurztasten|Boutons raccourcis|Botões de atalho|Pulsanti rapidi
+Full manual|Manual completo|完全マニュアル|Hele handleiding|Ganzes Handbuch|Manuel complet|Manual completo|Manuale completo
+Position|Posición|再生位置|Positie|Position|Position|Posição|Posizione
+Couldn't play the recording.|No se pudo reproducir la grabación.|録音を再生できませんでした。|Kon de opname niet afspelen.|Die Aufnahme ließ sich nicht abspielen.|Impossible de lire l'enregistrement.|Não foi possível tocar a gravação.|Impossibile riprodurre la registrazione.
+Select line|Seleccionar línea|行/列を選択|Regel kiezen|Zeile auswählen|Choisir la ligne|Selecionar linha|Seleziona riga
+Select all|Seleccionar todo|すべて選択|Alles kiezen|Alles auswählen|Tout choisir|Selecionar tudo|Seleziona tutto
+Copy|Copiar|コピー|Kopiëren|Kopieren|Copier|Copiar|Copia
+Cut|Cortar|切り取り|Knippen|Ausschneiden|Couper|Recortar|Taglia
+Paste|Pegar|貼り付け|Plakken|Einfügen|Coller|Colar|Incolla
+Clone|Clonar|複製|Klonen|Klonen|Cloner|Clonar|Clona
+New|Nuevo|新規|Nieuw|Neu|Nouveau|Novo|Nuovo
+Mute|Silenciar|ミュート|Dempen|Stumm|Muet|Silenciar|Muto
+Solo|Solo|ソロ|Solo|Solo|Solo|Solo|Solo
+Unmute all|Activar todos|ミュート解除|Alles aan|Alle an|Tout réactiver|Ativar todos|Riattiva tutto
+Play/stop|Reproducir/parar|再生/停止|Afspelen/stoppen|Start/Stopp|Lire/arrêter|Tocar/parar|Avvia/ferma
+Queue row|Poner fila en cola|行を予約|Rij klaarzetten|Reihe vormerken|Mettre la ligne en file|Enfileirar linha|Accoda riga
+Live mode|Modo live|ライブモード|Livemodus|Live-Modus|Mode live|Modo live|Modalità live
