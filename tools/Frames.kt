@@ -1104,7 +1104,7 @@ abstract class AnimBase {
       byteArrayOf(2, 0x60, (kit or (if (half) 64 else 0)).toByte(), 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0).copyInto(b, 0x3080)
       b[0x1290 + 2] = 0; b[0x2080] = 0; b[0] = 0x10; b[0x7000] = 0 }
     fun play(r: ByteArray, song: ByteArray, secs: Int): Pair<Set<Int>, ShortArray> { val asked = java.util.TreeSet<Int>(); val parts = ArrayList<ShortArray>()
-      LsdjPlayer(r.size / 0x4000, r[0x147].toInt() and 255) { asked += it; r.copyOfRange(it * 0x4000, (it + 1) * 0x4000) }.stream(LsdjSave.empty(song).bytes, secs, quiet = 9.0) { pcm, _ -> parts += pcm.copyOf() }
+      LsdjPlayer(r.size / 0x4000, r[0x147].toInt() and 255) { asked += it; r.copyOfRange(it * 0x4000, (it + 1) * 0x4000) }.song(LsdjSave.empty(song).bytes).stream(secs, quiet = 9.0) { pcm, _ -> parts += pcm.copyOf() }
       return asked to ShortArray(parts.sumOf { it.size }).also { a -> var o = 0; parts.forEach { it.copyInto(a, o); o += it.size } } }
     val banks = LsdjKits.banks(rom); val none = play(rom, LsdjRescue.blank(9), 1).first
     // Measured the second time round (the phrase is some 1.9 s): the first is under the press of Start. How long it sounds, and how strong a note is in it.
@@ -1719,7 +1719,7 @@ abstract class AnimBase {
     val p = LsdjPlayer(romBytes.size / 0x4000, h.type) { n -> romBytes.copyOfRange(n * 0x4000, n * 0x4000 + 0x4000) }
     val sf = File(out, "../prj").listFiles()?.sortedBy { it.name }?.first() ?: return
     val gb = MiniGb(romBytes.size / 0x4000, h.type) { n -> romBytes.copyOfRange(n * 0x4000, n * 0x4000 + 0x4000) }
-    gb.apu = GbApu(p.rate); gb.draws = true
+    gb.apu = GbApu(); gb.draws = true
     LsdjSave.empty(LsdjSave.readFile(sf.readBytes()).song).bytes.copyInto(gb.saveRam)
     val shots = ArrayList<Pair<String, IntArray>>()
     fun shot(n: String) { val shade = intArrayOf(0xFFE0F0D0.toInt(), 0xFF88C070.toInt(), 0xFF346856.toInt(), 0xFF081820.toInt()); shots += n to IntArray(160 * 144) { shade[gb.screen[it].toInt()] } }
@@ -1734,6 +1734,9 @@ abstract class AnimBase {
     shots.forEachIndexed { i, (n, px) -> sheet.setPixels(px, 0, 160, (i % cols) * 170 + 5, (i / cols) * 154 + 5, 160, 144); println("SHOT $i $n") }
     File(out, "lsdjScreen.png").outputStream().use { Bitmap.createScaledBitmap(sheet, sheet.width * 3, sheet.height * 3, false).compress(Bitmap.CompressFormat.PNG, 100, it) }
   }
+  /** [song] all at once. */
+  private fun LsdjPlayer.render(sav: ByteArray, maxSeconds: Int, onePass: Boolean = false): ShortArray { val parts = ArrayList<ShortArray>(); val l = song(sav).record(maxSeconds, onePass = onePass) { parts += it }
+    val all = ShortArray(parts.sumOf { it.size }); var o = 0; parts.forEach { it.copyInto(all, o); o += it.size }; return SongAudio.Pcm.of(all, GbRecorder.RATE, l.frames, l.fade).read(0, l.frames) }
   fun lsdjRender() {
     val f = File(out, "../lsdj.gb"); if (!f.exists()) { println("no lsdj.gb"); return }
     val romBytes = f.readBytes(); val h = SgbBorder.Header(romBytes)
@@ -1746,13 +1749,13 @@ abstract class AnimBase {
       val sav = fresh.copyOf(); song.song.copyInto(sav, 0)
       val t0 = System.nanoTime()
       val pc = p.render(sav, maxSeconds = 45)
-      println("  ${pc.size / 2 / p.rate} s audio in ${(System.nanoTime() - t0) / 1_000_000} ms, peak ${pc.maxOfOrNull { kotlin.math.abs(it.toInt()) }}")
-      File(out, "lsdj_${sf.nameWithoutExtension}.wav").writeBytes(GbApu.wav(pc, p.rate))
+      println("  ${pc.size / 2 / GbRecorder.RATE} s audio in ${(System.nanoTime() - t0) / 1_000_000} ms, peak ${pc.maxOfOrNull { kotlin.math.abs(it.toInt()) }}")
+      File(out, "lsdj_${sf.nameWithoutExtension}.wav").writeBytes(GbApu.wav(pc, GbRecorder.RATE))
       val t1 = System.nanoTime(); val once = p.render(sav, maxSeconds = 300, onePass = true)
-      println("  one pass: ${once.size / 2.0 / p.rate} s in ${(System.nanoTime() - t1) / 1_000_000} ms")
-      File(out, "lsdj_${sf.nameWithoutExtension}_once.wav").writeBytes(GbApu.wav(once, p.rate))
-      val hum = ArrayList<Short>(); p.stream(sav, maxSeconds = 20, hum = { true }) { c, _ -> c.forEach { hum += it } }
-      File(out, "lsdj_${sf.nameWithoutExtension}_hum.wav").writeBytes(GbApu.wav(hum.toShortArray(), p.rate))
+      println("  one pass: ${once.size / 2.0 / GbRecorder.RATE} s in ${(System.nanoTime() - t1) / 1_000_000} ms")
+      File(out, "lsdj_${sf.nameWithoutExtension}_once.wav").writeBytes(GbApu.wav(once, GbRecorder.RATE))
+      val hum = ArrayList<Short>(); p.song(sav).stream(maxSeconds = 20, hum = { true }) { c, _ -> c.forEach { hum += it } }
+      File(out, "lsdj_${sf.nameWithoutExtension}_hum.wav").writeBytes(GbApu.wav(hum.toShortArray(), GbRecorder.RATE))
     }
   }
   /** The same song as a Game Boy and as a Color: the pitch must match (lsdj.gb and prj/ next to the output folder). */
@@ -1764,7 +1767,7 @@ abstract class AnimBase {
     for (c in listOf(false, true)) {
       val p = LsdjPlayer(romBytes.size / 0x4000, h.type, color = c) { n -> romBytes.copyOfRange(n * 0x4000, n * 0x4000 + 0x4000) }
       val pc = p.render(sav, maxSeconds = 15)
-      File(out, "pitch_${if (c) "color" else "dmg"}.wav").writeBytes(GbApu.wav(pc, p.rate))
+      File(out, "pitch_${if (c) "color" else "dmg"}.wav").writeBytes(GbApu.wav(pc, GbRecorder.RATE))
     }
   }
   fun epson() = vm.addPrinter(SavedPrinter(PrinterModel.EPSON, "Receipt printer", "192.0.2.10", 9100, PrinterModel.EPSON.media.first().id))
@@ -3086,6 +3089,30 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playSave(SaveFx.Kind.PHOTO, vm.save!!.photos.filter { !it.deleted && !it.empty }.drop(2).take(2)) } }; for (k in 1..6) peek("copy $k", 140); step(3000)
     vm.live = null; readIn(LoadEffect.FLY, 6); for (k in 1..4) peek("fly $k", 160); board("playerBits", 3, 6) }
   /** The Songs page in the Super and Player themes, with kept songs and the music bar. */
+  /** Song files of the community: one opened (Songs comes with it), played, its songs listed, one picked, the next, renamed, the same again, a zip with more, a wrong one, audio of one, and which there are for a video. */
+  private fun songFiles(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
+    fun zip(vararg f: Pair<String, ByteArray>) = java.io.ByteArrayOutputStream().also { o -> java.util.zip.ZipOutputStream(o).use { z -> for ((n, b) in f) { z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(b); z.closeEntry() } } }.toByteArray()
+    for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      start("nosave" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later")
+      fun wait(k: Int = 12) = repeat(k) { Thread.sleep(40); step(100) }
+      fun until(k: Int = 400, ok: () -> Boolean) { var i = 0; while (!ok() && i++ < k) { Thread.sleep(25); step(40) } }
+      fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $n $what | ${vm.message}") }
+      missed.clear(); r.runOnUiThread { vm.openSaveFile(file("two.gbs", GbsTest.file())) }; until { vm.keptSongs.isNotEmpty() && MenuPages.songs }; wait(30); check("opened", vm.keptSongs.size == 1 && vm.message?.contains("GBS") == true); snap("$n opened"); vm.message = null
+      val k = vm.keptSongs[0]; hit(tr("Play") + " Two tones"); until { vm.playedSecs > 0.2 }; check("plays the first", vm.playingName == "Two tones 2" && k.playing(vm.playingSong)); r.runOnUiThread { vm.skipSong(1) }; until { vm.playingName == "Two tones 3" }; check("next ${vm.playingName}", vm.playingName == "Two tones 3")
+      hit(tr("Stop") + " Two tones"); wait(4); check("stops", vm.playingSong == null)
+      hit(tr("More") + " Two tones"); snap("$n menu"); hit("All songs"); hit("${tr("Play")} ${tr("Song 1")}"); until { vm.playedSecs > 0.2 }; snap("$n list"); check("one picked", vm.playingName == "Two tones 1"); hit("Close"); r.runOnUiThread { vm.stopSong() }; wait(3)
+      r.runOnUiThread { vm.renameKept(vm.keptSongs[0], "Été") }; until { vm.keptSongs[0].song.title == "Été" }; check("renamed ${vm.keptSongs[0].file.name}", vm.keptSongs.size == 1)
+      r.runOnUiThread { vm.addSongs(listOf(file("again.gbs", GbsTest.file()))) }; until { vm.message != null }; check("again", vm.message == "Already kept." && vm.keptSongs.size == 1); vm.message = null
+      r.runOnUiThread { vm.addSongs(listOf(file("pack.zip", zip("a/readme.txt" to ByteArray(9), *(1..9).map { "a/s$it.gbs" to GbsTest.file(title = "<?>", songs = it, first = 1) }.toTypedArray())))) }; until { vm.keptSongs.size == 10 }; check("zip ${vm.keptSongs.map { it.song.title }}", vm.keptSongs.size == 10); wait(4); vm.message = null; snap("$n pack")
+      r.runOnUiThread { vm.addSongs(listOf(file("bad.gbs", ByteArray(600)))) }; until { vm.message != null }; check("bad", vm.message == "No song in that file."); vm.message = null
+      r.runOnUiThread { vm.songAudio(k.song, wav = true, seconds = 2) }; until { vm.message != null }; check("audio", vm.message == "Saved Two tones 2.wav to Download/Handheld Studio/GBS."); vm.message = null
+      r.runOnUiThread { vm.songAudio(k.song, wav = false, seconds = 2, midi = true) }; until { vm.message != null }; check("midi", vm.message == "Saved Two tones 2.mid to Download/Handheld Studio/GBS."); vm.message = null
+      check("for a video ${vm.videoSongs.size}", vm.videoSongs.size == 48)
+      println("PAINT $n done, no words for $missed"); scen.close() }
+    board(name, 2, 8) }
+  fun songFilesA() = songFiles("songFilesA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
+  fun songFilesB() = songFiles("songFilesB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
   /** The line under every song: what it was made with, its length if known. */
   fun songLines() { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
     for (l in listOf(null) + IntroStyle.entries.drop(1)) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }

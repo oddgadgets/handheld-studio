@@ -307,7 +307,7 @@ Couldn't read {}.|No se pudo leer {}.|{}を読めませんでした。|{} lezen 
 Reading the SD card…|Leyendo la tarjeta SD…|SDカードを読み込み中…|SD-kaart lezen…|SD-Karte wird gelesen…|Lecture de la carte SD…|Lendo o cartão SD…|Leggo la scheda SD…
 Saved {} to Movies/Handheld Studio/3D.|{}: guardado en Movies/Handheld Studio/3D.|{}をMovies/Handheld Studio/3Dに保存しました。|{} opgeslagen in Movies/Handheld Studio/3D.|{} in Movies/Handheld Studio/3D gespeichert.|{} : dans Movies/Handheld Studio/3D.|{} em Movies/Handheld Studio/3D.|{} in Movies/Handheld Studio/3D.
 Saved {} to Pictures/Handheld Studio/3D.|{}: guardado en Pictures/Handheld Studio/3D.|{}をPictures/Handheld Studio/3Dに保存しました。|{} opgeslagen in Pictures/Handheld Studio/3D.|{} in Pictures/Handheld Studio/3D gespeichert.|{} : dans Pictures/Handheld Studio/3D.|{} em Pictures/Handheld Studio/3D.|{} in Pictures/Handheld Studio/3D.
-No LSDj saves there.|Ahí no hay datos de LSDj.|LSDjのセーブはありません。|Geen LSDj-saves gevonden.|Dort sind keine LSDj-Spielstände.|Aucune sauvegarde LSDj ici.|Nenhum save do LSDj ali.|Nessun salvataggio LSDj lì.
+No songs there.|Ahí no hay canciones.|曲がありません。|Daar staan geen nummers.|Da sind keine Songs.|Aucun morceau ici.|Não há músicas aí.|Nessun brano lì.
 Couldn't open it. Is the card still in?|No se pudo abrir. ¿Sigue puesta la tarjeta?|開けませんでした。カードは入っていますか?|Openen lukte niet. Zit de kaart er nog in?|Öffnen ging nicht. Ist die Karte noch drin?|Impossible de l'ouvrir. La carte est-elle encore là ?|Não deu para abrir. O cartão ainda está aí?|Impossibile aprirla. La scheda è ancora inserita?
 Draw|Dibujar|描く|Tekenen|Zeichnen|Dessiner|Desenhar|Disegna
 Keep in library|Conservar en la biblioteca|ライブラリに取り込む|In bibliotheek bewaren|In der Bibliothek behalten|Garder dans la bibliothèque|Guardar na biblioteca|Tieni nella libreria
@@ -321,8 +321,7 @@ They're already in the library.|Ya están en la biblioteca.|もうライブラ�
 {} pictures in the library.|{} imágenes en la biblioteca.|ライブラリに画像{}枚。|{} afbeeldingen in de bibliotheek.|{} Bilder in der Bibliothek.|{} images dans la bibliothèque.|{} imagens na biblioteca.|{} immagini nella libreria.
 Drawing|Dibujo|イラスト|Tekening|Zeichnung|Dessin|Desenho|Disegno
 Overwritten {}|Sobrescrita {}|上書き前 {}|Overschreven {}|{}, überschrieben|{}, remplacée|Substituída {}|Sovrascritta {}
-LSDj unlocked Songs.|LSDj ha desbloqueado Canciones.|LSDjでソングが使えるようになりました。|LSDj heeft Nummers vrijgespeeld.|LSDj hat Songs freigeschaltet.|LSDj a débloqué Morceaux.|O LSDj liberou as Músicas.|LSDj ha sbloccato Brani.
-Mario Paint unlocked Songs.|Mario Paint ha desbloqueado Canciones.|Mario Paintでソングが使えるようになりました。|Mario Paint heeft Nummers vrijgespeeld.|Mario Paint hat Songs freigeschaltet.|Mario Paint a débloqué Morceaux.|O Mario Paint liberou as Músicas.|Mario Paint ha sbloccato Brani.
+{} unlocked Songs.|{} ha desbloqueado Canciones.|{}でソングが使えるようになりました。|{} heeft Nummers vrijgespeeld.|{} hat Songs freigeschaltet.|{} a débloqué Morceaux.|O {} liberou as Músicas.|{} ha sbloccato Brani.
 Songs is back on.|Canciones vuelve a estar activado.|ソングをオンに戻しました。|Nummers staat weer aan.|Songs ist wieder an.|Morceaux est de retour.|Músicas está ligado de novo.|Brani è di nuovo attivo.
 Songs' data is deleted.|Datos de Canciones eliminados.|ソングのデータを削除しました。|De gegevens van Nummers zijn verwijderd.|Die Daten von Songs sind gelöscht.|Les données de Morceaux sont supprimées.|Dados de Músicas apagados.|Dati di Brani eliminati.
 That's LSDj. Songs is off in Settings → Songs.|Es LSDj. Canciones está desactivado en Ajustes → Canciones.|LSDjです。ソングは設定 → ソングでオフになっています。|Dat is LSDj. Nummers staat uit bij Instellingen → Nummers.|Das ist LSDj. Songs ist aus, unter Einstellungen → Songs.|C'est LSDj. Morceaux est désactivé dans Réglages → Morceaux.|É o LSDj. Músicas está desligado em Ajustes → Músicas.|È LSDj. Brani è disattivato in Impostazioni → Brani.
@@ -538,7 +537,7 @@ Soft|Difusa|やわらか|Zacht|Weich|Doux|Suave|Morbido
 Wrong user name or password.|Usuario o contraseña incorrectos.|ユーザー名かパスワードが違います。|Verkeerde gebruikersnaam of verkeerd wachtwoord.|Falscher Benutzername oder falsches Passwort.|Mauvais nom ou mot de passe.|Nome ou senha errados.|Nome utente o password sbagliati.
 Not an FTP server.|No es un servidor FTP.|FTPサーバーではありません。|Geen FTP-server.|Kein FTP-Server.|Pas un serveur FTP.|Não é um servidor FTP.|Non è un server FTP.
 Reading and writing cartridges, the save's layout, palettes, a frame|Leer y escribir cartuchos, formato de los datos, paletas, un marco|カートリッジの読み書き、セーブの構造、パレット、フレーム|Cassettes lezen en schrijven, de indeling van de save, paletten, een kader|Module lesen und schreiben, Aufbau des Spielstands, Paletten, ein Rahmen|Lire et écrire les cartouches, format de la sauvegarde, palettes, un cadre|Ler e gravar cartuchos, o formato do save, paletas, uma moldura|Lettura e scrittura delle cartucce, formato del salvataggio, palette, una cornice
-The sound chip that plays LSDj songs|El chip de sonido que toca las canciones de LSDj|LSDjの曲を鳴らす音源|De geluidschip die de LSDj-nummers speelt|Der Soundchip, der LSDj-Songs spielt|La puce sonore qui joue les morceaux LSDj|O chip de som que toca as músicas do LSDj|Il chip sonoro che suona i brani LSDj
+The Game Boy's sound chip|El chip de sonido de la Game Boy|ゲームボーイの音源|De geluidschip van de Game Boy|Der Soundchip des Game Boy|La puce sonore de la Game Boy|O chip de som do Game Boy|Il chip audio del Game Boy
 LSDj songs|Canciones de LSDj|LSDjの曲|LSDj-nummers|LSDj-Songs|Morceaux LSDj|Músicas do LSDj|Brani LSDj
 LSDj sample kits|Kits de muestras de LSDj|LSDjのサンプルキット|LSDj-samplekits|LSDj-Sample-Kits|Kits de samples LSDj|Kits de samples do LSDj|Kit di sample LSDj
 Talking to the reader|Hablar con el lector|リーダーとの通信|Praten met de lezer|Verbindung zum Lesegerät|Communication avec le lecteur|Conversa com o leitor|Comunicazione con il lettore
@@ -1406,3 +1405,8 @@ Tap: note on or off.|Toca: nota sí o no.|タップで音を置く・消す。|T
 Loop|Bucle|ループ|Herhalen|Endlos|En boucle|Em loop|In loop
 Song: {}|Canción: {}|曲: {}|Nummer: {}|Song: {}|Morceau : {}|Música: {}|Brano: {}
 Pattern {#}|Patrón {}|もよう {}|Patroon {}|Muster {}|Motif {}|Padrão {}|Motivo {}
+All songs|Todas las canciones|すべての曲|Alle nummers|Alle Songs|Tous les morceaux|Todas as músicas|Tutti i brani
+Song {#}|Canción {}|曲{}|Nummer {}|Song {}|Morceau {}|Música {}|Brano {}
+Show all {#}|Ver las {}|{}件すべて表示|Alle {} tonen|Alle {} zeigen|Tout voir ({})|Ver todas ({})|Mostra tutti ({})
+No song in that file.|En ese archivo no hay ninguna canción.|そのファイルに曲はありません。|Er zit geen nummer in dat bestand.|In der Datei ist kein Song.|Aucun morceau dans ce fichier.|Não há música nesse arquivo.|Nessun brano in quel file.
+How GBS files work|Cómo funcionan los archivos GBS|GBSファイルのしくみ|Hoe GBS-bestanden werken|Wie GBS-Dateien funktionieren|Le fonctionnement des fichiers GBS|Como funcionam os arquivos GBS|Come funzionano i file GBS

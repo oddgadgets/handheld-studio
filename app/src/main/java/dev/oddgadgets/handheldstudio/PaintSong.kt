@@ -12,6 +12,7 @@ import kotlin.math.sin
  */
 class PaintSong private constructor(override val name: String, val data: ByteArray) : Tune {
     override val program get() = MarioPaint.NAME
+    override val hums get() = false
     override val fileName get() = "${name.trim().ifEmpty { "Song" }}.$ENDING"
     override fun bytes() = data + name.toByteArray()
     override fun same(file: ByteArray) = file.size >= SIZE && file.copyOf(SIZE).contentEquals(data)
@@ -210,13 +211,13 @@ class PaintPlayer(private val sound: PaintSound, private val song: PaintSong) : 
     var from = 0; var live: (() -> PaintSong)? = null
     override val channels = listOf("1", "2", "3")
     override fun stream(cancel: () -> Boolean, hum: () -> Boolean, onChunk: (ShortArray, Double) -> Unit) { play(600, false, cancel, null, onChunk) }
-    override fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit): LsdjPlayer.Length {
+    override fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit): TunePlayer.Length {
         val all = if (onePass || !song.loops) song.seconds + 1 else maxSeconds.toDouble()
         return play(maxSeconds, onePass, cancel, apart) { pcm, t -> mix(pcm); progress((t / all).toFloat().coerceAtMost(1f)) }
     }
 
     /** The song from the top: once ([onePass], or when it doesn't start over), else for [maxSeconds]. What still sounds at its end rings out. */
-    private fun play(maxSeconds: Int, onePass: Boolean, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, out: (ShortArray, Double) -> Unit): LsdjPlayer.Length {
+    private fun play(maxSeconds: Int, onePass: Boolean, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, out: (ShortArray, Double) -> Unit): TunePlayer.Length {
         val voices = List(PaintSong.VOICES) { sound.Voice() }; val off = LongArray(PaintSong.VOICES) { Long.MAX_VALUE }
         val whole = Resampler(); val each = List(PaintSong.VOICES) { Resampler() }
         fun at(n: Int) = Math.round(song.at(n) * PaintSound.RATE)
@@ -239,9 +240,9 @@ class PaintPlayer(private val sound: PaintSound, private val song: PaintSong) : 
             }
             if (apart != null) apart(parts.mapIndexed { v, p -> each[v].next(p) })
             val pcm = whole.next(mix); frames += pcm.size / 2; out(pcm, t.toDouble() / PaintSound.RATE)
-            if (last(step) && t >= due && voices.all { it.silent }) return LsdjPlayer.Length(frames, 0.0)
+            if (last(step) && t >= due && voices.all { it.silent }) return TunePlayer.Length(frames, 0.0)
         }
-        return LsdjPlayer.Length(frames, if (t >= limit) 2.0 else 0.0)
+        return TunePlayer.Length(frames, if (t >= limit) 2.0 else 0.0)
     }
 
     /** The notes as they stand on the staff, one to a step; a track for each instrument. */

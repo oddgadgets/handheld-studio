@@ -222,7 +222,13 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var songsOn by mutableStateOf(prefs.getBoolean("songsOn", true)); internal set
     init { MenuPages.songs = songsUnlocked && songsOn }
     // ----- kept songs: song files in the app's own files, played, shared or put back from there -----
-    class KeptSong(val file: java.io.File, val song: Tune)
+    class KeptSong(val file: java.io.File, val song: Tune) {
+        /** What Play goes through, and what each is known by while it plays: one, or all a file has. */
+        val queue: List<Pair<String, Tune>> by lazy { val all = song.all; all.mapIndexed { i, t -> (if (all.size > 1) "kept:${file.name}#$i" else "kept:${file.name}") to t } }
+        /** The one to begin with. */
+        val first get() = queue.firstOrNull { it.second.name == song.name } ?: queue[0]
+        fun playing(key: String?) = key != null && (key == "kept:${file.name}" || key.startsWith("kept:${file.name}#"))
+    }
     var keptSongs by mutableStateOf<List<KeptSong>>(emptyList()); internal set
     internal val keptDir get() = java.io.File(ctx.filesDir, "songs").apply { mkdirs() }
 
@@ -264,7 +270,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
      * song being worked on (32 KB: carts or copies of LSDj with less save memory), or a song file (`.lsdsng`, `.lsdprj`).
      */
     enum class CardKind { SAVE, WORKING, SONG }
-    data class CardFile(val path: String, val uri: Uri, val kind: CardKind)
+    data class CardFile(val path: String, val uri: Uri, val kind: CardKind, /** What it was made with. */ val program: String = LsdjSave.PROGRAM)
     var cardSaves by mutableStateOf<List<CardFile>>(emptyList()); internal set
     /** The SD card: one for everything (3D photos, games, LSDj), picked on the Cartridge page or the Songs page. */
     val cardTree: Uri? get() = stereoTree

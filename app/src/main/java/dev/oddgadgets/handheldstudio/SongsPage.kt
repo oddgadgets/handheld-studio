@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
@@ -102,6 +104,12 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     var naming by remember { mutableStateOf<Triple<String, Int?, (String) -> Unit>?>(null) }
     var audioOf by remember { mutableStateOf<Tune?>(null) }
     var forgetting by remember { mutableStateOf<CamViewModel.KeptSong?>(null) }
+    // The songs of a kept file that has more than one, and which long lists are shown whole.
+    var listing by remember { mutableStateOf<CamViewModel.KeptSong?>(null) }
+    var whole by remember { mutableStateOf(emptySet<String>()) }
+    fun <T> LazyListScope.fold(id: String, all: List<T>, key: (T) -> Any, row: @Composable androidx.compose.foundation.lazy.LazyItemScope.(T) -> Unit) { val few = all.size > FEW + 2 && id !in whole
+        items(if (few) all.take(FEW) else all, key = key, itemContent = row)
+        if (few) item(key = "more$id") { AppTextButton(shape = btnShape(), modifier = movesOver(vm), onClick = { vm.sfx(Sfx.OPEN); whole = whole + id }) { Text("Show all ${all.size}") } } }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadKept() }
     val s = vm.lsdj
     val idle = vm.busy == null
@@ -114,7 +122,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     val found by androidx.compose.runtime.produceState(emptyList<LsdjRescue.Found>(), s) { value = if (s == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LsdjRescue.found(s) } }
     // The list Play moves through: saved songs in order, then the working one.
     fun queue() = vm.lsdj?.let { l -> l.songs.map { "slot:${it.slot}" to l.file(it.slot) } + ("working" to l.working()) }
-    fun share(f: LsdjSave.SongFile) = scope.launch {
+    fun share(f: Tune) = scope.launch {
         vm.songUri(f)?.let { u ->
             vm.sfx(Sfx.CLICK)
             shareUris(context, arrayListOf(u), "application/octet-stream")
@@ -122,8 +130,8 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     }
     fun audio(get: ((Tune) -> Unit) -> Unit) = RowAct("Audio", Icons.Default.MusicNote) { get { vm.sfx(Sfx.CLICK); audioOf = it } }
     // What every song can do from its ⋮ menu; [get] hands over the song when it's there.
-    fun common(get: ((LsdjSave.SongFile) -> Unit) -> Unit, keep: Boolean = true, edit: Boolean = false) = listOfNotNull(
-        if (edit) RowAct("Open in LSDj", Icons.Default.VideogameAsset) { get { vm.openLsdj(it) } } else null,
+    fun common(get: ((Tune) -> Unit) -> Unit, keep: Boolean = true, edit: Boolean = false) = listOfNotNull(
+        if (edit) RowAct("Open in LSDj", Icons.Default.VideogameAsset) { get { f -> (f as? LsdjSave.SongFile)?.let { vm.openLsdj(it) } } } else null,
         audio { then -> get(then) },
         RowAct("Save", Icons.Default.Download) { get { vm.saveSong(it) } },
         RowAct("Share", Icons.Default.Share) { get { share(it) } },
@@ -161,17 +169,17 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             }
             if (vm.cardSaves.isNotEmpty()) {
                 item(key = "cardLabel") { GroupLabel("On the SD card") }
-                items(vm.cardSaves, key = { "card${it.uri}" }) { f ->
+                fold("card", vm.cardSaves, key = { "card${it.uri}" }) { f ->
                     if (f.kind == CamViewModel.CardKind.SAVE) Column {
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(f.path, style = MaterialTheme.typography.titleMedium, maxLines = 2, modifier = Modifier.weight(1f))
                             if (vm.songsUri != f.uri) AppTonalButton(shape = btnShape(), enabled = idle, onClick = { vm.openCardSave(f.uri) }) { Text("Open") }
                         }
                         HorizontalDivider()
-                    } else SongRow(vm, f.path, about(LsdjSave.PROGRAM, more = if (f.kind == CamViewModel.CardKind.WORKING) tr("One song (working)") else null),
+                    } else SongRow(vm, f.path, about(f.program, more = if (f.kind == CamViewModel.CardKind.WORKING) tr("One song (working)") else null),
                         vm.playingSong == "card:${f.uri}", { scope.launch { vm.cardSong(f)?.let { vm.playSong("card:${f.uri}", it, listOf("card:${f.uri}" to it)) } } },
-                        common({ scope.launch { vm.cardSong(f)?.let(it) } }, edit = true),
-                        add = if (s != null && idle) RowAct("Add to songs", Icons.Default.Add) { vm.addCardSong(f) } else null)
+                        common({ scope.launch { vm.cardSong(f)?.let(it) } }, edit = f.program == LsdjSave.PROGRAM),
+                        add = if (s != null && idle && f.program == LsdjSave.PROGRAM) RowAct("Add to songs", Icons.Default.Add) { vm.addCardSong(f) } else null)
                 }
             }
             if (s != null) {
@@ -201,10 +209,12 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             }
             if (vm.keptSongs.isNotEmpty()) {
                 item(key = "keptLabel") { GroupLabel("Kept in Handheld Studio", movesOver(vm)) }
-                items(vm.keptSongs, key = { "kept${it.file.name}" }) { k -> val lsdj = k.song as? LsdjSave.SongFile
-                    SongRow(vm, k.song.name.ifBlank { "(no name)" }, k.song.about(k.file.nameWithoutExtension.takeIf { lsdj != null && it != k.song.name.trim() }), vm.playingSong == "kept:${k.file.name}",
-                        { vm.playSong("kept:${k.file.name}", k.song, vm.keptSongs.map { "kept:${it.file.name}" to it.song }) },
-                        (if (lsdj != null) common({ it(lsdj) }, keep = false, edit = true) else painted(k.song as PaintSong, k.file)) + RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(k.song.name, if (lsdj != null) LsdjSave.NAME else null) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
+                fold("kept", vm.keptSongs, key = { "kept${it.file.name}" }) { k -> val lsdj = k.song as? LsdjSave.SongFile; val name = k.song.title
+                    SongRow(vm, name.ifBlank { "(no name)" }, k.song.about(k.file.nameWithoutExtension.takeIf { lsdj != null && it != name.trim() }), k.playing(vm.playingSong),
+                        { if (k.playing(vm.playingSong)) vm.stopSong() else k.first.let { (id, f) -> vm.playSong(id, f, vm.keptSongs.flatMap { it.queue }) } },
+                        listOfNotNull(if (k.queue.size > 1) RowAct("All songs", Icons.Default.MusicNote) { vm.sfx(Sfx.OPEN); listing = k } else null) +
+                        ((k.song as? PaintSong)?.let { painted(it, k.file) } ?: common({ it(k.first.second) }, keep = false, edit = lsdj != null)) +
+                        RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(name, when (k.song) { is LsdjSave.SongFile -> LsdjSave.NAME; is GbsSong -> GbsSong.TEXT; else -> null }) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
                         add = if (lsdj != null && s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null, moves = movesOver(vm))
                 }
             }
@@ -230,9 +240,13 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
         make = { wav, minutes, apart, midi, share -> if (share) vm.songAudio(f, wav, minutes * 60, apart, midi) { u -> shareAudio(u); audioOf = null } else { vm.songAudio(f, wav, minutes * 60, apart, midi); audioOf = null } },
         onDrop = { audioOf = null }) }
     naming?.let { (old, most, rename) -> NameDialog(old, most, { naming = null; rename(it) }) { vm.sfx(Sfx.CLOSE); naming = null } }
+    listing?.let { k -> AppDialog(onDismissRequest = { vm.sfx(Sfx.CLOSE); listing = null }, title = { Text(k.song.title, own = true) },
+        text = { val at = k.queue.indexOf(k.first); LazyColumn(Modifier.heightIn(max = 420.dp), androidx.compose.foundation.lazy.rememberLazyListState(at)) { items(k.queue.size, key = { it }) { i -> val (id, f) = k.queue[i]
+            SongRow(vm, tr("Song ${i + 1}"), null, vm.playingSong == id, { vm.playSong(id, f, k.queue) }, listOf(audio { it(f) })) } } },
+        confirmButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); listing = null }) { Text("Close") } }) }
     forgetting?.let { k ->
         AppDialog(onDismissRequest = { forgetting = null },
-            title = { Text("Remove ${k.song.name.ifBlank { "this song" }}?") },
+            title = { Text("Remove ${k.song.title.ifBlank { "this song" }}?") },
             text = { Text("From Handheld Studio.") },
             confirmButton = { AppButton(shape = btnShape(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 onClick = { forgetting = null; vm.forgetKept(k) }) { Text("Remove") } },
@@ -319,13 +333,16 @@ private fun NowPlaying(vm: CamViewModel) {
                 act("Stop", Icons.Default.Stop) { vm.sfx(Sfx.CLOSE); if (vm.recording) vm.toggleRecord(); vm.stopSong() }
                 act("Next", Icons.Default.SkipNext, vm.canSkip, quiet = true) { vm.skipSong(1) }
                 act(if (vm.recording) "Stop recording" else "Record", if (vm.recording) Icons.Default.StopCircle else Icons.Default.FiberManualRecord) { vm.toggleRecord() }
-                if (vm.playingTune !is PaintSong) { Text("Hum", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(start = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                if (vm.playingTune?.hums != false) { Text("Hum", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(start = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.runtime.CompositionLocalProvider(LocalSwitchRow provides remember { SwitchRow("Hum") }) { PxSwitch(vm.songHum) { vm.toggleSongHum() } } }
             }
         }
     }
 }
+
+/** How much of a long list shows at first. */
+private const val FEW = 6
 
 internal class RowAct(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 

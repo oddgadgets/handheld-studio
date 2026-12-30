@@ -86,11 +86,18 @@ internal fun CamViewModel.changeSongs(label: String, done: () -> String?, make: 
 
 /** Song files (.lsdsng), or every song of another save that isn't here yet, into free slots of the open save; with none open, kept in Handheld Studio. */
 fun CamViewModel.addSongs(uris: List<Uri>) = viewModelScope.launch {
-    val files = try { withContext(Dispatchers.IO) { uris.flatMap { u -> val b = bytes(u); if (LsdjSave.looksLike(b)) missing(LsdjSave(b)) else listOf(LsdjSave.readFile(b)) } } }
-        catch (e: Exception) { sfx(Sfx.ERROR); message = "That isn't an LSDj song."; return@launch }
+    val files = try { withContext(Dispatchers.IO) { uris.flatMap { u -> val b = bytes(u); songsIn(u, b) ?: if (LsdjSave.looksLike(b)) missing(LsdjSave(b)) else listOf(LsdjSave.readFile(b)) } } }
+        catch (e: Exception) { sfx(Sfx.ERROR); message = "No song in that file."; return@launch }
+    // LSDj's go into the open save, the others are kept in Handheld Studio.
+    val (mine, others) = files.partition { lsdj != null && it is LsdjSave.SongFile }
     if (files.isEmpty()) { sfx(Sfx.CLICK); message = "No new songs in there." }
-    else if (lsdj == null) keepSongs(files) else addSongFiles(files)
+    if (others.isNotEmpty()) keepSongs(others)
+    if (mine.isNotEmpty()) addSongFiles(mine.map { it as LsdjSave.SongFile })
 }
+/** The songs in a file that says it's one, or in a zip; null when it's neither. */
+internal suspend fun CamViewModel.songsIn(uri: Uri, data: ByteArray): List<Tune>? = TuneFiles.read(data, stem(uri, "Song"))?.let(::listOf) ?: TuneFiles.zipped(data).ifEmpty { null }
+/** Songs opened as a file: kept, and shown on the Songs page. */
+internal fun CamViewModel.bringSongs(files: List<Tune>) = viewModelScope.launch { val new = !MenuPages.songs; keepSongs(files).join(); if (new) unlockSongs(files[0].program) else wantPage = Page.SONGS }
 /** [other]'s songs that aren't in the open save. */
 private fun CamViewModel.missing(other: LsdjSave): List<LsdjSave.SongFile> {
     val here = lsdj?.let { s -> s.songs.map { s.file(it.slot).song } }.orEmpty()
@@ -132,22 +139,21 @@ internal fun CamViewModel.putBackSong(f: LsdjRescue.Found) = if (!f.whole) addSo
 fun CamViewModel.deleteSong(slot: Int) { val n = lsdj?.name(slot) ?: return
     changeSongs("Deleting $n…", { "Deleted $n." }) { it.without(slot) to listOf(HEAD) } }
 
-fun CamViewModel.saveSong(f: LsdjSave.SongFile) = saveFile("Saved ${f.name} to Download/Handheld Studio/LSDj.") { Storage.saveDownload(ctx, f.bytes(), f.fileName, "LSDj") }
+fun CamViewModel.saveSong(f: Tune) = saveFile("Saved ${f.title} to Download/Handheld Studio/${f.program}.") { Storage.saveDownload(ctx, f.bytes(), f.fileName, f.program) }
 
 fun CamViewModel.saveAllSongs() { val s = lsdj ?: return
     saveFile("Saved ${s.songs.size} songs to Download/Handheld Studio/LSDj.") { s.songs.forEach { Storage.saveDownload(ctx, s.file(it.slot).bytes(), s.file(it.slot).fileName, "LSDj") } } }
 
-suspend fun CamViewModel.songUri(f: LsdjSave.SongFile): Uri? = forShare { Storage.uriOf(ctx, Storage.shareBytes(ctx, f.fileName, f.bytes())) }
+suspend fun CamViewModel.songUri(f: Tune): Uri? = forShare { Storage.uriOf(ctx, Storage.shareBytes(ctx, f.fileName, f.bytes())) }
 
 fun CamViewModel.backUpSongs() { val s = lsdj ?: return
     saveFile("Backup saved to Download/Handheld Studio/LSDj.") { Storage.saveDownload(ctx, s.bytes, "LSDj-${Storage.stamp()}.sav", "LSDj") } }
 
-suspend fun CamViewModel.keptCount() = withContext(Dispatchers.IO) { keptDir.listFiles { f -> f.extension in KEPT }.orEmpty().size }
-private val KEPT = setOf("lsdsng", PaintSong.ENDING)
+suspend fun CamViewModel.keptCount() = withContext(Dispatchers.IO) { keptDir.listFiles { f -> f.extension in TuneFiles.ENDINGS }.orEmpty().size }
 fun CamViewModel.loadKept() = viewModelScope.launch {
     keptSongs = withContext(Dispatchers.IO) {
-        keptDir.listFiles { f -> f.extension in KEPT }.orEmpty().sortedBy { it.name.lowercase() }
-            .mapNotNull { f -> runCatching { KeptSong(f, f.readBytes().let { if (f.extension == PaintSong.ENDING) PaintSong.read(it)!! else LsdjSave.readFile(it) }) }.getOrNull() }
+        keptDir.listFiles { f -> f.extension in TuneFiles.ENDINGS }.orEmpty().sortedBy { it.name.lowercase() }
+            .mapNotNull { f -> runCatching { KeptSong(f, TuneFiles.kept(f.readBytes(), f.extension, f.nameWithoutExtension)!!) }.getOrNull() }
     }
 }
 
@@ -156,7 +162,7 @@ fun CamViewModel.keepSongs(files: List<Tune>) = viewModelScope.launch {
     if (files.isEmpty()) return@launch
     val added = try { putSongs(files) } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch }
     sfx(if (added > 0) Sfx.SAVED else Sfx.CLICK)
-    message = when { added == 0 -> "Already kept."; files.size == 1 -> "Kept ${files[0].name}."; else -> "Kept $added songs." }
+    message = when { added == 0 -> "Already kept."; files.size == 1 -> "Kept ${files[0].title}."; else -> "Kept $added songs." }
 }
 /** The same, without a word; how many were new. */
 internal suspend fun CamViewModel.putSongs(files: List<Tune>): Int {
@@ -492,8 +498,9 @@ fun CamViewModel.skipSong(by: Int) {
 
 /** What plays [f]; null when its game file isn't here yet: that's asked for, and [then] plays. */
 internal suspend fun CamViewModel.tunePlayer(f: Tune, then: (() -> Unit)? = null): TunePlayer? {
+    f.player()?.let { return it }
     when (f) {
-        is LsdjSave.SongFile -> lsdjRom()?.let { return LsdjTune(lsdjPlayer(it), f) }
+        is LsdjSave.SongFile -> lsdjRom()?.let { return ChipTune(lsdjPlayer(it).song(LsdjSave.empty(f.song).bytes), f.name) { SongMidi.tempo(f.song) } }
         is PaintSong -> { if (paintSound == null) cardPaint?.games?.forEach { u -> if (paintSound == null) runCatching { keepPaint(bytes(u)) } }
             paintSound?.let { return PaintPlayer(it, f).also { p -> songEdit?.takeIf { playingSong == EDITING }?.let { e -> p.from = e.start; p.live = { e.song } } } } }
     }
@@ -584,7 +591,7 @@ fun CamViewModel.songToSave(song: PaintSong, uri: Uri) = viewModelScope.launch {
 
 // ----- a song under an animation's video -----
 /** What there is to pick: the kept ones and Mario Paint's own. */
-val CamViewModel.videoSongs: List<Tune> get() = (keptSongs.map { it.song } + paintSound?.songs.orEmpty()).distinctBy { it.key }
+val CamViewModel.videoSongs: List<Tune> get() = (keptSongs.flatMap { it.song.all } + paintSound?.songs.orEmpty()).distinctBy { it.key }
 fun CamViewModel.songOf(key: String?): Tune? = key?.let { k -> videoSongs.firstOrNull { it.key == k } }
 fun CamViewModel.pickSong(p: CameraSave.Photo, song: Tune?) { sfx(Sfx.CLICK); val item = libraryItem(p) ?: return
     viewModelScope.launch { try { library = withContext(Dispatchers.IO) { Library.song(ctx, item, song?.key); Library.load(ctx) } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } } }

@@ -199,21 +199,20 @@ fun CamViewModel.scanCard(said: Boolean = false) = viewModelScope.launch {
                 "gb" -> { if (f.size in 0x8000L..0x800000L && part(f.uri, 0x134, 11)?.let { LsdjSave.isLsdj(String(it, Charsets.US_ASCII)) } == true) roms += f.uri; null }
                 // Mario Paint is 1 MB; only its title is read, a card can hold a thousand of these.
                 "sfc", "smc" -> { if ((f.size == 0x100000L || f.size == 0x100200L) && part(f.uri, MarioPaint.TITLE_AT + (f.size % 1024).toInt(), 21)?.let(MarioPaint::named) == true) paint += f.uri; null }
-                "lsdsng", "lsdprj" -> CardKind.SONG.takeIf { f.size > LsdjSave.NAME + 1 }
                 // Saves are checked for LSDj's marks: "jk" in the header, "rb" in the song; else for a Mario Paint drawing.
                 "sav", "srm" -> if (f.size !in 0x8000L..0x20200L) null else all(f.uri)?.let { b -> when {
                     b.size == LsdjSave.SIZE && LsdjSave.looksLike(b) -> CardKind.SAVE
                     b.size == LsdjSave.SONG && LsdjSave.songLooksRight(b) -> CardKind.WORKING
                     else -> { if (MarioPaint.read(b)?.empty == false) drawn += f.uri; null } } }
-                else -> null
+                else -> CardKind.SONG.takeIf { TuneFiles.program(f.ext) != null && f.size in LsdjSave.NAME + 2L..0x400000L }
             }
-            if (kind != null) out += CardFile(f.path, f.uri, kind)
+            if (kind != null) out += CardFile(f.path, f.uri, kind, TuneFiles.program(f.ext) ?: LsdjSave.PROGRAM)
         }
         cardRoms = roms; cardPaint = if (paint.isEmpty() && drawn.isEmpty()) null else CamViewModel.CardPaint(paint, drawn)
         out
     }
     cardSaves = found
-    if (said) { if (found.isEmpty()) { sfx(Sfx.WARNING); message = "No LSDj saves there." } else sfx(Sfx.POP) }
+    if (said) { if (found.isEmpty()) { sfx(Sfx.WARNING); message = "No songs there." } else sfx(Sfx.POP) }
 }
 
 /** A file on the card: its [path] from the folder picked, and the name of the [folder] it's in ("" at the top). */
@@ -245,13 +244,13 @@ fun CamViewModel.openCardSave(u: Uri) = viewModelScope.launch {
 }
 
 /** A one-song file on the card as a song: a 32 KB save is named after its file ("(SAV3)" → SAV3). */
-suspend fun CamViewModel.cardSong(f: CardFile): LsdjSave.SongFile? = try {
+suspend fun CamViewModel.cardSong(f: CardFile): Tune? = try {
     val b = withContext(Dispatchers.IO) { bytes(f.uri) }
     if (f.kind == CardKind.WORKING) {
         val stem = f.path.substringAfterLast('/').substringBeforeLast('.')
         LsdjSave.SongFile(String(LsdjSave.nameBytes(Regex("\\(([^)]+)\\)").findAll(stem).lastOrNull()?.groupValues?.get(1) ?: stem)).trimEnd('\u0000'), 0, b)
-    } else LsdjSave.readFile(b)
+    } else if (f.program == LsdjSave.PROGRAM) LsdjSave.readFile(b) else songsIn(f.uri, b)?.first() ?: throw java.io.IOException("No song in that file.")
 } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); null }
 fun CamViewModel.saveCardSong(f: CardFile) = viewModelScope.launch { cardSong(f)?.let { saveSong(it) } }
 /** Into the save that's open (cartridge, backup or the card's own save). */
-fun CamViewModel.addCardSong(f: CardFile) = viewModelScope.launch { cardSong(f)?.let { addSongFiles(listOf(it)) } }
+fun CamViewModel.addCardSong(f: CardFile) = viewModelScope.launch { (cardSong(f) as? LsdjSave.SongFile)?.let { addSongFiles(listOf(it)) } }

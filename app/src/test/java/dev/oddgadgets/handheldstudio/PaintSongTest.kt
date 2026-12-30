@@ -102,7 +102,7 @@ class PaintSongTest {
         for (t in s.songs + made) { val t0 = System.nanoTime(); val (pcm, len) = play(PaintPlayer(s, t), true); val ms = (System.nanoTime() - t0) / 1_000_000; val peak = pcm.maxOf { kotlin.math.abs(it.toInt()) }; val rms = Math.sqrt(pcm.sumOf { it.toDouble() * it } / pcm.size)
             println("SOUND ${t.name} ${t.steps} steps %.1f s made in $ms ms peak $peak rms ${rms.toInt()}".format(len.frames / 44100.0)); java.io.File(dir, "out").mkdirs(); java.io.File(dir, "out/${t.name}.wav").outputStream().use { SongAudio.wav(SongAudio.Pcm.of(pcm, 44100), it) }; java.io.File(dir, "out/${t.name}.mid").writeBytes(PaintPlayer(s, t).midi(600, true, {}, { false })!!) }
     }
-    private fun play(p: PaintPlayer, once: Boolean): Pair<ShortArray, LsdjPlayer.Length> { val parts = ArrayList<ShortArray>(); val l = p.record(600, once, false, {}, { false }, null) { parts += it }; val all = ShortArray(parts.sumOf { it.size }); var o = 0; parts.forEach { it.copyInto(all, o); o += it.size }; return all to l }
+    private fun play(p: PaintPlayer, once: Boolean): Pair<ShortArray, TunePlayer.Length> { val parts = ArrayList<ShortArray>(); val l = p.record(600, once, false, {}, { false }, null) { parts += it }; val all = ShortArray(parts.sumOf { it.size }); var o = 0; parts.forEach { it.copyInto(all, o); o += it.size }; return all to l }
 
     companion object {
         fun word(d: ByteArray, at: Int, v: Int) { d[at] = v.toByte(); d[at + 1] = (v shr 8).toByte() }

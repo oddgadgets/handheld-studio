@@ -186,6 +186,7 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
         val data = bytes(uri)
         MarioPaint.read(data)?.let { bringPaint(listOf(stem(uri) to it)); return@launch }
         if (MarioPaint.isGame(data)) { openPaint(data); return@launch }
+        songsIn(uri, data)?.let { bringSongs(it); return@launch }
         if (LsdjSave.looksLike(data)) { openSongsFile(uri, data); return@launch }
         if (LsdjPlayer.isLsdjRom(data)) { keepLsdjRom(data); return@launch }
         if (data.size >= LsdjSave.SONG && LsdjRescue.repair(data) != null) { openSongsFile(uri, data); return@launch }
@@ -366,7 +367,7 @@ private fun CamViewModel.songsCame(song: Boolean = false, go: Boolean = false, q
     if (!go && !quiet) message = listOfNotNull(said, message).joinToString(" ")
 }
 /** [uri]'s name without its ending. */
-private suspend fun CamViewModel.stem(uri: Uri) = fileName(uri)?.substringBeforeLast('.')?.trim()?.take(40)?.ifEmpty { null } ?: MarioPaint.NAME
+internal suspend fun CamViewModel.stem(uri: Uri, or: String = MarioPaint.NAME) = fileName(uri)?.substringBeforeLast('.')?.trim()?.take(40)?.ifEmpty { null } ?: or
 private suspend fun CamViewModel.showPaint(had: Boolean) {
     sfx(Sfx.SAVED); message = if (had) "You already have these." else "Its stamps and letters are in Draw."
     turnPaint(true); wantPage = Page.PAINT

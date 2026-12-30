@@ -33,8 +33,8 @@ class MiniGb(private val bankCount: Int, private val type: Int, private val supe
     private var ie = 0; private var iff = 0x01
 
     // ----- bank switching -----
-    private var romLow = 1; private var romHigh = 0; private var ramBank = 0; private var ramOn = false; private var mode = 0
-    private val mbc = when (type) { 0x01, 0x02, 0x03 -> 1; 0x05, 0x06 -> 2; in 0x0F..0x13 -> 3; in 0x19..0x1E -> 5; 0xFC -> 6; 0x22 -> 7; 0xFF -> 1; 0xFE -> 3; 0x0B, 0x0C, 0x0D -> 1; else -> 0 }
+    private var romLow = 1; private var romHigh = 0; private var ramBank = 0; private var ramOn = type == GBS; private var mode = 0
+    private val mbc = when (type) { 0x01, 0x02, 0x03 -> 1; 0x05, 0x06 -> 2; in 0x0F..0x13 -> 3; in 0x19..0x1E -> 5; 0xFC -> 6; 0x22 -> 7; 0xFF -> 1; 0xFE -> 3; 0x0B, 0x0C, 0x0D -> 1; GBS -> 8; else -> 0 }
     private fun remap() {
         when (mbc) {
             1 -> { val b = (romLow and 0x1F).let { if (it == 0) 1 else it }; hi = rom(b or (romHigh shl 5)); lo = rom(if (mode == 1) romHigh shl 5 else 0) }
@@ -42,12 +42,14 @@ class MiniGb(private val bankCount: Int, private val type: Int, private val supe
             3, 7 -> hi = rom((romLow and 0xFF).coerceAtLeast(1))
             5 -> hi = rom(romLow or (romHigh shl 8))
             6 -> hi = rom(romLow and 0x3F)
+            8 -> hi = rom(romLow.coerceAtLeast(1))
         }
     }
     private fun mapper(a: Int, v: Int) {
         when (mbc) {
             0 -> return
             2 -> { if (a < 0x4000) { if (a and 0x100 != 0) { romLow = v and 0x0F; remap() } else ramOn = v and 0x0F == 0x0A }; return }
+            8 -> if (a in 0x2000..0x3FFF) { romLow = v; remap() }
             5 -> when { a < 0x2000 -> ramOn = v and 0x0F == 0x0A; a < 0x3000 -> { romLow = v; remap() }; a < 0x4000 -> { romHigh = v and 1; remap() }; a < 0x6000 -> ramBank = v and 0x0F }
             1 -> when { a < 0x2000 -> ramOn = v and 0x0F == 0x0A; a < 0x4000 -> { romLow = v; remap() }; a < 0x6000 -> { romHigh = v and 3; ramBank = v and 3; remap() }; else -> { mode = v and 1; remap() } }
             else -> when { a < 0x2000 -> ramOn = v and 0x0F == 0x0A; a < 0x4000 -> { romLow = if (mbc == 3) v and 0x7F else v; remap() }; a < 0x6000 -> ramBank = v and 0x1F }
@@ -518,4 +520,6 @@ class MiniGb(private val bankCount: Int, private val type: Int, private val supe
         r8(n, v); fz = v == 0; fn = false; fh = false
         return if (n == 6) 16 else 8
     }
+
+    companion object { /** What [GbsSong]'s made-up cartridge is: any bank by its number, and its memory always on. */ const val GBS = 0x100 }
 }

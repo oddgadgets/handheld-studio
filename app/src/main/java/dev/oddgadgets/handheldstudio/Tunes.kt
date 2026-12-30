@@ -13,37 +13,58 @@ interface Tune {
     /** Whether [file] (kept before) is this song. */
     fun same(file: ByteArray): Boolean = file.contentEquals(bytes())
     fun named(name: String): Tune
+    /** Who made it, when it says so. */
+    val by: String? get() = null
+    /** A file with more songs in it: all of them, in order; else only this one. */
+    val all: List<Tune> get() = listOf(this)
+    /** What that file is called. */
+    val title: String get() = name
+    /** What plays it, when nothing else is needed for that; null: a game file is ([tunePlayer]). */
+    fun player(): TunePlayer? = null
+    /** Whether the Game Boy's hum can be in it. */
+    val hums: Boolean get() = true
     /** Known by its notes, whatever it's called: what an animation keeps of its song. */
     val key: String
 }
-/** The line under a song's name, the same for all of them: what it was made with, its length if known, then [more]. */
-fun Tune.about(more: String? = null) = about(program, seconds, more)
+/** The line under a song's name, the same for all of them: what it was made with, its length if known, how many there are, who by, then [more]. */
+fun Tune.about(more: String? = null) = about(program, seconds, listOfNotNull(all.size.takeIf { it > 1 }?.let { tr("$it songs") }, by, more).joinToString(" · ").ifEmpty { null })
 fun about(program: String, seconds: Double? = null, more: String? = null): String =
     listOfNotNull(tr(program), seconds?.let { s -> Math.round(s).toInt().coerceAtLeast(1).let { "%d:%02d".format(it / 60, it % 60) } }, more).joinToString(" · ")
 internal fun tuneKey(vararg b: ByteArray) = java.security.MessageDigest.getInstance("SHA-1").also { d -> b.forEach(d::update) }.digest().take(8).joinToString("") { "%02x".format(it) }
 
 /** One song and what it takes to hear it. All sound is stereo, 16-bit, at 44100. */
 interface TunePlayer {
+    /** How much of what was handed over is the song, and how many seconds of its end fade out. */
+    class Length(val frames: Int, val fade: Double, /** It went round: the fade is the start of the repeat. */ val looped: Boolean = false)
     /** What each channel is called when they're saved one by one. */
     val channels: List<String>
     /** Plays it as it's made: a quarter second at a time, with the time so far. */
     fun stream(cancel: () -> Boolean, hum: () -> Boolean, onChunk: (ShortArray, Double) -> Unit)
     /** For a file: [mix], or each channel [apart]. [onePass]: once round. */
-    fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit): LsdjPlayer.Length
+    fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit): Length
     /** Its notes as a MIDI file; null when there are none. */
     fun midi(maxSeconds: Int, onePass: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean): ByteArray?
 }
 
-/** [f] on the user's own LSDj. */
-class LsdjTune(private val player: LsdjPlayer, private val f: LsdjSave.SongFile) : TunePlayer {
-    private val save get() = LsdjSave.empty(f.song).bytes
-    override val channels = listOf("PU1", "PU2", "WAV", "NOI")
-    override fun stream(cancel: () -> Boolean, hum: () -> Boolean, onChunk: (ShortArray, Double) -> Unit) = player.stream(save, cancel = cancel, hum = hum, onChunk = onChunk)
-    override fun record(maxSeconds: Int, onePass: Boolean, hum: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, mix: (ShortArray) -> Unit) =
-        player.record(save, maxSeconds, progress = progress, cancel = cancel, hum = hum, onePass = onePass, apart = apart, mix = mix)
-    override fun midi(maxSeconds: Int, onePass: Boolean, progress: (Float) -> Unit, cancel: () -> Boolean): ByteArray? {
-        val notes = SongMidi(SongMidi.tempo(f.song))
-        val len = player.record(save, maxSeconds, onePass = onePass, progress = progress, cancel = cancel, notes = notes) { }
-        return if (cancel()) null else notes.file(len.frames.toDouble() / player.rate - if (len.looped) len.fade else 0.0, f.name.ifBlank { "song" })
-    }
+/** The files songs are kept in, all kinds: the one place that knows them by their endings and by what's in them. */
+object TuneFiles {
+    private val PROGRAMS = mapOf("lsdsng" to LsdjSave.PROGRAM, "lsdprj" to LsdjSave.PROGRAM, PaintSong.ENDING to MarioPaint.NAME, GbsSong.ENDING to GbsSong.PROGRAM)
+    /** What the app keeps them as. */
+    val ENDINGS = PROGRAMS.keys - "lsdprj"
+    /** What a song file ending in [ending] was made with; null when that's no song. */
+    fun program(ending: String): String? = PROGRAMS[ending.lowercase()]
+    /** [data] as a song, called [stem] when it has no name of its own; null when it isn't one that says so (LSDj's don't: [LsdjSave.readFile]). */
+    fun read(data: ByteArray, stem: String): Tune? = GbsSong.read(data, stem)
+    /** One the app kept, by its [ending]. */
+    fun kept(data: ByteArray, ending: String, stem: String): Tune? = when (ending) { PaintSong.ENDING -> PaintSong.read(data); "lsdsng" -> LsdjSave.readFile(data); else -> read(data, stem) }
+    /** Every song in a zip, as they're shared; empty when [data] is none, or has none. */
+    fun zipped(data: ByteArray): List<Tune> { if (data.size < 4 || data[0] != 'P'.code.toByte() || data[1] != 'K'.code.toByte()) return emptyList()
+        val out = ArrayList<Tune>()
+        java.util.zip.ZipInputStream(data.inputStream()).use { z -> while (true) { val e = runCatching { z.nextEntry }.getOrNull() ?: break; val file = e.name.substringAfterLast('/'); val ending = file.substringAfterLast('.', "").lowercase()
+            if (e.isDirectory || program(ending) == null || out.size >= 200) continue
+            val b = java.io.ByteArrayOutputStream(); val part = ByteArray(1 shl 14)
+            runCatching { while (b.size() < BIGGEST) { val n = z.read(part); if (n < 0) break; b.write(part, 0, n) } }.onFailure { return out }
+            runCatching { kept(b.toByteArray(), if (ending == "lsdprj") "lsdsng" else ending, file.substringBeforeLast('.')) }.getOrNull()?.let { out += it } } }
+        return out }
+    private const val BIGGEST = 0x400000
 }
