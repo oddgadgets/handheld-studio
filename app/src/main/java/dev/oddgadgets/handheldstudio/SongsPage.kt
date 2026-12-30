@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderOpen
@@ -221,13 +222,15 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 item(key = "keptLabel") { GroupLabel("Kept in Handheld Studio", movesOver(vm)) }
                 // Making one works for everybody ([OwnSounds]); the songs that come with Mario Paint are out of the user's own game file.
                 val l = vm.paintSound?.songs.orEmpty()
-                fun make(what: String, new: () -> Unit) = item(key = "make$what") { Row(movesOver(vm).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { Text(what, style = MaterialTheme.typography.titleSmall) }
+                fun kind(what: String, icon: ImageVector, new: (() -> Unit)? = null) = item(key = "make$what") { Row(movesOver(vm).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    GbIcon(icon); Text(what, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                     val says = tr("New song") + ", " + what
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = new, modifier = Modifier.semantics { contentDescription = says }) { GbIcon(Icons.Default.Add); Text("New song") } } }
-                make(LsdjSave.PROGRAM) { vm.openLsdj(new = true) }; kept("lsdj", lsdjs)
-                make(MarioPaint.NAME) { vm.editSong() }; kept("paint", paints)
+                    if (new != null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = new, modifier = Modifier.semantics { contentDescription = says }) { GbIcon(Icons.Default.Add); Text("New song") } } }
+                // The icons they have on an SD card's page too.
+                kind(LsdjSave.PROGRAM, Icons.Default.VideogameAsset, { vm.openLsdj(new = true) }); kept("lsdj", lsdjs)
+                kind(MarioPaint.NAME, Icons.Default.Brush, { vm.editSong() }); kept("paint", paints)
                 items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, f.about(), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f), moves = movesOver(vm)) }
-                if (others.isNotEmpty()) { item(key = "others") { Text("Other songs", style = MaterialTheme.typography.titleSmall, modifier = movesOver(vm)) }; kept("others", others) }
+                if (others.isNotEmpty()) { kind("Other songs", Icons.Default.MusicNote); kept("others", others) }
             }
         }
     }

@@ -550,6 +550,11 @@ private fun FoundSettings(vm: CamViewModel, songs: Boolean) {
         SettingRow("LSDj game file", icon = Icons.Default.VideogameAsset, subtitle = vm.lsdjRomName ?: "To play songs") {
             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); pick.launch(arrayOf("*/*")) }) { Text(if (vm.lsdjRomName == null) "Add…" else "Change…") }
         }
+        // Its licence doesn't allow passing it on: only the way to its maker.
+        val links = androidx.compose.ui.platform.LocalUriHandler.current
+        SettingRow("Get LSDj", icon = Icons.Default.Download, subtitle = "On its maker's site") {
+            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); links.openUri(LsdjHelp.SITE) }) { Text("Open") }
+        }
         val paint = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.usePaintGame(u) }
         SettingRow("Mario Paint game file", icon = Icons.Default.VideogameAsset, subtitle = "For the game's own sounds".takeIf { vm.paintSound == null }) {
             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); paint.launch(arrayOf("*/*")) }) { Text(if (vm.paintSound == null) "Add…" else "Change…") }

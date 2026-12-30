@@ -1399,6 +1399,8 @@ Unmute all|Activar todos|ミュート解除|Alles aan|Alle an|Tout réactiver|At
 Play/stop|Reproducir/parar|再生/停止|Afspelen/stoppen|Start/Stopp|Lire/arrêter|Tocar/parar|Avvia/ferma
 Queue row|Poner fila en cola|行を予約|Rij klaarzetten|Reihe vormerken|Mettre la ligne en file|Enfileirar linha|Accoda riga
 Live mode|Modo live|ライブモード|Livemodus|Live-Modus|Mode live|Modo live|Modalità live
+Get LSDj|Conseguir LSDj|LSDjを入手|LSDj halen|LSDj holen|Obtenir LSDj|Baixar o LSDj|Scarica LSDj
+On its maker's site|En la web de su autor|作者のサイト|Op de site van de maker|Auf der Seite des Machers|Sur le site de son auteur|No site do autor|Sul sito dell'autore
 Other songs|Otras canciones|ほかの曲|Andere nummers|Andere Songs|Autres morceaux|Outras músicas|Altri brani
 New drawing|Dibujo nuevo|新しいイラスト|Nieuwe tekening|Neue Zeichnung|Nouveau dessin|Novo desenho|Nuovo disegno
 Photo|Foto|写真|Foto|Foto|Photo|Foto|Foto

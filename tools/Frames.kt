@@ -1019,6 +1019,7 @@ abstract class AnimBase {
       p.edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("songsUnlocked", true).putBoolean("stereoOpen", true).commit()
       start("gbMode" to (look != null), "theme" to (look ?: "DMG")); hit("Later"); hit("Settings"); if (missed.lastOrNull() == "Settings") { hit("Menu"); hit("Settings") }; step(600); snap("$n settings")
       r.runOnUiThread { vm.openSettings("SONGS") }; step(1500); snap("$n songs"); say("$n start")
+      hit("Open"); step(300); org.robolectric.Shadows.shadowOf(app).nextStartedActivity.let { println("PAINT ${if (it?.dataString == LsdjHelp.SITE) "link opens" else "FAIL link $it"} $n") }
       if (n == "gb") { r.runOnUiThread { vm.turnSongs(false); vm.turnStereo(false) }; step(400); say("off"); r.runOnUiThread { vm.turnSongs(true); vm.turnStereo(true) }; step(400); say("on again") }
       hit("Delete Songs' data…"); step(500); snap("$n delete songs"); hit("Delete"); repeat(10) { Thread.sleep(50); step(50) }; say("songs deleted")
       r.runOnUiThread { vm.openSettings("STEREO") }; step(1500); snap("$n 3d"); hit("Delete 3D photos' data…"); step(500); snap("$n delete 3d"); hit("Delete"); repeat(10) { Thread.sleep(50); step(50) }; say("3d deleted"); snap("$n after"); scen.close() }

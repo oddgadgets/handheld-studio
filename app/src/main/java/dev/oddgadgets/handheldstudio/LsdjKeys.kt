@@ -9,6 +9,8 @@ internal object LsdjHelp {
     /** The buttons and what they do; no [keys]: a line of text. [raw]: the buttons as the file has them. */
     class Line(val keys: String, val what: String, val raw: String = "")
     class Page(val title: String, val lines: List<Line>)
+    /** Where LSDj comes from. */
+    const val SITE = "https://www.littlesounddj.com"
     /** Every version's manual. */
     const val MANUALS = "https://www.littlesounddj.com/lsd/latest/documentation/"
 
