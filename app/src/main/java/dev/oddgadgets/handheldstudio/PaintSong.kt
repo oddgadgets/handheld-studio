@@ -11,7 +11,7 @@ import kotlin.math.sin
  * Jangler (NESdev); tempo, volumes, lengths and tuning were read off the game itself.
  */
 class PaintSong private constructor(override val name: String, val data: ByteArray) : Tune {
-    override val folder get() = MarioPaint.NAME
+    override val program get() = MarioPaint.NAME
     override val fileName get() = "${name.trim().ifEmpty { "Song" }}.$ENDING"
     override fun bytes() = data + name.toByteArray()
     override fun same(file: ByteArray) = file.size >= SIZE && file.copyOf(SIZE).contentEquals(data)
@@ -27,7 +27,7 @@ class PaintSong private constructor(override val name: String, val data: ByteArr
     /** What the game counts up by each picture; a step is due whenever that passes 2^32. The European game counts a fifth more, as it draws a fifth fewer. */
     private val pace = (word(NOTES + 4).coerceAtMost(FASTEST) + 14) * PACE
     val stepSeconds = 4294967296.0 / pace / PICTURES
-    val seconds = steps * stepSeconds
+    override val seconds = steps * stepSeconds
     /** When step [n] sounds, counted from the first: on a picture of the game's, as it does. */
     fun at(n: Int): Double = (picture(n + 1L) - picture(1L)) / PICTURES
     private fun picture(step: Long): Long = ((step shl 32) + pace - 1) / pace

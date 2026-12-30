@@ -104,6 +104,9 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     var pen by remember { mutableIntStateOf(1) }
     var picked by remember { mutableIntStateOf(0) }
     var pattern by remember { mutableStateOf(FramePattern.NONE) }
+    // Or one out of Mario Paint, on a grey photo in shades: those that still look like something, each once.
+    val tiles = remember(vm.paintFills, job.color != null) { if (job.color != null) vm.paintFills else vm.paintFills.filter { f -> f.px.any { it != f.px[0] } }.distinctBy { it.px.toList() } }
+    var tiled by remember { mutableStateOf(false) }; var tileAt by remember { mutableIntStateOf(0) }
     var words by remember { mutableStateOf("") }
     var outline by remember { mutableStateOf(true) }
     // The camera's own lettering, once read off a cartridge or ROM file.
@@ -122,6 +125,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     val palNow by androidx.compose.runtime.rememberUpdatedState(pal)
     // Stamps with colours of their own keep them until a palette is picked.
     var own by remember { mutableStateOf(true) }
+    val tile = if (tool == Draw.Tool.FILL && tiled) tiles.getOrNull(tileAt) else null
     // The stamp or text picked with Move, and whether there's another under the same finger.
     var tapped by remember(sheet) { mutableStateOf<Laid?>(null) }; var stacked by remember(sheet) { mutableStateOf(false) }
     val held = tapped?.takeIf { tool == Draw.Tool.MOVE && it in sheet.now.laid }; val heldNow by androidx.compose.runtime.rememberUpdatedState(held)
@@ -152,7 +156,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     .drawBehind { drawRect(edge, Offset(-1.dp.toPx(), -1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 2.dp.toPx(), size.height + 2.dp.toPx())) }
                     .clipToBounds()
                     .onGloballyPositioned { vm.drawAt = it.boundsInRoot(); zoom.box = it.size.toSize() }
-                    .pointerInput(sheet, tool, shade, pen, picked, stamps, wordStamp, pattern) {
+                    .pointerInput(sheet, tool, shade, pen, picked, stamps, wordStamp, pattern, tile) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); down.consume()
                             fun at(o: Offset) = zoom.under(o).let { p -> (p.x / size.width * w).toInt().coerceIn(0, w - 1) to (p.y / size.height * h).toInt().coerceIn(0, h - 1) }
@@ -181,9 +185,9 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                                 val put = if (!stamping) null else caught?.to(mid(x + offX), y + offY) ?: Laid(new!!, mid(x), y, pen, palNow.takeIf { new.argb == null || !own }, word = tool == Draw.Tool.TEXT)
                                 if (caught != null) tapped = put
                                 sheet.now = if (put != null) stack(was, if (caught == null) was.laid + put else was.laid.map { if (it === caught) put else it })
-                                else if (stroke != null) { Draw.line(stroke, w, h, lx, ly, x, y, pen, palNow.argb(shade))
+                                else if (stroke != null) { if (tool == Draw.Tool.FILL) Draw.fill(stroke, color!!.drawn(was.over).argb(), w, h, x, y, shade, pattern, tile, palNow.takeIf { tile == null || !own }) else Draw.line(stroke, w, h, lx, ly, x, y, pen, palNow.argb(shade))
                                     if (top == null) was.over(stroke, emptyList(), w, h) else was.over(was.overBase!!, (if (top.ink != null) was.laid.dropLast(1) else was.laid) + Laid(NO_STAMP, 0, 0, 1, palNow, ink = stroke), w, h) }
-                                else Drawn(Draw.clear(if (tool == Draw.Tool.PEN) Draw.line(sheet.now.px.copyOf(), w, h, lx, ly, x, y, pen, shade) else Draw.fill(was.px.copyOf(), w, h, x, y, shade, pattern), w, hole))
+                                else Drawn(Draw.clear(if (tool == Draw.Tool.PEN) Draw.line(sheet.now.px.copyOf(), w, h, lx, ly, x, y, pen, shade) else Draw.fill(was.px.copyOf(), w, h, x, y, shade, pattern, tile), w, hole))
                                 lx = x; ly = y
                             }
                             if (moved) put(lx, ly); if (!idle) vm.sfx(Sfx.CLICK)
@@ -238,8 +242,8 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     }
                 }
                 ChipRow {
-                    // A border has a photo in the middle instead of paper; fill and paper work in the four shades only.
-                    Draw.Tool.entries.filter { if (it == Draw.Tool.MOVE) tool == it || sheet.now.laid.any { l -> l.ink == null } else if (color != null) it != Draw.Tool.FILL && it != Draw.Tool.PAPER else it != Draw.Tool.PAPER || hole == null }.forEach { t ->
+                    // A border has a photo in the middle instead of paper; paper is in the four shades only.
+                    Draw.Tool.entries.filter { if (it == Draw.Tool.MOVE) tool == it || sheet.now.laid.any { l -> l.ink == null } else if (color != null) it != Draw.Tool.PAPER else it != Draw.Tool.PAPER || hole == null }.forEach { t ->
                         PxChip(tool == t, { vm.sfx(Sfx.CLICK); tool = t }, { Text(t.label) }, icon = when (t) {
                             Draw.Tool.PEN -> Icons.Default.Brush; Draw.Tool.FILL -> Icons.Default.FormatColorFill; Draw.Tool.STAMP -> Icons.Default.EmojiEmotions; Draw.Tool.TEXT -> Icons.Default.TextFields; Draw.Tool.PAPER -> Icons.Default.Description; Draw.Tool.MOVE -> Icons.Default.OpenWith })
                     }
@@ -255,7 +259,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     }
                 }
                 // On a colour photo: the palette of the next stroke, stamp or text.
-                val ownable = if (tool == Draw.Tool.MOVE) held?.s?.argb != null else tool == Draw.Tool.STAMP && stamps.getOrNull(picked)?.argb != null
+                val ownable = if (tool == Draw.Tool.MOVE) held?.s?.argb != null else tile != null || tool == Draw.Tool.STAMP && stamps.getOrNull(picked)?.argb != null
                 if (color != null) PaletteStrip(vm, if (ownable && own) -1 else ink, ownable) { i -> if (ownable) own = i < 0; if (i >= 0) ink = i
                     val to = vm.palettes.getOrNull(i)
                     held?.takeIf { it.pal != to }?.let { t -> val new = t.to(pal = to)
@@ -266,7 +270,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                         vm.sfx(Sfx.DELETED); push(); sheet.now = stack(sheet.now, sheet.now.laid.filter { it !== t }); tapped = null; stacked = false
                         if (sheet.now.laid.none { it.ink == null }) tool = if (t.word) Draw.Tool.TEXT else Draw.Tool.STAMP } }) { GbIcon(Icons.Default.Delete); Text("Remove") } }
                 // The four shades of the photo's palette; a stamp has its own (the line round a border's photo still takes one).
-                if (tool != Draw.Tool.PAPER && tool != Draw.Tool.MOVE && (tool != Draw.Tool.STAMP || hole != null)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (tool != Draw.Tool.PAPER && tool != Draw.Tool.MOVE && (tool != Draw.Tool.STAMP && tile == null || hole != null)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     (0..3).forEach { s ->
                         Box(Modifier.size(40.dp, 28.dp).background(Color(pal.argb(s))).noGrid()
                             .border(if (shade == s) 3.dp else 1.dp, MaterialTheme.colorScheme.primary)
@@ -274,7 +278,9 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                             if (shade == s) CheckMark(Color(pal.argb(if (Color(pal.argb(s)).luminance() > 0.45f) 3 else 0))) }
                     }
                 }
-                if (tool == Draw.Tool.FILL) ChipRow { FramePattern.entries.forEach { p -> PxChip(pattern == p, { vm.sfx(Sfx.CLICK); pattern = p }, { Text(p.label) }) } }
+                if (tool == Draw.Tool.FILL) { ChipRow { FramePattern.entries.forEach { p -> PxChip(tile == null && pattern == p, { vm.sfx(Sfx.CLICK); tiled = false; pattern = p }, { Text(p.label) }) }
+                        if (tiles.isNotEmpty()) PxChip(tile != null, { vm.sfx(Sfx.CLICK); tiled = true }, { Text(MarioPaint.NAME) }) }
+                    if (tile != null) StampRow(vm, tiles, tileAt, pal.takeIf { color == null || !own }, { "Pattern $it" }) { tileAt = it } }
                 else if (tool != Draw.Tool.PAPER && tool != Draw.Tool.MOVE) ChipRow {
                     (1..3).forEach { n -> PxChip(pen == n, { vm.sfx(Sfx.CLICK); pen = n }, { Text(if (tool == Draw.Tool.PEN) "$n px" else "×$n") }) }
                     if (tool == Draw.Tool.TEXT) PxChip(outline, { vm.sfx(Sfx.CLICK); outline = !outline }, { Text("Outline") })
@@ -294,16 +300,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                 if (tool == Draw.Tool.STAMP && kinds.size > 1) ChipRow {
                     kinds.forEachIndexed { k, (n, _) -> PxChip(kind == k, { vm.sfx(Sfx.CLICK); kind = k; picked = 0 }, { Text(n) }) }
                 }
-                if (tool == Draw.Tool.STAMP) key(kind) { ScrollRow(gap = 6.dp) {
-                    stamps.forEachIndexed { i, s ->
-                        val thumb = remember(s, pal, own) {
-                            evenPixels(android.graphics.Bitmap.createBitmap(Draw.colors(s, pal.takeIf { color == null || !own || s.argb == null }), s.w, s.h, android.graphics.Bitmap.Config.ARGB_8888)).asImageBitmap()
-                        }
-                        Box(Modifier.size(48.dp).border(if (picked == i) 3.dp else 1.dp, MaterialTheme.colorScheme.primary).clickable { vm.sfx(Sfx.CLICK); picked = i }, contentAlignment = Alignment.Center) {
-                            Image(thumb, tr("Stamp ${i + 1}"), Modifier.fillMaxWidth().aspectRatio(s.w / s.h.toFloat()).noGrid(), filterQuality = FilterQuality.Low)
-                        }
-                    }
-                } }
+                if (tool == Draw.Tool.STAMP) key(kind) { StampRow(vm, stamps, picked, pal.takeIf { color == null || !own }, { "Stamp $it" }) { picked = it } }
             }
         },
         confirmButton = { AppButton(shape = btnShape(), enabled = canUndo, onClick = { job.keep(px, over); onDismiss() }) { Text(job.keepLabel) } },
@@ -311,6 +308,16 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     )
 }
 
+
+/** Stamps or what to fill with, to pick one: in the colours of [pal], null: in their own where they have them. */
+@Composable
+private fun StampRow(vm: CamViewModel, all: List<Draw.Stamp>, picked: Int, pal: Palette?, name: (Int) -> String, onPick: (Int) -> Unit) = ScrollRow(gap = 6.dp) {
+    all.forEachIndexed { i, s -> val now = pal ?: vm.palette.takeIf { s.argb == null }
+        val thumb = remember(s, now) { evenPixels(android.graphics.Bitmap.createBitmap(Draw.colors(s, now), s.w, s.h, android.graphics.Bitmap.Config.ARGB_8888)).asImageBitmap() }
+        Box(Modifier.size(48.dp).border(if (picked == i) 3.dp else 1.dp, MaterialTheme.colorScheme.primary).clickable { vm.sfx(Sfx.CLICK); onPick(i) }, contentAlignment = Alignment.Center) {
+            Image(thumb, tr(name(i + 1)), Modifier.fillMaxWidth().aspectRatio(s.w / s.h.toFloat()).noGrid(), filterQuality = FilterQuality.Low) }
+    }
+}
 
 @Composable
 private fun ZoomButton(z: PicZoom, onClick: () -> Unit) = AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = onClick) {

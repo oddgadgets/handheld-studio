@@ -16,6 +16,18 @@ class DrawTest {
         assertTrue(px.any { it.toInt() == 3 && true }); assertEquals(3, px[4 * 8 + 4].toInt())
     }
 
+    @Test fun aTileCoversWhatItFills() {
+        // A line down the middle: only the left is filled, in twos of 1 and 3 from the picture's corner; what's see-through in it stays.
+        val tile = Draw.Stamp(2, 2, intArrayOf(1, 3, -1, 1), intArrayOf(5, 6, 0, 7)); val px = blank(); for (y in 0 until 8) px[y * 8 + 4] = 2
+        Draw.fill(px, 8, 8, 1, 1, 0, tile = tile); assertEquals(listOf<Byte>(1, 3, 1, 3, 2, 0, 0, 0), px.take(8)); assertEquals(listOf<Byte>(0, 1, 0, 1, 2, 0, 0, 0), px.drop(8).take(8))
+        // In colour: by how the picture looks, into what's drawn on it.
+        val seen = IntArray(64) { if (it % 8 < 4) 9 else 8 }; val ink = Draw.fill(IntArray(64), seen, 8, 8, 0, 0, 3, FramePattern.NONE, tile, null)
+        assertEquals(listOf(5, 6, 5, 6, 0, 0, 0, 0), ink.take(8)); assertEquals(listOf(0, 7, 0, 7, 0, 0, 0, 0), ink.drop(8).take(8)); assertEquals(9, seen[0])
+        val p = Palettes.builtIn[1]; assertEquals(p.argb(1), Draw.fill(IntArray(64), seen, 8, 8, 0, 0, 3, FramePattern.NONE, tile, p)[0]); assertEquals(32, Draw.fill(IntArray(64), seen, 8, 8, 7, 7, 2, FramePattern.NONE, null, p).count { it == p.argb(2) })
+        val dots = Draw.fill(IntArray(64), IntArray(64) { p.argb(3) }, 8, 8, 0, 0, 3, FramePattern.DOTS, null, p); assertEquals(4, dots.count { it != 0 }); assertEquals(p.argb(2), dots[9])
+        assertTrue(Draw.fill(IntArray(64), seen, 8, 8, 9, 0, 3, FramePattern.NONE, null, p).all { it == 0 }); assertTrue(Draw.fill(blank(), 8, 8, -1, 0, 3).all { it.toInt() == 0 })
+    }
+
     @Test fun lineHasNoGaps() {
         val px = Draw.line(blank(), 8, 8, 0, 0, 7, 3, 1, 3)
         assertEquals(3.toByte(), px[0]); assertEquals(3.toByte(), px[3 * 8 + 7])

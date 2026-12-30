@@ -6,14 +6,20 @@ interface Tune {
     /** As a file of its own, and what that's called. */
     val fileName: String
     fun bytes(): ByteArray
-    /** Where its audio goes in Download/Handheld Studio. */
-    val folder: String
+    /** What it was made with: said with every song ([about]), and where its audio goes in Download/Handheld Studio. */
+    val program: String
+    /** Once round, when that's known without playing it. */
+    val seconds: Double? get() = null
     /** Whether [file] (kept before) is this song. */
     fun same(file: ByteArray): Boolean = file.contentEquals(bytes())
     fun named(name: String): Tune
     /** Known by its notes, whatever it's called: what an animation keeps of its song. */
     val key: String
 }
+/** The line under a song's name, the same for all of them: what it was made with, its length if known, then [more]. */
+fun Tune.about(more: String? = null) = about(program, seconds, more)
+fun about(program: String, seconds: Double? = null, more: String? = null): String =
+    listOfNotNull(tr(program), seconds?.let { s -> Math.round(s).toInt().coerceAtLeast(1).let { "%d:%02d".format(it / 60, it % 60) } }, more).joinToString(" · ")
 internal fun tuneKey(vararg b: ByteArray) = java.security.MessageDigest.getInstance("SHA-1").also { d -> b.forEach(d::update) }.digest().take(8).joinToString("") { "%02x".format(it) }
 
 /** One song and what it takes to hear it. All sound is stereo, 16-bit, at 44100. */

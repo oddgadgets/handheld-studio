@@ -1074,7 +1074,6 @@ Other SD card…|Otra tarjeta SD…|別のSDカード…|Andere SD-kaart…|Ande
 On the SD card|En la tarjeta SD|SDカード内|Op de SD-kaart|Auf der SD-Karte|Sur la carte SD|No cartão SD|Sulla scheda SD
 Open|Abrir|開く|Openen|Öffnen|Ouvrir|Abrir|Apri
 One song (working)|Una canción (en curso)|1曲 (作業中)|Eén nummer (in bewerking)|Ein Song (in Arbeit)|Un morceau (en cours)|Uma música (em andamento)|Un brano (in lavorazione)
-Song file|Archivo de canción|曲ファイル|Nummerbestand|Song-Datei|Fichier de morceau|Arquivo de música|File del brano
 Add to songs|Añadir a canciones|曲に追加|Aan nummers toevoegen|Zu den Songs|Ajouter aux morceaux|Pôr nas músicas|Aggiungi ai brani
 Working on|En curso|作業中|Mee bezig|In Arbeit|En cours|Em andamento|In lavorazione
 Not saved yet|Sin guardar|未保存|Nog niet opgeslagen|Noch nicht gespeichert|Pas encore enregistré|Ainda não salva|Non ancora salvato
@@ -1406,3 +1405,4 @@ Saving…|Guardando…|保存中…|Opslaan…|Speichert…|Enregistrement…|Sa
 Tap: note on or off.|Toca: nota sí o no.|タップで音を置く・消す。|Tik: noot erbij of weg.|Tippen: Note an oder aus.|Touchez : note mise ou ôtée.|Toque: nota sim ou não.|Tocca: nota sì o no.
 Loop|Bucle|ループ|Herhalen|Endlos|En boucle|Em loop|In loop
 Song: {}|Canción: {}|曲: {}|Nummer: {}|Song: {}|Morceau : {}|Música: {}|Brano: {}
+Pattern {#}|Patrón {}|もよう {}|Patroon {}|Muster {}|Motif {}|Padrão {}|Motivo {}

@@ -97,28 +97,36 @@ object Draw {
         }
     }
 
-    /**
-     * Everything of the same shade joined to (x, y) side by side becomes [shade]; with a [pattern] only its dots do
-     * (the next shade when it's [shade] already, or they couldn't be seen).
-     */
-    fun fill(px: ByteArray, w: Int, h: Int, x: Int, y: Int, shade: Int, pattern: FramePattern = FramePattern.NONE): ByteArray {
-        if (x !in 0 until w || y !in 0 until h) return px
-        val from = px[y * w + x]; val to = shade.toByte()
-        if (pattern != FramePattern.NONE) {
-            val dot = if (from != to) shade else if (shade < 3) shade + 1 else 2; val all = fill(px.copyOf(), w, h, x, y, (from + 1) % 4)
-            for (i in px.indices) if (all[i] != px[i] && pattern.on(i % w, i / w)) px[i] = dot.toByte()
-            return px
-        }
-        if (from == to) return px
-        val stack = IntArray(w * h); var n = 0
-        stack[n++] = y * w + x; px[y * w + x] = to
+    /** Everything joined to (x, y) side by side that's [same] as it, by index. */
+    private inline fun flood(w: Int, h: Int, x: Int, y: Int, same: (Int, Int) -> Boolean, put: (Int) -> Unit) {
+        if (x !in 0 until w || y !in 0 until h) return
+        val seen = BooleanArray(w * h); val stack = IntArray(w * h); var n = 0; val from = y * w + x
+        stack[n++] = from; seen[from] = true
         while (n > 0) {
             val i = stack[--n]; val a = i % w; val b = i / w
-            fun go(j: Int) { if (px[j] == from) { px[j] = to; stack[n++] = j } }
-            if (a > 0) go(i - 1); if (a < w - 1) go(i + 1); if (b > 0) go(i - w); if (b < h - 1) go(i + w)
+            for (side in 0..3) { val j = when (side) { 0 -> if (a > 0) i - 1 else -1; 1 -> if (a < w - 1) i + 1 else -1; 2 -> if (b > 0) i - w else -1; else -> if (b < h - 1) i + w else -1 }
+                if (j >= 0 && !seen[j] && same(from, j)) { seen[j] = true; stack[n++] = j } }
         }
+        for (i in seen.indices) if (seen[i]) put(i)
+    }
+    /**
+     * Everything of the same shade joined to (x, y) becomes [shade]; with a [pattern] only its dots do (the next shade when it's
+     * [shade] already, or they couldn't be seen); with a [tile] it's covered in that, one next to the other.
+     */
+    fun fill(px: ByteArray, w: Int, h: Int, x: Int, y: Int, shade: Int, pattern: FramePattern = FramePattern.NONE, tile: Stamp? = null): ByteArray {
+        val was = px.copyOf(); val dot = if (pattern != FramePattern.NONE && was.getOrNull(y * w + x) == shade.toByte()) next(shade) else shade
+        flood(w, h, x, y, { a, b -> was[a] == was[b] }) { i -> val s = if (tile != null) tile.px[tile.at(i, w)] else if (pattern == FramePattern.NONE || pattern.on(i % w, i / w)) dot else -1; if (s >= 0) px[i] = s.toByte() }
         return px
     }
+    /** The same in full colour: [seen] is the picture as it looks, what's filled goes into [ink]. In the colours of [pal]; a [tile] without one in its own. */
+    fun fill(ink: IntArray, seen: IntArray, w: Int, h: Int, x: Int, y: Int, shade: Int, pattern: FramePattern, tile: Stamp?, pal: Palette?): IntArray {
+        val c = tile?.let { colors(it, pal) }; val p = pal ?: Palettes.builtIn[Palettes.DEFAULT_INDEX]
+        val dot = p.argb(if (pattern != FramePattern.NONE && seen.getOrNull(y * w + x) == p.argb(shade)) next(shade) else shade)
+        flood(w, h, x, y, { a, b -> seen[a] == seen[b] }) { i -> val v = if (c != null) c[tile.at(i, w)] else if (pattern == FramePattern.NONE || pattern.on(i % w, i / w)) dot else 0; if (v != 0) ink[i] = v }
+        return ink
+    }
+    private fun next(shade: Int) = if (shade < 3) shade + 1 else 2
+    private fun Stamp.at(i: Int, across: Int) = i / across % h * w + i % across % w
 
     /** A line of one pixel round the photo's place [hole]. */
     fun around(px: ByteArray, w: Int, h: Int, hole: android.graphics.Rect, shade: Int): ByteArray {

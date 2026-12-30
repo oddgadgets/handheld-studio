@@ -58,6 +58,8 @@ class MarioPaintTest {
             val s = MarioPaint.sheets(rom)!!; val l = MarioPaint.stamps(s); assertEquals(120, l.size)
             // The first: a red frame round white, two in from the corner; red is a middle shade, black the darkest, white the lightest.
             val a = l[0]; assertEquals(12, a.w); assertEquals(12, a.h); assertEquals(red, a.argb!![0]); assertEquals(2, a.px[0]); assertEquals(0, a.px[5 * 12 + 5]); assertEquals(-1, a.px[1 * 12 + 1]); assertEquals(0, a.argb!![1 * 12 + 1])
+            val fills = MarioPaint.fills(s); assertEquals(90, fills.size); assertTrue(fills.take(15).all { it.argb!!.distinct().size == 1 && it.argb!![0] != 0 }); assertEquals(15, fills.take(15).map { it.argb!![0] }.distinct().size)
+            assertEquals(red, fills[15].argb!![0]); assertNotEquals(red, fills[15].argb!![1]); assertEquals(-1, fills[82].px[0]); assertEquals(0, MarioPaint.fills(s.copyOf(24 * 0x800)).size); assertEquals(l.size, MarioPaint.stamps(s.copyOf(24 * 0x800)).size)
             val f = MarioPaint.letters(s)!!; for (c in "Aa5.あア東") assertTrue("$c", f.getValue(c.code).let { it.w in 1..8 && it.h == 8 }); assertTrue(f.containsKey('$'.code))
             // As high as ours, and an accent goes on its own letter.
             assertEquals(8, MarioPaint.font(s).glyphs(s)!!.getValue('A'.code).h); assertTrue(MarioPaint.font(s).glyphs(s)!!.getValue('É'.code).px.size > f.getValue('E'.code).px.size)
@@ -77,7 +79,7 @@ class MarioPaintTest {
     }
     /** The game itself, when there is one next to the project (never in it). */
     @Test fun `a real game`() { val f = java.io.File(System.getenv("MARIO_PAINT_SFC") ?: "nothing")
-        org.junit.Assume.assumeTrue(f.exists()); val b = f.readBytes(); assertTrue(MarioPaint.isGame(b)); val s = MarioPaint.sheets(b)!!; assertEquals(120, MarioPaint.stamps(s).size); assertEquals(4, MarioPaint.pages(b).size)
+        org.junit.Assume.assumeTrue(f.exists()); val b = f.readBytes(); assertTrue(MarioPaint.isGame(b)); val s = MarioPaint.sheets(b)!!; assertEquals(120, MarioPaint.stamps(s).size); assertEquals(90, MarioPaint.fills(s).distinctBy { it.argb!!.toList() }.size); assertEquals(4, MarioPaint.pages(b).size)
         for (c in "Ag.,5") { val g = MarioPaint.letters(s)!!.getValue(c.code); for (y in 0 until g.h) println("LETTER " + (0 until g.w).joinToString("") { if (g[it, y]) "#" else "." }) } }
     /** A real one, when there is one next to the project (never in it). */
     @Test fun `a real save`() { val f = java.io.File(System.getenv("MARIO_PAINT_SRM") ?: "nothing")
@@ -89,7 +91,7 @@ class MarioPaintTest {
             "MARIOPAINT           ".toByteArray().copyInto(rom, 0x7FC0); rom.fill(0, at, at + 32 * 0x800); rom.fill(0, book - 0x400, book + 23 * 0x400)
             fun put(from: Int, across: Int, x: Int, y: Int, c: Int) { val t = from + (y / 8 * across + x / 8) * 32 + y % 8 * 2; for ((k, o) in listOf(0, 1, 16, 17).withIndex()) if (c shr k and 1 != 0) rom[t + o] = (rom[t + o].toInt() or (0x80 shr x % 8)).toByte() }
             for (p in 0 until 32) for (n in 0 until 15) { val item = at + p * 0x800 + n / 8 * 0x400 + n % 8 * 64
-                for (y in 0 until 16) for (x in 0 until 16) { val c = if (p == 0) n + 1 else if (p < 8) 0 else if (p < 16) { val edge = maxOf(kotlin.math.abs(2 * x - 15), kotlin.math.abs(2 * y - 15)); if (edge == 11) n % 11 + 1 else if (edge < 9) 12 else 0 }
+                for (y in 0 until 16) for (x in 0 until 16) { val c = if (p == 0) n + 1 else if (p < 6) (if (p == 5 && n == 7 && x < 4) 0 else if ((x / p + y / p) % 2 == 0) n + 1 else (n + p) % 15 + 1) else if (p < 8) 0 else if (p < 16) { val edge = maxOf(kotlin.math.abs(2 * x - 15), kotlin.math.abs(2 * y - 15)); if (edge == 11) n % 11 + 1 else if (edge < 9) 12 else 0 }
                     else if (y in 5..10 && x in 4..10 && (x * 3 + y * 5 + n + p * 7) % 3 != 0) 15 else 0; if (c != 0) put(item, 16, x, y, c) } }
             for (y in 4 until 172) for (x in 4 until 252) put(book, 32, x, y, if ((x + y) % 20 == 9) 13 else 12)
             return rom }

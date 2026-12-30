@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PaintSongTest {
+    @Test fun `every song says what it was made with, and how long it is if that's known`() {
+        val f = PaintSong.of(song(8, false, 0, listOf(0, 0, 0, 1)), 0, "x")!!; val s = Math.round(f.seconds).toInt().coerceAtLeast(1); assertEquals("Mario Paint · %d:%02d".format(s / 60, s % 60), f.about())
+        val l = LsdjSave.SongFile("TUNE", 1, ByteArray(LsdjSave.SONG)); assertEquals("LSDj", l.about()); assertEquals("LSDj · my file", l.about("my file"))
+        assertEquals("LSDj · 1:05", about("LSDj", 65.2)); assertEquals("LSDj · 0:01", about("LSDj", 0.1))
+    }
     @Test fun `a song's notes, length and speed`() {
         val d = song(4, false, 50, listOf(0, 0, 0, 1), listOf(0, 2, 14, 13), listOf(3, 1, 7, 5), listOf(8, 0, 1, 1)); val s = PaintSong.of(d, 0, "x")!!
         assertEquals(4, s.steps); assertFalse(s.loops); assertEquals(4, s.beats); assertEquals(3, s.notes); assertEquals(1, s.note(0, 0)!!.note); assertEquals(14, s.note(0, 2)!!.instrument); assertNull(s.note(0, 1)); assertNull(s.note(1, 0))

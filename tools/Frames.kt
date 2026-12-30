@@ -2693,6 +2693,27 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.editSong() }; wait(4); tap(2, 6); r.runOnUiThread { vm.parkEdit() }; val f = File(app.filesDir, "song-open.paintsong"); check("$n parked", f.exists() && PaintSong.read(f.readBytes())!!.has(2, 6)); hit("Close"); wait(3); hit("Throw away"); wait(4); check("$n not parked any more", !f.exists())
       println("PAINT $n done, no words for $missed"); scen.close() }
     board(name, 2, 13) }
+  /** Fill with Mario Paint's colours and patterns: on a drawing of its in full colour (its own, then a palette, then our dots), undone; the pen after it; then on a grey photo in shades. */
+  private fun paintFill(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
+    fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $what") }
+    val save = MarioPaintTest.pack(MarioPaintTest.blank().also { d -> for (y in 0 until 100) for (x in 0 until 140) if (x < 3 || y < 3 || x > 136 || y > 96 || x in 70..72) MarioPaintTest.dot(d, 0x6000, 40 + x, 40 + y, 13) })
+    val game = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: MarioPaintTest.game(0x50000, 0x72400)
+    for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      start("nosave" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later")
+      fun wait(k: Int = 12) = repeat(k) { Thread.sleep(40); step(100) }
+      fun until(k: Int = 300, ok: () -> Boolean) { var i = 0; while (!ok() && i++ < k) { Thread.sleep(25); step(40) } }
+      fun at(x: Float, y: Float) { r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * x, height * y)); up() }; step(300) }
+      r.runOnUiThread { vm.openSaveFile(file("a.srm", save)) }; until { vm.library.isNotEmpty() }; wait(); r.runOnUiThread { vm.drawPhoto(vm.libraryPhotos[0]) }; wait(6); missed.clear(); hit("Fill"); snap("$n no game"); at(0.3f, 0.5f); hit("Cancel"); wait(4)
+      r.runOnUiThread { vm.openSaveFile(file("paint.sfc", game)) }; until { vm.paintFills.isNotEmpty() }; wait(20); check("$n 90 fills ${vm.paintFills.size}", vm.paintFills.size == 90); back(); wait(4); vm.message = null
+      r.runOnUiThread { vm.drawPhoto(vm.libraryPhotos.first { it.color != null }) }; wait(6); hit("Fill"); hit("Mario Paint"); hit("Pattern 1"); at(0.3f, 0.5f); hit("Pattern 32"); at(0.55f, 0.5f); hit("Pattern 81"); at(0.95f, 0.95f); snap("$n filled")
+      hit("Undo", last = false); snap("$n undone"); hit("Dots"); at(0.95f, 0.95f); hit("Mario Paint"); r.runOnUiThread { }; hit("Pen"); r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.1f, height * 0.9f)); moveTo(androidx.compose.ui.geometry.Offset(width * 0.9f, height * 0.1f)); up() }; step(300); snap("$n pen")
+      val had = vm.library.size; hit("Keep in library"); until { vm.library.size > had }; wait(); val kept = vm.library.filter { it.color?.over != null }.maxBy { it.savedAt }.color!!.over!!; check("$n kept ${kept.distinct().size}", kept.distinct().size >= 5 && kept.any { it == vm.paintFills[0].argb!![0] })
+      r.runOnUiThread { vm.drawPhoto(CameraSave(save(11)).photos.filter { !it.empty && !it.deleted }[3]) }; wait(6); hit("Fill"); hit("Mario Paint"); at(0.05f, 0.05f); at(0.5f, 0.9f); snap("$n grey"); hit("Cancel"); wait(3)
+      println("PAINT $n done, no words for $missed"); scen.close() }
+    board(name, 2, 10) }
+  fun paintFillA() = paintFill("paintFillA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
+  fun paintFillB() = paintFill("paintFillB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
   /** A song under an animation: from one save it comes picked; None and back; a new name, a change and a deleted song; no chip for a GIF or a still photo; the game asked for when it's needed. */
   private fun songVideo(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
     fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
@@ -3065,6 +3086,17 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playSave(SaveFx.Kind.PHOTO, vm.save!!.photos.filter { !it.deleted && !it.empty }.drop(2).take(2)) } }; for (k in 1..6) peek("copy $k", 140); step(3000)
     vm.live = null; readIn(LoadEffect.FLY, 6); for (k in 1..4) peek("fly $k", 160); board("playerBits", 3, 6) }
   /** The Songs page in the Super and Player themes, with kept songs and the music bar. */
+  /** The line under every song: what it was made with, its length if known. */
+  fun songLines() { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    for (l in listOf(null) + IntroStyle.entries.drop(1)) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      start("nosave" to true, "songsUnlocked" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later")
+      var sav = LsdjSave.empty(ByteArray(LsdjSave.SONG).also { for (m in listOf(0x1E78, 0x3E80, 0x7FF0)) { it[m] = 'r'.code.toByte(); it[m + 1] = 'b'.code.toByte() } })
+      sav = sav.with(LsdjSave.SongFile("FIRST", 1, sav.working().song))!!.first
+      File(app.filesDir, "songs").mkdirs(); File(app.filesDir, "songs/set for friday.lsdsng").writeBytes(LsdjSave.SongFile("BASS", 1, sav.working().song.copyOf().also { it[0] = 5 }).bytes()); File(app.filesDir, "songs/TWO.lsdsng").writeBytes(LsdjSave.SongFile("TWO", 1, sav.working().song.copyOf().also { it[0] = 6 }).bytes())
+      File(app.filesDir, "songs/My tune.${PaintSong.ENDING}").writeBytes(PaintSong.of(PaintSongTest.song(40, false, 20, listOf(0, 0, 0, 1)), 0, "My tune")!!.bytes())
+      r.runOnUiThread { vm.openSongsFile(android.net.Uri.parse("content://example/lsdj.sav"), sav.bytes) }; step(1500); r.runOnUiThread { vm.loadKept() }; for (k in 1..30) { Thread.sleep(50); step(100); if (vm.keptSongs.size == 3) break }; vm.message = null; step(1200)
+      snap(n); println("PAINT lines $n ${vm.keptSongs.map { it.song.about() }}"); scen.close() }
+    board("songLines", 2, 7) }
   fun songsThemes() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for (theme in listOf(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.GBA)) { start("nosave" to true); hit("Later"); r.runOnUiThread { vm.pickTheme(theme) }; step(2500); vm.message = null
       var sav = LsdjSave.empty(ByteArray(LsdjSave.SONG).also { for (m in listOf(0x1E78, 0x3E80, 0x7FF0)) { it[m] = 'r'.code.toByte(); it[m + 1] = 'b'.code.toByte() } })

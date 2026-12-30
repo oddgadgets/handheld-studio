@@ -618,7 +618,7 @@ fun CamViewModel.songAudio(f: Tune, wav: Boolean, seconds: Int, apart: Boolean =
             if (midi) {
                 val file = withContext(Dispatchers.Default) { p.midi(longest, seconds <= 0, { audioProgress = it }, { !isActive }).also { ensureActive() } } ?: throw java.io.IOException("$name makes no sound.")
                 if (onShare != null) onShare(listOf(Storage.uriOf(ctx, Storage.shareBytes(ctx, "$name.mid", file))))
-                else { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "$name.mid", "audio/midi", f.folder) { it.write(file) } }; sfx(Sfx.SAVED); message = "Saved $name.mid to Download/Handheld Studio/${f.folder}." }
+                else { withContext(Dispatchers.IO) { Storage.saveDownload(ctx, "$name.mid", "audio/midi", f.program) { it.write(file) } }; sfx(Sfx.SAVED); message = "Saved $name.mid to Download/Handheld Studio/${f.program}." }
                 return@launch
             }
             val sounds = withContext(Dispatchers.Default) {
@@ -635,7 +635,7 @@ fun CamViewModel.songAudio(f: Tune, wav: Boolean, seconds: Int, apart: Boolean =
                 names.indices.filter { heard[it] }.map { names[it] to SongAudio.Pcm.of(raw[it], RATE, len.frames, len.fade) }
             }
             if (sounds.isEmpty()) throw java.io.IOException("$name makes no sound.")
-            deliverAudio(sounds, name, f.folder, wav, 0.8f, onShare)
+            deliverAudio(sounds, name, f.program, wav, 0.8f, onShare)
         } catch (e: Exception) {
             if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make $name." }
         } finally { audioProgress = null; dir.deleteRecursively() }
@@ -715,7 +715,7 @@ fun CamViewModel.keepTake(wav: Boolean, onShare: ((List<Uri>) -> Unit)? = null) 
     pauseTake()
     audioJob = viewModelScope.launch {
         audioProgress = 0f
-        val from = playingTune?.folder ?: "LSDj"; val name = "$from ${Storage.stamp()}"
+        val from = playingTune?.program ?: LsdjSave.PROGRAM; val name = "$from ${Storage.stamp()}"
         try { deliverAudio(listOf(name to t.pcm), name, from, wav, 0f, onShare); dropTake() }
         catch (e: Exception) { if (e !is kotlinx.coroutines.CancellationException) { sfx(Sfx.ERROR); message = "Couldn't make the recording." } }
         finally { audioProgress = null }

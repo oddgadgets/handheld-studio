@@ -168,7 +168,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                             if (vm.songsUri != f.uri) AppTonalButton(shape = btnShape(), enabled = idle, onClick = { vm.openCardSave(f.uri) }) { Text("Open") }
                         }
                         HorizontalDivider()
-                    } else SongRow(vm, f.path, if (f.kind == CamViewModel.CardKind.WORKING) "One song (working)" else "Song file",
+                    } else SongRow(vm, f.path, about(LsdjSave.PROGRAM, more = if (f.kind == CamViewModel.CardKind.WORKING) tr("One song (working)") else null),
                         vm.playingSong == "card:${f.uri}", { scope.launch { vm.cardSong(f)?.let { vm.playSong("card:${f.uri}", it, listOf("card:${f.uri}" to it)) } } },
                         common({ scope.launch { vm.cardSong(f)?.let(it) } }, edit = true),
                         add = if (s != null && idle) RowAct("Add to songs", Icons.Default.Add) { vm.addCardSong(f) } else null)
@@ -176,12 +176,12 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             }
             if (s != null) {
                 item(key = "workingLabel") { GroupLabel("Working on") }
-                item(key = "working") { SongRow(vm, s.workingName?.ifBlank { null } ?: tr("Not saved yet"), null, vm.playingSong == "working", { vm.playSong("working", s.working(), queue()) },
+                item(key = "working") { SongRow(vm, s.workingName?.ifBlank { null } ?: tr("Not saved yet"), about(LsdjSave.PROGRAM), vm.playingSong == "working", { vm.playSong("working", s.working(), queue()) },
                     listOf(RowAct("Open in LSDj", Icons.Default.VideogameAsset) { vm.openLsdj() }) + common({ it(s.working()) })) }
                 item(key = "savedLabel") { GroupLabel("Saved songs") }
                 if (s.songs.isEmpty()) item(key = "none") { Text("None yet.", style = MaterialTheme.typography.bodyMedium) }
                 items(s.songs, key = { "song${it.blocks.firstOrNull() ?: "s${it.slot}"}" }) { song ->
-                    SongRow(vm, "%02d  %s".format(song.slot + 1, song.name.ifEmpty { "(no name)" }), "v.%02X · %d bl.".format(song.version, song.blocks.size),
+                    SongRow(vm, "%02d  %s".format(song.slot + 1, song.name.ifEmpty { "(no name)" }), about(LsdjSave.PROGRAM, more = "v.%02X · %d bl.".format(song.version, song.blocks.size)),
                         vm.playingSong == "slot:${song.slot}", { vm.playSong("slot:${song.slot}", s.file(song.slot), queue()) },
                         common({ it(s.file(song.slot)) }, edit = true) + listOfNotNull(
                             if (idle) RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(song.name, LsdjSave.NAME) { n -> vm.renameSong(song.slot, n) } } else null,
@@ -193,7 +193,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             if (s != null && found.isNotEmpty()) {
                 item(key = "foundLabel") { GroupLabel(if (found.all { it.whole }) "Deleted, still there" else if (found.none { it.whole }) "Damaged" else "Deleted or damaged", movesOver(vm)) }
                 items(found, key = { "found${it.blocks.first()}" }) { f -> val id = "found:${f.blocks.first()}"
-                    SongRow(vm, f.song.name.ifBlank { "(no name)" }, if (f.whole) "Deleted" else "Damaged, ${(f.read * 100).toInt()}% read", vm.playingSong == id,
+                    SongRow(vm, f.song.name.ifBlank { "(no name)" }, f.song.about(tr(if (f.whole) "Deleted" else "Damaged, ${(f.read * 100).toInt()}% read")), vm.playingSong == id,
                         { vm.playSong(id, f.song, found.map { "found:${it.blocks.first()}" to it.song }) },
                         common({ it(f.song) }, edit = true) + listOfNotNull(f.slot?.takeIf { idle }?.let { n -> RowAct("Delete", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); deleting = LsdjSave.Song(n, f.song.name, f.song.version, f.blocks) } }),
                         add = if (idle) RowAct("Put back", Icons.Default.Add) { vm.putBackSong(f) } else null, moves = movesOver(vm))
@@ -202,7 +202,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             if (vm.keptSongs.isNotEmpty()) {
                 item(key = "keptLabel") { GroupLabel("Kept in Handheld Studio", movesOver(vm)) }
                 items(vm.keptSongs, key = { "kept${it.file.name}" }) { k -> val lsdj = k.song as? LsdjSave.SongFile
-                    SongRow(vm, k.song.name.ifBlank { "(no name)" }, (k.song as? PaintSong)?.let(::about) ?: k.file.nameWithoutExtension.takeIf { it != k.song.name.trim() }, vm.playingSong == "kept:${k.file.name}",
+                    SongRow(vm, k.song.name.ifBlank { "(no name)" }, k.song.about(k.file.nameWithoutExtension.takeIf { lsdj != null && it != k.song.name.trim() }), vm.playingSong == "kept:${k.file.name}",
                         { vm.playSong("kept:${k.file.name}", k.song, vm.keptSongs.map { "kept:${it.file.name}" to it.song }) },
                         (if (lsdj != null) common({ it(lsdj) }, keep = false, edit = true) else painted(k.song as PaintSong, k.file)) + RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(k.song.name, if (lsdj != null) LsdjSave.NAME else null) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
                         add = if (lsdj != null && s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null, moves = movesOver(vm))
@@ -212,7 +212,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             if (vm.paintSound != null || vm.hasPaint || vm.keptSongs.any { it.song is PaintSong }) { val l = vm.paintSound?.songs.orEmpty()
                 item(key = "paintLabel") { Row(movesOver(vm).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { GroupLabel(MarioPaint.NAME) }
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.editSong() }) { GbIcon(Icons.Default.Add); Text("New song") } } }
-                items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, about(f), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f), moves = movesOver(vm)) }
+                items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, f.about(), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f), moves = movesOver(vm)) }
             }
         }
     }
@@ -326,9 +326,6 @@ private fun NowPlaying(vm: CamViewModel) {
         }
     }
 }
-
-/** A Mario Paint song in a line: how long once round takes. */
-private fun about(f: PaintSong) = Math.round(f.seconds).toInt().coerceAtLeast(1).let { "${MarioPaint.NAME} · %d:%02d".format(it / 60, it % 60) }
 
 internal class RowAct(val label: String, val icon: ImageVector, val onClick: () -> Unit)
 

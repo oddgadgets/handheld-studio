@@ -380,7 +380,7 @@ fun CamViewModel.openCardPaint() = viewModelScope.launch {
     try {
         var new = false
         val heard = paintSound != null
-        if (paintSheets == null || paintSound == null) { val had = paintSheets != null; busy = "Getting the stamps…"; try { new = c.games.any { keepPaint(bytes(it)) } && !had } finally { busy = null } }
+        if (paintSheets == null || paintSound == null || paintFills.isEmpty()) { val had = paintSheets != null; busy = "Getting the stamps…"; try { new = c.games.any { keepPaint(bytes(it)) } && !had } finally { busy = null } }
         val saves = c.saves.mapNotNull { u -> bytes(u).let { b -> withContext(Dispatchers.Default) { MarioPaint.read(b) } }?.let { stem(u) to it } }
         if (saves.isNotEmpty()) { sdOpen = false; bringPaint(saves); if (new) message = listOfNotNull(message, "Its stamps and letters are in Draw.").joinToString(" "); if (!heard && saves.all { it.second.song == null }) songsCame() }
         else if (paintSheets != null) { sdOpen = false; showPaint(had = !new); if (!heard) songsCame(quiet = !new) } else { sfx(Sfx.ERROR); message = "Couldn't find stamps in that game." }

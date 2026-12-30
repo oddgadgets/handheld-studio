@@ -37,7 +37,7 @@ Your handheld's photos, songs and saves on your Android phone.
 - **Live camera:** see what the camera sees, on your phone. Take pictures, HDR and time-lapses, or stream it to OBS.
 - **Print:** Brother QL and PT label printers and the Epson TM-T70II, over Wi-Fi or USB, calibrated for your paper. Only the QL-710W has been tried so far.
 - **gb-printer-web:** export to it and import from it.
-- **Mario Paint:** open its save (.srm or .sav, from a flash cart or emulator) to get the drawing, the animation and the song. Open your own game file to play and export songs (M4A, WAV, MIDI), with the game's own four, make songs of your own on a staff and put them into a copy of your save, and to use its stamps and letters in Draw, its font in Retro mode and its coloring pages. Both are found on an SD card too. Photos and animations also go the other way, into a copy of your save. Its pictures have their own tab in the Library.
+- **Mario Paint:** open its save (.srm or .sav, from a flash cart or emulator) to get the drawing, the animation and the song. Open your own game file to play and export songs (M4A, WAV, MIDI), with the game's own four, make songs of your own on a staff and put them into a copy of your save, and to use its stamps, letters, colors and fill patterns in Draw, its font in Retro mode and its coloring pages. Both are found on an SD card too. Photos and animations also go the other way, into a copy of your save. An animation can take a song along when you save it as a video. Its pictures have their own tab in the Library.
 
 **LSDj**
 - List, save, add, rename and delete songs on the cartridge, a backup or a flash cart's SD card.

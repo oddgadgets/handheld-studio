@@ -16,7 +16,7 @@ class LsdjSave(bytes: ByteArray) {
 
     /** A song file (.lsdsng): name, version and the song itself (0x8000 bytes). */
     class SongFile(override val name: String, val version: Int, val song: ByteArray) : Tune {
-        override val folder get() = "LSDj"
+        override val program get() = PROGRAM
         override fun named(name: String) = SongFile(name, version, song)
         override val key by lazy { tuneKey(byteArrayOf(version.toByte()), song) }
         /** The .lsdsng bytes: 8 name bytes, the version, the song packed into blocks numbered from 1. */
@@ -121,6 +121,8 @@ class LsdjSave(bytes: ByteArray) {
         const val SONG = 0x8000
         const val HEADER = 0x8000
         const val NAMES = 0x8000
+        /** What its songs say they were made with. */
+        const val PROGRAM = "LSDj"
         const val NAME = 8
         const val VERSIONS = 0x8100
         const val INIT = 0x813E

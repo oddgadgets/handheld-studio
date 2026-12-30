@@ -64,7 +64,7 @@ object MarioPaint {
     private fun sized(w: Int, h: Int) = w == W && h == H || Sheet.entries.any { it.w == w && it.h == h }
     const val FILE = "mariopaint.bin"
     /** Its stamps and letters come fifteen to a page of 16 × 16, on a sheet 16 tiles wide: 8 pages of stamps, then 16 of letters. */
-    private const val PAGE = 0x800; private const val STAMPS = 8; private const val ON_PAGE = 15
+    private const val PAGE = 0x800; private const val STAMPS = 8; private const val FILLS = 6; private const val ON_PAGE = 15
     private val LETTERS = listOf("ABCDEFGHIJKLMNO", "PQRSTUVWXYZ.,:&", "abcdefghijklmno", "pqrstuvwxyz.,/&", "0123456789+-×÷=", "一二三四五六七八九十百千万円〒", "日月火水木金土時分秒年平点!?", "東西南北上下左右%&#()「」",
         "あいうえおかきくけこさしすせそ", "たちつてとなにぬねのはひふへほ", "まみむめもやゆよらりるれろわを", "んゃゅょっぁぃぅぇぉ゛゜、ー!", "アイウエオカキクケコサシスセソ", "タチツテトナニヌネノハヒフヘホ", "マミムメモヤユヨラリルレロワヲ", "ンャュョッァィゥェォ゛゜、ー~")
     /** A page of its colouring book: as big as a drawing. */
@@ -80,7 +80,7 @@ object MarioPaint {
     fun sheets(file: ByteArray): ByteArray? { val rom = SuperBorders.plain(file); val long = PAGE * (STAMPS + LETTERS.size)
         // Found by the page of plain colours eight pages before them: fifteen squares, each of one colour, no two the same.
         val at = (0..rom.size - 8 * PAGE - long step 0x400).firstOrNull { at -> val c = (0 until ON_PAGE).map { plain(rom, at, it) }; c.all { it > 0 } && c.distinct().size == ON_PAGE } ?: return null
-        return rom.copyOfRange(at + 8 * PAGE, at + 8 * PAGE + long).takeIf { stamps(it).size > 100 && letters(it) != null } }
+        return rom.copyOfRange(at + 8 * PAGE, at + 8 * PAGE + long).takeIf { stamps(it).size > 100 && letters(it) != null }?.plus(rom.copyOfRange(at, at + FILLS * PAGE)) }
     private fun dot(d: ByteArray, at: Int, n: Int, x: Int, y: Int) = color(d, at + n / 8 * 0x400 + n % 8 * 64, 16, x, y)
     private fun plain(d: ByteArray, at: Int, n: Int): Int { val c = dot(d, at, n, 0, 0); for (y in 0 until 16) for (x in 0 until 16) if (dot(d, at, n, x, y) != c) return -1; return c }
 
@@ -90,6 +90,9 @@ object MarioPaint {
         if (c.count { it != 0 } < 8) return@mapNotNull null
         val (w, h, cut) = CartBlock.cut(c, 16)
         Draw.Stamp(w, h, IntArray(w * h) { shade(cut[it]) }, IntArray(w * h) { argb(cut[it]) }) }
+    /** What it fills with, 16 × 16 each: its fifteen colours, then 75 patterns. Empty for sheets kept before 0.6.25: its game file has to be opened again. */
+    fun fills(sheets: ByteArray): List<Draw.Stamp> { val from = PAGE * (STAMPS + LETTERS.size); if (sheets.size < from + FILLS * PAGE) return emptyList()
+        return (0 until FILLS * ON_PAGE).map { k -> val c = IntArray(256) { dot(sheets, from + k / ON_PAGE * PAGE, k % ON_PAGE, it % 16, it / 16) }; Draw.Stamp(16, 16, IntArray(256) { shade(c[it]) }, IntArray(256) { argb(c[it]) }) } }
     /** The composer's instruments, in their order: the first page of stamps, whole 16 × 16 squares. */
     fun instruments(sheets: ByteArray): List<IntArray> = (0 until ON_PAGE).map { k -> IntArray(256) { argb(dot(sheets, 0, k, it % 16, it / 16)) } }
     /** Only black is the darkest: the outlines stay to be seen. */
