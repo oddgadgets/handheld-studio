@@ -10,6 +10,11 @@ Not a camera.|No es una cámara.|カメラではありません。|Geen camera.|
 Get the border|Coger el borde|ボーダーを取り出す|Rand eruit halen|Rahmen holen|Prendre le cadre|Pegar a moldura|Prendi la cornice
 Get the songs|Coger las canciones|曲を取り込む|Nummers ophalen|Songs holen|Récupérer les morceaux|Pegar as músicas|Prendi i brani
 Put a backup on it…|Ponerle una copia…|バックアップを書き込む…|Back-up erop zetten…|Backup draufspielen…|Y mettre une copie…|Pôr um backup nele…|Mettici un backup…
+Only nanoloop two can be read so far.|Por ahora solo se puede leer nanoloop two.|今のところ読めるのはnanoloop twoだけです。|Alleen nanoloop two kan er nu nog uitgelezen worden.|Bisher lässt sich nur nanoloop two lesen.|Pour l'instant, seul nanoloop two peut être lu.|Por enquanto só dá para ler o nanoloop two.|Per ora si può leggere solo nanoloop two.
+Back up nanoloop two|Copiar nanoloop two|nanoloop twoをバックアップ|Back-up van nanoloop two|nanoloop two sichern|Copier nanoloop two|Fazer backup do nanoloop two|Backup di nanoloop two
+Reading nanoloop two…|Leyendo nanoloop two…|nanoloop twoを読み込み中…|nanoloop two lezen…|nanoloop two wird gelesen…|Lecture de nanoloop two…|Lendo o nanoloop two…|Lettura di nanoloop two…
+That isn't nanoloop two.|Eso no es nanoloop two.|nanoloop twoではありません。|Dat is geen nanoloop two.|Das ist nicht nanoloop two.|Ce n'est pas nanoloop two.|Isso não é o nanoloop two.|Non è nanoloop two.
+That's a Game Boy Advance cartridge.|Eso es un cartucho de Game Boy Advance.|ゲームボーイアドバンスのカートリッジです。|Dat is een Game Boy Advance-cassette.|Das ist ein Game-Boy-Advance-Modul.|C'est une cartouche Game Boy Advance.|Isso é um cartucho de Game Boy Advance.|È una cartuccia Game Boy Advance.
 Back up save|Copiar los datos|セーブをバックアップ|Back-up van save|Spielstand sichern|Copier la sauvegarde|Fazer backup do save|Backup del salvataggio
 Close|Cerrar|閉じる|Sluiten|Schließen|Fermer|Fechar|Chiudi
 Write over {}'s save?|¿Sobrescribir los datos de {}?|{}のセーブを上書きしますか?|Save van {} overschrijven?|Spielstand von {} überschreiben?|Remplacer la sauvegarde de {} ?|Substituir o save de {}?|Sostituire il salvataggio di {}?
@@ -1394,6 +1399,9 @@ Unmute all|Activar todos|ミュート解除|Alles aan|Alle an|Tout réactiver|At
 Play/stop|Reproducir/parar|再生/停止|Afspelen/stoppen|Start/Stopp|Lire/arrêter|Tocar/parar|Avvia/ferma
 Queue row|Poner fila en cola|行を予約|Rij klaarzetten|Reihe vormerken|Mettre la ligne en file|Enfileirar linha|Accoda riga
 Live mode|Modo live|ライブモード|Livemodus|Live-Modus|Mode live|Modo live|Modalità live
+New drawing|Dibujo nuevo|新しいイラスト|Nieuwe tekening|Neue Zeichnung|Nouveau dessin|Novo desenho|Nuovo disegno
+Photo|Foto|写真|Foto|Foto|Photo|Foto|Foto
+Big|Grande|大きい|Groot|Groß|Grand|Grande|Grande
 New song|Canción nueva|新しい曲|Nieuw nummer|Neuer Song|Nouveau morceau|Música nova|Nuovo brano
 Edit a copy|Editar una copia|コピーを編集|Kopie bewerken|Kopie bearbeiten|Modifier une copie|Editar uma cópia|Modifica una copia
 Into a save…|A una partida…|セーブに入れる…|In een save…|In einen Spielstand…|Dans une sauvegarde…|Num save…|In un salvataggio…
@@ -1422,6 +1430,11 @@ Yours|Tuyos|自分の|Van jou|Deine|Les tiens|Seus|Tuoi
 Remove from yours|Quitar de los tuyos|自分のから外す|Weg bij de jouwe|Aus deinen entfernen|Retirer des tiens|Tirar dos seus|Togli dai tuoi
 Music|Música|音楽|Muziek|Musik|Musique|Música|Musica
 Music: Off|Música: no|音楽: オフ|Muziek: uit|Musik: aus|Musique : non|Música: não|Musica: no
+Game Boy Camera|Game Boy Camera|ポケットカメラ|Game Boy Camera|Game Boy Camera|Game Boy Camera|Game Boy Camera|Game Boy Camera
+Game Boy Camera · {#}|Game Boy Camera · {}|ポケットカメラ · {}|Game Boy Camera · {}|Game Boy Camera · {}|Game Boy Camera · {}|Game Boy Camera · {}|Game Boy Camera · {}
+Mario Paint…|Mario Paint…|マリオペイント…|Mario Paint…|Mario Paint…|Mario Paint…|Mario Paint…|Mario Paint…
+Music: Theme|Música: tema|音楽: テーマ|Muziek: thema|Musik: Design|Musique : thème|Música: tema|Musica: tema
+Theme music|Música del tema|テーマの音楽|Muziek van het thema|Musik des Designs|Musique du thème|Música do tema|Musica del tema
 Music: {#}|Música: {}|音楽: {}|Muziek: {}|Musik: {}|Musique : {}|Música: {}|Musica: {}
 Tune {#}|Melodía {}|曲 {}|Deuntje {}|Melodie {}|Air {}|Melodia {}|Brano {}
 Sounds are off in Settings.|Los sonidos están apagados en Ajustes.|設定で音がオフだよ。|Geluid staat uit bij Instellingen.|Der Ton ist in den Einstellungen aus.|Les sons sont coupés dans les Réglages.|Os sons estão desligados nos Ajustes.|I suoni sono spenti nelle Impostazioni.
@@ -1460,4 +1473,5 @@ A song to go on with in hUGETracker or GB Studio. Samples stay behind.|Una canci
 Trackerboy songs, and how they play|Canciones de Trackerboy y cómo suenan|Trackerboyの曲とその鳴らし方|Trackerboy-nummers, en hoe ze spelen|Trackerboy-Songs und wie sie spielen|Les morceaux Trackerboy et leur lecture|Músicas do Trackerboy e como elas tocam|I brani di Trackerboy e come suonano
 Furnace songs, and how they play|Canciones de Furnace y cómo suenan|Furnaceの曲とその鳴らし方|Furnace-nummers, en hoe ze spelen|Furnace-Songs und wie sie spielen|Les morceaux Furnace et leur lecture|Músicas do Furnace e como elas tocam|I brani di Furnace e come suonano
 How Carillon's player is called|Cómo se llama al reproductor de Carillon|Carillonのプレーヤーの呼び出し方|Hoe je Carillons speler aanroept|Wie man Carillons Player aufruft|Comment appeler le lecteur de Carillon|Como chamar o player do Carillon|Come si chiama il player di Carillon
+What an Analogue Pocket keeps on its card|Lo que guarda una Analogue Pocket en su tarjeta|Analogue PocketのSDカードの中身|Wat een Analogue Pocket op zijn kaartje bewaart|Was eine Analogue Pocket auf ihrer Karte speichert|Ce qu'une Analogue Pocket garde sur sa carte|O que um Analogue Pocket guarda no cartão|Cosa tiene un Analogue Pocket sulla sua scheda
 How nanoloop keeps its music|Cómo guarda nanoloop su música|nanoloopの曲の保存のしくみ|Hoe nanoloop muziek bewaart|Wie nanoloop Musik speichert|Comment nanoloop garde sa musique|Como o nanoloop guarda a música|Come nanoloop conserva la musica

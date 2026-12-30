@@ -169,7 +169,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal var goneFrames: List<KeptFrame>? = null
     /** Another game is in the reader, and it has a Super Game Boy border: asks whether to get it. */
     /** A game in the reader that isn't a camera, and what it has: a Super Game Boy border, a save (bytes). */
-    class GameOffer(val title: String, val border: Boolean, val saveSize: Int)
+    class GameOffer(val title: String, val border: Boolean, val saveSize: Int, /** A Game Boy Advance cartridge: only nanoloop two can be read. */ val advance: Boolean = false)
     var gameOffer by mutableStateOf<GameOffer?>(null)
     /** The borders and frames kept from one or more games, and how many of them are new. */
     internal class Kept(val all: List<KeptFrame>, val new: List<KeptFrame>)
@@ -231,6 +231,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     }
     var keptSongs by mutableStateOf<List<KeptSong>>(emptyList()); internal set
     internal val keptDir get() = java.io.File(ctx.filesDir, "songs").apply { mkdirs() }
+    // At the start, not only on Songs: an animation's song is one of them.
+    init { loadKept() }
+    /** What there is to pick for an animation's video: the kept ones, those in the save that's open, then Mario Paint's own. */
+    val videoSongs: List<Tune> by androidx.compose.runtime.derivedStateOf {
+        (keptSongs.flatMap { it.song.all } + lsdj?.let { s -> s.songs.mapNotNull { o -> runCatching { s.file(o.slot) }.getOrNull() } }.orEmpty() + paintSound?.songs.orEmpty()).distinctBy { it.key } }
 
     // ----- LSDj itself (the owner's own ROM in MiniGb): the editor, 1:1 because it is the real thing -----
     var lsdjMachine by mutableStateOf<LsdjMachine?>(null); internal set
@@ -418,6 +423,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var cardRoms by mutableStateOf<List<Uri>>(emptyList()); internal set
     /** The card has LSDj on it: its game file or its saves and songs. */
     val cardHasLsdj: Boolean get() = cardRoms.isNotEmpty() || cardSaves.isNotEmpty()
+    /** Game Boy Camera saves on the card with photos in them: what each is called, newest first when a Pocket named them. */
+    var cardCams by mutableStateOf<List<Pair<String, Uri>>>(emptyList()); internal set
     /** Mario Paint on the card: its game files, and saves with something in them. */
     var cardPaint by mutableStateOf<CardPaint?>(null); internal set
     class CardPaint(val games: List<Uri>, val saves: List<Uri>)
@@ -665,15 +672,18 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         } + drums)
     }
     private val musicTheme get() = theme == IntroStyle.GBP || theme == IntroStyle.CTR
+    /** The theme has music of its own, and it's on. */
+    val themeMusic get() = menuMusic && musicTheme
     internal val musicWanted get() = musicNow() != Music.NONE
     /** What plays under the app: a theme's own music, or while drawing one of Mario Paint's tunes ([PAINT] and up). */
-    private object Music { const val NONE = -1; const val PLAYER = 0; const val CTR = 1; const val PAINT = 2 }
-    private fun musicNow(): Int = if (!sounds || !CartService.onScreen || lsdjMachine != null || android.os.SystemClock.uptimeMillis() - lsdjAt <= MUSIC_BACK_MS) Music.NONE
-        else if (drawing != null && paintTune > 0 && paintMusic != null) Music.PAINT + paintTune - 1
-        else if (!menuMusic || !musicTheme) Music.NONE else if (theme == IntroStyle.CTR) Music.CTR else Music.PLAYER
-    /** Mario Paint's own music for drawing ([PaintTunes]), once its game file was opened; which tune plays, 0 = none. */
+    internal object Music { const val NONE = -1; const val PLAYER = 0; const val CTR = 1; const val PAINT = 2 }
+    internal fun musicNow(): Int = if (!sounds || !CartService.onScreen || lsdjMachine != null || android.os.SystemClock.uptimeMillis() - lsdjAt <= MUSIC_BACK_MS) Music.NONE
+        else if (drawing != null && paintTune == 0) Music.NONE
+        else if (drawing != null && paintTune <= PaintTunes.COUNT && paintMusic != null) Music.PAINT + paintTune - 1
+        else if (!themeMusic) Music.NONE else if (theme == IntroStyle.CTR) Music.CTR else Music.PLAYER
+    /** Mario Paint's own music for drawing ([PaintTunes]), once its game file was opened; which tune plays, 0 = none at all, [THEME_TUNE] = the theme's own. */
     var paintMusic by mutableStateOf<ByteArray?>(null); internal set
-    var paintTune by mutableIntStateOf(prefs.getInt("paintTune", 1).coerceIn(0, PaintTunes.COUNT)); private set
+    var paintTune by mutableIntStateOf(prefs.getInt("paintTune", 1).coerceIn(0, THEME_TUNE)); private set
     fun pickPaintTune(n: Int) { paintTune = n; prefs.edit().putInt("paintTune", n).apply(); sfx(Sfx.CLICK) }
     internal val paintMusicFile get() = java.io.File(ctx.filesDir, PaintTunes.FILE)
     init { viewModelScope.launch { paintMusic = withContext(Dispatchers.IO) { paintMusicFile.takeIf { it.exists() }?.readBytes()?.let(PaintTunes::kept) } } }
@@ -686,7 +696,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
             val chunk = MenuMusic.RATE / 10 * 2; val buf = ShortArray(chunk)
             try {
                 while (isActive) {
-                    if (playingSong != null || takePlaying || recording || micOn || kitOpen != null || audioProgress != null) lsdjTouched()
+                    // Making a song is quiet too: its notes are heard one by one.
+                    if (playingSong != null || songEdit != null || takePlaying || recording || micOn || kitOpen != null || audioProgress != null) lsdjTouched()
                     val want = musicNow()
                     if (gain <= 0.0) { if (want == Music.NONE) ctr.reset(); if (want != plays) { chip = null; sampler = null }; plays = want }
                     if (plays == Music.NONE) { if (track?.playState == android.media.AudioTrack.PLAYSTATE_PLAYING) track.pause(); kotlinx.coroutines.delay(250); continue }
@@ -701,8 +712,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
                             .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build())
                         .setTransferMode(android.media.AudioTrack.MODE_STREAM).setBufferSizeInBytes(chunk * 2 * 3).build().also { track = it }
                     if (t.playState != android.media.AudioTrack.PLAYSTATE_PLAYING) t.play()
-                    // Out in 1.5 s, in over 8 s; quiet under the app (0.7 at most).
-                    val step = if (paint) if (wantNow) 0.1 / 0.4 else -0.1 / 0.4 else if (wantNow) 0.1 / (if (!whole) 3 else 8) else -0.1 / 1.5
+                    // Out at once, or it lies over the start of a song; in over 8 s; quiet under the app (0.7 at most).
+                    val step = if (paint) if (wantNow) 0.1 / 0.4 else -0.1 / 0.4 else if (wantNow) 0.1 / (if (!whole) 3 else 8) else -0.1 / 0.4
                     val loud = if (paint) PaintTunes.LOUD[n] else 1.0
                     for (i in 0 until chunk / 2) {
                         gain = (gain + step / (chunk / 2)).coerceIn(0.0, 1.0)
@@ -1708,6 +1719,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
 
 /** How long after LSDj last did something the menu music comes back. */
 private const val MUSIC_BACK_MS = 30_000L
+/** Drawing to the theme's own music ([CamViewModel.paintTune]). */
+internal const val THEME_TUNE = PaintTunes.COUNT + 1
 
 /** Game files whose frames and borders Handheld Studio can read (Super Game Boy borders, Photo!'s frames, the Super Game Boy's own). */
 internal val GAME_FILES = setOf("gb", "gbc", "sgb", "sfc", "smc")

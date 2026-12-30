@@ -300,8 +300,12 @@ fun DrawScreen(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
         // Closer round the picked stamp or the middle, and back to the whole picture; two fingers do it too.
         AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); zoom.toggle(held?.let { Offset(it.x * zoom.box.width / w, it.y * zoom.box.height / h) } ?: zoom.box.center) }) {
             GbIcon(if (zoom.on) Icons.Default.ZoomOut else Icons.Default.ZoomIn); Text(if (zoom.on) "Zoom ×${"%.1f".format(Words.locale, zoom.zoom)}" else "Zoom") }
-        // Mario Paint's own music, out of the user's game file.
-        if (vm.paintMusic != null) MenuChip(if (vm.paintTune == 0) "Music: Off" else "Music: ${vm.paintTune}", Icons.Default.MusicNote, listOf("Off") + (1..PaintTunes.COUNT).map { "Tune $it" }, vm.paintTune) { vm.pickPaintTune(it); if (!vm.sounds) say = "Sounds are off in Settings." }
+        // Off, the theme's own, or Mario Paint's, out of the user's game file.
+        val tunes = listOf(0) + (if (vm.themeMusic) listOf(THEME_TUNE) else emptyList()) + if (vm.paintMusic != null) (1..PaintTunes.COUNT).toList() else emptyList()
+        val tune = vm.paintTune.takeIf { it in tunes } ?: if (vm.themeMusic) THEME_TUNE else 0
+        if (tunes.size > 1) MenuChip(if (tune == 0) "Music: Off" else if (tune == THEME_TUNE) "Music: Theme" else "Music: $tune", Icons.Default.MusicNote,
+            tunes.map { if (it == 0) "Off" else if (it == THEME_TUNE) "Theme music" else "Tune $it" } + if (vm.paintMusic == null && vm.paintSheets != null) listOf("Mario Paint…") else emptyList(), tunes.indexOf(tune)) { i ->
+            if (i == tunes.size) { vm.sfx(Sfx.CLICK); say = "Open your Mario Paint game file again for its music." } else { vm.pickPaintTune(tunes[i]); if (!vm.sounds) say = "Sounds are off in Settings." } }
         else if (vm.paintSheets != null) PxChip(false, { vm.sfx(Sfx.CLICK); say = "Open your Mario Paint game file again for its music." }, { Text("Music") }, icon = Icons.Default.MusicNote)
         hole?.let { r -> AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); sheet.push(); sheet.now = sheet.inked(sheet.now, Draw.around(sheet.top(sheet.now), w, h, r, paint)) }) { GbIcon(Icons.Default.CropFree); Text("Line round photo") } }
         for (across in listOf(true, false)) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); sheet.push(); sheet.now = sheet.lay(sheet.now, Draw.mirror(sheet.now.over.copyOf(), sheet.seen(sheet.now), w, h, across), emptyList()) }) {

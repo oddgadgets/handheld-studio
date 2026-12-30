@@ -46,6 +46,11 @@ internal suspend fun CamViewModel.bytes(uri: Uri): ByteArray = withContext(Dispa
 /** [short]: only that many, however much there is. */
 internal fun readUpTo(s: java.io.InputStream, most: Int, short: Boolean = false): ByteArray { val o = java.io.ByteArrayOutputStream(); val b = ByteArray(65536)
     while (true) { val k = s.read(b); if (k < 0) return o.toByteArray(); if (o.size() + k > most) if (short) return o.toByteArray() + b.copyOf(most - o.size()) else throw java.io.IOException("That file is too big."); o.write(b, 0, k) } }
+/** A changed save back into its file; the byte a Pocket has before it stays. */
+internal fun CamViewModel.writeSave(uri: Uri, data: ByteArray) {
+    val first = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { readUpTo(it, data.size + 2, short = true) } }.getOrNull()?.takeIf { it.size == data.size + 1 && PocketCard.ahead(it.size.toLong()) }?.get(0)
+    ctx.contentResolver.openOutputStream(uri, "wt")!!.use { o -> first?.let { o.write(it.toInt()) }; o.write(data) }
+}
 /** Borders and frames out of several files at once. */
 fun CamViewModel.openGames(uris: List<Uri>, fromCard: Boolean = false) {
     if (uris.size == 1 && !fromCard) { openSaveFile(uris[0]); return }
@@ -183,7 +188,7 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
             val disc = try { playerIn(uri) } finally { busy = null }
             if (disc != null) { framesKept(disc, "Game Boy Player"); return@launch }
         }
-        val data = bytes(uri)
+        val data = PocketCard.plain(bytes(uri))
         MarioPaint.read(data)?.let { bringPaint(listOf(stem(uri) to it)); return@launch }
         if (MarioPaint.isGame(data)) { openPaint(data); return@launch }
         // A GameCube's BIOS: its font, and the look it's for.

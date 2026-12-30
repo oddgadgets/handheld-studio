@@ -59,6 +59,23 @@ class NanoCart(rom: ByteArray, val mono: Boolean) {
         private const val PAGE = 0x80
 
         fun isNano(title: String) = title == "NANOLOOP"
+
+        /** nanoloop two, a Game Boy Advance cartridge: what it's called here, and how much of its start has its program. */
+        const val TWO = "nanoloop two"; const val TWO_PROGRAM = 0x60000
+        /** Its header has no name in it; the program says it further on. */
+        fun isTwo(program: ByteArray): Boolean { val w = "nanoloop2".toByteArray(); return (0..program.size - w.size).any { i -> w.indices.all { program[i + it] == w[it] } } }
+        /**
+         * How big an Advance cartridge is, by [read]ing (address, length) on past its end: there it starts over, or nothing
+         * answers and the last address is what's read. Empty flash looks like neither.
+         */
+        fun sizeOf(read: (Int, Int) -> ByteArray): Int { val n = 0x200
+            // From where the program is: its very start could be anything's.
+            val spots = listOf(0, 0x8000, 0x20000); val own = spots.map { read(it, n) }
+            return generateSequence(0x100000) { it * 2 }.takeWhile { it < TWO_MOST }.firstOrNull { s ->
+                val got = spots.map { read(s + it, n) }
+                got.indices.all { got[it].contentEquals(own[it]) } ||
+                    spots.indices.all { i -> (0 until n / 2).all { h -> val a = (s + spots[i]) / 2 + h; got[i][2 * h] == a.toByte() && got[i][2 * h + 1] == (a shr 8).toByte() } } } ?: TWO_MOST }
+        private const val TWO_MOST = 0x1000000
         /** Which one its program is for, by where it sends its flash commands; null: neither. */
         fun mono(program: ByteArray): Boolean? {
             fun sends(to: Int) = (0 until program.size - 2).any { program[it] == 0xEA.toByte() && program[it + 1] == to.toByte() && program[it + 2] == (to shr 8).toByte() }

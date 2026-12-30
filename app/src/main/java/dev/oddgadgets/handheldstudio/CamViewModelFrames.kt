@@ -126,6 +126,15 @@ fun CamViewModel.backUpGame(game: String) {
         sfx(Sfx.SAVED); message = if (NanoCart.isNano(game)) "Saved. ${NanoCart.banks(data).count { !it.empty }} of 8 banks have music." else "Saved to Download/Handheld Studio/Saves."
     }
 }
+/** Copies the whole nanoloop two in the reader there, program and music. */
+fun CamViewModel.backUpNanoTwo() {
+    if (!readerPresent) { sfx(Sfx.WARNING); message = "Plug in the reader first."; return }
+    runOp("Reading nanoloop two…", onFile = false) { cart ->
+        val data = (cart as CameraCart).readNanoTwo(CameraCart.Progress { d, t -> progress = d.toFloat() / t })
+        withContext(Dispatchers.IO) { Storage.saveDownload(ctx, data, GameSaves.fileName(NanoCart.TWO, Storage.stamp(), "gba"), "Saves") }
+        sfx(Sfx.SAVED); message = "Saved to Download/Handheld Studio/Saves."
+    }
+}
 /** Writes a backup over the game's save, after copying the save that's there. */
 fun CamViewModel.restoreGame(uri: Uri) {
     if (!readerPresent) { sfx(Sfx.WARNING); message = "Plug in the reader first."; return }

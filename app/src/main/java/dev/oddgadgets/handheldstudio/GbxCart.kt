@@ -211,20 +211,60 @@ class GbxCart(private val port: Link) : AutoCloseable {
 
     // ---------- cartridge ----------
 
+    /** For a Game Boy cartridge, at its 5 V; [AdvanceCart] when there's an Advance one in: those get 3.3 V only. */
     fun setModeDmg() {
+        // On for an Advance cartridge is as good as off: it's still in there.
+        if (advanceOn) off()
+        if (!powered()) firstLook()
+        dmgMode(SET_VOLTAGE_5V)
+    }
+
+    /** Without its own power switch a reader only gets the look once each time it's opened. */
+    private var looked = false
+    private var advanceOn = false
+    private fun powered(): Boolean { if (firmware?.cartPowerControl != true) return looked; write(QUERY_CART_PWR); return read1() != 0 }
+
+    /**
+     * What's in the reader, before anything gets 5 V, which can harm an Advance cartridge: at 3.3 V a Game Boy cartridge shows
+     * its header, or else an Advance one does. When neither does, it's a Game Boy cartridge that needs its 5 V, or none.
+     */
+    private fun firstLook() {
+        val gameBoy = try { dmgMode(SET_VOLTAGE_3_3V); SgbBorder.Header(readRom(0, 0x150)).valid } finally { off() }
+        if (gameBoy) { looked = true; return }
+        val advance = try { agbMode(); AdvanceCart.header(readAdvance(0, AdvanceCart.HEADER)) } catch (e: IOException) { drain(); false } finally { off() }
+        if (advance) throw AdvanceCart()
+        looked = true
+    }
+    private fun off() { cartPowerOff(); looked = false; advanceOn = false; Thread.sleep(POWER_MS) }
+
+    /** For an Advance cartridge: off first, then 3.3 V before any power. */
+    fun setModeAgb() { off(); agbMode() }
+    private fun agbMode() {
+        advanceOn = true
+        cmdAck(SET_MODE_AGB)
+        cmdAck(SET_VOLTAGE_3_3V)
+        setVar(Var.AGB_READ_METHOD, 0)
+        setVar(Var.CART_MODE, 2)
+        setVar(Var.AGB_IRQ_ENABLED, 0)
+        setVar(Var.ADDRESS, 0)
+        cartPowerOn(advance = true)
+    }
+
+    private fun dmgMode(voltage: Int) {
         cmdAck(SET_MODE_DMG)
-        cmdAck(SET_VOLTAGE_5V)
+        cmdAck(voltage)
         setVar(Var.DMG_READ_METHOD, 1)
         setVar(Var.CART_MODE, 1)
         setVar(Var.ADDRESS, 0)
-        cartPowerOn()
+        // The mapper is only reset at its own 5 V: until then it could be an Advance cartridge, and those get no writes.
+        cartPowerOn(reset = voltage == SET_VOLTAGE_5V)
     }
 
-    private fun cartPowerOn() {
+    private fun cartPowerOn(advance: Boolean = false, reset: Boolean = !advance) {
         if (firmware?.cartPowerControl != true) return
         write(QUERY_CART_PWR)
         if (read1() != 0) return
-        cmdAck(SET_MODE_DMG)
+        cmdAck(if (advance) SET_MODE_AGB else SET_MODE_DMG)
         // FlashGBX workaround: the GBxCart RW sometimes sends stray bytes after power-on; the last one is the ACK.
         write(CART_PWR_ON)
         Thread.sleep(200)
@@ -240,7 +280,7 @@ class GbxCart(private val port: Link) : AutoCloseable {
         // FlashGBX then confirms the power state and resets the mapper before the first access.
         write(QUERY_CART_PWR)
         readOptional1(READ_TIMEOUT_MS)
-        cmdAck(DMG_MBC_RESET)
+        if (reset) cmdAck(DMG_MBC_RESET)
     }
 
     fun cartPowerOff() {
@@ -260,6 +300,9 @@ class GbxCart(private val port: Link) : AutoCloseable {
     fun readRom(address: Int, length: Int): ByteArray =
         readChunks(address.toLong(), length, accessMode = 1) // MODE_ROM_READ
 
+    /** Reads [length] bytes of an Advance cartridge from [address] (both even), after [setModeAgb]. Nothing is ever written to one. */
+    fun readAdvance(address: Int, length: Int): ByteArray = readChunks(address.toLong(), length, accessMode = null)
+
     /** Reads [length] bytes from the cartridge RAM window (0xA000 + [address]). */
     fun readRam(address: Int, length: Int, onChunk: ((Int) -> Unit)? = null): ByteArray {
         try {
@@ -272,15 +315,16 @@ class GbxCart(private val port: Link) : AutoCloseable {
     /**
      * Reads [length] bytes in [MAX_READ]-byte chunks. Without flow control a chunk can come back short;
      * then the line is cleared, the address set again and that chunk read again, up to [CHUNK_TRIES] times.
+     * Without an [accessMode] it's an Advance cartridge, which counts in pairs of bytes.
      */
-    private fun readChunks(address: Long, length: Int, accessMode: Int, csPulse: Boolean = false, onChunk: ((Int) -> Unit)? = null): ByteArray {
+    private fun readChunks(address: Long, length: Int, accessMode: Int?, csPulse: Boolean = false, onChunk: ((Int) -> Unit)? = null): ByteArray {
         val out = ByteArray(length)
         var pos = 0
         var size = -1
         fun setUp(at: Long, n: Int) {
             setVar(Var.TRANSFER_SIZE, n.toLong()); size = n
-            setVar(Var.ADDRESS, at)
-            setVar(Var.DMG_ACCESS_MODE, accessMode.toLong())
+            setVar(Var.ADDRESS, if (accessMode == null) at / 2 else at)
+            if (accessMode != null) setVar(Var.DMG_ACCESS_MODE, accessMode.toLong())
             if (csPulse) setVar(Var.DMG_READ_CS_PULSE, 1)
         }
         setUp(address, minOf(length, readSize))
@@ -291,7 +335,7 @@ class GbxCart(private val port: Link) : AutoCloseable {
             while (true) {
                 try {
                     if (n != size) { setVar(Var.TRANSFER_SIZE, n.toLong()); size = n }
-                    write(DMG_CART_READ)
+                    write(if (accessMode == null) AGB_CART_READ else DMG_CART_READ)
                     System.arraycopy(read(n, CHUNK_TIMEOUT_MS), 0, out, pos, n)
                     break
                 } catch (e: IOException) {
@@ -373,6 +417,8 @@ class GbxCart(private val port: Link) : AutoCloseable {
         DMG_READ_CS_PULSE(1, 0x08),
         DMG_WRITE_CS_PULSE(1, 0x09),
         DMG_READ_METHOD(1, 0x0B),
+        AGB_READ_METHOD(1, 0x0C),
+        AGB_IRQ_ENABLED(1, 0x10),
         AUTO_POWEROFF_TIME(4, 0x01),
         AUTO_POWEROFF_ENABLED(1, 0x0F),
     }
@@ -443,6 +489,8 @@ class GbxCart(private val port: Link) : AutoCloseable {
         /** What went wrong is in the cause; this is for the person holding the phone. */
         private const val SILENT = "The reader stopped answering. Plug it in again."
         private const val CHUNK_TRIES = 4
+        /** For a cartridge to be really off. */
+        private const val POWER_MS = 100L
         private const val OPTIONAL_BYTE_MS = 100
         /** CH340 bulk packet size. */
         private const val PACKET = 32
@@ -450,7 +498,9 @@ class GbxCart(private val port: Link) : AutoCloseable {
         private const val OFW_FW_VER = 0x56
         private const val OFW_PCB_VER = 0x68
         private const val QUERY_FW_INFO = 0xA1
+        private const val SET_MODE_AGB = 0xA2
         private const val SET_MODE_DMG = 0xA3
+        private const val SET_VOLTAGE_3_3V = 0xA4
         private const val SET_VOLTAGE_5V = 0xA5
         private const val SET_VARIABLE = 0xA6
         private const val SET_ADDR_AS_INPUTS = 0xA8
@@ -458,6 +508,7 @@ class GbxCart(private val port: Link) : AutoCloseable {
         private const val DMG_CART_WRITE = 0xB2
         private const val DMG_CART_WRITE_SRAM = 0xB3
         private const val DMG_MBC_RESET = 0xB4
+        private const val AGB_CART_READ = 0xC1
         private const val CART_PWR_ON = 0xF2
         private const val CART_PWR_OFF = 0xF3
         private const val QUERY_CART_PWR = 0xF4

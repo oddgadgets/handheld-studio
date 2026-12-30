@@ -191,7 +191,7 @@ fun CamViewModel.useCard(tree: Uri) { useStereoTree(tree, open = false); scanCar
 fun CamViewModel.scanCard(said: Boolean = false) = viewModelScope.launch {
     val tree = cardTree ?: return@launch
     val found = withContext(Dispatchers.IO) {
-        val out = ArrayList<CardFile>(); val roms = ArrayList<Uri>(); val paint = ArrayList<Uri>(); val drawn = ArrayList<Uri>()
+        val out = ArrayList<CardFile>(); val roms = ArrayList<Uri>(); val paint = ArrayList<Uri>(); val drawn = ArrayList<Uri>(); val cams = ArrayList<Pair<String, Uri>>()
         fun all(u: Uri) = runCatching { ctx.contentResolver.openInputStream(u)!!.use { it.readBytes() } }.getOrNull()
         fun part(u: Uri, at: Int, n: Int) = runCatching { pieces(u) { it.read(at.toLong(), n) } }.getOrNull()
         cardFiles(tree, 4000) { f ->
@@ -201,16 +201,17 @@ fun CamViewModel.scanCard(said: Boolean = false) = viewModelScope.launch {
                 // Mario Paint is 1 MB; only its title is read, a card can hold a thousand of these.
                 "sfc", "smc" -> { if ((f.size == 0x100000L || f.size == 0x100200L) && part(f.uri, MarioPaint.TITLE_AT + (f.size % 1024).toInt(), 21)?.let(MarioPaint::named) == true) paint += f.uri; null }
                 // Saves are checked for LSDj's marks: "jk" in the header, "rb" in the song; else for a Mario Paint drawing.
-                "sav", "srm" -> if (f.size !in 0x8000L..0x20200L) null else all(f.uri)?.let { b -> when {
+                "sav", "srm" -> if (f.size !in 0x8000L..0x20200L) null else all(f.uri)?.let(PocketCard::plain)?.let { b -> when {
                     b.size == LsdjSave.SIZE && LsdjSave.looksLike(b) -> CardKind.SAVE
                     b.size == LsdjSave.SONG && LsdjSave.songLooksRight(b) -> CardKind.WORKING
                     Carillon.looksLike(b) -> CardKind.SONG.takeIf { Carillon.songs(b).isNotEmpty() }?.also { made = Carillon.NAME }
+                    b.size == CameraSave.SAVE_SIZE && runCatching { CameraSave(b) }.getOrNull()?.let { c -> c.real && c.photos.any { !it.deleted && !it.empty } } == true -> { cams += f.name.substringBeforeLast('.') to f.uri; null }
                     else -> { if (MarioPaint.read(b)?.empty == false) drawn += f.uri; null } } }
                 else -> CardKind.SONG.takeIf { TuneFiles.program(f.ext) != null && f.size in LsdjSave.NAME + 2L..0x400000L }
             }
             if (kind != null) out += CardFile(f.path, f.uri, kind, made)
         }
-        cardRoms = roms; cardPaint = if (paint.isEmpty() && drawn.isEmpty()) null else CamViewModel.CardPaint(paint, drawn)
+        cardCams = cams.sortedByDescending { it.first }; cardRoms = roms; cardPaint = if (paint.isEmpty() && drawn.isEmpty()) null else CamViewModel.CardPaint(paint, drawn)
         out
     }
     cardSaves = found
@@ -234,7 +235,7 @@ internal fun CamViewModel.cardFiles(tree: Uri, most: Int, each: (CardEntry) -> U
                 each(CardEntry(name, path + name, folder, DocumentsContract.buildDocumentUriUsingTree(tree, id), c.getLong(4), c.getLong(3)))
             }
         }
-        if (depth < 4) dirs.forEach { (id, n) -> walk(id, "$path$n/", n, depth + 1) }
+        if (depth < 4) dirs.sortedBy { PocketCard.turn(it.second) }.forEach { (id, n) -> walk(id, "$path$n/", n, depth + 1) }
     }
     runCatching { walk(DocumentsContract.getTreeDocumentId(tree), "", "", 0) }
     return seen
@@ -242,12 +243,12 @@ internal fun CamViewModel.cardFiles(tree: Uri, most: Int, each: (CardEntry) -> U
 
 /** One of the card's saves on the Songs page; changes go straight back to it. */
 fun CamViewModel.openCardSave(u: Uri) = viewModelScope.launch {
-    try { openSongsFile(u, withContext(Dispatchers.IO) { bytes(u) }) } catch (e: Exception) { sfx(Sfx.ERROR); message = "Couldn't open it. Is the card still in?" }
+    try { openSongsFile(u, withContext(Dispatchers.IO) { PocketCard.plain(bytes(u)) }) } catch (e: Exception) { sfx(Sfx.ERROR); message = "Couldn't open it. Is the card still in?" }
 }
 
 /** A one-song file on the card as a song: a 32 KB save is named after its file ("(SAV3)" → SAV3). */
 suspend fun CamViewModel.cardSong(f: CardFile): Tune? = try {
-    val b = withContext(Dispatchers.IO) { bytes(f.uri) }
+    val b = withContext(Dispatchers.IO) { bytes(f.uri).let { if (f.kind == CardKind.WORKING) PocketCard.plain(it) else it } }
     if (f.kind == CardKind.WORKING) {
         val stem = f.path.substringAfterLast('/').substringBeforeLast('.')
         LsdjSave.SongFile(String(LsdjSave.nameBytes(Regex("\\(([^)]+)\\)").findAll(stem).lastOrNull()?.groupValues?.get(1) ?: stem)).trimEnd('\u0000'), 0, b)

@@ -29,5 +29,5 @@ object GameSaves {
     }
 
     /** A file name for a backup: the game's title, safe for any file system. */
-    fun fileName(title: String, stamp: String) = (title.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifEmpty { "GAME" }) + " $stamp.sav"
+    fun fileName(title: String, stamp: String, ending: String = "sav") = (title.replace(Regex("[^A-Za-z0-9 _-]"), "").trim().ifEmpty { "GAME" }) + " $stamp.$ending"
 }

@@ -212,6 +212,9 @@ internal fun StereoShelfButtons(vm: CamViewModel, card: Boolean) {
             // LSDj's saves and songs on the card: the Songs page (its game file there unlocks it).
             if (vm.cardHasLsdj) AppButton(shape = btnShape(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.CLICK); vm.cardLsdj() }) {
                 GbIcon(Icons.Default.VideogameAsset); Text(vm.cardSaves.size.let { n -> if (n == 0) "LSDj" else "LSDj · $n" }) }
+            // Game Boy Camera saves: a flash cart's, or a Pocket's (one with each save state).
+            if (vm.cardCams.size == 1) AppButton(shape = btnShape(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.CLICK); vm.openSaveFile(vm.cardCams[0].second) }) { GbIcon(Icons.Default.PhotoCamera); Text("Game Boy Camera") }
+            else if (vm.cardCams.isNotEmpty()) MenuChip("Game Boy Camera · ${vm.cardCams.size}", Icons.Default.PhotoCamera, vm.cardCams.map { it.first }, -1) { i -> vm.sfx(Sfx.CLICK); vm.cardCams.getOrNull(i)?.let { vm.openSaveFile(it.second) } }
             // Mario Paint: its drawing into the library, its stamps into Draw.
             if (vm.cardPaint != null) AppButton(shape = btnShape(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.CLICK); vm.openCardPaint() }) { GbIcon(Icons.Default.Brush); Text("Mario Paint") }
             // Games on the card: their frames and borders, read only when asked (a flash cart's card can hold hundreds).

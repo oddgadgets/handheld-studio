@@ -28,6 +28,15 @@ interface CartIo {
 /** The cartridge in the reader is some other game; [sgb]: it has a Super Game Boy border. */
 class NotACamera(val title: String, val sgb: Boolean, type: Int, /** Its save's size (GameSaves.size), 0 if none the reader can do. */ val saveSize: Int = 0) : IOException("\"$title\" isn't a Game Boy Camera (cartridge type 0x%02X).".format(type))
 
+/** A Game Boy Advance cartridge is in the reader. Only nanoloop two can be read so far ([CameraCart.readNanoTwo]). */
+class AdvanceCart : IOException("That's a Game Boy Advance cartridge.") {
+    companion object {
+        const val HEADER = 0xC0
+        /** Whether [b] starts like an Advance game: a fixed byte, and the header's own checksum. */
+        fun header(b: ByteArray) = b.size >= HEADER && b[0xB2] == 0x96.toByte() && (0xA0..0xBC).sumOf { b[it].toInt() } + 0x19 + b[0xBD] and 0xFF == 0
+    }
+}
+
 /** A flash cart that keeps games and saves on an SD card (only its loader shows in the reader). */
 class SdFlashCart : IOException("Flash cart with an SD card." + if (MenuPages.songs) " Open its card on the Songs page." else "")
 
@@ -292,6 +301,23 @@ class CameraCart(private val cart: GbxCart) : CartIo {
                 progress.update(++done, parts * 2) } }
         } finally { runCatching { NanoCart.pick(NanoCart.PROGRAM, mono).forEach { cart.cartWrite(0, it) } } }
         return mono to out
+    }
+
+    /**
+     * A whole nanoloop two cartridge, read twice: its program and its music are in one flash memory, all of it in plain sight
+     * (worked out from the maker's 2.8.7.7 file; not tried on a real one yet). Only reads, at 3.3 V; not one write.
+     */
+    fun readNanoTwo(progress: Progress): ByteArray {
+        cart.setModeAgb()
+        val start = cart.readAdvance(0, NanoCart.TWO_PROGRAM)
+        if (!AdvanceCart.header(start)) throw IOException("No cartridge found. Reseat it.")
+        if (!NanoCart.isTwo(start)) throw IOException("That isn't nanoloop two.")
+        val size = NanoCart.sizeOf { at, n -> cart.readAdvance(at, n) }
+        val out = ByteArray(size); val k = 0x10000
+        repeat(2) { round -> for (at in 0 until size step k) { val got = cart.readAdvance(at, k)
+            if (round == 0) got.copyInto(out, at) else if (!got.contentEquals(out.copyOfRange(at, at + k))) throw IOException("Couldn't read the cartridge. Clean the contacts.")
+            progress.update((round * size + at + k) / 1024, size / 512) } }
+        return out
     }
 
     /** Writes [save] over the game's save and reads it back to check. It must be the size the header says. */

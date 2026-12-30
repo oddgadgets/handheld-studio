@@ -88,7 +88,17 @@ fun CamViewModel.towardRight(): Boolean = if (!docked) menuRight else dockIcons[
 fun CamViewModel.dockAt(p: Page): androidx.compose.ui.geometry.Offset? = dockIcons[p]?.takeIf { docked && it.isAttached }
     ?.let { it.localToRoot(androidx.compose.ui.geometry.Offset(it.size.width / 2f, it.size.height / 2f)) }
 fun CamViewModel.shotLanded(slot: Int? = null, onto: Long? = null) { if (onto != null) arrivals.remove(onto); if (slot != null || onto != null) { sfx(Sfx.LAND); sendTick(0.6f); return }; if (docked) { dockHitPage = Page.LIBRARY; dockHit++ } else menuHit++; sfx(Sfx.LAND); sendTick(0.4f) }
-fun CamViewModel.drawPhoto(p: CameraSave.Photo) { drawing = Draw.Job(p.width, p.height, p.pixels, "Draw", "Keep in library", color = p.color) { px, over -> keepDrawing(p, px, over) } }
+fun CamViewModel.drawPhoto(p: CameraSave.Photo) { drawing = photoJob(p) }
+private fun CamViewModel.photoJob(p: CameraSave.Photo, title: String = "Draw", size: String = "", others: List<Draw.Job> = emptyList()): Draw.Job =
+    Draw.Job(p.width, p.height, p.pixels, title, "Keep in library", size = size, others = others, color = p.color) { px, over -> keepDrawing(p, px, over) }
+/** An empty sheet: a photo's size, the whole screen's, or Mario Paint's in colour once there's something of its ([paint]: that one first). */
+fun CamViewModel.drawNew(paint: Boolean = false) {
+    fun sheet(w: Int, h: Int, color: ColorCombine.Layers? = null) = CameraSave.Photo(98, -1, w, h, ByteArray(w * h), deleted = false, empty = false, color = color)
+    val sizes = listOfNotNull("Photo" to sheet(GbPicture.W, GbPicture.H), "Big" to sheet(160, 144),
+        if (paintFound || paintSheets != null) MarioPaint.NAME to sheet(MarioPaint.W, MarioPaint.H, MarioPaint.layers(MarioPaint.W, MarioPaint.H, IntArray(MarioPaint.W * MarioPaint.H))) else null)
+    val jobs = sizes.sortedBy { paint && it.first != MarioPaint.NAME }
+    sfx(Sfx.OPEN); drawing = photoJob(jobs[0].second, "New drawing", jobs[0].first, jobs.drop(1).map { (n, p) -> photoJob(p, "New drawing", n) })
+}
 /**
  * Draw a border in the four shades: a new one (thin, the photo's own 160 × 144, or wide like a Super Game Boy's),
  * one drawn before (changed in place), or any other frame or border (drawn on a copy, turned into four shades).

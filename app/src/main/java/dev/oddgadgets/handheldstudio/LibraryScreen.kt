@@ -129,7 +129,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                         val counts = listOfNotNull(if (d3 > 0) "$d3 in 3D" else null, (live.size - d3).takeIf { it > 0 }?.let { "$it in 2D" },
                             bin.takeIf { it > 0 }?.let { "$it in the bin" }).joinToString(" · ")
                         PhotosHeader(null,
-                            when { shelf == Shelf.CARD && vm.cardOut -> "SD card (taken out) · $counts"; shelf == Shelf.CARD && counts.isNotEmpty() -> "SD card · $counts"; shelf == Shelf.CARD && (vm.cardGames.isNotEmpty() || vm.cardHasLsdj || vm.cardPaint != null) -> "SD card"
+                            when { shelf == Shelf.CARD && vm.cardOut -> "SD card (taken out) · $counts"; shelf == Shelf.CARD && counts.isNotEmpty() -> "SD card · $counts"; shelf == Shelf.CARD && (vm.cardGames.isNotEmpty() || vm.cardCams.isNotEmpty() || vm.cardHasLsdj || vm.cardPaint != null) -> "SD card"
                                 shelf == Shelf.CARD -> "Nothing for Handheld Studio on this card"; counts.isNotEmpty() -> "$counts on this phone"; else -> "" },
                             onSaveAll = if (ready) ({ vm.saveStereoFiles(live) }) else null,
                             onShareAll = if (ready) ({ scope.launch { shareStereo(context, vm, live) }; Unit }) else null,
@@ -146,6 +146,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                         showDeleted = if (bin > 0) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
                         more = {
                             ChipRow {
+                                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.drawNew(paint) }) { GbIcon(Icons.Default.Brush); Text("New drawing") }
                                 if (paint) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.CLICK); openSave.launch(arrayOf("*/*")) }) {
                                     GbIcon(Icons.Default.FolderOpen); Text("Open save…")
                                 }

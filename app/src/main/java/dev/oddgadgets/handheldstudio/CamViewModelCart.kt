@@ -18,7 +18,7 @@ fun CamViewModel.saveBackup() = viewModelScope.launch {
     val f = fileCart ?: return@launch
     try {
         val where = withContext(Dispatchers.IO) {
-            val ok = backupUri?.let { u -> runCatching { ctx.contentResolver.openOutputStream(u, "wt")!!.use { it.write(f.data) }; true }.getOrDefault(false) } ?: false
+            val ok = backupUri?.let { u -> runCatching { writeSave(u, f.data); true }.getOrDefault(false) } ?: false
             if (ok) "the file" else { Storage.saveSav(ctx, f.data, "GBCamera-${Storage.stamp()}"); "Download/Handheld Studio" }
         }
         backupChanged = false; saveSource = "Opened from file"
@@ -48,7 +48,7 @@ internal fun CamViewModel.runOp(label: String, quiet: Boolean = false, onDone: (
                 // Like the cartridge, the file changes straight away; only if it can't be written does Save backup show.
                 val written = withContext(Dispatchers.IO) {
                     block(file)
-                    backupUri?.let { u -> runCatching { ctx.contentResolver.openOutputStream(u, "wt")!!.use { it.write(file.data) }; true }.getOrDefault(false) } ?: false
+                    backupUri?.let { u -> runCatching { writeSave(u, file.data); true }.getOrDefault(false) } ?: false
                 }
                 worked = true; backupChanged = !written
             } catch (e: Exception) {
@@ -77,7 +77,7 @@ internal fun CamViewModel.runOp(label: String, quiet: Boolean = false, onDone: (
             if (noCamera(e)) cartIn = false
             // LSDj in the reader: its songs instead.
             if (e is NotACamera && LsdjSave.isLsdj(e.title) && label.startsWith("Reading photos")) { lsdjNext = quiet; return@job }
-            if (!quiet) { if (e is NotACamera && (e.sgb || e.saveSize > 0)) { sfx(Sfx.WARNING); gameOffer = GameOffer(e.title, e.sgb, e.saveSize) } else { sfx(Sfx.ERROR); message = readerWhy(e, opened, label) } }
+            if (!quiet) { if (e is AdvanceCart) { sfx(Sfx.WARNING); gameOffer = GameOffer("Game Boy Advance", false, 0, advance = true) } else if (e is NotACamera && (e.sgb || e.saveSize > 0)) { sfx(Sfx.WARNING); gameOffer = GameOffer(e.title, e.sgb, e.saveSize) } else { sfx(Sfx.ERROR); message = readerWhy(e, opened, label) } }
         } } } finally {
             cartBusy = false; partial = false; quietLoad = false
             refreshReader()

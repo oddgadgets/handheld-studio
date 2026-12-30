@@ -42,6 +42,9 @@ GBCamera-backup-{}
 GBCamera-{}
 GBxCart RW
 Game Boy
+Game Boy Advance
+Game Boy Advance cartridge
+nanoloop two
 Game Boy Player
 Game Boy Pocket
 GameFace

@@ -330,6 +330,63 @@ abstract class AnimBase {
       println("COLOR $n edited: ${Library.load(app).first { it.id == d.id }.let { it.from + " " + it.color!!.over.contentEquals(o) }}")
       vm.message = null; step(400); r.onAllNodes(hasClickAction() and hasContentDescription(vm.libraryPhotos.first { it.title.startsWith("Drawing") }.title)).onFirst().performClick(); Thread.sleep(300); step(900); got += "viewer" to front(); missed.clear(); scen.close() }
     board("drawColor${looks[0]}", 3, 4) }
+  /** Which music plays where, in the looks with music of their own and one without: Draw's Music menu, and quiet while a song is made. Needs the owner's Mario Paint file. */
+  fun musicOver() { val app = RuntimeEnvironment.getApplication(); val g = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() }; if (g == null) { println("MUSIC FAIL no game file"); return }
+    for (l in listOf(IntroStyle.GBP, IntroStyle.CTR, IntroStyle.DMG)) for (game in listOf(true, false)) { app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      if (game) { CartFont.store(app, MarioPaint.sheets(g)!!, MarioPaint.FILE); File(app.filesDir, PaintTunes.FILE).writeBytes(PaintTunes.read(g)!!) }
+      start("nosave" to true, "gbMode" to true, "gbSounds" to true, "intro" to l.name, "theme" to l.name); hit("Later"); CartService.onScreen = true; android.os.SystemClock.sleep(31_000)
+      val m = CamViewModel.Music; val own = when (l) { IntroStyle.GBP -> m.PLAYER; IntroStyle.CTR -> m.CTR; else -> m.NONE }
+      fun wait(k: Int = 8) = repeat(k) { Thread.sleep(40); step(60) }
+      fun check(what: String, want: Int) { wait(); val got = vm.musicNow(); if (got != want) println("MUSIC FAIL $l game $game $what: $got, not $want") }
+      check("home", own); r.runOnUiThread { vm.drawing = Draw.Job(128, 112, ByteArray(128 * 112), "Draw", "Keep") { _, _ -> } }; check("draw", if (game) m.PAINT else own)
+      if (l != IntroStyle.DMG || game) { hit(if (game) "Music: 1" else "Music: Theme"); snap("$l $game"); hit("Off"); check("off", m.NONE) }
+      if (l != IntroStyle.DMG) { hit("Music: Off"); hit("Theme music"); check("theme", own) }
+      if (game) { hit(if (l != IntroStyle.DMG) "Music: Theme" else "Music: Off"); hit("Tune 2"); check("tune 2", m.PAINT + 1) }
+      r.runOnUiThread { vm.drawing = null }; check("home again", own)
+      r.runOnUiThread { vm.editSong() }; android.os.SystemClock.sleep(31_000); wait(); android.os.SystemClock.sleep(20_000); check("making a song", m.NONE); r.runOnUiThread { vm.closeEdit(false) }; wait(); android.os.SystemClock.sleep(31_000); check("after it", own)
+      println("MUSIC $l game $game done, no words for $missed"); missed.clear(); scen.close() }
+    board("musicOver", 2, 5) }
+  /** An empty sheet from the Library in each size, drawn on and kept where it belongs; and the kept songs there from the start, those of the open save too. */
+  private fun drawNew(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    fun check(what: String, ok: Boolean) { if (!ok) println("DRAW FAIL $what") }
+    fun until(k: Int = 200, ok: () -> Boolean) { var i = 0; while (!ok() && i++ < k) { Thread.sleep(25); step(40) } }
+    fun one(slot: String, seed: Int) = LsdjSave.SongFile(slot, 1, LsdjRescue.blank(9).also { it[seed] = 7 })
+    for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      val kept = one("KEPT", 5); File(app.filesDir, "songs").mkdirs(); File(app.filesDir, "songs/KEPT.${kept.fileName.substringAfterLast('.')}").writeBytes(kept.bytes())
+      start("nosave" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
+      until { vm.videoSongs.isNotEmpty() }; check("$n kept song at the start ${vm.videoSongs.map { it.name }}", vm.videoSongs.any { it.name.startsWith("KEPT") })
+      r.runOnUiThread { vm.lsdj = LsdjSave.empty(LsdjRescue.blank(9)).with(one("INSAVE", 9))!!.first }; step(200); check("$n song in the save ${vm.videoSongs.map { it.name }}", vm.videoSongs.any { it.name.startsWith("INSAVE") })
+      r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(1500); snap("$n library")
+      for ((size, w, h) in listOf(Triple("Photo", 128, 112), Triple("Big", 160, 144))) { hit("New drawing"); step(900); check("$n two sizes", vm.drawing?.others?.size == 1); if (size != "Photo") hit(size); step(300)
+        r.onNodeWithContentDescription(tr("Drawing")).performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(60f, 40f)); up() }; step(300); snap("$n $size"); val had = vm.library.size; hit("Keep in library"); until { vm.library.size > had && vm.drawing == null }
+        check("$n $size kept ${vm.library.map { "${it.width}x${it.height}" }}", vm.library.any { it.width == w && it.height == h && !it.paint && it.pixels.any { p -> p.toInt() != 0 } }); step(1500) }
+      r.runOnUiThread { vm.drawNew(true) }; step(500); check("$n no Mario Paint size", vm.drawing!!.w == 128); r.runOnUiThread { vm.drawing = null; vm.paintSheets = MarioPaint.sheets(MarioPaintTest.game(0x50000, 0x72400)); vm.drawNew(true) }; step(900); check("$n Mario Paint's first", vm.drawing!!.w == MarioPaint.W && vm.drawing!!.others.size == 2)
+      r.onNodeWithContentDescription(tr("Drawing")).performTouchInput { down(center); moveBy(androidx.compose.ui.geometry.Offset(60f, 40f)); up() }; step(300); snap("$n paint"); hit("Keep in library"); until { vm.library.any { it.paint } }; check("$n on its own tab", vm.library.any { it.paint } && vm.paintFound); step(900); snap("$n after")
+      println("DRAW $n done, no words for $missed"); scen.close() }
+    board(name, 2, 10) }
+  fun drawNewA() = drawNew("drawNewA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
+  fun drawNewB() = drawNew("drawNewB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
+  /** An Analogue Pocket's card: its screenshots, camera saves (with and without a byte before them) and LSDj's, past thousands of other files; changed, the byte stays. */
+  private fun pocketCard(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication()
+    fun check(what: String, ok: Boolean) { if (!ok) println("CARD FAIL $what") }
+    for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      val card = File(app.cacheDir, "pocket").apply { deleteRecursively(); mkdirs() }; fun put(p: String, b: ByteArray) = File(card, p).apply { parentFile!!.mkdirs(); writeBytes(b) }
+      fun png(c: Int) = java.io.ByteArrayOutputStream().also { o -> Bitmap.createBitmap(160, 144, Bitmap.Config.ARGB_8888).apply { eraseColor(c) }.compress(Bitmap.CompressFormat.PNG, 100, o) }.toByteArray()
+      put("Memories/Screenshots/20261230_101500.png", png(0xFF3366CC.toInt())); put("Memories/Screenshots/20261230_101700.png", png(0xFFCC6633.toInt())); put("System/Library/Images/gb/1.png", png(-1))
+      put("Memories/Save States/20261230_1.sav", byteArrayOf(7) + save(9)); put("Memories/Save States/20261230_1.sta", ByteArray(5000)); put("Memories/Save States/20261230_2.sav", save(4)); put("Saves/gb/common/game.sav", ByteArray(0x8000))
+      val songs = LsdjSave.empty(LsdjRescue.blank(9)).with(LsdjSave.SongFile("POCKET", 1, LsdjRescue.blank(9).also { it[9] = 7 }))!!.first; val lsdj = put("Memories/Save States/20261230_3.sav", byteArrayOf(5) + songs.bytes)
+      if (l == null) for (i in 0 until 8200) put("System/Library/Images/gba/$i.bin", ByteArray(0))
+      start("nosave" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); missed.clear(); fun wait(k: Int = 25) = repeat(k) { Thread.sleep(40); step(100) }
+      org.robolectric.Robolectric.setupContentProvider(TestCard::class.java, "card"); TestCard.root = card; r.runOnUiThread { vm.unlockSongs("LSDj"); vm.useStereoTree(android.provider.DocumentsContract.buildTreeDocumentUri("card", "card:")) }; wait(50)
+      check("$n shots ${vm.cardStereo.map { it.name }}", vm.cardStereo.size == 2 && vm.cardStereo.all { it.flat }); check("$n cams ${vm.cardCams.map { it.first }}", vm.cardCams.map { it.first } == listOf("20261230_2", "20261230_1")); check("$n songs ${vm.cardSaves.map { it.path }}", vm.cardSaves.size == 1)
+      vm.message = null; snap("$n card"); hit("Game Boy Camera · 2"); step(400); snap("$n which"); hit("20261230_1"); wait(60); check("$n camera ${vm.save?.photos?.count { !it.deleted }} ${vm.message}", vm.save?.photos?.count { !it.deleted && !it.empty } == 9); vm.message = null; snap("$n photos")
+      r.runOnUiThread { vm.openCardSave(vm.cardSaves[0].uri) }; wait(); check("$n opened ${vm.message}", vm.lsdj?.songs?.map { it.name } == listOf("POCKET")); r.runOnUiThread { vm.renameSong(vm.lsdj!!.songs[0].slot, "CHANGED") }; wait()
+      val now = lsdj.readBytes(); check("$n written back ${now.size} ${vm.message}", now.size == LsdjSave.SIZE + 1 && now[0].toInt() == 5 && LsdjSave(now.copyOfRange(1, now.size)).songs.map { it.name } == listOf("CHANGED"))
+      r.runOnUiThread { vm.keepStereo(vm.cardStereo.toList()) }; wait(); check("$n kept ${vm.message}", vm.ownStereoFiles.count { it.flat } == 2)
+      println("CARD $n done, no words for $missed"); scen.close() }
+    board(name, 2, 9) }
+  fun pocketCardA() = pocketCard("pocketCardA", null, IntroStyle.GBC, IntroStyle.GBP)
+  fun pocketCardB() = pocketCard("pocketCardB", IntroStyle.SGB, IntroStyle.CTR)
   /** Draw as a whole: every tool on a grey photo, into colour with the picker, a piece cut out and kept as a stamp, wiped; on its side; music from the game file. */
   private fun drawAll(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
     fun check(what: String, ok: Boolean) { if (!ok) println("DRAW FAIL $what") }; val game = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() }
@@ -2782,7 +2839,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       fun anim() = vm.libraryPhotos.first { it.frames != null }
       fun chips() = r.onAllNodes(hasText(tr("Song: X").replace("X", ""), substring = true)).fetchSemanticsNodes().size
       r.runOnUiThread { vm.openSaveFile(file("my tune.srm", save)) }; until { vm.library.size >= 2 && vm.keptSongs.isNotEmpty() }; wait(20); vm.message = null; check("$n linked ${anim().song} ${vm.keptSongs.map { it.song.key }}", vm.songOf(anim().song)?.name == "my tune")
-      r.runOnUiThread { vm.wantPage = Page.PAINT }; wait(20); r.onAllNodes(hasClickAction() and hasContentDescription(tr("Mario Paint animation"), substring = true, ignoreCase = true)).onFirst().performClick(); wait(20)
+      r.runOnUiThread { vm.wantPage = Page.PAINT }; val tile = hasClickAction() and hasContentDescription(tr("Mario Paint animation"), substring = true, ignoreCase = true); wait(20); until { r.onAllNodes(tile).fetchSemanticsNodes().isNotEmpty() }; r.onAllNodes(tile).onFirst().performClick(); wait(20)
       try { r.onAllNodes(hasText("MP4")).onFirst().performScrollTo() } catch (e: Throwable) { missed += "scroll" }; step(400); check("$n none for a GIF", chips() == 0); snap("$n gif"); hit("MP4"); wait(3); check("$n chip", chips() == 1); snap("$n song")
       // Heard in the preview: the note in its corner, the frames by the song's clock; gone with the window.
       hit("Play its song"); until { vm.playedSecs > 0.1 }; wait(4); check("$n sings ${vm.playingSong}", vm.playingSong?.startsWith("reel") == true); snap("$n sings"); hit("Stop"); wait(2); check("$n hushed", vm.playingSong == null)
@@ -2830,8 +2887,9 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       vm.gameOffer = CamViewModel.GameOffer("NANOLOOP", false, NanoCart.FLASH); step(500); snap("$n nanoloop")
       println("PAINT $n ${if (r.onAllNodes(hasText(tr("Put a backup on it…"), ignoreCase = true)).fetchSemanticsNodes().isEmpty()) "only reads" else "FAIL offers to write"}")
       vm.gameOffer = null; vm.message = "Saved. ${3} of 8 banks have music."; step(500); snap("$n saved"); vm.message = "Couldn't find its music. Nothing was changed."; step(500); snap("$n not found")
+      vm.message = null; vm.gameOffer = CamViewModel.GameOffer("Game Boy Advance", false, 0, advance = true); step(500); snap("$n advance"); if (r.onAllNodes(hasText(tr("Back up nanoloop two"), ignoreCase = true)).fetchSemanticsNodes().size != 1) println("PAINT FAIL $n no backup")
       println("PAINT $n done, no words for $missed"); scen.close() }
-    board("nanoOffer", 2, 6) }
+    board("nanoOffer", 2, 8) }
   fun songEditorD() = songEditor("songEditorD", IntroStyle.CTR)
   fun paintSongsA() = paintSongs("paintSongsA", null, IntroStyle.DMG)
   fun paintSongsB() = paintSongs("paintSongsB", IntroStyle.GBC, IntroStyle.GBA)

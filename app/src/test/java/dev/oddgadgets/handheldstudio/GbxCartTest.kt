@@ -3,6 +3,7 @@ package dev.oddgadgets.handheldstudio
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -24,11 +25,18 @@ class GbxCartTest {
         val joey: Boolean = false,
         /** A nanoloop in it instead. */
         val nano: NanoCart? = null,
+        /** An Advance cartridge instead. */
+        val advance: ByteArray? = null,
+        /** A camera that shows its header at 3.3 V too, like most cartridges. */
+        val valid: Boolean = false,
     ) : GbxCart.Link {
+        /** Every voltage asked for, and whether it's in Advance mode. */
+        val volts = ArrayList<Double>(); private var agb = false; var advanceReads = 0; var resets = 0
         /** 1 MB, like a Photo! flash cart. */
         val rom = ByteArray(0x100000).also {
             "GAMEBOYCAMERA".toByteArray().copyInto(it, 0x134)
             it[0x147] = 0xFC.toByte()
+            if (valid) { var x = 0; for (a in 0x134..0x14C) x = x - it[a] - 1; it[0x14D] = x.toByte() }
         }
         val ram = ByteArray(CameraSave.SAVE_SIZE) { (it * 7 + it / 0x2000).toByte() }
 
@@ -110,7 +118,13 @@ class GbxCartTest {
                 1
             }
             0xF3 -> { cartPower = 0; nano?.reset(); reply(1); 1 }
-            0xA3, 0xA5, 0xA8, 0xB4 -> { reply(1); 1 }
+            0xA2, 0xA3 -> { agb = u(b, 0) == 0xA2; reply(1); 1 }
+            0xA4, 0xA5 -> { volts += if (u(b, 0) == 0xA5) 5.0 else 3.3; check(advance == null || volts.last() < 5) { "5 V on an Advance cartridge" }; reply(1); 1 }
+            0xA8 -> { reply(1); 1 }
+            0xB4 -> { check(advance == null) { "a write to an Advance cartridge" }; resets++; reply(1); 1 }
+            0xC1 -> { check(agb && cartPower == 1 && volts.last() == 3.3); advanceReads++
+                repeat(transferSize) { i -> val a = (address * 2).toInt() + i; reply(if (advance == null) 0xFF else if (advance.size == 1 shl 22 && a >= advance.size) (a / 2 shr (a % 2 * 8)) and 0xFF else u(advance, a % advance.size)) }
+                address += transferSize / 2; 1 }
             0xF2 -> { cartPower = 1; reply(1); 1 }
             0xF4 -> { reply(cartPower); 1 }
             0xA6 -> if (b.size < 10) 0 else {
@@ -123,7 +137,7 @@ class GbxCartTest {
                 reply(1); 10
             }
             0xB2 -> if (b.size < 6) 0 else {
-                val at = int32(b, 1); nano?.write(at.toInt(), u(b, 5)); if (nano != null) nanoWrites += at.toInt() to u(b, 5)
+                check(advance == null) { "a write to an Advance cartridge" }; val at = int32(b, 1); nano?.write(at.toInt(), u(b, 5)); if (nano != null) nanoWrites += at.toInt() to u(b, 5)
                 if (at == 0x4000L) ramBank = u(b, 5)
                 if (at in 0x2000L..0x2FFFL) romBank = u(b, 5)
                 reply(1); 6
@@ -132,7 +146,7 @@ class GbxCartTest {
                 chunkReads++
                 val chunk = ByteArray(transferSize) { i ->
                     val a = (address + i).toInt()
-                    if (nano != null && a < 0x8000) nano.at(nano.bank * NanoCart.SHOWN + a) else if (accessMode == 3 && ramBank == 0x10) registers[(a - 0xA000) and 0x7F] else if (accessMode == 3) ram[ramBank * 0x2000 + (a - 0xA000)] else if (a < 0x4000) rom[a] else rom[romBank * 0x4000 + (a - 0x4000)]
+                    if (advance != null) -1 else if (nano != null && a < 0x8000) nano.at(nano.bank * NanoCart.SHOWN + a) else if (accessMode == 3 && ramBank == 0x10) registers[(a - 0xA000) and 0x7F] else if (accessMode == 3) ram[ramBank * 0x2000 + (a - 0xA000)] else if (a < 0x4000) rom[a] else rom[romBank * 0x4000 + (a - 0x4000)]
                 }
                 address += transferSize
                 val sent = if (lossyReads > 0 && accessMode == 3) { lossyReads--; chunk.copyOf(transferSize - 5) } else chunk
@@ -202,6 +216,34 @@ class GbxCartTest {
         assertEquals("No space left on the phone.", why(java.io.IOException("write failed: ENOSPC (No space left on device)")))
         assertEquals("That didn't work.", why(NullPointerException()))
         assertEquals("Reseat it.", why(java.io.IOException("Reseat it.")))
+    }
+
+    /** A made-up nanoloop two: an Advance header, the program's name, music, and flash that was never written. */
+    private fun nanoTwo(size: Int, name: String = "nanoloop270") = ByteArray(size) { if (it < 0x50000 || it in 0x90000 until 0xA0000) (it * 31 + it / 256).toByte() else -1 }.also { b ->
+        name.toByteArray().copyInto(b, 0x28711); for (i in 0xA0..0xBD) b[i] = 0; b[0xB2] = 0x96.toByte(); var x = 0x19; for (i in 0xA0..0xBC) x += b[i]; b[0xBD] = (-x).toByte() }
+
+    @Test fun anAdvanceCartridgeNeverGetsFiveVolts() {
+        // One that starts over past its end, one where nothing answers there.
+        for (size in listOf(1 shl 21, 1 shl 22)) { val rom = nanoTwo(size); val reader = FakeReader(advance = rom)
+            GbxCart(reader).use { cart -> cart.open(); val camera = CameraCart(cart)
+                assertThrows(AdvanceCart::class.java) { camera.checkCamera() }; assertThrows(AdvanceCart::class.java) { camera.checkCamera() }
+                var last = 0 to 1; assertArrayEquals(rom, camera.readNanoTwo { d, t -> last = d to t }); assertEquals(last.second, last.first)
+                // Whatever the app does next: still not.
+                assertThrows(AdvanceCart::class.java) { camera.checkCamera() } }
+            assertTrue(reader.volts.isNotEmpty() && reader.volts.all { it == 3.3 }) }
+        GbxCart(FakeReader(advance = nanoTwo(1 shl 21, "something else"))).use { cart -> cart.open(); assertEquals("That isn't nanoloop two.", assertThrows(java.io.IOException::class.java) { CameraCart(cart).readNanoTwo { _, _ -> } }.message) }
+        // Nothing in it, or a Game Boy cartridge: not an Advance one.
+        GbxCart(FakeReader()).use { cart -> cart.open(); assertEquals("No cartridge found. Reseat it.", assertThrows(java.io.IOException::class.java) { CameraCart(cart).readNanoTwo { _, _ -> } }.message) }
+        System.getenv("NANO_TWO")?.let { f -> assertTrue(java.io.File(f).readBytes().let { AdvanceCart.header(it) && NanoCart.isTwo(it.copyOf(NanoCart.TWO_PROGRAM)) }) }
+    }
+
+    @Test fun aGameBoyCartridgeGetsItsFiveVoltsAfterTheLook() {
+        // Its header shows at 3.3 V: never in Advance mode. If it doesn't, 5 V all the same.
+        for (valid in listOf(true, false)) { val reader = FakeReader(valid = valid)
+            GbxCart(reader).use { cart -> cart.open(); val camera = CameraCart(cart); assertEquals("GAMEBOYCAMERA", camera.checkCamera()); assertEquals(5.0, reader.volts.last(), 0.0)
+                assertEquals(valid, reader.advanceReads == 0); assertEquals(1, reader.resets)
+                // On already: no look, no switching off.
+                val n = reader.volts.size; camera.checkCamera(); assertEquals(listOf(5.0), reader.volts.drop(n)); assertArrayEquals(reader.ram, camera.readSave({ _, _ -> })) } }
     }
 
     /** A made-up nanoloop: a header, the kind of flash command its program sends, and music in [half]. */

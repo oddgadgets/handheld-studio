@@ -75,7 +75,7 @@ internal fun CamViewModel.changeSongs(label: String, done: () -> String?, make: 
     val uri = songsUri
     if (uri != null) { viewModelScope.launch {
         try {
-            withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(new.bytes) } }
+            withContext(Dispatchers.IO) { writeSave(uri, new.bytes) }
             lsdj = new; sfx(Sfx.SAVED); message = done()
         } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
     }; return }
@@ -590,11 +590,12 @@ fun CamViewModel.songToSave(song: PaintSong, uri: Uri) = viewModelScope.launch {
 }
 
 // ----- a song under an animation's video -----
-/** What there is to pick: the kept ones and Mario Paint's own. */
-val CamViewModel.videoSongs: List<Tune> get() = (keptSongs.flatMap { it.song.all } + paintSound?.songs.orEmpty()).distinctBy { it.key }
 fun CamViewModel.songOf(key: String?): Tune? = key?.let { k -> videoSongs.firstOrNull { it.key == k } }
 fun CamViewModel.pickSong(p: CameraSave.Photo, song: Tune?) { sfx(Sfx.CLICK); val item = libraryItem(p) ?: return
-    viewModelScope.launch { try { library = withContext(Dispatchers.IO) { Library.song(ctx, item, song?.key); Library.load(ctx) } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } } }
+    viewModelScope.launch { try {
+        // One out of a save is kept, or it's gone when another save is opened.
+        if (song != null && lsdj != null && keptSongs.none { k -> k.song.all.any { it.key == song.key } } && paintSound?.songs.orEmpty().none { it.key == song.key }) putSongs(listOf(song))
+        library = withContext(Dispatchers.IO) { Library.song(ctx, item, song?.key); Library.load(ctx) } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } } }
 /** [p]'s song once through as a video's sound, by way of a file: minutes of it are too much for memory. */
 internal fun CamViewModel.songSound(p: TunePlayer, progress: (Float) -> Unit): Clip.Sound { val raw = java.io.File(ctx.cacheDir, "clip.pcm")
     try { val len = raw.outputStream().buffered(1 shl 16).use { o -> p.record(600, true, false, { progress(it * 0.7f) }, { false }, null) { o.write(SongAudio.bytes(it)) } }
@@ -733,4 +734,4 @@ fun CamViewModel.toggleSongHum() {
     songHum = !songHum; prefs.edit().putBoolean("songHum", songHum).apply()
 }
 
-internal fun CamViewModel.noCamera(e: Exception) = e.message?.let { "No cartridge found" in it || "Can't read this cartridge" in it || "Flash cart with an SD card" in it || "isn't a Game Boy Camera" in it } == true
+internal fun CamViewModel.noCamera(e: Exception) = e.message?.let { "No cartridge found" in it || "Game Boy Advance cartridge" in it || "Can't read this cartridge" in it || "Flash cart with an SD card" in it || "isn't a Game Boy Camera" in it } == true

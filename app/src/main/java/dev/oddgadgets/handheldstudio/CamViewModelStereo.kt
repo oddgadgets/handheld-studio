@@ -205,9 +205,9 @@ fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
     val found = if (tree == null) emptyList() else withContext(Dispatchers.IO) {
         val r = ctx.contentResolver; val out = ArrayList<StereoFile>(); val games = ArrayList<Uri>()
         val seen = cardFiles(tree, 8000) { f ->
-            val ds = DsFiles.folder(f.folder); val flat = ds && DsFiles.flat(f.name)
+            val ds = DsFiles.folder(f.folder); val shot = PocketCard.shot(f.path); val flat = ds && DsFiles.flat(f.name) || shot
             if (f.ext in GAME_FILES) games += f.uri
-            if (DsFiles.photo(f.name, ds)) { out += StereoFile(f.name, f.uri, f.date, flat, f.size); if (ds && !flat) fromCtr = true }
+            if (shot || DsFiles.photo(f.name, ds)) { out += StereoFile(f.name, f.uri, f.date, flat, f.size); if (ds && !flat) fromCtr = true }
         }
         // Out (or not allowed any more): nothing could be listed at all.
         reached = seen > 0 || runCatching { r.query(android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(tree, android.provider.DocumentsContract.getTreeDocumentId(tree)),
