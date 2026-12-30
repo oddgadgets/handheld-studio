@@ -191,17 +191,20 @@ fun CamScreen(vm: CamViewModel) {
         AppDialog(onDismissRequest = { vm.gameOffer = null }, title = { Text(game.title) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (game.advance) "Only nanoloop two can be read so far." else if (game.saveSize > 0) "Not a camera. ${if (game.saveSize < 1024) "${game.saveSize} byte" else "${game.saveSize / 1024} KB"} save." else "Not a camera.")
+                    if (game.card) { Text("Its saves are on its SD card."); Text("Just played? Start it on your Game Boy once, so the save gets on the card.", style = MaterialTheme.typography.bodySmall) }
+                    else Text(if (game.advance) "Only nanoloop two can be read so far." else if (game.saveSize > 0) "Not a camera. ${if (game.saveSize < 1024) "${game.saveSize} byte" else "${game.saveSize / 1024} KB"} save." else "Not a camera.")
                     if (game.border) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.gameOffer = null; vm.readBorder() }) { Text("Get the border") }
                     if (Carillon.isEditor(game.title)) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.gameOffer = null; vm.readSongs() }) { Text("Get the songs") }
                     // nanoloop: only read until it has been tried on a real one.
                     if (game.saveSize > 0 && !NanoCart.isNano(game.title)) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { pickGameSave.launch(arrayOf("*/*")) }) { Text("Put a backup on it…") }
                 }
             },
-            confirmButton = { if (game.advance) AppButton(shape = btnShape(), onClick = { vm.gameOffer = null; vm.backUpNanoTwo() }) { Text("Back up nanoloop two") }
+            confirmButton = { if (game.card) AppButton(shape = btnShape(), onClick = { vm.gameOffer = null; vm.lookOnJunior() }) { Text("Find saves") }
+                else if (game.advance) AppButton(shape = btnShape(), onClick = { vm.gameOffer = null; vm.backUpNanoTwo() }) { Text("Back up nanoloop two") }
                 else if (game.saveSize > 0) AppButton(shape = btnShape(), onClick = { vm.gameOffer = null; vm.backUpGame(game.title) }) { Text("Back up save") } },
             dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.gameOffer = null }) { Text("Close") } })
     }
+    vm.juniorSaves?.let { JuniorSavesDialog(vm, it) }
     gameRestore?.let { (title, uri) ->
         AppDialog(onDismissRequest = { gameRestore = null }, title = { Text("Write over $title's save?") },
             text = { Text("The save on it is copied first.") },

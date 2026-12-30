@@ -2884,6 +2884,21 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun songEditorB() = songEditor("songEditorB", IntroStyle.GBC, IntroStyle.GBA)
   fun songEditorC() = songEditor("songEditorC", IntroStyle.SGB, IntroStyle.GBP)
   /** The window for a nanoloop in the reader (no way to write to it), and what's said after its backup. */
+  /** An EZ-Flash Junior in the reader: the offer, the saves on its card, and what it says when it can't. */
+  fun juniorA() = junior("juniorA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
+  fun juniorB() = junior("juniorB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
+  private fun junior(name: String, vararg looks: IntroStyle?) { val lang = listOf("en", "nl", "de", "ja", "es", "fr", "it", "pt")
+    fun save(n: String, cam: Boolean = false) = CardSaves.Found(FatCard.Entry("$n.sav", false, 0x20000, 3), cam)
+    for (l in looks) { val n = l?.name ?: "plain"; val i = l?.ordinal ?: 0
+      start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[i % lang.size]); hit("Later"); missed.clear()
+      vm.gameOffer = CamViewModel.GameOffer(JuniorCard.NAME, false, 0, card = true); step(500); snap("$n offer"); vm.gameOffer = null
+      vm.juniorSaves = listOf(save("lsdj9_2_L"), save("photo", true)); step(500); snap("$n two")
+      vm.juniorSaves = List(14) { save(if (it == 1) "A very long name for a save that goes on and on (World) (Rev 2)" else "Save $it", it % 3 == 0) }; step(500); snap("$n many")
+      if (r.onAllNodes(hasText(tr("Open"), ignoreCase = true)).fetchSemanticsNodes().isEmpty()) println("PAINT FAIL $n no Open")
+      hit("Close"); step(400); if (vm.juniorSaves != null) println("PAINT FAIL $n stays open")
+      for (m in listOf("No LSDj or camera saves there.", FatCard.NONE, "Only an EZ-Flash Junior with firmware 6 can be read so far.")) { vm.message = m; step(500) }; snap("$n said"); vm.message = null
+      println("PAINT $n done, no words for $missed"); scen.close() }
+    board(name, 2, 8) }
   fun nanoOffer() { val lang = listOf("en", "es", "ja", "nl", "de", "fr", "pt", "it")
     for ((i, l) in (listOf(null) + IntroStyle.entries.filter { it != IntroStyle.OFF }).withIndex()) { val n = l?.name ?: "plain"
       start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[i % lang.size]); hit("Later"); missed.clear()

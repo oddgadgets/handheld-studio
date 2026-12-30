@@ -32,6 +32,7 @@ internal val CREDITS = listOf(
     Credit("Furnace", "tildearrow and contributors", "Furnace songs, and how they play", "https://github.com/tildearrow/furnace", "GPL-3.0"),
     Credit("Carillon", "Aleksi Eeben", "How Carillon's player is called", "https://gbdev.gg8.se/files/musictools/Aleksi%20Eeben/"),
     Credit("nanoloop", "Oliver Wittchow", "How nanoloop keeps its music", "https://www.nanoloop.com"),
+    Credit("ezgb", "lukesau", "How an EZ-Flash Junior reads its SD card", "https://github.com/lukesau/ezgb"),
     Credit("pocket-sync", "neil-morrison44", "What an Analogue Pocket keeps on its card", "https://github.com/neil-morrison44/pocket-sync"),
     Credit("VGM", "The vgmrips community", "How VGM files work", "https://vgmrips.net/wiki/VGM_Specification"),
     Credit("liblsdj", "Stijn Frishert", "LSDj songs", "https://github.com/stijnfrishert/libLSDJ", "MIT"),

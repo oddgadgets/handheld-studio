@@ -77,7 +77,9 @@ internal fun CamViewModel.runOp(label: String, quiet: Boolean = false, onDone: (
             if (noCamera(e)) cartIn = false
             // LSDj in the reader: its songs instead.
             if (e is NotACamera && LsdjSave.isLsdj(e.title) && label.startsWith("Reading photos")) { lsdjNext = quiet; return@job }
-            if (!quiet) { if (e is AdvanceCart) { sfx(Sfx.WARNING); gameOffer = GameOffer("Game Boy Advance", false, 0, advance = true) } else if (e is NotACamera && (e.sgb || e.saveSize > 0)) { sfx(Sfx.WARNING); gameOffer = GameOffer(e.title, e.sgb, e.saveSize) } else { sfx(Sfx.ERROR); message = readerWhy(e, opened, label) } }
+            // Plugged in with Handheld Studio on screen: a Junior says so by itself, as its card takes a moment to read.
+            if (e is SdFlashCart && e.junior && (!quiet || CartService.onScreen)) { sfx(Sfx.WARNING); gameOffer = GameOffer(JuniorCard.NAME, false, 0, card = true) }
+            else if (!quiet) { if (e is AdvanceCart) { sfx(Sfx.WARNING); gameOffer = GameOffer("Game Boy Advance", false, 0, advance = true) } else if (e is NotACamera && (e.sgb || e.saveSize > 0)) { sfx(Sfx.WARNING); gameOffer = GameOffer(e.title, e.sgb, e.saveSize) } else { sfx(Sfx.ERROR); message = readerWhy(e, opened, label) } }
         } } } finally {
             cartBusy = false; partial = false; quietLoad = false
             refreshReader()

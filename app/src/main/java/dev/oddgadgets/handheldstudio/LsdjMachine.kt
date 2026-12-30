@@ -105,7 +105,10 @@ internal class PadQueue {
     var held = 0; private set
     /** The last one queued; what was held when a shortcut came. */
     private var last = 0; private var stale = 0
-    @Synchronized fun press(mask: Int) { if (mask != held) { held = mask; stale = stale and mask; push(mask and stale.inv()) } }
+    @Synchronized fun press(mask: Int) { if (mask != held) {
+        // Both at once: B a moment before A, as LSDj only takes something away with B already held.
+        val both = Pad.A or Pad.B; val together = mask and both == both && held and both == 0
+        held = mask; stale = stale and mask; if (together) push(mask and Pad.A.inv() and stale.inv()); push(mask and stale.inv()) } }
     /**
      * A shortcut: [steps] with nothing else held. What the fingers held is let go of and doesn't count until it's pressed
      * again (coming back by itself, A would put in a note and Select would drop the block); presses made meanwhile come after it.

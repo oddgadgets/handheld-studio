@@ -222,3 +222,4 @@ GameCube
 {}-heavy.ttf
 nanoloop mono
 nanoloop one
+EZ-Flash Junior

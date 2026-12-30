@@ -169,7 +169,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     internal var goneFrames: List<KeptFrame>? = null
     /** Another game is in the reader, and it has a Super Game Boy border: asks whether to get it. */
     /** A game in the reader that isn't a camera, and what it has: a Super Game Boy border, a save (bytes). */
-    class GameOffer(val title: String, val border: Boolean, val saveSize: Int, /** A Game Boy Advance cartridge: only nanoloop two can be read. */ val advance: Boolean = false)
+    class GameOffer(val title: String, val border: Boolean, val saveSize: Int, /** A Game Boy Advance cartridge: only nanoloop two can be read. */ val advance: Boolean = false, /** An EZ-Flash Junior: its SD card can be looked at. */ val card: Boolean = false)
+    /** The saves found on the card of the Junior in the reader, to open one. */
+    internal var juniorSaves by mutableStateOf<List<CardSaves.Found>?>(null)
     var gameOffer by mutableStateOf<GameOffer?>(null)
     /** The borders and frames kept from one or more games, and how many of them are new. */
     internal class Kept(val all: List<KeptFrame>, val new: List<KeptFrame>)

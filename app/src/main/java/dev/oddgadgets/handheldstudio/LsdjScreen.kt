@@ -74,6 +74,8 @@ internal object Pad {
         val a = if (beside) Offset(w - side / 2 + r * 0.62f, h * 0.34f - r * 0.3f) else Offset(w * 0.86f, h * 0.34f)
         val b = if (beside) Offset(w - side / 2 - r * 0.62f, h * 0.34f + r * 0.3f) else Offset(w * 0.66f, h * 0.50f)
         val ab = r * 0.52f
+        /** A+B, above B: both at once, for taking things away (owner: hard to do with two thumbs). A bit smaller than those two. */
+        val both = Offset(b.x, maxOf(b.y - r * 1.2f, r * 0.46f)); val bothR = r * 0.44f
         val select = if (beside) Offset(side / 2, h * 0.80f) else Offset(w * 0.37f, h * 0.84f)
         val start = if (beside) Offset(w - side / 2, h * 0.80f) else Offset(w * 0.63f, h * 0.84f)
         val pill = Size(r * 1.0f, r * 0.34f)
@@ -93,7 +95,9 @@ internal object Pad {
                 return if (across) { if (d.x > 0) RIGHT else LEFT } else if (d.y > 0) DOWN else UP
             }
             // Between A and B: both (LSDj's B+A).
-            val da = (p - a).getDistance(); val db = (p - b).getDistance()
+            val da = (p - a).getDistance(); val db = (p - b).getDistance(); val dc = (p - both).getDistance()
+            // Only a finger that comes down on it, or already had both: one sliding up from B doesn't take anything away.
+            if (dc < bothR * 1.4f && dc < da && dc < db && (was == 0 || was == A or B)) return A or B
             if (da < ab * 1.5f || db < ab * 1.5f) { if (was == 0 || was and (A or B) != 0) return if (kotlin.math.abs(da - db) < ab * 0.5f) A or B else if (da < db) A else B }
             if (was != 0) return was
             fun inPill(c: Offset) = kotlin.math.abs(p.x - c.x) < pill.width * 0.75f && kotlin.math.abs(p.y - c.y) < pill.height * 2.2f
@@ -106,10 +110,15 @@ internal object Pad {
     /** Every finger on the pad, by its number: what each holds, and all of them together. */
     class Fingers {
         private val on = HashMap<Long, Int>()
+        /** Fingers that count for nothing until they're lifted. */
+        private val off = HashSet<Long>()
         fun move(l: Layout, down: List<Pair<Long, Offset>>): Int {
             on.keys.retainAll(down.map { it.first }.toSet())
+            off.retainAll(on.keys)
             down.forEach { (id, p) -> on[id] = l.at(p, on[id] ?: 0) }
-            return on.values.fold(0) { m, b -> m or b }
+            // Select + A + B erases every song on LSDj's file screen: one finger on both does nothing next to Select.
+            if (on.any { it.value == SELECT }) on.forEach { (id, b) -> if (b == A or B) off += id }
+            return on.entries.fold(0) { m, (id, b) -> if (id in off) m else m or b }
         }
     }
 }
@@ -298,6 +307,9 @@ private fun DrawScope.drawPad(l: Pad.Layout, held: Int, ink: Color) {
         drawCircle(fill(held and bit != 0), l.ab, p)
         drawCircle(ink.copy(alpha = 0.5f), l.ab, p, style = androidx.compose.ui.graphics.drawscope.Stroke(l.ab * 0.08f))
     }
+    drawCircle(fill(held and (Pad.A or Pad.B) == Pad.A or Pad.B), l.bothR, l.both)
+    drawCircle(ink.copy(alpha = 0.5f), l.bothR, l.both, style = androidx.compose.ui.graphics.drawscope.Stroke(l.ab * 0.08f))
+    word(l.both, "A+B", if (held and (Pad.A or Pad.B) == Pad.A or Pad.B) Color.Black else ink, l.bothR * 0.075f)
     letter(l.b + Offset(0f, l.ab * 1.55f), 'B', ink, l.ab * 0.09f)
     letter(l.a + Offset(0f, l.ab * 1.55f), 'A', ink, l.ab * 0.09f)
     // Select and Start: tilted pills, as on the console.

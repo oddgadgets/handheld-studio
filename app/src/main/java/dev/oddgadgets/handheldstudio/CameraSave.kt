@@ -72,8 +72,7 @@ class CameraSave(val data: ByteArray, fromJapan: Boolean = false) {
     val photos: List<Photo>
     val gameFace: Photo
     val lastSeen: Photo
-    val hasMagic: Boolean = String(data, 0x1FFB1, 5, Charsets.US_ASCII) == "Magic" ||
-        String(data, 0x11D7 + 30, 5, Charsets.US_ASCII) == "Magic"
+    val hasMagic: Boolean = MAGIC_AT.any { String(data, it, 5, Charsets.US_ASCII) == "Magic" }
 
     init {
         require(data.size == SAVE_SIZE) { "A Game Boy Camera save is 128 KiB, this file is ${data.size} bytes." }
@@ -186,6 +185,8 @@ class CameraSave(val data: ByteArray, fromJapan: Boolean = false) {
 
     companion object {
         const val SAVE_SIZE = 128 * 1024
+        /** Where a camera's save says "Magic". */
+        val MAGIC_AT = listOf(0x1FFB1, 0x11D7 + 30)
         /** Where photo [slot] starts: 4 KiB each from 0x2000. */
         fun slotOffset(slot: Int) = 0x2000 + slot * 0x1000
         /** The picture (0xE00) and its thumbnail (0x100); the info block after it is left alone. */

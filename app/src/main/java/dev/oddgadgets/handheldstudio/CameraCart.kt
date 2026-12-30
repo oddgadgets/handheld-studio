@@ -37,11 +37,12 @@ class AdvanceCart : IOException("That's a Game Boy Advance cartridge.") {
     }
 }
 
-/** A flash cart that keeps games and saves on an SD card (only its loader shows in the reader). */
-class SdFlashCart : IOException("Flash cart with an SD card." + if (MenuPages.songs) " Open its card on the Songs page." else "") {
+/** A flash cart that keeps games and saves on an SD card (only its loader shows in the reader; an EZ-Flash Junior's card can be read all the same). */
+class SdFlashCart(/** An EZ-Flash Junior: its card can be read ([JuniorCard]). */ val junior: Boolean = false) : IOException("Flash cart with an SD card." + if (MenuPages.songs) " Open its card on the Songs page." else "") {
     companion object {
-        /** What these say they are: the EZ-Flash Junior's loader (firmware 4 to 6; read off a real one with 6), and one seen before (0.2.79). */
-        val TITLES = setOf("BOOTLOADER", "GBOS")
+        /** What these say they are: the EZ-Flash Junior's loader (firmware 4 to 6; read off a real one with 6), and an EverDrive GB's menu. */
+        val TITLES = setOf(JuniorCard.TITLE, "GBOS")
+        fun of(title: String) = if (title in TITLES) SdFlashCart(title == JuniorCard.TITLE) else null
     }
 }
 
@@ -92,8 +93,8 @@ class CameraCart(private val cart: GbxCart) : CartIo {
             // Anything else that fails the header's own checksum is a cartridge the reader can't read: a loose one, or a flash
             // cart it can't drive (the EZ-Flash Junior answers 0x80 everywhere).
             if (title.isBlank() || !SgbBorder.Header(header).valid) throw IOException("Can't read this cartridge. Reseat it.")
-            // An EZ-Flash Junior's own loader: its games and saves live on its microSD card, out of the reader's reach.
-            if (title in SdFlashCart.TITLES) throw SdFlashCart()
+            // An EZ-Flash Junior's own loader: its games and saves live on its microSD card ([JuniorCard]).
+            SdFlashCart.of(title)?.let { throw it }
             throw NotACamera(title, SgbBorder.Header(header).let { it.valid && it.sgb }, type, if (NanoCart.isNano(title)) NanoCart.FLASH else GameSaves.size(type, header[0x149].toInt() and 0xFF))
         }
         onCamera?.invoke()
@@ -367,11 +368,15 @@ class CameraCart(private val cart: GbxCart) : CartIo {
         return h.title
     }
 
+    /** The SD card in an EZ-Flash Junior. */
+    internal fun juniorCard(): FatCard = JuniorCard(cart).open()
+
     override fun game(): Pair<SgbBorder.Header, (Int) -> ByteArray> {
         cart.setModeDmg()
         var h = SgbBorder.Header(cart.readRom(0, 0x150))
         if (!h.valid) { Thread.sleep(150); h = SgbBorder.Header(cart.readRom(0, 0x150)) }
         if (!h.valid) throw IOException("No cartridge found. Reseat it.")
+        SdFlashCart.of(h.title)?.let { throw it }
         return h to { n -> readBank(h.type, n) }
     }
 

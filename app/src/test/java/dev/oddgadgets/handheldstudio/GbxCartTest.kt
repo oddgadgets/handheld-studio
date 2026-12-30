@@ -29,6 +29,8 @@ class GbxCartTest {
         val advance: ByteArray? = null,
         /** A camera that shows its header at 3.3 V too, like most cartridges. */
         val valid: Boolean = false,
+        /** An EZ-Flash Junior instead. */
+        val junior: FakeJunior? = null,
     ) : GbxCart.Link {
         /** Every voltage asked for, and whether it's in Advance mode. */
         val volts = ArrayList<Double>(); private var agb = false; var advanceReads = 0; var resets = 0
@@ -117,7 +119,7 @@ class GbxCartTest {
                 if (sendsBootByte) reply(0x00)
                 1
             }
-            0xF3 -> { cartPower = 0; nano?.reset(); reply(1); 1 }
+            0xF3 -> { cartPower = 0; nano?.reset(); junior?.off(); reply(1); 1 }
             0xA2, 0xA3 -> { agb = u(b, 0) == 0xA2; reply(1); 1 }
             0xA4, 0xA5 -> { volts += if (u(b, 0) == 0xA5) 5.0 else 3.3; check(advance == null || volts.last() < 5) { "5 V on an Advance cartridge" }; reply(1); 1 }
             0xA8 -> { reply(1); 1 }
@@ -138,6 +140,7 @@ class GbxCartTest {
             }
             0xB2 -> if (b.size < 6) 0 else {
                 check(advance == null) { "a write to an Advance cartridge" }; val at = int32(b, 1); nano?.write(at.toInt(), u(b, 5)); if (nano != null) nanoWrites += at.toInt() to u(b, 5)
+                junior?.write(at.toInt(), u(b, 5))
                 if (at == 0x4000L) ramBank = u(b, 5)
                 if (at in 0x2000L..0x2FFFL) romBank = u(b, 5)
                 reply(1); 6
@@ -146,7 +149,7 @@ class GbxCartTest {
                 chunkReads++
                 val chunk = ByteArray(transferSize) { i ->
                     val a = (address + i).toInt()
-                    if (advance != null) -1 else if (nano != null && a < 0x8000) nano.at(nano.bank * NanoCart.SHOWN + a) else if (accessMode == 3 && ramBank == 0x10) registers[(a - 0xA000) and 0x7F] else if (accessMode == 3) ram[ramBank * 0x2000 + (a - 0xA000)] else if (a < 0x4000) rom[a] else rom[romBank * 0x4000 + (a - 0x4000)]
+                    if (junior != null) junior.at(a) else if (advance != null) (-1).toByte() else if (nano != null && a < 0x8000) nano.at(nano.bank * NanoCart.SHOWN + a) else if (accessMode == 3 && ramBank == 0x10) registers[(a - 0xA000) and 0x7F] else if (accessMode == 3) ram[ramBank * 0x2000 + (a - 0xA000)] else if (a < 0x4000) rom[a] else rom[romBank * 0x4000 + (a - 0x4000)]
                 }
                 address += transferSize
                 val sent = if (lossyReads > 0 && accessMode == 3) { lossyReads--; chunk.copyOf(transferSize - 5) } else chunk
@@ -277,6 +280,78 @@ class GbxCartTest {
                 assertEquals(listOf(0, 5), banks.indices.filter { !banks[it].empty })
             }
         }
+    }
+
+    /** Reads its card the way [JuniorCard] says; anything that would write to the card or its firmware fails the test. */
+    private class FakeJunior(val card: ByteArray?, /** Reads of its header before the updated version runs. */ val late: Int = 3, val loose: Boolean = false) {
+        val loader = ByteArray(0x8000) { if (it < 0x4100) (it * 13 + it / 256).toByte() else -1 }.also { b -> JuniorCard.TITLE.padEnd(0x19, '\u0000').toByteArray().copyInto(b, 0x134); b[0x147] = 1 }
+        private fun header(sgb: Boolean) { loader[0x146] = if (sgb) 3 else 0; loader[0x14B] = if (sgb) 0x33 else 0; var x = 0; for (a in 0x134..0x14C) x = x - loader[a] - 1; loader[0x14D] = x.toByte() }
+        private var reads = 0; private var looks = 0; private var key = 0; private var open = false; private var window = 0; private val lba = IntArray(4); private var buffer = ByteArray(2048); private var busy = 0; var asked = 0; val sent = ArrayList<Pair<Int, Int>>()
+        init { header(false) }
+        fun known(): String { header(true); return JuniorCard.sha1(loader.copyOf(0x4800)).also { header(false) } }
+        fun off() { reads = 0; header(false); window = 0; key = 0; open = false }
+        fun at(a: Int): Byte { if (a == 0x100) { reads++; header(reads > late) }
+            if (a < 0x8000) return if (loose && a == 0x2000 && looks++ % 2 == 0) 0 else loader[a]
+            if (a == 0xA000 && window == 3) return if (card == null || busy-- > 0) 0xE1.toByte() else 1
+            return if (window == 1) buffer[(a - 0xA000) % 2048] else if (card == null) 0xE1.toByte() else 1 }
+        fun write(a: Int, v: Int) { if (a < 0x7F00) return
+            sent += a to v; when (a) {
+                0x7F00 -> { assertEquals(0xE1, v); key = 1 }; 0x7F10 -> { assertEquals(0xE2, v); assertEquals(1, key); key = 2 }; 0x7F20 -> { assertEquals(0xE3, v); assertEquals(2, key); open = true }
+                0x7FF0 -> { assertEquals(0xE4, v); open = false; key = 0 }
+                0x7F30 -> { assertTrue(open); window = v }
+                in 0x7FB0..0x7FB3 -> { assertTrue(open); lba[a - 0x7FB0] = v }
+                0x7FB4 -> { assertTrue(open); assertTrue("writes to the card", v in 1..4); asked++; busy = 2; val at = (lba[0] or (lba[1] shl 8) or (lba[2] shl 16) or (lba[3] shl 24)) * 512
+                    card?.let { c -> buffer = ByteArray(2048) { i -> c.getOrElse(at + i) { 0 } } } }
+                else -> error("sent %04X".format(a)) } }
+    }
+
+    /** A made-up card: [wide] FAT32 (in a part of its own) or FAT16 (without one), with files in pieces all over it. */
+    private fun fatCard(wide: Boolean, per: Int, files: Map<String, ByteArray>, folder: String = "SAVER"): ByteArray {
+        val at = if (wide) 8192 else 0; val fatSize = 40; val fat = at + (if (wide) 32 else 1); val top = fat + 2 * fatSize; val data = top + if (wide) 0 else 32; val b = ByteArray((data + 1200 * per) * 512)
+        fun s(o: Int, v: Int) { b[o] = v.toByte(); b[o + 1] = (v shr 8).toByte() }; fun l(o: Int, v: Int) { s(o, v); s(o + 2, v ushr 16) }
+        if (wide) { l(0x1C6, at); s(510, 0xAA55) }
+        val o = at * 512; s(o + 11, 512); b[o + 13] = per.toByte(); s(o + 14, fat - at); b[o + 16] = 2; s(o + 510, 0xAA55)
+        if (wide) { l(o + 36, fatSize); l(o + 44, 2); "FAT32".toByteArray().copyInto(b, o + 0x52) } else { s(o + 17, 512); s(o + 22, fatSize); "FAT16".toByteArray().copyInto(b, o + 0x36) }
+        fun link(c: Int, n: Int) { if (wide) l(fat * 512 + c * 4, n) else s(fat * 512 + c * 2, n) }
+        val free = (3 until 1200).shuffled(java.util.Random(4)).toMutableList(); fun place(c: Int) = (data + (c - 2) * per) * 512
+        fun store(d: ByteArray, first: Int? = null): Int { val n = maxOf(1, (d.size + per * 512 - 1) / (per * 512)); val c = List(n) { if (it == 0 && first != null) first else free.removeAt(0) }
+            c.forEachIndexed { i, k -> d.copyInto(b, place(k), i * per * 512, minOf(d.size, (i + 1) * per * 512)); link(k, c.getOrElse(i + 1) { 0x0FFFFFFF and if (wide) -1 else 0xFFFF }) }; return c[0] }
+        fun entry(name: String, kind: Int, start: Int, size: Int): ByteArray { val e = java.io.ByteArrayOutputStream(); val pieces = (name + "\u0000").chunked(13)
+            for (i in pieces.indices.reversed()) { val p = ByteArray(32); p[0] = (i + 1 or if (i == pieces.lastIndex) 0x40 else 0).toByte(); p[11] = 0x0F
+                for (k in 0 until 13) { val c = pieces[i].getOrNull(k)?.code ?: 0xFFFF; val q = if (k < 5) 1 + k * 2 else if (k < 11) 14 + (k - 5) * 2 else 28 + (k - 11) * 2; p[q] = c.toByte(); p[q + 1] = (c shr 8).toByte() }; e.write(p) }
+            val p = ByteArray(32); "SHORT~1 SAV".toByteArray().copyInto(p); p[11] = kind.toByte(); p[26] = start.toByte(); p[27] = (start shr 8).toByte(); for (k in 0..3) p[28 + k] = (size shr 8 * k).toByte(); e.write(p); return e.toByteArray() }
+        val gone = ByteArray(32).also { it[0] = 0xE5.toByte() }
+        val inside = files.map { (n, d) -> gone + entry(n, 0x20, store(d), d.size) }.fold(ByteArray(0)) { x, y -> x + y }
+        val head = entry("GAMES", 0x10, store(ByteArray(64)), 0) + entry("ezgb.dat", 0x20, store(ByteArray(900)), 900) + entry(folder, 0x10, store(inside + ByteArray(32)), 0)
+        if (wide) store(head + ByteArray(32), first = 2) else head.copyInto(b, top * 512)
+        return b
+    }
+    private fun lsdjSave(seed: Int) = java.util.Random(seed.toLong()).let { r -> ByteArray(LsdjSave.SIZE).also { b -> r.nextBytes(b); b[LsdjSave.INIT] = 'j'.code.toByte(); b[LsdjSave.INIT + 1] = 'k'.code.toByte() } }
+
+    @Test fun aJuniorsCardIsReadThroughTheReader() {
+        val songs = lsdjSave(1); val photos = ByteArray(CameraSave.SAVE_SIZE) { (it * 7).toByte() }.also { "Magic".toByteArray().copyInto(it, 0x1FFB1) }
+        val files = linkedMapOf("Tetris.sav" to ByteArray(0x2000), "LSDj 9.4.2 with a very long name.sav" to songs, "photo.sav" to photos, "Another big game.sav" to ByteArray(0x20000)) + (1..60).associate { "Game number $it.sav" to ByteArray(32) }
+        for (wide in listOf(true, false)) for (per in listOf(1, 32)) { val junior = FakeJunior(fatCard(wide, per, if (per == 32) files.entries.take(4).associate { it.toPair() } else files)); val reader = FakeReader(junior = junior)
+            GbxCart(reader).use { cart -> cart.open()
+                assertTrue(assertThrows(SdFlashCart::class.java) { CameraCart(cart).checkCamera() }.junior); assertTrue(assertThrows(SdFlashCart::class.java) { CameraCart(cart).checkLsdj() }.junior)
+                val card = JuniorCard(cart, setOf(junior.known()), 0).open(); val found = CardSaves.find(card)
+                assertEquals("$wide $per", listOf("LSDj 9.4.2 with a very long name" to false, "photo" to true), found.map { it.name to it.camera })
+                var last = 0 to 1; assertArrayEquals(songs, card.read(found[0].file) { d, t -> last = d to t }); assertEquals(last.second, last.first); assertArrayEquals(photos, card.read(found[1].file)) } }
+        // Without that folder: nothing.
+        val none = FakeJunior(fatCard(true, 8, files, folder = "SAVES")); GbxCart(FakeReader(junior = none)).use { cart -> cart.open(); assertEquals(0, CardSaves.find(JuniorCard(cart, setOf(none.known()), 0).open()).size) }
+    }
+
+    @Test fun nothingIsSentToAJuniorThatIsNotKnownOrLoose() {
+        val card = fatCard(true, 8, mapOf("a.sav" to lsdjSave(2)))
+        fun says(j: FakeJunior, known: Set<String> = setOf(j.known())) = GbxCart(FakeReader(junior = j)).use { cart -> cart.open(); assertThrows(java.io.IOException::class.java) { JuniorCard(cart, known, 0).open() }.message!! }
+        for (j in listOf(FakeJunior(card), FakeJunior(card, late = 1000))) { assertTrue(says(j, JuniorCard.LOADERS).startsWith("Only an EZ-Flash Junior with firmware 6")); assertEquals(0, j.sent.size) }
+        val loose = FakeJunior(card, loose = true); assertEquals("Can't read this cartridge. Reseat it.", says(loose)); assertEquals(0, loose.sent.size)
+        assertEquals(FatCard.NONE, says(FakeJunior(null))); assertEquals(FatCard.NONE, says(FakeJunior(ByteArray(4096))))
+        // A card that goes round in circles ends.
+        val b = fatCard(false, 8, mapOf("a.sav" to lsdjSave(2))); val round = FatCard { from, n -> b.copyOfRange(from.toInt() * 512, (from.toInt() + n) * 512) }
+        val f = CardSaves.find(round).single().file; val o = 512 + f.start.toInt() * 2; b[o] = f.start.toByte(); b[o + 1] = (f.start shr 8).toByte()
+        val again = FatCard { from, n -> b.copyOfRange(from.toInt() * 512, (from.toInt() + n) * 512) }; assertEquals(LsdjSave.SIZE, again.read(f).size)
+        b[o] = 0; b[o + 1] = 0; assertThrows(java.io.IOException::class.java) { FatCard { from, n -> b.copyOfRange(from.toInt() * 512, (from.toInt() + n) * 512) }.read(f) }
     }
 
     @Test fun aFlashCartWithACardSaysSo() {

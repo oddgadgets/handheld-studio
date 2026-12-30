@@ -69,6 +69,21 @@ class LsdjPadTest {
         }
     }
 
+    /** A+B above B: a button of its own that touches nothing, with B pressed first; next to Select it does nothing until lifted. */
+    @Test fun bothAtOnce() {
+        val both = Pad.A or Pad.B
+        for (s in listOf(l, Pad.Layout(1080f, 900f), Pad.Layout(1080f, 500f), Pad.Layout(1600f, 1300f), Pad.Layout(2257f, 900f, 940f), Pad.Layout(1700f, 700f, 860f), Pad.Layout(3000f, 1700f, 1900f), Pad.Layout(1300f, 560f, 460f))) {
+            assertEquals(listOf(both, Pad.A, Pad.B, Pad.SELECT, Pad.START), listOf(s.both, s.a, s.b, s.select, s.start).map { s.at(it) })
+            assertTrue("${s.w} ${s.h}", s.both.y >= s.bothR && s.both.x + s.bothR <= s.w && (s.both - s.a).getDistance() > s.bothR + s.ab && (s.both - s.b).getDistance() > s.bothR + s.ab)
+            assertTrue((s.both - s.cross).getDistance() > s.bothR + s.r)
+        }
+        assertEquals("slid up from B", Pad.B, Pad.Fingers().let { it.move(l, listOf(1L to l.b)); it.move(l, listOf(1L to l.both)) })
+        val q = PadQueue(); q.press(both); q.press(0); assertEquals(listOf(Pad.B, both, 0), q.all())
+        val f = Pad.Fingers(); assertEquals(Pad.SELECT, f.move(l, listOf(1L to l.select, 2L to l.both))); assertEquals("Select let go", 0, f.move(l, listOf(2L to l.both)))
+        assertEquals(0, f.move(l, emptyList())); assertEquals(both, f.move(l, listOf(3L to l.both))); assertEquals(Pad.SELECT, f.move(l, listOf(3L to l.both, 4L to l.select)))
+        assertEquals("two fingers still can", both or Pad.SELECT, Pad.Fingers().move(l, listOf(1L to l.select, 2L to l.a, 3L to l.b)))
+    }
+
     @Test fun theCrossGivesOneDirection() {
         for (deg in 0 until 360 step 5) { val a = Math.toRadians(deg.toDouble())
             val m = l.at(l.cross + Offset(kotlin.math.cos(a).toFloat(), kotlin.math.sin(a).toFloat()) * (l.r * 0.7f))
