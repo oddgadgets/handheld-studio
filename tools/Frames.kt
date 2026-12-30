@@ -86,7 +86,7 @@ abstract class AnimBase {
     start(); r.runOnUiThread { vm.pickTheme(IntroStyle.GBP) }; step(1500); vm.message = null
     val l = ColorCombine.Layers(128, 112, listOf(photos[0].pixels, photos[1].pixels, photos[2].pixels, null))
     vm.keepColor(l, null, photos.take(3), ColorCombine.Channel.entries.take(3)); step(200); sheet("combinePlayer", 24, 100) }
-  fun drawer() { vm.askPeek() }
+  fun drawer() { start(); step(300); r.runOnUiThread { vm.askPeek() }; sheet("drawer", 24, 60) }
   fun arrive() { start(); vm.addToLibrary(photos.take(2)); step(200); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(50); sheet("arrive", 24, 60) }
   fun land() { start("menuRight" to false); vm.addToLibrary(photos.take(1)); step(1500); sheet("land", 16, 100, 4, 4) }
   fun folder3() { start("saveStyle" to 0); vm.viewModelScopeSave(photos); step(16); sheet("folder3", 24, 60) }
@@ -283,7 +283,7 @@ abstract class AnimBase {
   /** The photo viewer, scrolled down to its controls, and the border editor. */
   fun viewer() { libPage(1);
     r.onAllNodes(hasClickAction() and hasContentDescription(vm.libraryPhotos[0].title)).onFirst().performClick(); Thread.sleep(400); step(900)
-    r.onAllNodes(hasText("CRT", ignoreCase = true)).onFirst().performScrollTo().performClick(); repeat(8) { Thread.sleep(300); step(200) }; val t0 = System.nanoTime(); repeat(3) { CrtRenderer.renderPixels(IntArray(160 * 144) { it * 7919 }, 160, 144, 10) }; File(out, "time.txt").writeText("${(System.nanoTime() - t0) / 3000000} ms"); pop("viewer") }
+    hit("CRT"); repeat(8) { Thread.sleep(300); step(200) }; val t0 = System.nanoTime(); repeat(3) { CrtRenderer.renderPixels(IntArray(160 * 144) { it * 7919 }, 160, 144, 10) }; File(out, "time.txt").writeText("${(System.nanoTime() - t0) / 3000000} ms"); pop("viewer") }
   // ----- every page and pop-up, one picture each -----
   val got = mutableListOf<Pair<String, Bitmap>>(); val missed = mutableListOf<String>()
   /** What's in front: the newest open pop-up, else the page. */
@@ -1530,7 +1530,8 @@ abstract class AnimBase {
         resolve("meta.txt").writeText("HNI_0205.MPO\tcontent://example/HNI_0205.MPO\t${files[1].lastModified() + 1}\t${data.size}\t0\t$at\nDCIM/100NIN03\tHNI_0205.MPO") }
       start("gbMode" to (look != null), "intro" to (look ?: "OFF"), "theme" to (look ?: "DMG"), "stereoOpen" to true, "showDeleted" to true); hit("Later")
       r.runOnUiThread { vm.sdOpen = true; vm.wantPage = Page.ALBUM }; step(1500)
-      r.runOnUiThread { setCard.invoke(vm, files.map { StereoFile(it.name, android.net.Uri.fromFile(it), it.lastModified(), size = it.length()) }) }
+      // The page looks at the card itself first, which has nothing.
+      repeat(10) { Thread.sleep(50); step(60) }; r.runOnUiThread { setCard.invoke(vm, files.map { StereoFile(it.name, android.net.Uri.fromFile(it), it.lastModified(), size = it.length()) }) }
       repeat(20) { Thread.sleep(50); step(60) }; snap("card bin $n")
       hit("HNI_0205"); repeat(30) { Thread.sleep(60); step(80) }; snap("binned open $n"); back(); step(800)
       hit("HNI_0202", long = true); step(300); hit("Delete"); step(500); snap("delete asks $n"); hit("Cancel"); step(400) }
@@ -1538,7 +1539,8 @@ abstract class AnimBase {
     for ((n, look) in listOf("instant plain" to null, "instant gb" to "DMG", "instant 3ds" to "CTR")) {
       start("gbMode" to (look != null), "intro" to (look ?: "OFF"), "theme" to (look ?: "DMG"), "stereoOpen" to true, "binHours" to 0); hit("Later")
       r.runOnUiThread { vm.sdOpen = true; vm.wantPage = Page.ALBUM }; step(1500)
-      r.runOnUiThread { setCard.invoke(vm, files.map { StereoFile(it.name, android.net.Uri.fromFile(it), it.lastModified(), size = it.length()) }) }
+      // The page looks at the card itself first, which has nothing.
+      repeat(10) { Thread.sleep(50); step(60) }; r.runOnUiThread { setCard.invoke(vm, files.map { StereoFile(it.name, android.net.Uri.fromFile(it), it.lastModified(), size = it.length()) }) }
       repeat(10) { Thread.sleep(50); step(60) }; hit("HNI_0202", long = true); step(300); hit("Delete"); step(500); snap("delete asks $n"); back(); step(400) }
     board("cardBin", 3, 4) }
   /** The SD card opened on the Cartridge page (one photo there already kept), picking on it, then 3D photos in the Library and one open, in three looks. */
@@ -2632,7 +2634,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
     val tune = PaintSongTest.song(24, true, 80, *List(12) { listOf(it * 2, it % 3, it, 1 + it) }.toTypedArray())
     val drawn = MarioPaintTest.blank().also { d -> for (y in 0 until 60) for (x in 0 until 60) MarioPaintTest.dot(d, 0x6000, 40 + x, 40 + y, 1); tune.copyInto(d, 0xB800) }
-    val game = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: PaintSongTest.game(0xC00E4, 0x17310, tune).also { r -> MarioPaintTest.game(0x50000, 0x72400).let { g -> g.copyInto(r, 0x50000, 0x50000, 0x60000); g.copyInto(r, 0x72000, 0x72000, 0x78000); g.copyInto(r, 0x7FC0, 0x7FC0, 0x7FE0) } }
+    val game = paintRom(tune)
     val save = System.getenv("MARIO_PAINT_SRM")?.let { File(it).readBytes() } ?: MarioPaintTest.pack(drawn)
     for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
       start("nosave" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
@@ -2665,7 +2667,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   private fun songEditor(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
     fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
     val tune = PaintSongTest.song(24, true, 80, *List(12) { listOf(it * 2, it % 3, it, 1 + it) }.toTypedArray())
-    val game = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: PaintSongTest.game(0xC00E4, 0x17310, tune).also { r -> MarioPaintTest.game(0x50000, 0x72400).let { g -> g.copyInto(r, 0x50000, 0x50000, 0x60000); g.copyInto(r, 0x72000, 0x72000, 0x78000); g.copyInto(r, 0x7FC0, 0x7FC0, 0x7FE0) } }
+    val game = paintRom(tune)
     val save = MarioPaintTest.pack(MarioPaintTest.blank().also { d -> for (y in 0 until 60) for (x in 0 until 60) MarioPaintTest.dot(d, 0x6000, 40 + x, 40 + y, 1); PaintSongTest.song(9, true, 30, listOf(0, 0, 2, 5)).copyInto(d, 0xB800) })
     fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $what") }
     for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
@@ -2741,10 +2743,12 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     board(name, 2, 12) }
   fun songVideoA() = songVideo("songVideoA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
   fun songVideoB() = songVideo("songVideoB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
+  /** Mario Paint: the file in MARIO_PAINT_SFC, else a made-up one with [tune] in it. */
+  fun paintRom(tune: ByteArray): ByteArray = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: PaintSongTest.game(0xC00E4, 0x17310, tune).also { r -> MarioPaintTest.game(0x50000, 0x72400).let { g -> g.copyInto(r, 0x50000, 0x50000, 0x60000); g.copyInto(r, 0x72000, 0x72000, 0x78000); g.copyInto(r, 0x7FC0, 0x7FC0, 0x7FE0) } }
   /** The song editor on its side, on a tablet and with big letters. */
-  fun songEditorSizes() { val app = RuntimeEnvironment.getApplication(); val f = File(app.cacheDir, "paint.sfc"); f.writeBytes(System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: PaintSongTest.game(0xC00E4, 0x17310, PaintSongTest.song(24, true, 80, *List(12) { listOf(it * 2, it % 3, it, 1 + it) }.toTypedArray())))
+  fun songEditorSizes() { val app = RuntimeEnvironment.getApplication(); val f = File(app.cacheDir, "paint.sfc"); f.writeBytes(paintRom(PaintSongTest.song(24, true, 80, *List(12) { listOf(it * 2, it % 3, it, 1 + it) }.toTypedArray())))
     for ((q, big) in listOf("w800dp-h360dp-land" to 1f, "w800dp-h1200dp-port" to 1f, "w360dp-h640dp-port" to 1.6f, "w600dp-h260dp-land" to 1f)) for (l in listOf(null, IntroStyle.SGB, IntroStyle.GBP)) { org.robolectric.RuntimeEnvironment.setQualifiers("+$q"); org.robolectric.RuntimeEnvironment.setFontScale(big)
-      start("gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); r.runOnUiThread { vm.playSong("x", PaintSong.empty("x")) }; repeat(4) { Thread.sleep(40); step(60) }; r.runOnUiThread { vm.useLsdjRom(Uri.fromFile(f)) }; repeat(60) { if (vm.paintSound == null) { Thread.sleep(40); step(60) } }; r.runOnUiThread { vm.message = null; vm.wantPage = Page.SONGS }; repeat(6) { Thread.sleep(40); step(100) }
+      start("gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); r.runOnUiThread { vm.playSong("x", PaintSong.empty("x")) }; repeat(4) { Thread.sleep(40); step(60) }; r.runOnUiThread { vm.useLsdjRom(Uri.fromFile(f)) }; repeat(400) { if (vm.paintSound == null) { Thread.sleep(40); step(60) } }; r.runOnUiThread { vm.message = null; vm.wantPage = Page.SONGS }; repeat(6) { Thread.sleep(40); step(100) }
       vm.message = null; r.runOnUiThread { vm.stopSong(); vm.editSong(vm.paintSound!!.songs[0]) }; repeat(8) { Thread.sleep(40); step(100) }; snap("$q $l"); scen.close() }
     board("songEditorSizes", 2, 6) }
   fun songEditorA() = songEditor("songEditorA", null, IntroStyle.DMG)
