@@ -25,7 +25,7 @@ open(p, "w").write(s)
 PY
 T=$W/app/src/test/java/dev/oddgadgets/handheldstudio; rm -rf "$T"; mkdir -p "$T"; cp "$R/tools/Frames.kt" "$T/AnimBase.kt"
 # These have the made-up files the scenes open.
-for t in MarioPaint PaintSong Gbs Uge Tbm; do f="$R/app/src/test/java/dev/oddgadgets/handheldstudio/${t}Test.kt"; if [ -f "$f" ]; then cp "$f" "$T/"; fi; done
+for t in MarioPaint PaintSong Gbs Uge Tbm Carillon; do f="$R/app/src/test/java/dev/oddgadgets/handheldstudio/${t}Test.kt"; if [ -f "$f" ]; then cp "$f" "$T/"; fi; done
 mkdir -p "$W/app/src/test/resources"; cp "$R/app/src/test/resources/hugedriver.bin" "$W/app/src/test/resources/"
 for t in "$@"; do
   big=1f

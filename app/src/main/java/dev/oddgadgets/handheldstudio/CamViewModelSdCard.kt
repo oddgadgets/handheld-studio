@@ -195,6 +195,7 @@ fun CamViewModel.scanCard(said: Boolean = false) = viewModelScope.launch {
         fun all(u: Uri) = runCatching { ctx.contentResolver.openInputStream(u)!!.use { it.readBytes() } }.getOrNull()
         fun part(u: Uri, at: Int, n: Int) = runCatching { pieces(u) { it.read(at.toLong(), n) } }.getOrNull()
         cardFiles(tree, 4000) { f ->
+            var made = TuneFiles.program(f.ext) ?: LsdjSave.PROGRAM
             val kind = when (f.ext) {
                 "gb" -> { if (f.size in 0x8000L..0x800000L && part(f.uri, 0x134, 11)?.let { LsdjSave.isLsdj(String(it, Charsets.US_ASCII)) } == true) roms += f.uri; null }
                 // Mario Paint is 1 MB; only its title is read, a card can hold a thousand of these.
@@ -203,10 +204,11 @@ fun CamViewModel.scanCard(said: Boolean = false) = viewModelScope.launch {
                 "sav", "srm" -> if (f.size !in 0x8000L..0x20200L) null else all(f.uri)?.let { b -> when {
                     b.size == LsdjSave.SIZE && LsdjSave.looksLike(b) -> CardKind.SAVE
                     b.size == LsdjSave.SONG && LsdjSave.songLooksRight(b) -> CardKind.WORKING
+                    Carillon.looksLike(b) -> CardKind.SONG.takeIf { Carillon.songs(b).isNotEmpty() }?.also { made = Carillon.NAME }
                     else -> { if (MarioPaint.read(b)?.empty == false) drawn += f.uri; null } } }
                 else -> CardKind.SONG.takeIf { TuneFiles.program(f.ext) != null && f.size in LsdjSave.NAME + 2L..0x400000L }
             }
-            if (kind != null) out += CardFile(f.path, f.uri, kind, TuneFiles.program(f.ext) ?: LsdjSave.PROGRAM)
+            if (kind != null) out += CardFile(f.path, f.uri, kind, made)
         }
         cardRoms = roms; cardPaint = if (paint.isEmpty() && drawn.isEmpty()) null else CamViewModel.CardPaint(paint, drawn)
         out

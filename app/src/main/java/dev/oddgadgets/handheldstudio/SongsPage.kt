@@ -144,7 +144,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "top") {
                 AppCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp, 12.dp)) {
-                    Text(when { s == null -> "Put LSDj in the reader"; vm.songsUri != null && vm.cardSaves.any { it.uri == vm.songsUri } -> "From the SD card"; vm.songsRepaired -> "A repaired copy"; vm.songsUri != null -> "From a backup"; else -> "From the cartridge" },
+                    Text(when { s == null -> "Put LSDj or Carillon in the reader"; vm.songsUri != null && vm.cardSaves.any { it.uri == vm.songsUri } -> "From the SD card"; vm.songsRepaired -> "A repaired copy"; vm.songsUri != null -> "From a backup"; else -> "From the cartridge" },
                         style = MaterialTheme.typography.titleSmall)
                     if (s != null) {
                         Text("${s.freeBlocks} of ${LsdjSave.BLOCKS} blocks free", style = MaterialTheme.typography.bodySmall)

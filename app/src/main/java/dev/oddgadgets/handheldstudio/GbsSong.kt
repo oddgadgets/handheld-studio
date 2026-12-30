@@ -10,7 +10,7 @@ class GbsSong private constructor(private val data: ByteArray, val number: Int) 
     val count get() = byte(4)
     private val load get() = word(6)
     private val timer get() = byte(15)
-    override val program get() = PROGRAM
+    override val program get() = if (Carillon.made(data)) Carillon.NAME else PROGRAM
     override val scores get() = Score.entries
     override val title get() = text(TITLE) ?: ""
     override val by get() = text(0x30)
@@ -62,7 +62,7 @@ class GbsSong private constructor(private val data: ByteArray, val number: Int) 
         const val ENDING = "gbs"; const val PROGRAM = "GBS"
         /** How long its texts can be. */
         const val TEXT = 32
-        private const val TITLE = 0x10; private const val DATA = 0x70; private const val START = 0x68; private const val BANK = 0x4000
+        private const val TITLE = 0x10; internal const val DATA = 0x70; private const val START = 0x68; private const val BANK = 0x4000
         fun looksLike(d: ByteArray): Boolean { fun w(at: Int) = (d[at].toInt() and 255) or (d[at + 1].toInt() and 255 shl 8)
             return d.size > DATA && d[0] == 'G'.code.toByte() && d[1] == 'B'.code.toByte() && d[2] == 'S'.code.toByte() && d[3].toInt() == 1 && d[4].toInt() != 0 && w(6) in 0x103..0x7FFF && w(8) in 0x103..0x7FFF && w(10) < 0x8000 && d.size < 0x400000 }
         /** The file [data], at the song it says to begin with; called [stem] when it has no title. */

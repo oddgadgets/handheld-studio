@@ -8,6 +8,7 @@ Undo|Deshacer|元に戻す|Ongedaan maken|Rückgängig|Annuler|Desfazer|Annulla
 Not a camera. {} save.|No es una cámara. Datos de {}.|カメラではありません。セーブ {}。|Geen camera. Save van {}.|Keine Kamera. Spielstand: {}.|Pas une caméra. Sauvegarde : {}.|Não é uma câmera. Save: {}.|Non è una fotocamera. Salvataggio: {}.
 Not a camera.|No es una cámara.|カメラではありません。|Geen camera.|Keine Kamera.|Pas une caméra.|Não é uma câmera.|Non è una fotocamera.
 Get the border|Coger el borde|ボーダーを取り出す|Rand eruit halen|Rahmen holen|Prendre le cadre|Pegar a moldura|Prendi la cornice
+Get the songs|Coger las canciones|曲を取り込む|Nummers ophalen|Songs holen|Récupérer les morceaux|Pegar as músicas|Prendi i brani
 Put a backup on it…|Ponerle una copia…|バックアップを書き込む…|Back-up erop zetten…|Backup draufspielen…|Y mettre une copie…|Pôr um backup nele…|Mettici un backup…
 Back up save|Copiar los datos|セーブをバックアップ|Back-up van save|Spielstand sichern|Copier la sauvegarde|Fazer backup do save|Backup del salvataggio
 Close|Cerrar|閉じる|Sluiten|Schließen|Fermer|Fechar|Chiudi
@@ -1058,7 +1059,7 @@ Photos|Fotos|写真|Foto's|Fotos|Photos|Fotos|Foto
 Open in LSDj|Abrir en LSDj|LSDjで開く|In LSDj openen|In LSDj öffnen|Ouvrir dans LSDj|Abrir no LSDj|Apri in LSDj
 Audio|Audio|オーディオ|Audio|Audio|Audio|Áudio|Audio
 Keep in Handheld Studio|Conservar en Handheld Studio|Handheld Studioに取り込む|In Handheld Studio bewaren|In Handheld Studio behalten|Garder dans Handheld Studio|Guardar no Handheld Studio|Tieni in Handheld Studio
-Put LSDj in the reader|Mete LSDj en el lector|LSDjをリーダーに入れてください|Stop LSDj in de lezer|Steck LSDj ins Lesegerät|Mets LSDj dans le lecteur|Ponha o LSDj no leitor|Metti LSDj nel lettore
+Put LSDj or Carillon in the reader|Mete LSDj o Carillon en el lector|LSDjかCarillonをリーダーに入れてください|Stop LSDj of Carillon in de lezer|Steck LSDj oder Carillon ins Lesegerät|Mets LSDj ou Carillon dans le lecteur|Ponha o LSDj ou o Carillon no leitor|Metti LSDj o Carillon nel lettore
 From the SD card|De la tarjeta SD|SDカードから|Van de SD-kaart|Von der SD-Karte|De la carte SD|Do cartão SD|Dalla scheda SD
 A repaired copy|Una copia reparada|修復したコピー|Een herstelde kopie|Eine reparierte Kopie|Une copie réparée|Uma cópia reparada|Una copia riparata
 From a backup|De una copia|バックアップから|Uit een back-up|Aus einem Backup|D'une copie|De um backup|Da un backup
@@ -1413,3 +1414,4 @@ How GBS files work|Cómo funcionan los archivos GBS|GBSファイルのしくみ|
 hUGETracker songs, and how they play|Canciones de hUGETracker y cómo suenan|hUGETrackerの曲とその鳴らし方|hUGETracker-nummers, en hoe ze spelen|hUGETracker-Songs und wie sie spielen|Les morceaux hUGETracker et leur lecture|Músicas do hUGETracker e como elas tocam|I brani di hUGETracker e come suonano
 A song to go on with in hUGETracker or GB Studio. Samples stay behind.|Una canción para seguir en hUGETracker o GB Studio. Los samples no se incluyen.|hUGETrackerやGB Studioで続きを作れる曲です。サンプルは入りません。|Een nummer om in hUGETracker of GB Studio mee verder te gaan. Samples gaan niet mee.|Ein Song zum Weitermachen in hUGETracker oder GB Studio. Samples kommen nicht mit.|Un morceau à continuer dans hUGETracker ou GB Studio. Les samples ne suivent pas.|Uma música para continuar no hUGETracker ou GB Studio. Os samples ficam de fora.|Un brano da continuare in hUGETracker o GB Studio. I campioni restano fuori.
 Trackerboy songs, and how they play|Canciones de Trackerboy y cómo suenan|Trackerboyの曲とその鳴らし方|Trackerboy-nummers, en hoe ze spelen|Trackerboy-Songs und wie sie spielen|Les morceaux Trackerboy et leur lecture|Músicas do Trackerboy e como elas tocam|I brani di Trackerboy e come suonano
+How Carillon's player is called|Cómo se llama al reproductor de Carillon|Carillonのプレーヤーの呼び出し方|Hoe je Carillons speler aanroept|Wie man Carillons Player aufruft|Comment appeler le lecteur de Carillon|Como chamar o player do Carillon|Come si chiama il player di Carillon

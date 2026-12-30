@@ -193,6 +193,7 @@ fun CamScreen(vm: CamViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (game.saveSize > 0) "Not a camera. ${if (game.saveSize < 1024) "${game.saveSize} byte" else "${game.saveSize / 1024} KB"} save." else "Not a camera.")
                     if (game.border) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.gameOffer = null; vm.readBorder() }) { Text("Get the border") }
+                    if (Carillon.isEditor(game.title)) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.gameOffer = null; vm.readSongs() }) { Text("Get the songs") }
                     if (game.saveSize > 0) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { pickGameSave.launch(arrayOf("*/*")) }) { Text("Put a backup on it…") }
                 }
             },

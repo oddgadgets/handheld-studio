@@ -40,6 +40,11 @@ internal fun CamViewModel.showSongs(s: LsdjSave, uri: Uri?, go: Boolean) {
 }
 
 fun CamViewModel.readSongs(auto: Boolean = false) = runOp("Reading songs…", quiet = auto, onFile = false) { cam ->
+    if (Carillon.isEditor(cam.game().first.title)) {
+        val (name, d) = (cam as CameraCart).readGameSave(CameraCart.Progress { d, t -> progress = d.toFloat() / t })
+        val song = Carillon.read(d, Carillon.NAME) ?: throw java.io.IOException("No songs on \"$name\" yet. Save one on the Game Boy first.")
+        withContext(Dispatchers.Main) { bringSongs(listOf(song)) }; return@runOp
+    }
     val title = cam.checkLsdj()
     val data = cam.readSave(CameraCart.Progress { d, t -> progress = d.toFloat() / t })
     val s = LsdjSave(data)

@@ -29,6 +29,7 @@ internal val CREDITS = listOf(
     Credit("gbsplay", "Tobias Diedrich, Christian Garbs", "How GBS files work", "https://github.com/mmitch/gbsplay"),
     Credit("hUGETracker, hUGEDriver", "SuperDisk", "hUGETracker songs, and how they play", "https://github.com/SuperDisk/hUGETracker"),
     Credit("Trackerboy", "stoneface", "Trackerboy songs, and how they play", "https://github.com/stoneface86/trackerboy", "MIT"),
+    Credit("Carillon", "Aleksi Eeben", "How Carillon's player is called", "https://gbdev.gg8.se/files/musictools/Aleksi%20Eeben/"),
     Credit("liblsdj", "Stijn Frishert", "LSDj songs", "https://github.com/stijnfrishert/libLSDJ", "MIT"),
     Credit("LSDPatcher", "Johan Kotlinski, Florian Dormont", "LSDj sample kits", "https://github.com/jkotlinski/lsdpatch", "MIT"),
     Credit("usb-serial-for-android", "Mike Wakerly, Kai Morich", "Talking to the reader", "https://github.com/mik3y/usb-serial-for-android", "MIT"),

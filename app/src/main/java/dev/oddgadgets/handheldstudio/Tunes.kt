@@ -68,7 +68,7 @@ object TuneFiles {
     /** What a song file ending in [ending] was made with; null when that's no song. */
     fun program(ending: String): String? = PROGRAMS[ending.lowercase()]
     /** [data] as a song, called [stem] when it has no name of its own; null when it isn't one that says so (LSDj's don't: [LsdjSave.readFile]). */
-    fun read(data: ByteArray, stem: String): Tune? = GbsSong.read(data, stem) ?: HugeSong.read(data, stem) ?: TbmSong.read(data, stem)
+    fun read(data: ByteArray, stem: String): Tune? = GbsSong.read(data, stem) ?: HugeSong.read(data, stem) ?: TbmSong.read(data, stem) ?: Carillon.read(data, stem)
     /** One the app kept, by its [ending]. */
     fun kept(data: ByteArray, ending: String, stem: String): Tune? = when (ending) { PaintSong.ENDING -> PaintSong.read(data); "lsdsng" -> LsdjSave.readFile(data); else -> read(data, stem) }
     /** Every song in a zip, as they're shared; empty when [data] is none, or has none. */
