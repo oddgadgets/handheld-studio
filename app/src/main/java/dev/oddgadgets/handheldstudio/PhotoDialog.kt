@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.items
@@ -485,21 +484,18 @@ internal fun ColorDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> U
  */
 @Composable
 internal fun ZoomImage(b: androidx.compose.ui.graphics.ImageBitmap, description: String, modifier: Modifier, key: Any? = null, onSwipe: ((Int) -> Unit)? = null, over: @Composable () -> Unit = {}) {
-    var zoom by remember(key, b.width, b.height) { mutableStateOf(1f) }
-    var pan by remember(key, b.width, b.height) { mutableStateOf(Offset.Zero) }
+    val z = remember(key, b.width, b.height) { PicZoom() }
     BoxWithConstraints(modifier.clipToBounds().noGrid()) {
-        val boxW = constraints.maxWidth.toFloat(); val boxH = constraints.maxHeight.toFloat()
-        fun clampPan(o: Offset, z: Float) = Offset(
-            o.x.coerceIn(-boxW * (z - 1) / 2, boxW * (z - 1) / 2),
-            o.y.coerceIn(-boxH * (z - 1) / 2, boxH * (z - 1) / 2))
+        val boxW = constraints.maxWidth.toFloat()
+        androidx.compose.runtime.SideEffect { z.box = androidx.compose.ui.geometry.Size(boxW, constraints.maxHeight.toFloat()) }
         // Even pixels at the fitted size (see evenPixels); zoomed in, the pixels are big enough to draw them plainly.
         val k = kotlin.math.ceil(boxW / b.width).toInt().coerceIn(1, 8)
         val even = remember(b, k) { if (k == 1 && boxW.toInt() == b.width) b else evenPixels(b.asAndroidBitmap(), k).asImageBitmap() }
         Image(
             even, description,
             modifier = Modifier.fillMaxSize()
-                .pointerInput(key) { detectTapGestures(onDoubleTap = { zoom = if (zoom > 1f) 1f else 3f; pan = Offset.Zero }) }
-                .pointerInput(key) {
+                .pointerInput(z) { detectTapGestures(onDoubleTap = z::toggle) }
+                .pointerInput(z) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
                         // Not zoomed in: a sideways swipe goes to the next or previous photo.
@@ -508,19 +504,18 @@ internal fun ZoomImage(b: androidx.compose.ui.graphics.ImageBitmap, description:
                             val event = awaitPointerEvent()
                             val pinching = event.changes.count { it.pressed } >= 2
                             if (pinching) pinched = true
-                            if (pinching || zoom > 1f) {
-                                zoom = (zoom * event.calculateZoom()).coerceIn(1f, 8f)
-                                pan = clampPan(pan + event.calculatePan(), zoom)
+                            if (pinching || z.on) {
+                                z.by(event)
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                             } else swipe += event.calculatePan().x
                         } while (event.changes.any { it.pressed })
-                        if (onSwipe != null && !pinched && zoom <= 1f && abs(swipe) > boxW * 0.2f) onSwipe(if (swipe < 0) 1 else -1)
+                        if (onSwipe != null && !pinched && !z.on && abs(swipe) > boxW * 0.2f) onSwipe(if (swipe < 0) 1 else -1)
                     }
                 }
-                .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y },
+                .zoomed(z),
             contentScale = ContentScale.FillBounds,
-            filterQuality = if (zoom > 1.5f) FilterQuality.None else FilterQuality.Low,
+            filterQuality = if (z.zoom > 1.5f) FilterQuality.None else FilterQuality.Low,
         )
-        if (zoom <= 1f) over()
+        if (!z.on) over()
     }
 }

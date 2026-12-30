@@ -30,7 +30,13 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.OpenWith
+import androidx.compose.material.icons.filled.ZoomIn
+import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.center
+import androidx.compose.ui.unit.toSize
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.FormatColorFill
 import androidx.compose.material.icons.filled.TextFields
@@ -82,6 +88,7 @@ private class Sheet(val job: Draw.Job) {
  * On a colour photo ([Draw.Job.color]) pen, stamps and text go over it, each in the palette picked for it.
  * Stamp and Text always put a new one down, so they stack; Move picks one up: tapped it takes the next palette (colour
  * photos), dragged it moves, tapped again the one under it is picked. None of them changes the order they lie in.
+ * Two fingers zoom and move the picture about ([PicZoom]); one always draws, or moves it when the tool has nothing to do there.
  * A border shows a photo where the screen goes, and nothing is drawn there. This is the one place borders are made.
  */
 @Composable
@@ -120,6 +127,10 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     val held = tapped?.takeIf { tool == Draw.Tool.MOVE && it in sheet.now.laid }; val heldNow by androidx.compose.runtime.rememberUpdatedState(held)
     // Read through [steps], so the buttons follow the lists.
     val canUndo = steps >= 0 && undo.isNotEmpty(); val canRedo = steps >= 0 && redo.isNotEmpty()
+    val zoom = remember(sheet) { PicZoom(maxOf(8f, w / 16f)) }
+    /** [d] with [l] lying on it. */
+    fun stack(d: Drawn, l: List<Laid>) = if (color != null) d.over(d.overBase!!, l, w, h) else
+        Drawn(Draw.clear(l.fold(d.base.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale) }, w, hole), d.base, l)
     fun push() { undo += sheet.now; if (undo.size > 50) undo.removeAt(0); redo.clear(); steps++ }
     val sample = remember(hole, pal) { hole?.let { PhotoRenderer.render(vm.effectPhoto, pal) } }
     val over = sheet.now.over
@@ -136,29 +147,31 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()).opensUp(vm).padding(vertical = 1.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (sheets.size > 1) ChipRow { sheets.forEachIndexed { i, s -> PxChip(at == i, { vm.sfx(Sfx.CLICK); at = i }, { Text(s.job.size) }) } }
                 val edge = MaterialTheme.colorScheme.outline
-                Image(bmp, tr("Drawing"), Modifier.fillMaxWidth().pictureSize(w / h.toFloat()).noGrid()
+                Box(Modifier.fillMaxWidth().pictureSize(w / h.toFloat()).noGrid().semantics { contentDescription = tr("Drawing") }
                     // A line just outside it: a border as light as the window would have no edge.
                     .drawBehind { drawRect(edge, Offset(-1.dp.toPx(), -1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 2.dp.toPx(), size.height + 2.dp.toPx())) }
-                    // Round the tapped one: light on dark, so it shows on any photo.
-                    .drawWithContent { drawContent(); held?.let { t -> val c = size.width / w; val m = 1.dp.toPx()
-                        val at = Offset((t.x - t.s.w * t.scale / 2) * c, (t.y - t.s.h * t.scale / 2) * c); val s = androidx.compose.ui.geometry.Size(t.s.w * t.scale * c, t.s.h * t.scale * c)
-                        for ((ink, wide) in listOf(Color.Black to 4 * m, Color.White to 2 * m)) drawRect(ink, at, s, style = androidx.compose.ui.graphics.drawscope.Stroke(wide)) } }
-                    .onGloballyPositioned { vm.drawAt = it.boundsInRoot() }
+                    .clipToBounds()
+                    .onGloballyPositioned { vm.drawAt = it.boundsInRoot(); zoom.box = it.size.toSize() }
                     .pointerInput(sheet, tool, shade, pen, picked, stamps, wordStamp, pattern) {
                         awaitEachGesture {
                             val down = awaitFirstDown(); down.consume()
-                            fun at(o: Offset) = (o.x / size.width * w).toInt().coerceIn(0, w - 1) to (o.y / size.height * h).toInt().coerceIn(0, h - 1)
+                            fun at(o: Offset) = zoom.under(o).let { p -> (p.x / size.width * w).toInt().coerceIn(0, w - 1) to (p.y / size.height * h).toInt().coerceIn(0, h - 1) }
                             var (lx, ly) = at(down.position); val was = sheet.now
+                            // As it was before this finger: a second one that comes down right after takes it all back.
+                            val before = listOf(undo.toList(), redo.toList()); val wasTapped = tapped; val wasStacked = stacked; val wasOwn = own; val wasInk = ink
+                            fun repick() { tapped = wasTapped; stacked = wasStacked; own = wasOwn; ink = wasInk }
+                            fun takeBack() { sheet.now = was; for ((l, b) in listOf(undo, redo).zip(before)) { l.clear(); l += b }; steps++; repick() }
                             // Move picks up the one picked already, else the top one; it stays under the finger where it was caught.
                             val moving = tool == Draw.Tool.MOVE; val stamping = moving || tool == Draw.Tool.STAMP || tool == Draw.Tool.TEXT
                             val here = if (moving) was.laid.filter { it.hit(lx, ly, 3) }.asReversed() else emptyList(); val again = heldNow?.takeIf { it in here }
                             val caught = again ?: here.firstOrNull()
                             fun pick(t: Laid?) { tapped = t; if (t != null && color != null) { if (t.s.argb != null) own = t.pal == null; vm.palettes.indexOf(t.pal).takeIf { it >= 0 }?.let { ink = it } } }
-                            if (moving) { stacked = here.size > 1; pick(caught); if (caught == null) return@awaitEachGesture }
+                            if (moving) { stacked = here.size > 1; pick(caught) }
                             val new = if (tool == Draw.Tool.STAMP) stamps.getOrNull(picked) else if (moving) null else wordStamp
-                            if (tool == Draw.Tool.PAPER || stamping && caught == null && new == null) return@awaitEachGesture
+                            // Nothing to do for this finger: zoomed in it moves the picture about.
+                            val idle = tool == Draw.Tool.PAPER || stamping && caught == null && new == null
                             // One caught only counts as changed once it moves.
-                            var moved = caught == null; if (moved) push()
+                            var moved = caught == null && !idle; if (moved) push()
                             // The pen's stroke: with the one before it, or on top of the stamps.
                             val top = was.laid.lastOrNull(); val stroke = if (color == null || stamping) null else (if (top == null) was.overBase!! else top.ink ?: IntArray(w * h)).copyOf()
                             val offX = (caught?.x ?: lx) - lx; val offY = (caught?.y ?: ly) - ly
@@ -167,33 +180,54 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                             fun put(x: Int, y: Int) {
                                 val put = if (!stamping) null else caught?.to(mid(x + offX), y + offY) ?: Laid(new!!, mid(x), y, pen, palNow.takeIf { new.argb == null || !own }, word = tool == Draw.Tool.TEXT)
                                 if (caught != null) tapped = put
-                                sheet.now = if (put != null) (if (caught == null) was.laid + put else was.laid.map { if (it === caught) put else it }).let { l ->
-                                    if (color != null) was.over(was.overBase!!, l, w, h) else
-                                    Drawn(Draw.clear(l.fold(was.base.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale) }, w, hole), was.base, l) }
+                                sheet.now = if (put != null) stack(was, if (caught == null) was.laid + put else was.laid.map { if (it === caught) put else it })
                                 else if (stroke != null) { Draw.line(stroke, w, h, lx, ly, x, y, pen, palNow.argb(shade))
                                     if (top == null) was.over(stroke, emptyList(), w, h) else was.over(was.overBase!!, (if (top.ink != null) was.laid.dropLast(1) else was.laid) + Laid(NO_STAMP, 0, 0, 1, palNow, ink = stroke), w, h) }
                                 else Drawn(Draw.clear(if (tool == Draw.Tool.PEN) Draw.line(sheet.now.px.copyOf(), w, h, lx, ly, x, y, pen, shade) else Draw.fill(was.px.copyOf(), w, h, x, y, shade, pattern), w, hole))
                                 lx = x; ly = y
                             }
-                            if (moved) put(lx, ly); vm.sfx(Sfx.CLICK)
+                            if (moved) put(lx, ly); if (!idle) vm.sfx(Sfx.CLICK)
                             // A pen draws along; a stamp moves with the finger until let go.
-                            if (tool != Draw.Tool.FILL) while (true) {
-                                val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            var far = 0f
+                            while (true) {
+                                val e = awaitPointerEvent()
+                                // Two fingers zoom; but one that touches it by accident during a long stroke changes nothing.
+                                if (e.changes.count { it.pressed } > 1 && (idle || far < viewConfiguration.touchSlop || e.changes[0].uptimeMillis - down.uptimeMillis < 300)) {
+                                    takeBack(); e.changes.forEach { it.consume() }
+                                    do { val p = awaitPointerEvent(); zoom.by(p); p.changes.forEach { it.consume() } } while (p.changes.any { it.pressed })
+                                    return@awaitEachGesture
+                                }
+                                val c = e.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!c.pressed) break
-                                c.consume(); val (x, y) = at(c.position)
+                                far = maxOf(far, (c.position - down.position).getDistance())
+                                if (idle) { if (zoom.on) { c.consume(); if (far > viewConfiguration.touchSlop) { repick(); zoom.by(1f, c.position - c.previousPosition) } }; continue }
+                                c.consume(); if (tool == Draw.Tool.FILL) continue
+                                val (x, y) = at(c.position)
                                 // A finger tapping is never quite still.
                                 if (!moved && maxOf(kotlin.math.abs(x - lx), kotlin.math.abs(y - ly)) > 1) { moved = true; push() }
                                 if (moved && (x != lx || y != ly)) put(x, y)
                             }
+                            if (idle) return@awaitEachGesture
                             if (stamping && moved) vm.sfx(Sfx.LAND)
                             else if (again != null) pick(here[(here.indexOf(again) + 1) % here.size])
                         }
-                    }, filterQuality = FilterQuality.Low)
+                    }) {
+                    val near by remember(zoom) { androidx.compose.runtime.derivedStateOf { zoom.zoom > 1.5f } }
+                    Image(bmp, null, Modifier.matchParentSize().drawWithContent { drawContent(); val c = size.width / w; val m = 1.dp.toPx()
+                        // Close by: a line between the dots.
+                        if (c * zoom.zoom >= 8 * m) { val a = zoom.under(Offset.Zero); val b = zoom.under(Offset(size.width, size.height)); val line = Color(0x70808080)
+                            for (x in (a.x / c).toInt()..(b.x / c).toInt()) zoom.shown(Offset(x * c, 0f)).x.let { drawLine(line, Offset(it, 0f), Offset(it, size.height)) }
+                            for (y in (a.y / c).toInt()..(b.y / c).toInt()) zoom.shown(Offset(0f, y * c)).y.let { drawLine(line, Offset(0f, it), Offset(size.width, it)) } }
+                        // Round the tapped one: light on dark, so it shows on any photo.
+                        held?.let { t -> val at = zoom.shown(Offset((t.x - t.s.w * t.scale / 2) * c, (t.y - t.s.h * t.scale / 2) * c)); val s = androidx.compose.ui.geometry.Size(t.s.w * t.scale * c, t.s.h * t.scale * c) * zoom.zoom
+                            for ((ink, wide) in listOf(Color.Black to 4 * m, Color.White to 2 * m)) drawRect(ink, at, s, style = androidx.compose.ui.graphics.drawscope.Stroke(wide)) } }
+                        .zoomed(zoom), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds, filterQuality = if (near) FilterQuality.None else FilterQuality.Low)
+                }
                 ChipRow {
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = canUndo, onClick = {
-                        vm.sfx(Sfx.CLICK); redo += sheet.now; sheet.now = undo.removeAt(undo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Undo); Text("Undo") }
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = canRedo, onClick = {
-                        vm.sfx(Sfx.CLICK); undo += sheet.now; sheet.now = redo.removeAt(redo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Redo); Text("Redo") }
+                    AppIconButton("Undo", enabled = canUndo, onClick = { vm.sfx(Sfx.CLICK); redo += sheet.now; sheet.now = undo.removeAt(undo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Undo) }
+                    AppIconButton("Redo", enabled = canRedo, onClick = { vm.sfx(Sfx.CLICK); undo += sheet.now; sheet.now = redo.removeAt(redo.size - 1); steps++ }) { GbIcon(Icons.AutoMirrored.Default.Redo) }
+                    // Closer round the picked stamp or the middle, and back to the whole picture; two fingers do it too.
+                    ZoomButton(zoom) { vm.sfx(Sfx.CLICK); zoom.toggle(held?.let { Offset(it.x * zoom.box.width / w, it.y * zoom.box.height / h) } ?: zoom.box.center) }
                     hole?.let { r -> AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); push(); sheet.now = Drawn(Draw.around(px.copyOf(), w, h, r, shade)) }) {
                         GbIcon(Icons.Default.CropFree); Text("Line round photo") } }
                     if (color == null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.SWISH); push(); sheet.now = Drawn(Draw.clear(Draw.mirror(px.copyOf(), w, h, true), w, hole)) }) {
@@ -217,7 +251,7 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                         val thumb = remember(page, pal) { evenPixels(PhotoRenderer.render(CameraSave.Photo(97, -1, w, h, page, deleted = false, empty = false), pal)).asImageBitmap() }
                         Image(thumb, tr(if (i == 0) "Blank" else "Page $i"), Modifier.height(56.dp).aspectRatio(w / h.toFloat()).noGrid().border(1.dp, MaterialTheme.colorScheme.primary)
                             .clickable { vm.sfx(Sfx.SWISH); push(); val l = sheet.now.laid
-                                sheet.now = Drawn(l.fold(page.copyOf()) { b, t -> Draw.stamp(b, w, h, t.s, t.x, t.y, t.scale) }, page, l) }, filterQuality = FilterQuality.Low)
+                                sheet.now = stack(Drawn(page), l) }, filterQuality = FilterQuality.Low)
                     }
                 }
                 // On a colour photo: the palette of the next stroke, stamp or text.
@@ -225,8 +259,12 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                 if (color != null) PaletteStrip(vm, if (ownable && own) -1 else ink, ownable) { i -> if (ownable) own = i < 0; if (i >= 0) ink = i
                     val to = vm.palettes.getOrNull(i)
                     held?.takeIf { it.pal != to }?.let { t -> val new = t.to(pal = to)
-                        push(); val now = sheet.now; sheet.now = now.over(now.overBase!!, now.laid.map { if (it === t) new else it }, w, h); tapped = new } }
-                if (tool == Draw.Tool.MOVE) Text(if (held != null && stacked) "Tap again for the one under it." else if (color != null) "Tap to recolor, drag to move." else "Drag to move.", style = MaterialTheme.typography.bodySmall)
+                        push(); sheet.now = stack(sheet.now, sheet.now.laid.map { if (it === t) new else it }); tapped = new } }
+                if (tool == Draw.Tool.MOVE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Text(if (held != null && stacked) "Tap again for the one under it." else if (color != null) "Tap to recolor, drag to move." else "Drag to move.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    // Only this one goes, the others stay as they lie; with none left there's nothing to move.
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = held != null, onClick = { held?.let { t ->
+                        vm.sfx(Sfx.DELETED); push(); sheet.now = stack(sheet.now, sheet.now.laid.filter { it !== t }); tapped = null; stacked = false
+                        if (sheet.now.laid.none { it.ink == null }) tool = if (t.word) Draw.Tool.TEXT else Draw.Tool.STAMP } }) { GbIcon(Icons.Default.Delete); Text("Remove") } }
                 // The four shades of the photo's palette; a stamp has its own (the line round a border's photo still takes one).
                 if (tool != Draw.Tool.PAPER && tool != Draw.Tool.MOVE && (tool != Draw.Tool.STAMP || hole != null)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     (0..3).forEach { s ->
@@ -273,6 +311,10 @@ fun DrawDialog(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     )
 }
 
+
+@Composable
+private fun ZoomButton(z: PicZoom, onClick: () -> Unit) = AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = onClick) {
+    GbIcon(if (z.on) Icons.Default.ZoomOut else Icons.Default.ZoomIn); Text(if (z.on) "Zoom ×${"%.1f".format(Words.locale, z.zoom)}" else "Zoom") }
 
 /** [c] as [g] draws it, in the colour of the text around it. */
 @Composable

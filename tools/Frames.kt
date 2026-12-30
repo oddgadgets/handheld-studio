@@ -341,6 +341,37 @@ abstract class AnimBase {
       hit("Undo"); got += "undo" to front(); hit("Undo"); got += "undo 2" to front(); hit("Redo"); hit("Redo"); hit("Keep"); val used = kept!!.toSet() - 0
       println("RECOLOR $n: of each palette's own colors ${(1..4).map { k -> (0..3).count { c -> pals[k].argb(c).let { it in used && (1..4).none { o -> o != k && it in (0..3).map(pals[o]::argb) } } } }} missed $missed"); missed.clear(); scen.close() }
     board("recolor", 3, 7) }
+  /** Draw zoomed in and Move's Remove, on a grey photo, a border and a colour photo: dots land under the finger, a pinch right after a touch leaves nothing, a long stroke survives a stray finger; of three stamps the middle one goes and comes back. */
+  private fun drawZoom(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    for (l in looks) { val n = l?.name ?: "plain"; start("nosave" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
+      fun pic() = r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst()
+      fun go(vararg p: Pair<Float, Float>) { pic().performTouchInput { p.forEachIndexed { i, (x, y) -> androidx.compose.ui.geometry.Offset(width * x, height * y).let { if (i == 0) down(it) else moveTo(it) } }; up() }; step(200) }
+      fun pinch(from: Float, to: Float, after: Long = 40, first: Float? = null) { pic().performTouchInput { fun o(x: Float) = androidx.compose.ui.geometry.Offset(width * x, height * 0.5f)
+        down(0, o(0.5f - from)); if (first != null) { moveTo(0, o(first)); advanceEventTime(400); moveTo(0, o(first + 0.02f)) } else advanceEventTime(after); down(1, o(0.5f + from)); for (k in 1..5) { val d = from + (to - from) * k / 5; if (first == null) moveTo(0, o(0.5f - d)); moveTo(1, o(0.5f + d)) }; up(1); up(0) }; step(200) }
+      fun zoomed() = r.onAllNodes(hasText(tr("Zoom"), substring = true) and hasClickAction()).fetchSemanticsNodes().first().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString("")
+      fun zoom() { r.onAllNodes(hasText(tr("Zoom"), substring = true) and hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); step(300) }
+      for ((what, w, h) in listOf(Triple("grey", 128, 112), Triple("border", 256, 224), Triple("color", 128, 112))) { var px: ByteArray? = null; var on: IntArray? = null; val zero = shots(); val color = zero.takeIf { what == "color" }
+        val hole = if (what == "border") android.graphics.Rect(48, 40, 208, 184) else null; val blank = color?.grey() ?: ByteArray(w * h)
+        r.runOnUiThread { vm.drawing = Draw.Job(w, h, blank, "Draw", "Keep", hole, color = color) { p, o -> px = p; on = o } }; step(900)
+        fun drawn(): Set<Pair<Int, Int>> = (if (on != null) on!!.indices.filter { on!![it] != 0 } else px!!.indices.filter { px!![it] != blank[it] }).map { it % w to it / w }.toSet()
+        // A stray touch and then a pinch: nothing's drawn, nothing to undo.
+        pinch(0.1f, 0.2f); val a = zoomed(); snap("$n $what pinch"); zoom(); val b = zoomed(); zoom(); val c = zoomed()
+        val z = if (w > 128) 6f else 3f; val spots = listOf(0.02f to 0.02f, 0.97f to 0.1f, 0.1f to 0.95f, 0.98f to 0.98f, 0.3f to 0.12f); spots.forEach { go(it) }
+        // Later than a pinch would start: the stroke stays.
+        snap("$n $what dots"); hit("Keep"); step(600)
+        val want = spots.map { (x, y) -> ((0.5f + (x - 0.5f) / z) * w).toInt() to ((0.5f + (y - 0.5f) / z) * h).toInt() }.filter { (x, y) -> hole == null || !hole.contains(x, y) }.toSet()
+        println("ZOOM $n $what: $a, $b, $c; dots ${if (drawn() == want) "right" else "WRONG ${drawn()} not $want"}")
+        // Stamps: three, the middle one goes and is undone, then all of them.
+        px = null; on = null; r.runOnUiThread { vm.drawing = Draw.Job(w, h, blank, "Draw", "Keep", null, color = color) { p, o -> px = p; on = o } }; step(900)
+        hit("Stamp"); hit("×2"); go(0.2f to 0.3f); go(0.3f to 0.4f); go(0.7f to 0.7f); hit("Move"); snap("$n $what move"); go(0.3f to 0.4f); zoom(); snap("$n $what picked"); hit("Remove"); snap("$n $what removed"); hit("Undo", last = false); snap("$n $what undone"); hit("Redo", last = false); zoom()
+        go(0.2f to 0.3f); hit("Remove"); go(0.7f to 0.7f); hit("Remove"); snap("$n $what none left"); hit("Pen"); pinch(0.2f, 0.3f, first = 0.45f); val e = zoomed(); hit("Keep"); step(600); println("ZOOM $n $what: after a long stroke $e, dots ${drawn().size} in rows ${drawn().map { it.second }.distinct()}") }
+      println("ZOOM $n no words for $missed"); scen.close() }
+    board(name, 3, 21) }
+  fun drawZoomA() = drawZoom("drawZoomA", null, IntroStyle.DMG)
+  fun drawZoomB() = drawZoom("drawZoomB", IntroStyle.GBC, IntroStyle.GBA)
+  fun drawZoomC() = drawZoom("drawZoomC", IntroStyle.SGB)
+  fun drawZoomD() = drawZoom("drawZoomD", IntroStyle.CTR)
+  fun drawZoomE() = drawZoom("drawZoomE", IntroStyle.GBP)
   fun drawColorA() = drawColor(null, IntroStyle.DMG, IntroStyle.SGB)
   fun drawColorB() = drawColor(IntroStyle.GBP, IntroStyle.CTR, IntroStyle.GBA)
   /** Kits: Play on a sample in every theme, with the menu music on: nothing of the app's own may be heard over it. */
