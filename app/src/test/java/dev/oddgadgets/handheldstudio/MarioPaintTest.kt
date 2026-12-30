@@ -63,7 +63,7 @@ class MarioPaintTest {
     @Test fun `animations are the same only when every picture is`() {
         fun part(v: Int) = CameraSave.Part(1, 1, byteArrayOf(v.toByte()), null)
         assertTrue(Library.samePictures(listOf(part(1), part(2)), listOf(part(1), part(2)))); assertFalse(Library.samePictures(listOf(part(1), part(2)), listOf(part(1), part(3))))
-        assertFalse(Library.samePictures(listOf(part(1)), listOf(part(1), part(3)))); assertTrue(Library.samePictures(null, listOf(part(1))))
+        assertFalse(Library.samePictures(listOf(part(1)), listOf(part(1), part(3)))); assertTrue(Library.samePictures(listOf(part(1)), null)); assertFalse(Library.samePictures(null, listOf(part(1))))
     }
     /** The game itself, when there is one next to the project (never in it). */
     @Test fun `a real game`() { val f = java.io.File(System.getenv("MARIO_PAINT_SFC") ?: "nothing")

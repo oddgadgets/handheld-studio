@@ -37,10 +37,10 @@ object MarioPaint {
     /** [pw] × [ph] dots from dot [x0], [y0] of the sheet at [at], drawn over white. Null when it's empty. */
     private fun picture(d: ByteArray, at: Int, x0: Int, y0: Int, pw: Int, ph: Int): ColorCombine.Layers? {
         val over = IntArray(pw * ph) { i -> argb(color(d, at, ACROSS, x0 + i % pw, y0 + i / pw)) }
-        if (over.all { it == 0 }) return null
-        val paper = ByteArray(pw * ph)
-        return ColorCombine.Layers(pw, ph, listOf(paper, paper, paper, null), over = over)
+        return if (over.all { it == 0 }) null else layers(pw, ph, over)
     }
+    /** What's drawn ([over], 0 where nothing is) on white paper. */
+    internal fun layers(w: Int, h: Int, over: IntArray): ColorCombine.Layers { val paper = ByteArray(w * h); return ColorCombine.Layers(w, h, listOf(paper, paper, paper, null), over = over) }
 
     /** The number of the colour that's just [argb], or 0. */
     internal fun number(argb: Int) = COLORS.indexOf(argb and 0xFFFFFF).takeIf { it > 0 } ?: COLORS.lastIndexOf(argb and 0xFFFFFF).coerceAtLeast(0)

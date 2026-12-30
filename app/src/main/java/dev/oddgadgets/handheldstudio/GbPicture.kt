@@ -166,28 +166,43 @@ fun cameraLuma(src: android.graphics.Bitmap, zoom: Float = 1f, cx: Float = 0.5f,
 object GbExact {
     class Photo(val width: Int, val height: Int, val pixels: ByteArray, val color: ColorCombine.Layers? = null)
 
+    /** What a picture can be, by its size: as big as [bw] × [bh], the photo of [pw] × [ph] in the middle. */
+    private class Kind(val bw: Int, val bh: Int, val pw: Int, val ph: Int, val paint: Boolean = false)
+    // A border is as wide as two bare photos: that size can be either.
+    private val KINDS = listOf(Kind(128, 112, 128, 112), Kind(128, 123, 128, 123), Kind(160, 144, 128, 112), Kind(256, 224, 128, 112), Kind(MarioPaint.W, MarioPaint.H, MarioPaint.W, MarioPaint.H, true)) +
+        MarioPaint.Sheet.entries.map { Kind(it.w, it.h, it.w, it.h, true) }
+
     /**
      * [px] is [w] × [h] ARGB. Bare photos, ones in a frame and ones in a Super Game Boy border are known by their size, at any whole
      * enlargement with every pixel flat; the photo is cut out of the middle. At most four shades (a palette of
-     * [palettes] when they're from one, else by brightness), or the colours three filter shots make. Null for any other picture.
+     * [palettes] when they're from one, else by brightness), or the colours three filter shots make. Mario Paint's drawings and
+     * animations by theirs, in its own colours. Null for any other picture.
      */
-    fun read(px: IntArray, w: Int, h: Int, palettes: List<List<Int>> = emptyList()): Photo? {
-        // A border is as wide as two bare photos: that size can be either.
-        sizes@ for ((bw, bh, ph) in listOf(Triple(128, 112, 112), Triple(128, 123, 123), Triple(160, 144, 112), Triple(256, 224, 112))) {
-            if (w % bw != 0 || h % bh != 0 || w / bw != h / bh) continue
-            val k = w / bw; val x0 = (bw - 128) / 2; val y0 = (bh - ph) / 2
-            val out = IntArray(128 * ph)
-            for (y in 0 until ph) for (x in 0 until 128) {
-                val at = (y0 + y) * k * w + (x0 + x) * k; val c = px[at]
-                if (c ushr 24 != 255) continue@sizes
-                for (j in 0 until k) for (i in 0 until k) if (px[at + j * w + i] != c) continue@sizes
-                out[y * 128 + x] = c and 0xFFFFFF
-            }
-            // Made of 2 × 2 blocks: the middle of a bare photo with something wrong in it, not a border's photo.
-            if (bw == 256 && out.indices.all { out[it] == out[it / 256 * 256 + it % 128 / 2 * 2] }) return null
-            shades(out, palettes)?.let { return Photo(128, ph, it) }; layers(out, ph)?.let { return Photo(128, ph, it.grey(), it) }
+    fun read(px: IntArray, w: Int, h: Int, palettes: List<List<Int>> = emptyList()): Photo? = Reader(w, h).run { if (add(px)) photos(palettes)?.single() else null }
+
+    /** The same for pictures that belong together (a GIF's): all of one kind, their shades told from all of them. */
+    class Reader(private val w: Int, private val h: Int) {
+        private var can = KINDS.filter { w % it.bw == 0 && h % it.bh == 0 && w / it.bw == h / it.bh }.map { it to ArrayList<IntArray>() }
+        /** Whether they can still be something. */
+        fun add(px: IntArray): Boolean { can = can.filter { (k, all) -> cut(px, w, k)?.let { all += it } != null }; return can.isNotEmpty() }
+        fun photos(palettes: List<List<Int>> = emptyList()): List<Photo>? = can.firstNotNullOfOrNull { (k, all) -> val n = k.pw * k.ph
+            val px = IntArray(n * all.size).also { o -> all.forEachIndexed { i, p -> p.copyInto(o, i * n) } }
+            fun layers(l: (Int) -> ColorCombine.Layers) = all.indices.map { l(it).let { c -> Photo(k.pw, k.ph, c.grey(), c) } }
+            if (k.paint) return@firstNotNullOfOrNull if (px.all { MarioPaint.number(it) != 0 }) layers { MarioPaint.layers(k.pw, k.ph, IntArray(n) { i -> all[it][i].let { c -> if (c == 0xFFFFFF) 0 else 0xFF000000.toInt() or c } }) } else null
+            shades(px, palettes)?.let { s -> all.indices.map { Photo(k.pw, k.ph, s.copyOfRange(it * n, (it + 1) * n)) } } ?: if (steps(px)) layers { layers(all[it], k.ph) } else null }
+    }
+
+    /** The middle of [px], one of each block of the same dots; null when it isn't made of those. */
+    private fun cut(px: IntArray, w: Int, s: Kind): IntArray? {
+        val k = w / s.bw; val x0 = (s.bw - s.pw) / 2; val y0 = (s.bh - s.ph) / 2; val out = IntArray(s.pw * s.ph)
+        for (y in 0 until s.ph) for (x in 0 until s.pw) {
+            val at = (y0 + y) * k * w + (x0 + x) * k; val c = px[at]
+            if (c ushr 24 != 255) return null
+            for (j in 0 until k) for (i in 0 until k) if (px[at + j * w + i] != c) return null
+            out[y * s.pw + x] = c and 0xFFFFFF
         }
-        return null
+        // Made of 2 × 2 blocks: the middle of a bare photo with something wrong in it, not a border's photo.
+        return out.takeUnless { s.bw == 256 && out.indices.all { out[it] == out[it / 256 * 256 + it % 128 / 2 * 2] } }
     }
 
     internal fun luma(c: Int) = (299 * (c shr 16 and 255) + 587 * (c shr 8 and 255) + 114 * (c and 255)) / 1000
@@ -205,8 +220,8 @@ object GbExact {
     }
 
     /** Every channel only has the camera's four steps: it was made of three photos. */
-    private fun layers(px: IntArray, h: Int): ColorCombine.Layers? {
-        if (px.any { c -> (c shr 16 and 255) % 85 != 0 || (c shr 8 and 255) % 85 != 0 || (c and 255) % 85 != 0 }) return null
+    private fun steps(px: IntArray) = px.none { c -> (c shr 16 and 255) % 85 != 0 || (c shr 8 and 255) % 85 != 0 || (c and 255) % 85 != 0 }
+    private fun layers(px: IntArray, h: Int): ColorCombine.Layers {
         return ColorCombine.Layers(128, h, listOf(16, 8, 0).map { s -> ByteArray(px.size) { (3 - (px[it] shr s and 255) / 85).toByte() } } + null)
     }
 }

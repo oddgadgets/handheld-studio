@@ -41,6 +41,8 @@ internal fun why(e: Throwable): String = when {
 fun CamViewModel.startConvert(uri: Uri) = viewModelScope.launch {
     if (dsPhoto(uri)) return@launch
     try {
+        val gif = withContext(Dispatchers.IO) { if (ctx.contentResolver.openInputStream(uri)!!.use { GifFile.looksLike(readUpTo(it, GifFile.HEAD, short = true)) }) GifFile.of(bytes(uri)) else null }
+        if (gif != null && gif.count > 1) { openGif(gif); return@launch }
         val src = withContext(Dispatchers.IO) { readPicture(uri) }
         // Already a Game Boy photo: pixel for pixel, nothing to set.
         val exact = withContext(Dispatchers.Default) {
@@ -53,22 +55,56 @@ fun CamViewModel.startConvert(uri: Uri) = viewModelScope.launch {
             landing(null) { library = withContext(Dispatchers.IO) { if (exact.color != null) Library.addColor(ctx, exact.color, null, savedAt = System.currentTimeMillis()) else Library.add(ctx, p); Library.load(ctx) } }
             return@launch
         }
-        converting = withContext(Dispatchers.IO) { small(src) }
-        convertBrightness = GbPicture.DEFAULT_BRIGHTNESS; convertContrast = GbPicture.DEFAULT_CONTRAST
-        convertZoom = 1f; convertX = 0.5f; convertY = 0.5f
+        frame(listOf(withContext(Dispatchers.IO) { small(src) }))
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
+/** [all] (more than one move, [ms] each) in the window that makes them the camera's. */
+private fun CamViewModel.frame(all: List<Bitmap>, ms: Int = 0) {
+    convertMore = all.drop(1); convertMs = ms; converting = all[0]
+    convertBrightness = GbPicture.DEFAULT_BRIGHTNESS; convertContrast = GbPicture.DEFAULT_CONTRAST
+    convertZoom = 1f; convertX = 0.5f; convertY = 0.5f
+}
+/** A GIF that moves: Game Boy photos and Mario Paint's pictures as they are, others to be framed like any picture. */
+private suspend fun CamViewModel.openGif(g: GifFile) {
+    if (busy != null) return
+    busy = "Getting the photos…"
+    val ways = palettes.map { it.colors }; var exact: List<GbExact.Photo>? = null; val pics = ArrayList<Bitmap>()
+    // So many, spread over a longer one.
+    val n = minOf(g.count, GIF_MOST); val ms = (g.ms.toLong() * g.count / n).toInt()
+    fun turn(i: Int) = (i.toLong() * n / g.count).toInt().let { k -> i == 0 || k != ((i - 1).toLong() * n / g.count).toInt() }
+    try { withContext(Dispatchers.Default) {
+        val r = GbExact.Reader(g.w, g.h); var ok = true
+        g.play { i, px -> if (turn(i)) ok = r.add(px); ok }
+        if (ok) exact = r.photos(ways)
+        if (exact == null) { val k = minOf(1.0, 1024.0 / maxOf(g.w, g.h), Math.sqrt(GIF_ROOM / n / g.w / g.h)); val w = (g.w * k).toInt().coerceAtLeast(1); val h = (g.h * k).toInt().coerceAtLeast(1)
+            g.play { i, px -> if (turn(i)) pics += Bitmap.createScaledBitmap(Bitmap.createBitmap(px, g.w, g.h, Bitmap.Config.ARGB_8888), w, h, true); true } }
+    } } finally { busy = null }
+    exact?.let { keepMoving(it.map { p -> CameraSave.Photo(98, -1, p.width, p.height, p.pixels, deleted = false, empty = false, color = p.color) }, ms) } ?: frame(pics, ms)
+}
+/** Pictures of a GIF at most, and dots of all of them together. */
+private const val GIF_MOST = 200; private const val GIF_ROOM = 8_000_000.0
+/** [all] as one animation in the library. */
+private suspend fun CamViewModel.keepMoving(all: List<CameraSave.Photo>, ms: Int) = all[0].let { p ->
+    bringPics(listOf(GbPrinterWeb.Pic(CameraSave.Photo(98, -1, p.width, p.height, p.pixels, deleted = false, empty = false, color = p.color, parts = all.map { CameraSave.Part(it.width, it.height, it.pixels, it.color) }, frameMs = ms), "Animation", 0))) }
+/** [src] as the window has it now: a photo of the camera's. */
+internal fun CamViewModel.converted(src: Bitmap): CameraSave.Photo { val l = if (convertColor) convertLayers(src) else null
+    return CameraSave.Photo(98, -1, GbPicture.W, GbPicture.H, l?.grey() ?: GbPicture.fromLuma(cameraLuma(src, convertZoom, convertX, convertY), convertBrightness, convertContrast), deleted = false, empty = false, label = "Your picture", color = l) }
 /** [src], at most 1024 dots wide and high. */
 internal fun small(src: Bitmap): Bitmap { val k = 1024f / maxOf(src.width, src.height)
     return if (k < 1f) Bitmap.createScaledBitmap(src, (src.width * k).toInt().coerceAtLeast(1), (src.height * k).toInt().coerceAtLeast(1), true) else src }
-fun CamViewModel.cancelConvert() { converting = null }
+fun CamViewModel.cancelConvert() { converting = null; convertMore = emptyList() }
 
 /** Keeps the converted picture in the library, from where it can be printed, shared or put on the camera. */
 fun CamViewModel.keepConverted() = viewModelScope.launch {
     val src = converting ?: return@launch
-    if (convertColor) { val l = withContext(Dispatchers.Default) { convertLayers(src) }; converting = null; keepColor(l); return@launch }
-    val px = GbPicture.fromLuma(cameraLuma(src, convertZoom, convertX, convertY), convertBrightness, convertContrast)
-    val p = CameraSave.Photo(98, -1, GbPicture.W, GbPicture.H, px, deleted = false, empty = false, label = "Your picture")
+    if (convertMore.isNotEmpty()) {
+        val all = listOf(src) + convertMore; cancelConvert(); busy = "Making it…"
+        try { val made = withContext(Dispatchers.Default) { all.map { converted(it) } }; busy = null; keepMoving(made, convertMs) }
+        catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) } finally { busy = null }
+        return@launch
+    }
+    val p = withContext(Dispatchers.Default) { converted(src) }
+    p.color?.let { converting = null; keepColor(it); return@launch }
     try {
         val had = library.mapTo(HashSet()) { it.id }
         library = withContext(Dispatchers.IO) { Library.add(ctx, p); Library.load(ctx) }

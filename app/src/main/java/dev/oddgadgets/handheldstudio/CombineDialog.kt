@@ -32,15 +32,11 @@ import kotlinx.coroutines.flow.first
  */
 @Composable
 internal fun ConvertDialog(vm: CamViewModel, src: android.graphics.Bitmap) {
-    val luma = remember(src, vm.convertZoom, vm.convertX, vm.convertY) { cameraLuma(src, vm.convertZoom, vm.convertX, vm.convertY) }
-    val px = remember(luma, vm.convertBrightness, vm.convertContrast) { GbPicture.fromLuma(luma, vm.convertBrightness, vm.convertContrast) }
-    val layers = remember(src, vm.convertColor, vm.convertZoom, vm.convertX, vm.convertY, vm.convertBrightness, vm.convertContrast) {
-        if (vm.convertColor) vm.convertLayers(src) else null
+    // A GIF plays while it's framed.
+    val reel = remember(src, vm.convertColor, vm.convertZoom, vm.convertX, vm.convertY, vm.convertBrightness, vm.convertContrast, vm.palette) {
+        val all = listOf(src) + vm.convertMore; Reel(all.size) { evenPixels(PhotoRenderer.render(vm.converted(all[it]), vm.palette)).asImageBitmap() }
     }
-    val bmp = remember(px, layers, vm.palette) {
-        val p = CameraSave.Photo(98, -1, GbPicture.W, GbPicture.H, px, deleted = false, empty = false, color = layers)
-        evenPixels(PhotoRenderer.render(p, vm.palette)).asImageBitmap()
-    }
+    val bmp = reel.playing(vm.convertMs.coerceAtLeast(60).toLong())
     AppDialog(
         onDismissRequest = { vm.cancelConvert() },
         title = { Text("Your picture") },

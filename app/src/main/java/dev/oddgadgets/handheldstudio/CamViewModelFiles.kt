@@ -43,8 +43,9 @@ internal inline fun <T> CamViewModel.pieces(uri: Uri, use: (PlayerBorders.Reader
         use(PlayerBorders.Reader { at, n -> val b = java.nio.ByteBuffer.allocate(n); var p = at; while (b.hasRemaining()) { val k = ch.read(b, p); if (k <= 0) break; p += k }; b.array() }) } }
 /** A whole file, up to 64 MB (the biggest game is 32): a film picked by accident must not take all memory. */
 internal suspend fun CamViewModel.bytes(uri: Uri): ByteArray = withContext(Dispatchers.IO) { ctx.contentResolver.openInputStream(uri)!!.use { readUpTo(it, 64 shl 20) } }
-internal fun readUpTo(s: java.io.InputStream, most: Int): ByteArray { val o = java.io.ByteArrayOutputStream(); val b = ByteArray(65536)
-    while (true) { val k = s.read(b); if (k < 0) return o.toByteArray(); if (o.size() + k > most) throw java.io.IOException("That file is too big."); o.write(b, 0, k) } }
+/** [short]: only that many, however much there is. */
+internal fun readUpTo(s: java.io.InputStream, most: Int, short: Boolean = false): ByteArray { val o = java.io.ByteArrayOutputStream(); val b = ByteArray(65536)
+    while (true) { val k = s.read(b); if (k < 0) return o.toByteArray(); if (o.size() + k > most) if (short) return o.toByteArray() + b.copyOf(most - o.size()) else throw java.io.IOException("That file is too big."); o.write(b, 0, k) } }
 /** Borders and frames out of several files at once. */
 fun CamViewModel.openGames(uris: List<Uri>, fromCard: Boolean = false) {
     if (uris.size == 1 && !fromCard) { openSaveFile(uris[0]); return }
@@ -93,7 +94,7 @@ fun CamViewModel.openShared(uris: List<Uri>) = viewModelScope.launch {
     if (asked.isNotEmpty()) importAsk = asked
     if (three.isEmpty() && unzipped.isEmpty() && made.isEmpty() && asked.isEmpty()) (other ?: zips.firstOrNull())?.let { u ->
         // An ordinary picture becomes a photo in the library, as Add a picture… does it.
-        if (StereoImport.isPicture(fileName(u).orEmpty()) || ctx.contentResolver.getType(u).orEmpty().startsWith("image/")) { wantPage = Page.LIBRARY; startConvert(u) } else openSaveFile(u) }
+        if (StereoImport.isPicture(fileName(u).orEmpty()) || fileName(u).orEmpty().endsWith(".gif", true) || ctx.contentResolver.getType(u).orEmpty().startsWith("image/")) { wantPage = Page.LIBRARY; startConvert(u) } else openSaveFile(u) }
 }
 private fun CamViewModel.picture(u: Uri): android.graphics.Bitmap = readPicture(u)
 /** The two pictures of a phone's spatial photo ([HeicPair]), or null for an ordinary HEIC. */
@@ -424,7 +425,7 @@ internal fun CamViewModel.keepPainting(job: Painting, name: String, make: () -> 
 }
 
 /** [pics] into the library, the ones that aren't there yet; [lost]: how many of the file couldn't be read. */
-private suspend fun CamViewModel.bringPics(pics: List<GbPrinterWeb.Pic>, lost: Int = 0) {
+internal suspend fun CamViewModel.bringPics(pics: List<GbPrinterWeb.Pic>, lost: Int = 0) {
     val new = pics.filter { !inLibrary(it.photo) }.distinctBy { it.photo.pixels.contentHashCode() to it.photo.color?.over.contentHashCode() }
     if (new.isEmpty()) { sfx(if (pics.isEmpty()) Sfx.ERROR else Sfx.CLICK); message = if (pics.isEmpty()) "No photos in that file." else "They're all in the library already."; return }
     wantPage = Page.LIBRARY

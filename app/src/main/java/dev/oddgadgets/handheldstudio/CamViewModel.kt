@@ -1410,6 +1410,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A phone picture being turned into a camera photo (shrunk to at most 1024 px), with where it's cropped. */
     var converting by mutableStateOf<Bitmap?>(null); internal set
+    /** The rest of it when it moves (a GIF), and how long each stays. */
+    internal var convertMore: List<Bitmap> = emptyList(); internal var convertMs = 0
     var convertZoom by mutableStateOf(1f)
     var convertX by mutableStateOf(0.5f)
     var convertY by mutableStateOf(0.5f)

@@ -36,8 +36,8 @@ object Library {
         fun samePicture(p: CameraSave.Photo) = p.width == width && p.height == height && p.pixels.contentEquals(pixels) && p.color?.over contentEquals color?.over && samePictures(parts, p.parts)
     }
 
-    /** Two animations are only the same when every picture is; one on its own is found in the animation it starts. */
-    fun samePictures(a: List<CameraSave.Part>?, b: List<CameraSave.Part>?) = a == null || b == null || a.size == b.size &&
+    /** Two animations are only the same when every picture is; one on its own ([b] without) is found in the animation it starts, not the other way round. */
+    fun samePictures(a: List<CameraSave.Part>?, b: List<CameraSave.Part>?) = b == null || a != null && a.size == b.size &&
         a.indices.all { a[it].pixels.contentEquals(b[it].pixels) && a[it].color?.over.contentEquals(b[it].color?.over) }
 
     private const val MAGIC = "GBCL"

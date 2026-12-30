@@ -2473,6 +2473,25 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       open(photo(c)); snap("$n color"); hit("Dithered"); snap("$n dithered"); r.runOnUiThread { vm.painting!!.full = true }; step(300); snap("$n too much"); hit("Leave out its animation"); hit("Cancel"); println("PAINT $n closed ${vm.painting == null}")
       open(photo(null, 5)); snap("$n moving"); hit("9 pictures"); snap("$n nine"); hit("Cancel"); println("PAINT $n no words for $missed"); scen.close() }
     board(name, 3, 9) }
+  /** GIFs opened: one of Game Boy photos (its first is in the library as a still) comes in as it is, opened again it's there already; any other is framed while it plays, in grey and in colour. */
+  private fun gifs(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
+    val greys = intArrayOf(-1, 0xFFAAAAAA.toInt(), 0xFF555555.toInt(), 0xFF000000.toInt()); val g = shots().grey(); val still = List(4) { k -> ByteArray(g.size) { i -> g[(i + k * 6) % g.size] } }
+    val exact = file("photos.gif", Merge.gif(still.map { px -> IntArray(256 * 224) { greys[px[it / 512 * 128 + it % 256 / 2].toInt()] } }, 256, 224, 200))
+    val other = file("ball.gif", Merge.gif(List(8) { k -> IntArray(300 * 200) { val x = it % 300; val y = it / 300; val dx = x - 60 - k * 25; val dy = y - 100; if (dx * dx + dy * dy < 1600) 0xFFE02020.toInt() else 0xFF000000.toInt() or (x / 30 * 25 shl 8) or (200 - y / 20 * 16) } }, 300, 200, 120))
+    for (l in looks) { val n = l?.name ?: "plain"; Library.load(app).forEach { Library.remove(app, it.id) }; Library.add(app, CameraSave.Photo(98, -1, 128, 112, still[0], deleted = false, empty = false))
+      start("gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
+      fun wait(of: () -> Boolean) { for (i in 0..60) { if (of()) break; Thread.sleep(50); step(80) } }
+      fun open(u: Uri) { vm.message = null; r.runOnUiThread { vm.openShared(listOf(u)) }; wait { vm.message != null || vm.converting != null }; step(700) }
+      fun tell(w: String) = println("PAINT $n $w: ${vm.library.map { "${it.from} ${it.width}x${it.height} parts ${it.parts?.size} ms ${it.frameMs}${if (it.color != null) " color" else ""}" }} says ${vm.message}, busy ${vm.busy}")
+      open(exact); tell("exact"); got += "$n in" to front(); r.onAllNodes(hasClickAction() and hasContentDescription(tr("Animation"), substring = true)).onFirst().performClick(); Thread.sleep(300); step(900); got += "$n viewer" to front(); back(); step(500); open(exact); tell("again")
+      open(other); got += "$n framing" to front(); Thread.sleep(200); step(500); got += "$n later" to front(); hit("Color photo"); step(400); got += "$n colors" to front(); vm.message = null; hit("Keep in library"); wait { vm.message != null }; step(900); tell("other"); got += "$n kept" to front()
+      println("PAINT $n no words for $missed"); scen.close() }
+    board(name, 2, 7) }
+  fun gifsA() = gifs("gifsA", null, IntroStyle.DMG)
+  fun gifsB() = gifs("gifsB", IntroStyle.GBC, IntroStyle.GBA)
+  fun gifsC() = gifs("gifsC", IntroStyle.SGB, IntroStyle.GBP)
+  fun gifsD() = gifs("gifsD", IntroStyle.CTR)
   fun toPaintA() = toPaint("toPaintA", null, IntroStyle.DMG)
   fun toPaintB() = toPaint("toPaintB", IntroStyle.GBC, IntroStyle.GBA)
   fun toPaintC() = toPaint("toPaintC", IntroStyle.SGB, IntroStyle.GBP)
