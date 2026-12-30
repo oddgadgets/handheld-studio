@@ -25,13 +25,16 @@ object Library {
     class Item(val id: Long, val savedAt: Long, val from: String, val width: Int, val height: Int, val pixels: ByteArray,
                val color: ColorCombine.Layers? = null, val binnedAt: Long? = null,
                /** An animation's frames or a merge's photos, and ms per frame (0 = a merge). */
-               val parts: List<CameraSave.Part>? = null, val frameMs: Int = 0, val info: PhotoInfo? = null) {
+               val parts: List<CameraSave.Part>? = null, val frameMs: Int = 0, val info: PhotoInfo? = null,
+               /** The song under an animation's video ([Tune.key]). */ val song: String? = null) {
+        /** The same picture with something else said about it. */
+        fun with(from: String = this.from, binnedAt: Long? = null, info: PhotoInfo? = this.info, song: String? = this.song) = Item(id, savedAt, from, width, height, pixels, color, binnedAt, parts, frameMs, info, song)
         /** As a photo for the viewer, numbered after the camera's own. */
         fun photo(n: Int): CameraSave.Photo {
             val day = SimpleDateFormat(tr("d MMM"), Words.locale).format(Date(savedAt))
             // In the bin: crossed out like a deleted photo on the cartridge, until it's gone for good.
             return CameraSave.Photo(CameraSave.LIBRARY_BASE + n, -1, width, height, pixels, deleted = binnedAt != null, empty = false,
-                label = "$from · $day", stem = "Handheld-Studio-library-$id", color = color, binnedAt = binnedAt, parts = parts, frameMs = frameMs, info = info)
+                label = "$from · $day", stem = "Handheld-Studio-library-$id", color = color, binnedAt = binnedAt, parts = parts, frameMs = frameMs, info = info, song = song)
         }
         /** In the Library's Mario Paint tab instead of between the photos. */
         val paint = MarioPaint.owns(width, height, parts, frameMs)
@@ -47,8 +50,9 @@ object Library {
      *  3: adds the parts of an animation or merge (a count, then ms per frame (0 = merge), each part's size and pixels).
      *  4: after each part, its colour layers like in 2.
      *  5: ends with what the camera wrote down with it (owner, comment, how long it took, whether it was traded), empty if nothing.
-     *  6: after each colour layers, what's drawn on them (its packed size, 0 = nothing). Only written when something is. */
-    private const val VERSION = 6
+     *  6: after each colour layers, what's drawn on them (its packed size, 0 = nothing). Only written when something is.
+     *  7: ends with an animation's song. Only written when it has one. */
+    private const val VERSION = 7
     const val COLOR = "Color photo"
     /** The largest side a kept picture can have (a long panorama). */
     const val MAX_SIDE = 8192
@@ -79,7 +83,7 @@ object Library {
     fun encode(item: Item): ByteArray = ByteArrayOutputStream().also { bytes ->
         DataOutputStream(bytes).use { o ->
             // Without a drawing the file stays one that versions before 0.6.14 read too.
-            val version = if (item.color?.over != null || item.parts.orEmpty().any { it.color?.over != null }) 6 else 5
+            val version = if (item.song != null) 7 else if (item.color?.over != null || item.parts.orEmpty().any { it.color?.over != null }) 6 else 5
             o.writeBytes(MAGIC); o.writeByte(version)
             o.writeLong(item.id); o.writeLong(item.savedAt); o.writeUTF(item.from)
             o.writeShort(item.width); o.writeShort(item.height)
@@ -90,6 +94,7 @@ object Library {
             if (f.isNotEmpty()) { o.writeShort(item.frameMs); f.forEach { o.writeShort(it.width); o.writeShort(it.height); o.write(pack(it.pixels)); o.color(it.color, version) } }
             val about = item.info ?: PhotoInfo()
             o.writeUTF(about.owner); o.writeUTF(about.comment); o.writeUTF(about.shot); o.writeBoolean(about.copy)
+            item.song?.let(o::writeUTF)
         }
     }.toByteArray()
 
@@ -116,7 +121,7 @@ object Library {
                 }
             }
             val info = if (version >= 5) { val owner = i.readUTF(); val comment = i.readUTF(); val shot = i.readUTF(); PhotoInfo(owner, comment, i.readBoolean(), shot).orNull() } else null
-            Item(id, at, from, w, h, px, color, parts = parts, frameMs = ms, info = info)
+            Item(id, at, from, w, h, px, color, parts = parts, frameMs = ms, info = info, song = if (version >= 7) i.readUTF() else null)
         }
     }.getOrNull()
 
@@ -138,7 +143,7 @@ object Library {
         val files = dir(ctx).listFiles { f -> f.name.endsWith(".gbcl") }.orEmpty()
         if (known.size > files.size) known.keys.retainAll(files.map { it.path }.toSet())
         return files.mapNotNull(::item)
-            .map { if (it.id in left) Item(it.id, it.savedAt, it.from, it.width, it.height, it.pixels, it.color, left[it.id], it.parts, it.frameMs, it.info) else it }
+            .map { if (it.id in left) it.with(binnedAt = left[it.id]) else it }
             .sortedByDescending { it.savedAt }
     }
 
@@ -184,9 +189,9 @@ object Library {
 
     /** An animation: the frames in order (all one size), [ms] each. */
     fun addAnimation(ctx: Context, frames: List<CameraSave.Photo>, ms: Int, id: Long? = null, now: Long = System.currentTimeMillis(), savedAt: Long = now,
-                     name: String = "Animation"): Item {
+                     name: String = "Animation", song: String? = null): Item {
         val first = frames[0]
-        val item = Item(id ?: (now * 100 + 95), savedAt, name, first.width, first.height, first.pixels.copyOf(), parts = parts(frames), frameMs = ms.coerceAtLeast(1))
+        val item = Item(id ?: (now * 100 + 95), savedAt, name, first.width, first.height, first.pixels.copyOf(), parts = parts(frames), frameMs = ms.coerceAtLeast(1), song = song)
         put(ctx, item)
         return item
     }
@@ -208,17 +213,16 @@ object Library {
 
     /** A photo from another app's library, with the day it was taken there. [n]: its place among those coming in now. */
     fun bring(ctx: Context, p: CameraSave.Photo, name: String, savedAt: Long, n: Int, now: Long): Item =
-        Item((now + n) * 100 + 94, savedAt, name, p.width, p.height, p.pixels, p.color, parts = p.parts, frameMs = p.frameMs, info = p.info).also { put(ctx, it) }
+        Item((now + n) * 100 + 94, savedAt, name, p.width, p.height, p.pixels, p.color, parts = p.parts, frameMs = p.frameMs, info = p.info, song = p.song).also { put(ctx, it) }
 
     /** A new name for a kept photo (what it's listed and saved under); the rest stays as it was. */
-    fun rename(ctx: Context, item: Item, name: String) {
-        val renamed = Item(item.id, item.savedAt, name, item.width, item.height, item.pixels, item.color, null, item.parts, item.frameMs, item.info)
-        put(ctx, renamed)
-    }
+    fun rename(ctx: Context, item: Item, name: String) = put(ctx, item.with(from = name))
+    /** Another song for an animation; null for none. */
+    fun song(ctx: Context, item: Item, key: String?) = put(ctx, item.with(song = key))
 
     /** Another comment with a kept photo; "" for none. */
     fun comment(ctx: Context, item: Item, text: String) =
-        put(ctx, Item(item.id, item.savedAt, item.from, item.width, item.height, item.pixels, item.color, null, item.parts, item.frameMs, (item.info ?: PhotoInfo()).with(text)))
+        put(ctx, item.with(info = (item.info ?: PhotoInfo()).with(text)))
 
     fun remove(ctx: Context, id: Long) { File(dir(ctx), "$id.gbcl").delete(); unbin(ctx, listOf(id)) }
 }

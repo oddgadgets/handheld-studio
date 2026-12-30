@@ -18,6 +18,7 @@ class LsdjSave(bytes: ByteArray) {
     class SongFile(override val name: String, val version: Int, val song: ByteArray) : Tune {
         override val folder get() = "LSDj"
         override fun named(name: String) = SongFile(name, version, song)
+        override val key by lazy { tuneKey(byteArrayOf(version.toByte()), song) }
         /** The .lsdsng bytes: 8 name bytes, the version, the song packed into blocks numbered from 1. */
         override fun bytes(): ByteArray {
             val blocks = pack(song, (1..MAX_FILE_BLOCKS).toList()) ?: throw IOException("That song is too big.")

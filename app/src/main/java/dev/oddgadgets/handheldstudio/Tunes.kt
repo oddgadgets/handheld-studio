@@ -11,7 +11,10 @@ interface Tune {
     /** Whether [file] (kept before) is this song. */
     fun same(file: ByteArray): Boolean = file.contentEquals(bytes())
     fun named(name: String): Tune
+    /** Known by its notes, whatever it's called: what an animation keeps of its song. */
+    val key: String
 }
+internal fun tuneKey(vararg b: ByteArray) = java.security.MessageDigest.getInstance("SHA-1").also { d -> b.forEach(d::update) }.digest().take(8).joinToString("") { "%02x".format(it) }
 
 /** One song and what it takes to hear it. All sound is stereo, 16-bit, at 44100. */
 interface TunePlayer {

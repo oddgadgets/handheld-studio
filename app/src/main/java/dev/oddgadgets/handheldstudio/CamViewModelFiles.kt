@@ -310,7 +310,7 @@ fun CamViewModel.photoWindow(p: CameraSave.Photo): android.graphics.RectF = runC
     w
 }.getOrElse { android.graphics.RectF(0f, 0f, 1f, 1f) }
 
-fun CamViewModel.savePhoto(photo: CameraSave.Photo) = if (photo.stereo != null) saveStereoFiles(listOf(photo)) else if (photo.frames != null) saveAnimation(photo.stills, photo.frameMs)
+fun CamViewModel.savePhoto(photo: CameraSave.Photo) = if (photo.stereo != null) saveStereoFiles(listOf(photo)) else if (photo.frames != null) saveAnimation(photo.stills, photo.frameMs, songOf(photo.song))
     else saveFile("Saved ${photo.title} to Pictures/Handheld Studio.", SaveFx.Kind.PHOTO, listOf(photo)) { Storage.savePng(ctx, exportBitmap(photo), "${photo.fileStem}-${Storage.stamp()}", "") }
 
 /**
@@ -394,9 +394,9 @@ private suspend fun CamViewModel.bringPaint(all: List<Pair<String, MarioPaint.Sa
     if (all.all { it.second.empty }) { sfx(Sfx.ERROR); message = "That save is empty."; return }
     busy = "Getting the photos…"
     try {
-        fun photo(l: ColorCombine.Layers, ms: Int = 0, parts: List<CameraSave.Part>? = null) = CameraSave.Photo(97, -1, l.width, l.height, l.grey(), deleted = false, empty = false, color = l, parts = parts, frameMs = ms)
+        fun photo(l: ColorCombine.Layers, ms: Int = 0, parts: List<CameraSave.Part>? = null, song: String? = null) = CameraSave.Photo(97, -1, l.width, l.height, l.grey(), deleted = false, empty = false, color = l, parts = parts, frameMs = ms, song = song)
         val pics = withContext(Dispatchers.Default) { all.flatMap { (_, s) -> listOfNotNull(s.drawing?.let { GbPrinterWeb.Pic(photo(it), "Mario Paint", 0) },
-            s.frames.takeIf { it.isNotEmpty() }?.let { f -> GbPrinterWeb.Pic(if (f.size == 1) photo(f[0]) else photo(f[0], s.ms, f.map { CameraSave.Part(it.width, it.height, it.grey(), it) }), "Mario Paint animation", 0) }) } }
+            s.frames.takeIf { it.isNotEmpty() }?.let { f -> GbPrinterWeb.Pic(if (f.size == 1) photo(f[0]) else photo(f[0], s.ms, f.map { CameraSave.Part(it.width, it.height, it.grey(), it) }, s.song?.key), "Mario Paint animation", 0) }) } }
         if (pics.isNotEmpty()) bringPics(pics)
         val songs = all.mapNotNull { (name, s) -> s.song?.named(name) }
         if (songs.isNotEmpty()) { val new = putSongs(songs) > 0; if (pics.isEmpty()) message = null

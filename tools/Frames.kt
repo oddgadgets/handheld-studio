@@ -2693,6 +2693,30 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.editSong() }; wait(4); tap(2, 6); r.runOnUiThread { vm.parkEdit() }; val f = File(app.filesDir, "song-open.paintsong"); check("$n parked", f.exists() && PaintSong.read(f.readBytes())!!.has(2, 6)); hit("Close"); wait(3); hit("Throw away"); wait(4); check("$n not parked any more", !f.exists())
       println("PAINT $n done, no words for $missed"); scen.close() }
     board(name, 2, 13) }
+  /** A song under an animation: from one save it comes picked; None and back; a new name, a change and a deleted song; no chip for a GIF or a still photo; the game asked for when it's needed. */
+  private fun songVideo(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
+    fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $what") }
+    val tune = PaintSongTest.song(9, false, 150, listOf(0, 0, 2, 5), listOf(4, 1, 3, 9)); val game = PaintSongTest.game(0xC00E4, 0x17310, tune).also { r -> MarioPaintTest.game(0x50000, 0x72400).let { g -> g.copyInto(r, 0x50000, 0x50000, 0x60000); g.copyInto(r, 0x72000, 0x72000, 0x78000); g.copyInto(r, 0x7FC0, 0x7FC0, 0x7FE0) } }
+    val save = MarioPaintTest.pack(MarioPaintTest.blank().also { d -> for (y in 0 until 60) for (x in 0 until 60) { MarioPaintTest.dot(d, 0x6000, 40 + x, 40 + y, 1); for (n in 0..3) MarioPaintTest.dot(d, 0, 20 + n % 2 * 128 + x, 10 + n / 2 * 88 + y / (n + 1), 7) }; PaintSongTest.song(24, true, 80, *List(12) { listOf(it * 2, it % 3, it, 1 + it) }.toTypedArray()).copyInto(d, 0xB800) })
+    for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      start("nosave" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
+      fun wait(k: Int = 12) = repeat(k) { Thread.sleep(40); step(100) }
+      fun until(k: Int = 300, ok: () -> Boolean) { var i = 0; while (!ok() && i++ < k) { Thread.sleep(25); step(40) } }
+      fun anim() = vm.libraryPhotos.first { it.frames != null }
+      fun chips() = r.onAllNodes(hasText(tr("Song: X").replace("X", ""), substring = true)).fetchSemanticsNodes().size
+      r.runOnUiThread { vm.openSaveFile(file("my tune.srm", save)) }; until { vm.library.size >= 2 && vm.keptSongs.isNotEmpty() }; wait(20); vm.message = null; check("$n linked ${anim().song} ${vm.keptSongs.map { it.song.key }}", vm.songOf(anim().song)?.name == "my tune")
+      r.runOnUiThread { vm.wantPage = Page.PAINT }; wait(20); r.onAllNodes(hasClickAction() and hasContentDescription(tr("Mario Paint animation"), substring = true, ignoreCase = true)).onFirst().performClick(); wait(20)
+      try { r.onAllNodes(hasText("MP4")).onFirst().performScrollTo() } catch (e: Throwable) { missed += "scroll" }; step(400); check("$n none for a GIF", chips() == 0); snap("$n gif"); hit("MP4"); wait(3); check("$n chip", chips() == 1); snap("$n song")
+      r.onAllNodes(hasText("my tune", substring = true, ignoreCase = true) and hasClickAction()).onFirst().performClick(); step(500); snap("$n menu"); hit("None"); wait(6); check("$n none", anim().song == null); snap("$n none"); r.runOnUiThread { vm.pickSong(anim(), vm.keptSongs[0].song) }; wait(6); check("$n back", anim().song != null); snap("$n again")
+      hit("Save"); wait(6); println("PAINT $n asks: ${vm.message} pending ${vm.pendingPlay != null}"); check("$n asks", vm.pendingPlay != null); snap("$n asks"); r.runOnUiThread { vm.message = null; vm.useLsdjRom(file("paint.sfc", game)) }; until(200) { vm.message != null }; wait(6); println("PAINT $n export: ${vm.message} busy ${vm.busy}"); vm.message = null; back(); wait(4)
+      r.runOnUiThread { vm.renameKept(vm.keptSongs[0], "other") }; wait(8); check("$n renamed", vm.songOf(anim().song)?.name == "other")
+      r.runOnUiThread { val k = vm.keptSongs[0]; vm.editSong(k.song as PaintSong, k.file); vm.songEdit!!.let { it.change(it.song.put(1, 1, 1)!!) }; vm.closeEdit(true) }; wait(12); vm.message = null; check("$n changed ${vm.songOf(anim().song)?.key}", (vm.songOf(anim().song) as? PaintSong)?.has(1, 1) == true)
+      r.runOnUiThread { vm.forgetKept(vm.keptSongs[0]) }; wait(8); check("$n deleted", vm.songOf(anim().song) == null); r.runOnUiThread { vm.wantPage = Page.PAINT }; wait(4)
+      println("PAINT $n done, no words for $missed"); scen.close() }
+    board(name, 2, 12) }
+  fun songVideoA() = songVideo("songVideoA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)
+  fun songVideoB() = songVideo("songVideoB", IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)
   /** The song editor on its side, on a tablet and with big letters. */
   fun songEditorSizes() { val app = RuntimeEnvironment.getApplication(); val f = File(app.cacheDir, "paint.sfc"); f.writeBytes(System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: PaintSongTest.game(0xC00E4, 0x17310, PaintSongTest.song(24, true, 80, *List(12) { listOf(it * 2, it % 3, it, 1 + it) }.toTypedArray())))
     for ((q, big) in listOf("w800dp-h360dp-land" to 1f, "w800dp-h1200dp-port" to 1f, "w360dp-h640dp-port" to 1.6f, "w600dp-h260dp-land" to 1f)) for (l in listOf(null, IntroStyle.SGB, IntroStyle.GBP)) { org.robolectric.RuntimeEnvironment.setQualifiers("+$q"); org.robolectric.RuntimeEnvironment.setFontScale(big)

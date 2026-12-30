@@ -5,6 +5,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.io.File
+import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Songs as audio files: M4A (AAC, small, plays everywhere) or WAV (full quality). */
@@ -57,16 +58,30 @@ object SongAudio {
 
     /** [pcm] as an AAC .m4a in [out] (the phone's own encoder). */
     fun m4a(pcm: Pcm, out: File, progress: (Float) -> Unit = {}) {
-        val rate = pcm.rate
-        val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, 2).apply {
+        val mux = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); var track = -1
+        try { aac(pcm.rate, 2, 192_000, pcm.frames, pcm::read, progress, { track = mux.addTrack(it); mux.start() }) { b, info -> if (track >= 0) mux.writeSampleData(track, b, info) } }
+        finally { if (track >= 0) runCatching { mux.stop() }; mux.release() }
+    }
+
+    /** AAC held in memory, its format and samples, for a video ([Clip.write]). */
+    fun aac(pcm: Pcm, progress: (Float) -> Unit = {}) = held { f, s -> aac(pcm.rate, 2, 192_000, pcm.frames, pcm::read, progress, f, s) }
+    /** The same of one channel, all of it there. */
+    fun mono(pcm: ShortArray, rate: Int) = held { f, s -> aac(rate, 1, 64_000, pcm.size, { at, n -> pcm.copyOfRange(at, at + n) }, {}, f, s) }
+    private fun held(make: ((MediaFormat) -> Unit, (ByteBuffer, MediaCodec.BufferInfo) -> Unit) -> Unit): Pair<MediaFormat, List<Pair<ByteBuffer, MediaCodec.BufferInfo>>> {
+        val got = ArrayList<Pair<ByteBuffer, MediaCodec.BufferInfo>>(); var fmt: MediaFormat? = null
+        make({ fmt = it }) { b, info -> got += ByteBuffer.allocate(info.size).put(b).also { it.flip() } to MediaCodec.BufferInfo().also { it.set(0, info.size, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv()) } }
+        return fmt!! to got
+    }
+
+    /** The one AAC encoder: [frames] of [channels], [read] a piece at a time; first the [format], then each [sample]. */
+    private fun aac(rate: Int, channels: Int, bits: Int, frames: Int, read: (at: Int, n: Int) -> ShortArray, progress: (Float) -> Unit, format: (MediaFormat) -> Unit, sample: (ByteBuffer, MediaCodec.BufferInfo) -> Unit) {
+        val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, channels).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-            setInteger(MediaFormat.KEY_BIT_RATE, 192_000)
-            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
+            setInteger(MediaFormat.KEY_BIT_RATE, bits); setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
         }
         val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
         codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); codec.start()
-        val mux = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        var track = -1; var pos = 0; var inDone = false; val info = MediaCodec.BufferInfo()
+        var pos = 0; var inDone = false; val info = MediaCodec.BufferInfo(); val each = 2 * channels
         fun pts(p: Int) = p * 1_000_000L / rate
         try {
             while (true) {
@@ -74,27 +89,24 @@ object SongAudio {
                     val i = codec.dequeueInputBuffer(10_000)
                     if (i >= 0) {
                         val buf = codec.getInputBuffer(i)!!; buf.clear()
-                        val n = minOf(buf.capacity() / 4, pcm.frames - pos)
+                        val n = minOf(buf.capacity() / each, frames - pos)
                         if (n <= 0) { codec.queueInputBuffer(i, 0, 0, pts(pos), MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
                         else {
-                            buf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(pcm.read(pos, n))
-                            codec.queueInputBuffer(i, 0, n * 4, pts(pos), 0); pos += n; progress(pos.toFloat() / pcm.frames)
+                            buf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(read(pos, n))
+                            codec.queueInputBuffer(i, 0, n * each, pts(pos), 0); pos += n; progress(pos.toFloat() / frames)
                         }
                     }
                 }
                 val o = codec.dequeueOutputBuffer(info, 10_000)
-                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { track = mux.addTrack(codec.outputFormat); mux.start() }
+                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) format(codec.outputFormat)
                 else if (o >= 0) {
                     val b = codec.getOutputBuffer(o)!!
                     if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) info.size = 0
-                    if (info.size > 0 && track >= 0) { b.position(info.offset); b.limit(info.offset + info.size); mux.writeSampleData(track, b, info) }
+                    if (info.size > 0) { b.position(info.offset); b.limit(info.offset + info.size); sample(b, info) }
                     codec.releaseOutputBuffer(o, false)
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                 }
             }
-        } finally {
-            runCatching { codec.stop() }; codec.release()
-            if (track >= 0) runCatching { mux.stop() }; mux.release()
-        }
+        } finally { runCatching { codec.stop() }; codec.release() }
     }
 }

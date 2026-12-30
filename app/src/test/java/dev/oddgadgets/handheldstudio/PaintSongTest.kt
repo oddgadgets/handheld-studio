@@ -74,6 +74,12 @@ class PaintSongTest {
         val (none, _) = play(PaintPlayer(sound, s).also { p -> p.from = 6; p.live = { s.cleared() } }, true); assertTrue("none ${none.max()}", none.all { it.toInt() == 0 })
         val one = PaintPlayer.one(sound, 0, 5); assertEquals(0, one.size % 2); assertTrue("loud ${one.max()}", one.any { it > 2000 }); assertTrue("long ${one.size}", one.size / 2 < PaintSound.RATE * 3 / 2); assertTrue("last ${one.last()}", kotlin.math.abs(one.last().toInt()) < 400)
     }
+    @Test fun `known by its notes, and a video as long as it`() {
+        val s = PaintSong.of(song(9, true, 10, listOf(2, 1, 3, 4)), 0, "a")!!; assertEquals(s.key, PaintSong.read(s.named("b").bytes())!!.key); assertEquals(16, s.key.length); assertNotEquals(s.key, s.put(0, 1, 1)!!.key)
+        assertEquals(6 to 4 * 6 * 6, Clip.pace(4, 250, null))
+        // Each picture 250 ms, sent twice: 80 of 125 ms are ten seconds, one more for a bit over.
+        assertEquals(2 to 80, Clip.pace(4, 250, 10_000_000)); assertEquals(2 to 81, Clip.pace(4, 250, 10_000_001)); assertEquals(1 to 1, Clip.pace(4, 50, 10))
+    }
     @Test fun `into a save, next to its drawing`() {
         val was = MarioPaintTest.blank().also { d -> for (i in 0 until 900) MarioPaintTest.dot(d, 0x6000, 40 + i % 30, 40 + i / 30, 5); song(9, true, 10, listOf(2, 1, 3, 4)).copyInto(d, 0xB800) }
         val s = PaintSong.empty("n").put(3, 4, 5)!!.put(95, 13, 14)!!.looping(true).fast(30); val file = MarioPaintTest.pack(was); val out = PaintSave.write(file, song = s)!!; val m = MarioPaint.read(out)!!

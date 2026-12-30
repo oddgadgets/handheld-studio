@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 fun sharePhotos(context: Context, scope: CoroutineScope, vm: CamViewModel, photos: List<CameraSave.Photo>, posted: Boolean = true) = scope.launch {
     // One animation: shared as what moves.
     photos.singleOrNull()?.takeIf { it.frames != null }?.let { a ->
-        vm.shareAnimation(a.stills, a.frameMs); return@launch
+        vm.shareAnimation(a.stills, a.frameMs, vm.songOf(a.song)); return@launch
     }
     val uris = vm.shareAllUris(photos) ?: return@launch
     // The parcel is wrapped round drawn photos.

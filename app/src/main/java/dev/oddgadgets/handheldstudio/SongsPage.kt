@@ -97,8 +97,6 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.scanCard() }
     // Songs play only while the page is open.
     androidx.compose.runtime.DisposableEffect(Unit) { vm.lsdjTouched(); onDispose { vm.stopSong(); vm.lsdjTouched() } }
-    val romPick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.useLsdjRom(u) else vm.kitsAfter = false }
-    androidx.compose.runtime.LaunchedEffect(vm.lsdjRomWanted) { if (vm.lsdjRomWanted) { vm.lsdjRomWanted = false; romPick.launch(arrayOf("*/*")) } }
     var deleting by remember { mutableStateOf<LsdjSave.Song?>(null) }
     // A song being renamed, how long its name can be in LSDj (null: any), and what to do with the new one.
     var naming by remember { mutableStateOf<Triple<String, Int?, (String) -> Unit>?>(null) }

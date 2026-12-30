@@ -217,8 +217,8 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                         ChipRow { listOf("Slow", "Normal", "Fast").forEachIndexed { i, l -> PxChip(speed == i, { vm.sfx(Sfx.CLICK); speed = i }, { Text(l) }) } }
                         // Up here, so the window ends in the same two buttons as the other kinds.
                         ChipRow {
-                            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.shareAnimation(lined, delays[speed]) }) { GbIcon(androidx.compose.material.icons.Icons.Default.Share); Text("Share") }
-                            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.saveAnimation(lined, delays[speed]); onDismiss() }) { GbIcon(androidx.compose.material.icons.Icons.Default.Download); Text("Export") }
+                            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.shareAnimation(lined, delays[speed], vm.songOf(vm.mergeItem?.song)) }) { GbIcon(androidx.compose.material.icons.Icons.Default.Share); Text("Share") }
+                            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.saveAnimation(lined, delays[speed], vm.songOf(vm.mergeItem?.song)); onDismiss() }) { GbIcon(androidx.compose.material.icons.Icons.Default.Download); Text("Export") }
                             ClipChips(vm)
                         }
                     }

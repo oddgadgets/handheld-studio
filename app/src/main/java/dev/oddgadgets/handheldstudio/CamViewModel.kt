@@ -390,7 +390,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Set when Play needs the user's LSDj game file: the Songs page opens the picker. */
     var lsdjRomWanted by mutableStateOf(false)
     internal var playJob: kotlinx.coroutines.Job? = null
-    internal var pendingPlay: Pair<String, Tune>? = null
+    internal var pendingPlay: Pair<Tune, () -> Unit>? = null
     /** The pictures of its instruments, out of the same file; ours until then. */
     internal val paintInstruments: List<androidx.compose.ui.graphics.ImageBitmap> by androidx.compose.runtime.derivedStateOf { SongIcons.of(paintSheets) }
     /** Mario Paint's instruments and the songs in it, once its game file was opened: kept in the app's files only. */
@@ -1130,7 +1130,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         landing(shown) {
             library = withContext(Dispatchers.IO) {
                 val was = library.firstOrNull { it.id == old }
-                Library.addAnimation(ctx, photos, delayMs, id = old, savedAt = was?.savedAt ?: System.currentTimeMillis(), name = given(was) ?: "Animation"); Library.load(ctx)
+                Library.addAnimation(ctx, photos, delayMs, id = old, savedAt = was?.savedAt ?: System.currentTimeMillis(), name = given(was) ?: "Animation", song = was?.song); Library.load(ctx)
             }
         }
     }
@@ -1184,14 +1184,16 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var clips by mutableStateOf(prefs.getBoolean("clips", false)); private set
     fun pickClips(on: Boolean) { clips = on; prefs.edit().putBoolean("clips", on).apply(); sfx(Sfx.CLICK) }
     /** The photos as an animation at the export size, in the palette: a GIF or an MP4 ([clips]) in the share folder, with its kind. Null: it's said why. */
-    suspend fun animationFile(photos: List<CameraSave.Photo>, delayMs: Int): Pair<java.io.File, String>? {
+    suspend fun animationFile(photos: List<CameraSave.Photo>, delayMs: Int, song: Tune? = null, /** Once its game file is there. */ again: () -> Unit = {}): Pair<java.io.File, String>? {
         val tooBig = "Too big for this phone. Pick a smaller size."
         // Exactly as Save draws each frame: palette, size, border and screen look. One at a time: they're big.
         val turn = turnOf(photos[0])
         fun size() = photos.distinctBy { it.width to it.height }.map { p -> exportBitmap(p, turn).let { it.width to it.height } }.let { s -> s.minOf { it.first } to s.minOf { it.second } }
         if (!clips) return forShare(tooBig) { val (w, h) = size()
             Storage.shareBytes(ctx, "Handheld-Studio-animation.gif", Merge.gif(photos.size, w, h, delayMs) { i -> IntArray(w * h).also { exportBitmap(photos[i], turn).getPixels(it, 0, w, 0, 0, w, h) } }) to "image/gif" }
-        return clip(tooBig, "Handheld-Studio-animation.mp4") { out, p -> val (w, h) = size(); Clip.loop(out, w, h, photos.size, delayMs, p) { exportBitmap(photos[it], turn) } }
+        val player = song?.let { tunePlayer(it, again) ?: return null }
+        return clip(tooBig, "Handheld-Studio-animation.mp4") { out, p -> val (w, h) = size(); val sound = player?.let { songSound(it) { at -> p(at * 0.3f) } }; val from = if (sound == null) 0f else 0.3f
+            Clip.loop(out, w, h, photos.size, delayMs, { p(from + it * (1 - from)) }, sound) { exportBitmap(photos[it], turn) } }
     }
     /** An MP4 in the share folder, through the busy bar: they take a while. */
     internal suspend fun clip(tooBig: String, name: String, make: (java.io.File, (Float) -> Unit) -> Unit): Pair<java.io.File, String>? {
@@ -1200,14 +1202,14 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         job("Making the video…") { made = forShare(tooBig) { java.io.File(Storage.shareDir(ctx), name).also { make(it) { p -> progress = p } } to "video/mp4" } }
         return made
     }
-    fun saveAnimation(photos: List<CameraSave.Photo>, delayMs: Int) = viewModelScope.launch {
-        val (file, mime) = animationFile(photos, delayMs) ?: return@launch
+    fun saveAnimation(photos: List<CameraSave.Photo>, delayMs: Int, song: Tune? = null): kotlinx.coroutines.Job = viewModelScope.launch {
+        val (file, mime) = animationFile(photos, delayMs, song) { saveAnimation(photos, delayMs, song) } ?: return@launch
         saveFile(if (mime.startsWith("video/")) "Saved the animation to Movies/Handheld Studio." else "Saved the animation to Pictures/Handheld Studio.", SaveFx.Kind.PHOTO, photos) {
             Storage.saveImage(ctx, file.readBytes(), "Handheld-Studio-animation-${Storage.stamp()}.${file.extension}", mime) }
     }
     /** Hands an animation to the share sheet. */
-    fun shareAnimation(photos: List<CameraSave.Photo>, delayMs: Int) = viewModelScope.launch {
-        animationFile(photos, delayMs)?.let { (f, mime) -> shareFile = Storage.uriOf(ctx, f) to mime } }
+    fun shareAnimation(photos: List<CameraSave.Photo>, delayMs: Int, song: Tune? = null): kotlinx.coroutines.Job = viewModelScope.launch {
+        animationFile(photos, delayMs, song) { shareAnimation(photos, delayMs, song) }?.let { (f, mime) -> shareFile = Storage.uriOf(ctx, f) to mime } }
 
     /** The two shots meeting: a thump. */
     fun sendBonkSoft() { if (sounds) fx.play(Sfx.STAMP); if (haptics) buzz.hit() }

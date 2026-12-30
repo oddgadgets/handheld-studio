@@ -204,49 +204,10 @@ internal object StereoVideo {
     fun mp4(b: ByteArray, a: Avi, layout: Stereo.Layout, glasses: Stereo.Glasses, depth: Track, out: File, dots: Boolean = false, progress: (Float) -> Unit = {}) {
         val (lw, lh) = Stereo.size(layout, a.w, a.h, dots); val w = lw and 15.inv(); val h = lh and 15.inv()
         val sound = pcm(b, a)
-        Clip.write(out, w, h, a.frames, a.frameUs, if (sound.isEmpty() || a.rate <= 0) null else aac(sound, a.rate), progress) { i, c ->
+        Clip.write(out, w, h, a.frames, a.frameUs, if (sound.isEmpty() || a.rate <= 0) null else SongAudio.mono(sound, a.rate), progress) { i, c ->
             val l = frame(b, a, i, 0); val r = frame(b, a, i, 1)?.let { lit(it, depth.light) }
             (l != null && r != null).also { if (it) c.drawBitmap(layOut(l!!, r!!, layout, glasses, depth.dx(i), dots = dots), 0f, 0f, null) }
         }
-    }
-
-    /** The sound as AAC, its format and samples, for [Clip.write]. */
-    private fun aac(pcm: ShortArray, rate: Int): Pair<MediaFormat, List<Pair<ByteBuffer, MediaCodec.BufferInfo>>> {
-        val fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, 1).apply {
-            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-            setInteger(MediaFormat.KEY_BIT_RATE, 64_000); setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384)
-        }
-        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
-        codec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); codec.start()
-        val got = ArrayList<Pair<ByteBuffer, MediaCodec.BufferInfo>>(); var outFmt: MediaFormat? = null
-        var pos = 0; var inDone = false; val info = MediaCodec.BufferInfo()
-        fun pts(p: Int) = p * 1_000_000L / rate
-        try {
-            while (true) {
-                if (!inDone) {
-                    val k = codec.dequeueInputBuffer(10_000)
-                    if (k >= 0) {
-                        val buf = codec.getInputBuffer(k)!!; buf.clear()
-                        val n = minOf(buf.capacity() / 2, pcm.size - pos)
-                        if (n <= 0) { codec.queueInputBuffer(k, 0, 0, pts(pos), MediaCodec.BUFFER_FLAG_END_OF_STREAM); inDone = true }
-                        else { buf.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(pcm, pos, n); codec.queueInputBuffer(k, 0, n * 2, pts(pos), 0); pos += n }
-                    }
-                }
-                val o = codec.dequeueOutputBuffer(info, 10_000)
-                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) outFmt = codec.outputFormat
-                else if (o >= 0) {
-                    val b = codec.getOutputBuffer(o)!!
-                    if (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && info.size > 0) {
-                        b.position(info.offset); b.limit(info.offset + info.size)
-                        val copy = ByteBuffer.allocate(info.size).put(b).also { it.flip() }
-                        got += copy to MediaCodec.BufferInfo().also { it.set(0, info.size, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM.inv()) }
-                    }
-                    codec.releaseOutputBuffer(o, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-                }
-            }
-        } finally { runCatching { codec.stop() }; codec.release() }
-        return outFmt!! to got
     }
 
     /**
@@ -257,7 +218,7 @@ internal object StereoVideo {
         Merge.gif(v.count, v.w, v.h, eyeMs) { k -> IntArray(v.w * v.h).also { v.picture(k).getPixels(it, 0, v.w, 0, 0, v.w, v.h) } } }
     /** The same as an MP4. */
     fun wiggleMp4(b: ByteArray, a: Avi, depth: Track, eyeMs: Int, out: File, progress: (Float) -> Unit) = wiggle(b, a, depth, eyeMs, 8000).let { v ->
-        Clip.loop(out, v.w, v.h, v.count, eyeMs, progress, v.picture) }
+        Clip.loop(out, v.w, v.h, v.count, eyeMs, progress, picture = v.picture) }
     private class Wiggled(val count: Int, val w: Int, val h: Int, val picture: (Int) -> Bitmap)
     private fun wiggle(b: ByteArray, a: Avi, depth: Track, eyeMs: Int, maxMs: Long): Wiggled {
         val opts = BitmapFactory.Options().apply { inSampleSize = 2 }

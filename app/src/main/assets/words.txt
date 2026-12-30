@@ -1405,3 +1405,4 @@ Heart|Corazón|ハート|Hart|Herz|Cœur|Coração|Cuore
 Saving…|Guardando…|保存中…|Opslaan…|Speichert…|Enregistrement…|Salvando…|Salvataggio…
 Tap: note on or off.|Toca: nota sí o no.|タップで音を置く・消す。|Tik: noot erbij of weg.|Tippen: Note an oder aus.|Touchez : note mise ou ôtée.|Toque: nota sim ou não.|Tocca: nota sì o no.
 Loop|Bucle|ループ|Herhalen|Endlos|En boucle|Em loop|In loop
+Song: {}|Canción: {}|曲: {}|Nummer: {}|Song: {}|Morceau : {}|Música: {}|Brano: {}

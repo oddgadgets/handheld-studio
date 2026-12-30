@@ -16,6 +16,7 @@ class PaintSong private constructor(override val name: String, val data: ByteArr
     override fun bytes() = data + name.toByteArray()
     override fun same(file: ByteArray) = file.size >= SIZE && file.copyOf(SIZE).contentEquals(data)
     override fun named(name: String) = PaintSong(name, data)
+    override val key by lazy { tuneKey(data) }
 
     private fun word(at: Int) = (data[at].toInt() and 255) or (data[at + 1].toInt() and 255 shl 8)
     /** The end's place on the screen: 16 before the first step, 8 dots to a step. */

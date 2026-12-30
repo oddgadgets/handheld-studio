@@ -298,7 +298,10 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     }
                     if (vm.frame == FrameMode.CUSTOM) FrameImageControls(vm)
                 }
-                if (p.frames != null && p.stereo == null) { GroupLabel("Save as"); ChipRow { ClipChips(vm) } }
+                if (p.frames != null && p.stereo == null) { GroupLabel("Save as"); ChipRow { ClipChips(vm)
+                    // Only a video has sound.
+                    val songs = vm.videoSongs; if (vm.clips && p.inLibrary && songs.isNotEmpty()) { val on = vm.songOf(p.song)
+                        MenuChip("Song: ${on?.name ?: "None"}", Icons.Default.MusicNote, listOf("None") + songs.map { it.name }, songs.indexOfFirst { it.key == on?.key } + 1) { vm.pickSong(p, songs.getOrNull(it - 1)) } } } }
                 GroupLabel("Screen look")
                 ScreenChips(vm, l) { vm.updateLcd(it) }
                 if (l.enabled && l.crt) {

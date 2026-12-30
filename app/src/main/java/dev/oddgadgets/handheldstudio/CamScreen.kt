@@ -172,6 +172,9 @@ fun CamScreen(vm: CamViewModel) {
         vm.undoOffer = null
         if (r == SnackbarResult.ActionPerformed) vm.undoDelete()
     }
+    // A song needs its game: picked here, whatever page asks.
+    val romPick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.useLsdjRom(u) else { vm.kitsAfter = false; vm.pendingPlay = null } }
+    LaunchedEffect(vm.lsdjRomWanted) { if (vm.lsdjRomWanted) { vm.lsdjRomWanted = false; romPick.launch(arrayOf("*/*")) } }
     LaunchedEffect(vm.message) {
         vm.message?.let {
             kotlinx.coroutines.withTimeoutOrNull(10_000) { androidx.compose.runtime.snapshotFlow { !vm.fxPlaying }.first { idle -> idle } }

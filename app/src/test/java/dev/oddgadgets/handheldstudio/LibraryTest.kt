@@ -11,6 +11,10 @@ class LibraryTest {
     private val pixels = ByteArray(128 * 112) { ((it * 7 + it / 128) % 4).toByte() }
 
     @Test fun keepsEveryPixelAndTheDetails() {
+        // An animation's song goes with it, whatever else changes; the rest stays a file older versions read.
+        val part = CameraSave.Part(128, 112, pixels); val moving = Library.Item(7L, 8L, "Animation", 128, 112, pixels, parts = listOf(part, part), frameMs = 200, song = "abc")
+        for (i in listOf(moving, moving.with(from = "x"), moving.with(info = PhotoInfo(comment = "hi")))) { val b = Library.encode(i); assertEquals(7, b[4].toInt()); val back = Library.decode(b)!!; assertEquals("abc", back.song); assertEquals(2, back.parts!!.size); assertEquals(i.from, back.from); assertEquals("abc", back.photo(0).song) }
+        val none = Library.encode(moving.with(song = null)); assertEquals(5, none[4].toInt()); assertNull(Library.decode(none)!!.song); assertEquals(9L, moving.with(binnedAt = 9L).binnedAt)
         val item = Library.Item(1234L, 1_700_000_000_000L, "Photo 05", 128, 112, pixels)
         val back = Library.decode(Library.encode(item))!!
         assertEquals(1234L, back.id); assertEquals(1_700_000_000_000L, back.savedAt); assertEquals("Photo 05", back.from)

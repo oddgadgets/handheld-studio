@@ -35,6 +35,8 @@ class CameraSave(val data: ByteArray, fromJapan: Boolean = false) {
         val stereo: StereoFile? = null,
         /** Whose camera took it, their comment… as far as the camera wrote it down. */
         val info: PhotoInfo? = null,
+        /** The song under an animation's video ([Tune.key]). */
+        val song: String? = null,
     ) {
         /** An animation's frames (same size; [pixels] is the first). */
         val frames: List<ByteArray>? get() = parts?.takeIf { frameMs > 0 }?.map { it.pixels }
