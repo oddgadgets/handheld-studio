@@ -1010,6 +1010,8 @@ Read when plugged in|Leer al conectar|つないだら読み込む|Lezen bij aans
 Move all when plugged in|Mover todo al conectar|つないだら全部移動|Alles verplaatsen bij aansluiten|Beim Einstecken alles verschieben|Tout déplacer au branchement|Mover tudo ao conectar|Sposta tutto al collegamento
 Then frees the cartridge|Después libera el cartucho|そのあとカートリッジを空に|Maakt daarna de cassette leeg|Macht danach das Modul frei|Puis libère la cartouche|Depois libera o cartucho|Poi libera la cartuccia
 Color sets|Series de color|カラーセット|Kleurensets|Farbreihen|Séries couleur|Séries de cor|Serie a colori
+Show Mario Paint|Mostrar Mario Paint|マリオペイントを表示|Mario Paint tonen|Mario Paint zeigen|Afficher Mario Paint|Mostrar Mario Paint|Mostra Mario Paint
+Tab in the library|Pestaña en la biblioteca|ライブラリのタブ|Tabblad in de bibliotheek|Tab in der Bibliothek|Onglet dans la bibliothèque|Aba na biblioteca|Scheda nella libreria
 Find color sets|Buscar series de color|カラーセットを探す|Kleurensets zoeken|Farbreihen finden|Trouver les séries couleur|Achar séries de cor|Trova serie a colori
 Filter shots that go together|Tomas con filtro que van juntas|組になるフィルター写真|Filteropnames die bij elkaar horen|Filteraufnahmen, die zusammengehören|Les vues filtrées qui vont ensemble|Tomadas com filtro que combinam|Scatti con filtro che vanno insieme
 Reader|Lector|リーダー|Lezer|Lesegerät|Lecteur|Leitor|Lettore
@@ -1380,3 +1382,26 @@ Unmute all|Activar todos|ミュート解除|Alles aan|Alle an|Tout réactiver|At
 Play/stop|Reproducir/parar|再生/停止|Afspelen/stoppen|Start/Stopp|Lire/arrêter|Tocar/parar|Avvia/ferma
 Queue row|Poner fila en cola|行を予約|Rij klaarzetten|Reihe vormerken|Mettre la ligne en file|Enfileirar linha|Accoda riga
 Live mode|Modo live|ライブモード|Livemodus|Live-Modus|Mode live|Modo live|Modalità live
+New song|Canción nueva|新しい曲|Nieuw nummer|Neuer Song|Nouveau morceau|Música nova|Nuovo brano
+Edit a copy|Editar una copia|コピーを編集|Kopie bewerken|Kopie bearbeiten|Modifier une copie|Editar uma cópia|Modifica una copia
+Into a save…|A una partida…|セーブに入れる…|In een save…|In einen Spielstand…|Dans une sauvegarde…|Num save…|In un salvataggio…
+To the start|Al principio|最初へ|Naar het begin|Zum Anfang|Au début|Para o início|All'inizio
+End here|Acabar aquí|ここで終わり|Hier eindigen|Hier enden|Finir ici|Acabar aqui|Finisci qui
+Clear|Vaciar|全部消す|Leegmaken|Leeren|Vider|Limpar|Svuota
+Three notes at most here.|Aquí caben tres notas.|ここは3音までです。|Hier passen maar drie noten.|Hier gehen nur drei Noten.|Trois notes au plus ici.|Aqui só cabem três notas.|Qui al massimo tre note.
+Staff|Pentagrama|五線譜|Notenbalk|Notenzeile|Portée|Pauta|Pentagramma
+Eraser|Goma|消しゴム|Gum|Radierer|Gomme|Borracha|Gomma
+Mushroom|Champiñón|キノコ|Paddenstoel|Pilz|Champignon|Cogumelo|Fungo
+Star|Estrella|星|Ster|Stern|Étoile|Estrela|Stella
+Flower|Flor|花|Bloem|Blume|Fleur|Flor|Fiore
+Dog|Perro|犬|Hond|Hund|Chien|Cachorro|Cane
+Cat|Gato|猫|Kat|Katze|Chat|Gato|Gatto
+Pig|Cerdo|ブタ|Varken|Schwein|Cochon|Porco|Maiale
+Swan|Cisne|白鳥|Zwaan|Schwan|Cygne|Cisne|Cigno
+Plane|Avión|飛行機|Vliegtuig|Flugzeug|Avion|Avião|Aereo
+Boat|Barco|船|Boot|Boot|Bateau|Barco|Barca
+Car|Coche|車|Auto|Auto|Voiture|Carro|Auto
+Heart|Corazón|ハート|Hart|Herz|Cœur|Coração|Cuore
+Saving…|Guardando…|保存中…|Opslaan…|Speichert…|Enregistrement…|Salvando…|Salvataggio…
+Tap: note on or off.|Toca: nota sí o no.|タップで音を置く・消す。|Tik: noot erbij of weg.|Tippen: Note an oder aus.|Touchez : note mise ou ôtée.|Toque: nota sim ou não.|Tocca: nota sì o no.
+Loop|Bucle|ループ|Herhalen|Endlos|En boucle|Em loop|In loop

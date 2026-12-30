@@ -90,9 +90,23 @@ internal fun CamViewModel.forgetCard(photos: List<CameraSave.Photo>) = viewModel
 }
 internal fun CamViewModel.cardBinOf(photos: List<CameraSave.Photo>) = cardBin.filter { b -> photos.any { it.stereo?.uri == b.f.uri } }.map { it.dir }
 
-/** To Download/Handheld Studio/3D, where other apps find them (the ones Handheld Studio took are there already). */
+/** What a flat photo file is, by its name; a DSi's and most others are JPEGs. */
+private val FLAT_MIME = mapOf("jpg" to "image/jpeg", "jpeg" to "image/jpeg", "png" to "image/png", "webp" to "image/webp", "gif" to "image/gif")
+/** A flat photo file as it is into Pictures/Handheld Studio (or [folder] in it); false when it's [have] there already. */
+internal fun CamViewModel.saveFlat(f: StereoFile, have: Set<String>, folder: String): Boolean {
+    val data = java.io.ByteArrayOutputStream().also { stereoWrite(f, it) }.toByteArray(); val ext = f.name.substringAfterLast('.', "jpg")
+    val name = "${f.name.substringBeforeLast('.')}-%08x".format(data.contentHashCode()); if (name in have) return false
+    Storage.saveImage(ctx, data, "$name.$ext", FLAT_MIME[ext.lowercase()] ?: "image/jpeg", folder); return true
+}
+
+/** 3D ones to Download/Handheld Studio/3D, flat ones to Pictures, where other apps find them (the ones Handheld Studio took are there already). */
 fun CamViewModel.saveStereoFiles(photos: List<CameraSave.Photo>) = viewModelScope.launch {
-    val t = photos.mapNotNull { it.stereo }.filter { f -> Storage.taken3d(ctx).none { it.uri == f.uri } }
+    val (flat, three) = photos.partition { it.stereo?.flat == true }
+    if (flat.isNotEmpty()) { val have = withContext(Dispatchers.IO) { Storage.savedNames(ctx) }
+        val bad = withContext(Dispatchers.IO) { flat.count { runCatching { saveFlat(it.stereo!!, have, "") }.isFailure } }
+        sfx(if (bad == 0) Sfx.SAVED else Sfx.ERROR); message = if (bad > 0) "Couldn't save $bad." else if (flat.size == 1) "Saved ${flat[0].title} to Pictures/Handheld Studio." else "Saved ${flat.size} photos to Pictures/Handheld Studio."
+        if (three.isEmpty()) return@launch }
+    val t = three.mapNotNull { it.stereo }.filter { f -> Storage.taken3d(ctx).none { it.uri == f.uri } }
     if (t.isEmpty()) { sfx(Sfx.SAVED); message = "They're in Download/Handheld Studio/3D."; return@launch }
     val n = withContext(Dispatchers.IO) { t.count { f -> runCatching { Storage.saveDownload(ctx, f.name, "application/octet-stream", "3D") { stereoWrite(f, it) } }.isSuccess } }
     playSave(SaveFx.Kind.PHOTO, emptyList())
@@ -118,6 +132,7 @@ suspend fun CamViewModel.stereoShareUris(photos: List<CameraSave.Photo>): ArrayL
 } ?: arrayListOf()
 /** What [stereoShareUris] made is, for the share sheet. */
 fun CamViewModel.stereoShareMime(uris: List<Uri>) = uris.singleOrNull()?.lastPathSegment.orEmpty().let { n ->
+    val e = n.substringAfterLast('.').lowercase(); if (e in FLAT_MIME) return FLAT_MIME.getValue(e)
     // A 3D photo goes as a file, not a picture: chat apps squeeze pictures into a plain JPEG and the second eye is
     // lost (owner, Telegram). Export as makes ones to look at.
     when { n.endsWith(".zip", true) -> "application/zip"; n.endsWith(".avi", true) -> "video/x-msvideo"; else -> "application/octet-stream" } }

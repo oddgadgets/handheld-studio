@@ -21,7 +21,7 @@ object Storage {
     fun savedNames(context: Context): Set<String> = runCatching {
         context.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Images.Media.DISPLAY_NAME),
             "${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?", arrayOf("${Environment.DIRECTORY_PICTURES}/$FOLDER/%"), null)?.use { c ->
-            buildSet { while (c.moveToNext()) add(c.getString(0).removeSuffix(".png")) }
+            buildSet { while (c.moveToNext()) add(c.getString(0).substringBeforeLast('.')) }
         }.orEmpty()
     }.getOrDefault(emptySet())
 
@@ -92,13 +92,16 @@ object Storage {
     /** Android's share sheet can't carry a whole library: more than this goes as one `.zip`. */
     const val SHARE_MOST = 100
     /** [n] PNGs for one share sheet, made one at a time ([picture]); replaces whatever was shared before. */
-    fun sharePngs(dir: File, n: Int, name: (Int) -> String, picture: (Int) -> Bitmap, progress: (Float) -> Unit = {}): List<File> {
+    fun sharePngs(dir: File, n: Int, name: (Int) -> String, picture: (Int) -> Bitmap, progress: (Float) -> Unit = {}): List<File> =
+        shareFiles(dir, n, { "${name(it)}.png" }, { i, o -> picture(i).compress(Bitmap.CompressFormat.PNG, 100, o) }, progress)
+    /** The same for whatever [write] puts in each, under its whole [name]. */
+    fun shareFiles(dir: File, n: Int, name: (Int) -> String, write: (Int, java.io.OutputStream) -> Unit, progress: (Float) -> Unit = {}): List<File> {
         val taken = HashSet<String>()
-        fun each(put: (String, Bitmap) -> Unit) = repeat(n) { put(free("${name(it)}.png", taken), picture(it)); progress((it + 1f) / n) }
-        if (n <= SHARE_MOST) return ArrayList<File>().also { l -> each { f, b -> l += File(dir, f).also { to -> to.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } } }
+        fun each(put: (String, Int) -> Unit) = repeat(n) { put(free(name(it), taken), it); progress((it + 1f) / n) }
+        if (n <= SHARE_MOST) return ArrayList<File>().also { l -> each { f, i -> l += File(dir, f).also { to -> to.outputStream().use { write(i, it) } } } }
         val zip = File(dir, "Photos.zip")
         java.util.zip.ZipOutputStream(zip.outputStream().buffered()).use { z -> z.setLevel(0)
-            each { f, b -> z.putNextEntry(java.util.zip.ZipEntry(f)); b.compress(Bitmap.CompressFormat.PNG, 100, z); z.closeEntry() } }
+            each { f, i -> z.putNextEntry(java.util.zip.ZipEntry(f)); write(i, z); z.closeEntry() } }
         return listOf(zip)
     }
 

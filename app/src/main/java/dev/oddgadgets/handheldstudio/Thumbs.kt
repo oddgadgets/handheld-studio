@@ -61,7 +61,7 @@ internal fun KeepReady(grid: LazyGridState, photos: List<CameraSave.Photo>, pale
         // Steps of a few rows, so it isn't started again for every one that scrolls by. Headers count too: close enough.
         snapshotFlow { grid.firstVisibleItemIndex / 9 }.collectLatest { step ->
             withContext(Dispatchers.Default) {
-                for (i in (step * 9 until step * 9 + 45) + (step * 9 - 1 downTo step * 9 - 18)) { photos.getOrNull(i)?.let { p -> for (k in 0 until (if (p.frames == null) 1 else minOf(8, p.parts!!.size))) Thumbs.of(if (p.frames == null) p else p.frame(k), palette).let { if (garbled && p.deleted) Thumbs.garbled(it, p.index) } }; yield() }
+                for (i in (step * 9 until step * 9 + 45) + (step * 9 - 1 downTo step * 9 - 18)) { photos.getOrNull(i)?.takeIf { it.stereo == null }?.let { p -> for (k in 0 until (if (p.frames == null) 1 else minOf(8, p.parts!!.size))) Thumbs.of(if (p.frames == null) p else p.frame(k), palette).let { if (garbled && p.deleted) Thumbs.garbled(it, p.index) } }; yield() }
             }
         }
     }

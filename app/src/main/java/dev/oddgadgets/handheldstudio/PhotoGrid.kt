@@ -67,8 +67,10 @@ fun sharePhotos(context: Context, scope: CoroutineScope, vm: CamViewModel, photo
         vm.shareAnimation(a.stills, a.frameMs); return@launch
     }
     val uris = vm.shareAllUris(photos) ?: return@launch
-    if (posted) vm.playExtra(Extra.Kind.POST, photos)
-    shareUris(context, uris, if (photos.size > Storage.SHARE_MOST) "application/zip" else "image/png")
+    // The parcel is wrapped round drawn photos.
+    val drawn = photos.filter { it.stereo == null }
+    if (posted && drawn.isNotEmpty()) vm.playExtra(Extra.Kind.POST, drawn)
+    shareUris(context, uris, if (photos.size > Storage.SHARE_MOST) "application/zip" else if (drawn.size < photos.size) "image/*" else "image/png")
 }
 
 /** Shares 3D photos and videos as files (one as itself, several as one .zip), so the second eye isn't lost. */

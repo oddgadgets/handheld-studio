@@ -90,6 +90,8 @@ object MarioPaint {
         if (c.count { it != 0 } < 8) return@mapNotNull null
         val (w, h, cut) = CartBlock.cut(c, 16)
         Draw.Stamp(w, h, IntArray(w * h) { shade(cut[it]) }, IntArray(w * h) { argb(cut[it]) }) }
+    /** The composer's instruments, in their order: the first page of stamps, whole 16 × 16 squares. */
+    fun instruments(sheets: ByteArray): List<IntArray> = (0 until ON_PAGE).map { k -> IntArray(256) { argb(dot(sheets, 0, k, it % 16, it / 16)) } }
     /** Only black is the darkest: the outlines stay to be seen. */
     private fun shade(c: Int): Int { val y = GbExact.luma(COLORS[c])
         return if (c == 0) -1 else if (y >= 215) 0 else if (y >= 125) 1 else if (y > 0) 2 else 3 }

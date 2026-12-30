@@ -274,14 +274,15 @@ fun CamViewModel.turnStereo(on: Boolean) { stereoOn = on; prefs.edit().putBoolea
 /** A DS photo was opened or taken: its page is there, also when it had been turned off. */
 internal fun CamViewModel.findStereo() { if (MenuPages.stereo) return; stereoFound = true; stereoOn = true; MenuPages.stereo = true; prefs.edit().putBoolean("stereoOpen", true).putBoolean("stereoOn", true).apply() }
 /** How many 3D photos were taken with Handheld Studio (Download/Handheld Studio/3D) and how many were opened and copied in. */
-suspend fun CamViewModel.stereoCounts(): Pair<Int, Int> = withContext(Dispatchers.IO) { Storage.taken3d(ctx).size to stereoDir.listFiles().orEmpty().count { it.isFile && !it.name.startsWith(".") } }
+suspend fun CamViewModel.stereoCounts(): Pair<Int, Int> = withContext(Dispatchers.IO) { Storage.taken3d(ctx).size to stereoDir.listFiles().orEmpty().count { it.isFile && stereoName(it.name) } }
 /** Handheld Studio's copies of opened 3D photos go, and the SD card's permission; with [taken] also the 3D photos it took. The card itself is left alone. */
 fun CamViewModel.wipeStereo(taken: Boolean) = viewModelScope.launch {
     stereoTree?.let { t -> runCatching { ctx.contentResolver.releasePersistableUriPermission(t, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
     stereoTree = null; stereoOpen = null; wifiForget()
-    val left = withContext(Dispatchers.IO) { stereoDir.deleteRecursively(); cardDir.deleteRecursively()
+    val left = withContext(Dispatchers.IO) { stereoDir.listFiles().orEmpty().forEach { if (stereoName(it.name)) it.delete() }; cardDir.deleteRecursively()
         if (taken) Storage.taken3d(ctx).count { runCatching { ctx.contentResolver.delete(it.uri, null, null) }.getOrDefault(0) == 0 } else Storage.taken3d(ctx).size }
-    ownStereoFiles = emptyList(); cardStereo = emptyList(); sdOpen = false; prefs.edit().remove("stereoTree").apply()
+    // The flat ones are Photos', and stay.
+    loadOwnStereo(); cardStereo = emptyList(); sdOpen = false; prefs.edit().remove("stereoTree").apply()
     // Photos left to show keep the page.
     if (left == 0) { stereoFound = false; MenuPages.stereo = false; prefs.edit().remove("stereoOpen").apply() } else scanStereo()
     if (taken && left > 0) { sfx(Sfx.ERROR); message = "Couldn't delete $left. They're in Download/Handheld Studio/3D." } else { sfx(Sfx.DELETED); message = "3D photos' data is deleted." }
@@ -289,7 +290,7 @@ fun CamViewModel.wipeStereo(taken: Boolean) = viewModelScope.launch {
 /**
  * A DS photo opened somewhere else (Add a picture…, Open a backup…): the 3D photos page opens up, it's how it's
  * found. A 3D one (.MPO) goes there (and with it the 3DS theme unlocks); a DSi or 3DS camera's flat one
- * (HNI_0001.JPG) too when [flat], else it just opens the page up and goes on as a picture. True when it was taken.
+ * (HNI_0001.JPG) is kept in Photos when [flat], else it goes on as a picture. True when it was taken.
  */
 /** A picked or shared file's own name (the one place it's asked for). */
 internal suspend fun CamViewModel.fileName(uri: Uri): String? = withContext(Dispatchers.IO) {
@@ -300,7 +301,6 @@ internal suspend fun CamViewModel.dsPhoto(uri: Uri, flat: Boolean = false): Bool
     if (stereoName(name)) { openStereoFiles(listOf(uri)); return true }
     if (!Regex("^HNI_\\d{4}\\.JPG$", RegexOption.IGNORE_CASE).matches(name)) return false
     if (flat) { openStereoFiles(listOf(uri)); return true }
-    findStereo()
     return false
 }
 internal fun CamViewModel.showStereo(go: Boolean = true) { findStereo(); if (go) wantPage = Page.STEREO }
@@ -495,7 +495,7 @@ private suspend fun CamViewModel.tunePlayer(f: Tune, then: String?): TunePlayer?
     when (f) {
         is LsdjSave.SongFile -> lsdjRom()?.let { return LsdjTune(lsdjPlayer(it), f) }
         is PaintSong -> { if (paintSound == null) cardPaint?.games?.forEach { u -> if (paintSound == null) runCatching { keepPaint(bytes(u)) } }
-            paintSound?.let { return PaintPlayer(it, f) } }
+            paintSound?.let { return PaintPlayer(it, f).also { p -> songEdit?.takeIf { then == EDITING }?.let { e -> p.from = e.start; p.live = { e.song } } } } }
     }
     if (then != null) pendingPlay = then to f
     message = if (f is PaintSong) "Pick your Mario Paint game file to play songs." else if (then != null) "Pick your LSDj game file to play songs." else "Pick your LSDj game file first."
@@ -540,6 +540,44 @@ fun CamViewModel.playSong(key: String, f: Tune, queue: List<Pair<String, Tune>>?
         }
     }
     playJob = me; me.start()
+}
+
+// ----- making a Mario Paint song ([SongEditor]) -----
+/** What's playing is the song being made. */
+internal const val EDITING = "editing"
+/** Changes [song] (a kept one's [file] is written over, any other is a copy), or starts a new one. */
+fun CamViewModel.editSong(song: PaintSong? = null, file: java.io.File? = null) { stopSong(); sfx(Sfx.OPEN)
+    val names = keptSongs.map { it.song.name }; val new = tr("New song")
+    songEdit = SongEdit(song ?: PaintSong.empty(generateSequence(1) { it + 1 }.map { if (it == 1) new else "$new $it" }.first { it !in names }), file) }
+/** Plays it from step [from], and goes on from there when it's playing already. */
+fun CamViewModel.playEdit(from: Int) { val e = songEdit ?: return; noteJob?.cancel(); stopSong(); e.start = from.coerceIn(0, e.song.steps - 1); e.sounding = e.song; playSong(EDITING, e.song) }
+/** The step that's heard now, with how far into it; null while nothing is. */
+fun CamViewModel.heardStep(): Double? { val e = songEdit ?: return null; if (playingSong != EDITING) return null
+    val at = runCatching { songTrack?.playbackHeadPosition }.getOrNull() ?: return e.start.toDouble()
+    return (e.start + at / 44100.0 / e.sounding.stepSeconds).let { if (e.sounding.loops) it % e.sounding.steps else it } }
+/** One note, heard as it's put down (not over the song). */
+fun CamViewModel.hearNote(instrument: Int, note: Int) { val s = paintSound ?: run { sfx(Sfx.CLICK); return }; if (playingSong != null) return
+    noteJob?.cancel(); noteJob = viewModelScope.launch(Dispatchers.Default) { val pcm = PaintPlayer.one(s, instrument, note)
+        // As long as its buffer at least, or it wouldn't start.
+        val all = pcm.copyOf(maxOf(pcm.size, PaintSound.RATE)); val track = runCatching { streamTrack(PaintSound.RATE, all.size / 2) }.getOrNull() ?: return@launch
+        try { track.write(all, 0, all.size); track.play(); kotlinx.coroutines.delay(pcm.size * 500L / PaintSound.RATE + 150) } finally { runCatching { track.pause(); track.flush() }; track.release() } } }
+fun CamViewModel.parkEdit() { songEdit?.takeIf { it.changed && it.song.notes > 0 }?.let { e -> runCatching { parkedSong.writeSafely(e.song.bytes()) } } }
+/** Closes it; with [keep] it's among the kept songs, in place of the one it was. */
+fun CamViewModel.closeEdit(keep: Boolean) { val e = songEdit ?: return; stopSong(); noteJob?.cancel()
+    viewModelScope.launch {
+        if (keep) try { withContext(Dispatchers.IO) { val s = e.song
+            if (e.file != null && s.name == e.first.name) e.file.writeSafely(s.bytes()) else { keptFile(s).writeSafely(s.bytes()); e.file?.delete() } } }
+            catch (x: Exception) { sfx(Sfx.ERROR); message = why(x); return@launch }
+        songEdit = null; withContext(Dispatchers.IO) { parkedSong.delete() }
+        if (keep) { loadKept().join(); sfx(Sfx.SAVED); message = "Kept ${e.song.name}." } else sfx(Sfx.CLOSE)
+    } }
+/** [song] into a copy of the Mario Paint save at [uri], in Downloads by the same name: a game looks for its save by that. */
+fun CamViewModel.songToSave(song: PaintSong, uri: Uri) = viewModelScope.launch {
+    if (busy != null) return@launch
+    busy = "Saving…"
+    val (name, out) = try { withContext(Dispatchers.Default) { (fileName(uri) ?: MarioPaint.SAVE_NAME) to PaintSave.write(bytes(uri), song = song) } } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e); return@launch } finally { busy = null }
+    if (out == null) { sfx(Sfx.ERROR); message = "Too much for one save."; return@launch }
+    saveFile("In Download/Handheld Studio/Mario Paint.") { Storage.saveDownload(ctx, out, name, MarioPaint.NAME) }
 }
 
 /** Music as it's made or read: writing waits while its buffer ([frames]) is full. */

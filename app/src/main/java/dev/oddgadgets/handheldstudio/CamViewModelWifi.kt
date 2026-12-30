@@ -105,7 +105,7 @@ fun CamViewModel.wifiGet(said: Boolean) {
         withContext(NonCancellable) {
             busy = null; progress = null; wifiOn = false
             if (n > 0) {
-                ownStereoFiles = withContext(Dispatchers.IO) { ownStereo() }; fingerprints(ownStereoFiles + cardStereo); findStereo()
+                ownStereoFiles = withContext(Dispatchers.IO) { ownStereo() }; fingerprints(ownStereoFiles + cardStereo); if (stereo) findStereo()
                 sfx(Sfx.SAVED); if (!wifiOpen) message = wifiSays
                 if (stereo) unlock(IntroStyle.CTR)
             } else if (said) { sfx(if (wifiSays == "Nothing new." || wifiSays == "Stopped.") Sfx.CLICK else Sfx.ERROR); if (!wifiOpen) message = wifiSays }

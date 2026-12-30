@@ -72,41 +72,37 @@ fun CamViewModel.addToLibrary(photos: List<CameraSave.Photo>) = viewModelScope.l
  * Recover, or Delete forever), then gone for good.
  */
 fun CamViewModel.removeFromLibrary(photos: List<CameraSave.Photo>) = viewModelScope.launch {
-    if (photos.any { it.stereo != null }) { binStereo(photos.filter { it.stereo != null }); return@launch }
-    val targets = photos.filter { it.inLibrary && !it.deleted }
-    val items = targets.mapNotNull { libraryItem(it) }
-    if (items.isEmpty()) return@launch
+    val t = photos.filter { it.inLibrary && !it.deleted }
+    if (t.isEmpty()) return@launch
     // No bin: gone at once, with the explosion of Delete forever.
-    if (binHours == 0) {
-        eraseOut(targets.map { it.index }.toSet()) {
-            library = withContext(Dispatchers.IO) { items.forEach { Library.remove(ctx, it.id) }; Library.load(ctx) }
-        }
-        message = if (items.size == 1) "Gone for good." else "${items.size} photos are gone for good."
-        return@launch
+    if (binHours == 0) { eraseOwn(t); return@launch }
+    val ids = t.mapNotNull { libraryItem(it)?.id }; val files = t.mapNotNull { it.stereo?.uri?.toString() }; val now = System.currentTimeMillis()
+    animateOut(t.map { it.index }.toSet(), soft = true) {
+        if (ids.isNotEmpty()) library = withContext(Dispatchers.IO) { Library.bin(ctx, ids); Library.load(ctx) }
+        if (files.isNotEmpty()) putStereoBin(stereoBin + files.associateWith { now })
     }
-    animateOut(targets.map { it.index }.toSet(), soft = true) {
-        library = withContext(Dispatchers.IO) { Library.bin(ctx, items.map { it.id }); Library.load(ctx) }
-    }
-    forgetUndos(); libUndo = items.map { it.id }
+    forgetUndos(); ownUndo = ids to files
     val how = binLabel(binHours).lowercase()
-    undoOffer = if (binHours < 0) (if (items.size == 1) "In the bin." else "${items.size} photos in the bin.")
-        else if (items.size == 1) "In the bin for $how." else "${items.size} photos in the bin for $how."
+    undoOffer = if (binHours < 0) (if (t.size == 1) "In the bin." else "${t.size} photos in the bin.")
+        else if (t.size == 1) "In the bin for $how." else "${t.size} photos in the bin for $how."
 }
 
-/** Takes library photos back out of the bin, with the same return as a recovered cartridge photo. */
-internal fun CamViewModel.unbinLibrary(ids: List<Long>) = viewModelScope.launch {
-    library = withContext(Dispatchers.IO) { Library.unbin(ctx, ids); Library.load(ctx) }
-    revive(library.mapIndexedNotNull { i, it -> if (it.id in ids) CameraSave.LIBRARY_BASE + i else null }.toSet())
+/** Takes photos back out of the bin (the Library's by [ids], photo [files] by where they are), with the same return as a recovered cartridge photo. */
+internal fun CamViewModel.unbin(ids: List<Long>, files: List<String>) = viewModelScope.launch {
+    if (ids.isNotEmpty()) library = withContext(Dispatchers.IO) { Library.unbin(ctx, ids); Library.load(ctx) }
+    if (files.isNotEmpty()) putStereoBin(stereoBin - files.toSet())
+    revive((library.mapIndexedNotNull { i, it -> if (it.id in ids) CameraSave.LIBRARY_BASE + i else null } + stereoPhotos.filter { it.stereo!!.uri.toString() in files }.map { it.index }).toSet())
 }
 
-/** Library photos in the bin, deleted for good now. */
-internal fun CamViewModel.forgetLibrary(photos: List<CameraSave.Photo>) = viewModelScope.launch {
-    val items = photos.filter { it.deleted || binHours == 0 }.mapNotNull { libraryItem(it) }
-    if (items.isEmpty()) return@launch
-    eraseOut(photos.map { it.index }.toSet()) {
-        library = withContext(Dispatchers.IO) { items.forEach { Library.remove(ctx, it.id) }; Library.load(ctx) }
-    }
-    message = if (items.size == 1) "Gone for good." else "${items.size} photos are gone for good."
+/** Photos on this phone deleted for good, whatever kind they are, in one go. */
+internal suspend fun CamViewModel.eraseOwn(photos: List<CameraSave.Photo>) {
+    val files = photos.filter { it.stereo != null }; val drawn = photos - files.toSet()
+    val ids = drawn.mapNotNull { libraryItem(it)?.id }; val at = drawn.map { it.index }.toSet()
+    suspend fun forget() { if (ids.isNotEmpty()) library = withContext(Dispatchers.IO) { ids.forEach { Library.remove(ctx, it) }; Library.load(ctx) } }
+    val gone = if (files.isEmpty()) emptyList() else dropStereo(files) { i, then -> eraseOut(i + at) { then(); forget() } }
+    if (gone.isEmpty()) { if (ids.isEmpty()) return; eraseOut(at) { forget() } }
+    val n = ids.size + gone.size
+    if (gone.size == files.size) message = if (n == 1) "Gone for good." else "$n photos are gone for good."
 }
 
 fun CamViewModel.toggleShowDeleted() {

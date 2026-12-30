@@ -326,7 +326,6 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         return (if (binned.isEmpty()) cardStereo else (cardStereo + binned.map { it.f }).sortedByDescending { it.date })
             .distinctBy { it.uri }.mapIndexed { i, f -> stereoPhoto(f, CameraSave.CARD3D_BASE + i, at[f.uri.toString()]) }
     }
-    internal var stereoUndo: List<String>? = null
     // ----- The SD card's bin: a deleted card photo's files (the 3DS's flat .JPG beside it too) are kept in Handheld Studio for the
     // bin's time (Settings → Library bin, the same for everything), shown marked deleted with Recover, as the cartridge's
     // and the Library's are (owner); Recover writes them back onto the card. With the bin on Instant only Undo, right after. -----
@@ -392,6 +391,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var lsdjRomWanted by mutableStateOf(false)
     internal var playJob: kotlinx.coroutines.Job? = null
     internal var pendingPlay: Pair<String, Tune>? = null
+    /** The pictures of its instruments, out of the same file; ours until then. */
+    internal val paintInstruments: List<androidx.compose.ui.graphics.ImageBitmap> by androidx.compose.runtime.derivedStateOf { SongIcons.of(paintSheets) }
     /** Mario Paint's instruments and the songs in it, once its game file was opened: kept in the app's files only. */
     var paintSound by mutableStateOf<PaintSound?>(null); internal set
     internal val paintSoundFile get() = java.io.File(ctx.filesDir, PaintSound.FILE)
@@ -448,7 +449,16 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var takePlaying by mutableStateOf(false); internal set
     var takeAt by mutableStateOf(0.0); internal set
     internal var takeJob: kotlinx.coroutines.Job? = null; @Volatile internal var takeSeek = -1
-    val soundGoing get() = playingSong != null || lsdjMachine != null
+    val soundGoing get() = playingSong != null || lsdjMachine != null || songEdit != null
+    /** The Mario Paint song being made or changed ([SongEditor]). */
+    var songEdit by mutableStateOf<SongEdit?>(null); internal set
+    internal var noteJob: kotlinx.coroutines.Job? = null
+    /** The song as it was when the app went to the background: Android may close it there. It's among the kept ones then. */
+    internal val parkedSong get() = java.io.File(ctx.filesDir, "song-open.${PaintSong.ENDING}")
+    init { viewModelScope.launch {
+        val s = withContext(Dispatchers.IO) { parkedSong.takeIf { it.exists() }?.readBytes()?.let(PaintSong::read) } ?: return@launch
+        try { putSongs(listOf(s)); withContext(Dispatchers.IO) { parkedSong.delete() }; message = "Kept ${s.name}." } catch (e: Exception) { message = why(e) }
+    } }
     internal val takeFile get() = java.io.File(ctx.noBackupFilesDir, "take.pcm")
     @Volatile internal var taking: SongAudio.Take? = null
     /** A finished recording waiting to be shared or saved; one the app was closed on is offered again. */
@@ -1469,6 +1479,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
                     if (!stayWrapped) fresh.forEach { if (it !in arrivalPlaying && arrivals[it] == now) arrivals.remove(it) }
                 }
             }
+            // A new picture of Mario Paint's brings its tab back, as a 3D photo does 3D's.
+            if (libraryLoaded && !paintOn && v.any { it.paint }) { val old = libraryState.mapTo(HashSet()) { it.id }; if (v.any { it.paint && it.id !in old }) turnPaint(true) }
             // What comes in while the Library is open is shown on its own tab.
             if (libraryLoaded && onLibraryPage) { val old = libraryState.mapTo(HashSet()) { it.id }; val new = v.filter { it.id !in old }
                 if (new.isNotEmpty() && new.none { tabOf(it) == shownPage }) wantPage = tabOf(new[0]) }
@@ -1476,10 +1488,28 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         }
     /** The Library's tab a kept picture is on. */
     internal fun tabOf(i: Library.Item) = if (i.paint) Page.PAINT else Page.LIBRARY
+    internal fun tabOf(p: CameraSave.Photo) = if (p.stereo?.flat == false) Page.STEREO else if (p.paint) Page.PAINT else Page.LIBRARY
+    /** When [p] came in. */
+    internal fun cameIn(p: CameraSave.Photo): Long = p.stereo?.date ?: libraryItem(p)?.savedAt ?: 0L
+    /** A tab's photos, newest first: Photos has the flat photo files (a DSi's) among its own, 3D only what's in 3D (owner). */
+    fun photosOf(tab: Page): List<CameraSave.Photo> {
+        if (tab == Page.STEREO) return stereoShown.filter { it.stereo?.flat == false }
+        val own = libraryPhotos.filter { tabOf(it) == tab }; val files = if (tab == Page.LIBRARY) stereoShown.filter { it.stereo?.flat == true } else emptyList()
+        return if (files.isEmpty()) own else (own + files).sortedByDescending(::cameIn)
+    }
+    /** How many of a tab's are in the bin. */
+    fun binnedOf(tab: Page): Int = (if (tab == Page.STEREO) 0 else library.count { it.binnedAt != null && tabOf(it) == tab }) +
+        (if (stereoBin.isEmpty() || tab == Page.PAINT) 0 else stereoPhotos.count { it.deleted && tabOf(it) == tab })
+    /** There's something of Mario Paint's to show; and Settings → Photos & library: its tab is shown. */
+    val paintFound by androidx.compose.runtime.derivedStateOf { MarioPaint.NAME in cameraAlbum || library.any { it.paint } }
+    var paintOn by mutableStateOf(prefs.getBoolean("paintOn", true)); private set
+    fun turnPaint(on: Boolean) { if (paintOn == on) return; paintOn = on; prefs.edit().putBoolean("paintOn", on).apply() }
     /** The Library's tabs that have something: Photos always. */
     val libraryTabs: List<Page> by androidx.compose.runtime.derivedStateOf {
-        listOfNotNull(Page.LIBRARY, Page.STEREO.takeIf { MenuPages.stereo }, Page.PAINT.takeIf { MarioPaint.NAME in cameraAlbum || library.any { it.paint } })
+        listOfNotNull(Page.LIBRARY, Page.STEREO.takeIf { MenuPages.stereo }, Page.PAINT.takeIf { paintFound && paintOn })
     }
+    /** Photos has photo files too, so they're read at the start; the library doesn't wait for them. */
+    init { viewModelScope.launch { runCatching { loadOwnStereo() } } }
     init { viewModelScope.launch { library = withContext(Dispatchers.IO) { Library.load(ctx) }; libraryLoaded = true } }
     init { moveCartFrames(); moveMadeBorders(); viewModelScope.launch(Dispatchers.IO) { KeptFrames.tidy(ctx) } }
     /**
@@ -1533,8 +1563,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Pictures in the library (not the bin) and on the cartridge (album), for the tiles' "also there" marks. */
     val libraryHashes: Set<Int> by androidx.compose.runtime.derivedStateOf { library.filter { it.binnedAt == null }.map { it.pixels.contentHashCode() }.toSet() }
     val cartHashes: Set<Int> by androidx.compose.runtime.derivedStateOf { save?.photos?.filter { !it.deleted && !it.empty }?.map { it.pixels.contentHashCode() }?.toSet() ?: emptySet() }
-    /** The library photos the last Undo would take back out of the bin. */
-    internal var libUndo: List<Long>? = null
+    /** What the last Undo would take back out of the bin: the Library's own by id, photo files by where they are. */
+    internal var ownUndo: Pair<List<Long>, List<String>>? = null
 
     /** 1 while the deleted photos turn up, -1 while they turn away again ([turnsUp]), otherwise 0. */
     var deletedTurn by mutableIntStateOf(0); internal set

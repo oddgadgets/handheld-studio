@@ -51,6 +51,38 @@ class PaintSongTest {
         fun has(vararg b: Int) = String(ByteArray(b.size) { b[it].toByte() }, Charsets.ISO_8859_1) in text
         assertTrue(has(0x90, 60)); assertTrue(has(0x90, 79)); assertTrue(has(0x9F, 69)); assertFalse(has(0xB0, 101))
     }
+    @Test fun `notes put down and taken off, and how it goes`() {
+        val e = PaintSong.empty("n"); assertEquals(0, e.notes); assertEquals(96, e.steps); assertEquals(4, e.beats); assertFalse(e.loops); assertNull(PaintSong.of(e.data, 0, "n"))
+        // From the last voice up, as the game does; never two at one height; a fourth one doesn't fit.
+        var s = e.put(5, 8, 3)!!; assertEquals(3, s.note(5, 2)!!.instrument); assertEquals(0, e.notes)
+        s = s.put(5, 8, 4)!!; assertEquals(1, s.notes); assertEquals(4, s.note(5, 2)!!.instrument); s = s.put(5, 1, 0)!!.put(5, 13, 14)!!; assertEquals(1, s.note(5, 1)!!.note); assertEquals(13, s.note(5, 0)!!.note)
+        assertNull(s.put(5, 7, 1)); assertNull(s.tapped(5, 7, 1)); assertEquals(3, s.put(5, 13, 2)!!.notes)
+        assertEquals(2, s.tapped(5, 1, 0)!!.notes); assertEquals(3, s.tapped(5, 1, 9)!!.notes); assertFalse(s.tapped(5, 1, null)!!.has(5, 1)); assertSame(s, s.tapped(5, 2, null)); assertSame(s, s.without(9, 1))
+        // Known by the game: read back the same, and what's after the end stays for when it's made longer.
+        val r = PaintSong.of(s.looping(true).fast(0x9F).beating(3).data, 0, "n")!!; assertTrue(r.loops); assertEquals(3, r.beats); assertEquals(0x9F, r.slider); assertEquals(3, r.notes); assertTrue(r.bpm > e.bpm)
+        assertEquals(0, s.ending(5).notes); assertEquals(3, s.ending(5).ending(96).notes); assertEquals(1, s.ending(0).steps); assertEquals(96, s.ending(200).steps); assertEquals(0, s.cleared().notes); assertEquals(s.steps, s.cleared().steps); assertEquals(0x9F, s.fast(999).slider)
+    }
+    @Test fun `steps back and forward, a slider as one`() {
+        val e = SongEdit(PaintSong.empty("n"), null); assertFalse(e.canUndo); assertFalse(e.changed); e.change(e.song.put(0, 1, 1)!!); e.change(e.song.fast(3), "speed"); e.change(e.song.fast(4), "speed"); e.change(e.song.fast(5), "speed"); e.change(e.song.put(1, 1, 1)!!)
+        assertEquals(2, e.song.notes); e.undo(); assertEquals(5, e.song.slider); assertEquals(1, e.song.notes); e.undo(); assertEquals(0x50, e.song.slider); e.redo(); assertEquals(5, e.song.slider); e.undo(); e.undo(); assertFalse(e.canUndo); assertFalse(e.changed); assertTrue(e.canRedo)
+        e.change(e.song); assertTrue(e.canRedo); e.from = 50; e.change(e.song.ending(10)); assertFalse(e.canRedo); assertEquals(9, e.from); e.change(e.song.named("m")); assertTrue(e.changed)
+    }
+    @Test fun `from a step on, notes changed meanwhile, and one by itself`() {
+        val sound = PaintSound.read(game(0xC00E4, 0x17310, song(8, true, 80, listOf(0, 0, 0, 1))))!!; val s = PaintSong.of(song(8, false, 80, listOf(0, 0, 0, 1), listOf(6, 0, 0, 13)), 0, "t")!!
+        val whole = play(PaintPlayer(sound, s), true).second; val (pcm, part) = play(PaintPlayer(sound, s).also { it.from = 6 }, true); assertEquals(s.at(6), (whole.frames - part.frames) / 44100.0, 0.26); assertTrue("first ${pcm.take(9000).max()}", (400 until 6000).any { pcm[2 * it] > 2000 })
+        // Taken off while it plays: not heard any more.
+        val (none, _) = play(PaintPlayer(sound, s).also { p -> p.from = 6; p.live = { s.cleared() } }, true); assertTrue("none ${none.max()}", none.all { it.toInt() == 0 })
+        val one = PaintPlayer.one(sound, 0, 5); assertEquals(0, one.size % 2); assertTrue("loud ${one.max()}", one.any { it > 2000 }); assertTrue("long ${one.size}", one.size / 2 < PaintSound.RATE * 3 / 2); assertTrue("last ${one.last()}", kotlin.math.abs(one.last().toInt()) < 400)
+    }
+    @Test fun `into a save, next to its drawing`() {
+        val was = MarioPaintTest.blank().also { d -> for (i in 0 until 900) MarioPaintTest.dot(d, 0x6000, 40 + i % 30, 40 + i / 30, 5); song(9, true, 10, listOf(2, 1, 3, 4)).copyInto(d, 0xB800) }
+        val s = PaintSong.empty("n").put(3, 4, 5)!!.put(95, 13, 14)!!.looping(true).fast(30); val file = MarioPaintTest.pack(was); val out = PaintSave.write(file, song = s)!!; val m = MarioPaint.read(out)!!
+        assertEquals(file.size, out.size); assertArrayEquals(s.data, m.song!!.data); assertArrayEquals(MarioPaint.read(file)!!.drawing!!.argb(), m.drawing!!.argb())
+        val u = MarioPaint.unpack(out)!!; assertEquals(44 * PaintSong.PACE, (0..3).fold(0L) { v, i -> v or ((u[0xB800 + 582 + i].toLong() and 255) shl 8 * i) })
+        // A European save counts by its own pace.
+        val pace = 24 * PaintSong.PACE_EU; word(was, 0xB800 + 582, pace.toInt()); word(was, 0xB800 + 584, (pace shr 16).toInt()); val eu = MarioPaint.unpack(PaintSave.write(MarioPaintTest.pack(was), song = s)!!)!!
+        assertEquals(44 * PaintSong.PACE_EU, (0..3).fold(0L) { v, i -> v or ((eu[0xB800 + 582 + i].toLong() and 255) shl 8 * i) })
+    }
     /** Every instrument and note as the game's own sound program sets the chip, and real songs as WAVs, when they're next to the project (never in it). */
     @Test fun `as the game does`() { val dir = java.io.File(System.getenv("MARIO_PAINT_SOUND") ?: "nothing"); org.junit.Assume.assumeTrue(dir.exists())
         for (g in listOf("us.sfc", "eu.sfc", "bs.sfc")) { val s = PaintSound.read(java.io.File(dir, g).readBytes())!!; println("SONGS $g ${s.songs.map { "${it.steps} steps ${it.notes} notes %.1f s ${if (it.loops) "round" else "once"} ${it.beats}/4".format(it.seconds) }}"); assertEquals(4, s.songs.size)

@@ -135,6 +135,7 @@ yyyy:MM:dd HH:mm:ss
 {} selected ·
 {} {} · firmware R{}+{}{}
 {} {}.lsdsng
+{} × {} px
 {} × {} px ·
 {} × {} px · {}{}
 {}-bold

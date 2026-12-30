@@ -14,9 +14,9 @@ object PaintSave {
 
     /**
      * [file], a save, with [drawing] (colour numbers, [MarioPaint.W] × [MarioPaint.H]) or [moving] in place of its own; [alone]: without its
-     * other picture, for the room. The song stays. Null when it's too much for a save.
+     * other picture, for the room. The song stays, unless there's another [song]. Null when it's too much for a save.
      */
-    fun write(file: ByteArray, drawing: ByteArray? = null, moving: Moving? = null, alone: Boolean = false): ByteArray? {
+    fun write(file: ByteArray, drawing: ByteArray? = null, moving: Moving? = null, alone: Boolean = false, song: PaintSong? = null): ByteArray? {
         val was = MarioPaint.unpack(file) ?: throw java.io.IOException("That's not a Mario Paint save."); val d = was.copyOf(SIZE)
         if (drawing != null || alone) { d.fill(0, MarioPaint.DRAWING, MarioPaint.SONG); if (drawing != null) put(d, MarioPaint.DRAWING, MarioPaint.EDGE, MarioPaint.EDGE, drawing, MarioPaint.W) }
         if (moving != null || alone && drawing != null) {
@@ -25,6 +25,10 @@ object PaintSave {
             if (moving != null) { d[MarioPaint.LAYOUT] = moving.sheet.ordinal.toByte(); d[MarioPaint.SPEED] = speed(moving.ms).toByte()
                 moving.frames.take(moving.sheet.count).forEachIndexed { i, f -> put(d, MarioPaint.ANIM, moving.sheet.x(i), moving.sheet.y(i), f, moving.sheet.w) } }
         }
+        if (song != null) { fun num(at: Int, n: Int) = (0 until n).fold(0L) { v, i -> v or ((was[MarioPaint.SONG + PaintSong.NOTES + at + i].toLong() and 255) shl 8 * i) }
+            // What the game counts by goes with its slider, and the European one counts faster: as the save has it.
+            val eu = num(6, 4) == (num(4, 2) + 14) * PaintSong.PACE_EU; val pace = (song.slider + 14) * (if (eu) PaintSong.PACE_EU else PaintSong.PACE)
+            song.data.copyInto(d, MarioPaint.SONG); for (i in 0..3) d[MarioPaint.SONG + PaintSong.NOTES + 6 + i] = (pace shr 8 * i).toByte() }
         val packed = pack(d) ?: return null
         val old = SuperBorders.plain(file); val new = old.copyOf(0x8000); packed.copyInto(new, HEAD); check(new)
         // Never one that doesn't come back out as it went in.

@@ -473,8 +473,8 @@ fun CamScreen(vm: CamViewModel) {
         val around = when {
             open == null -> emptyList()
             open.stereo != null && vm.stereoFresh?.uri == open.stereo?.uri -> emptyList()
-            open.stereo != null -> if (open.inLibrary) vm.shownOf(vm.stereoShown) else vm.cardPhotos
-            open.inLibrary -> vm.shownOf(vm.libraryPhotos.filter { it.paint == open.paint })
+            open.inLibrary -> vm.shownOf(vm.photosOf(vm.tabOf(open)))
+            open.stereo != null -> vm.cardPhotos
             open.index >= 30 -> listOf(open)
             else -> vm.live?.let { l -> l.photos.values.sortedBy { q -> q.index } } ?: vm.cartPhotos
         }
@@ -503,7 +503,7 @@ fun CamScreen(vm: CamViewModel) {
     vm.painting?.let { PaintDialog(vm, it) }
     // The Camera page's three filter shots open the same dialog.
     // A library photo open in the viewer follows its entry: new colours after an edit, closed once it's gone.
-    LaunchedEffect(vm.library) { viewing?.let { v -> if (v.inLibrary) viewing = vm.libraryPhotos.firstOrNull { it.stem == v.stem } } }
+    LaunchedEffect(vm.library) { viewing?.let { v -> if (v.inLibrary && v.stereo == null) viewing = vm.libraryPhotos.firstOrNull { it.stem == v.stem } } }
     LaunchedEffect(vm.combineRequest) { vm.combineRequest?.let { combining = Combine(it, fresh = true); vm.combineRequest = null } }
     editColor?.let { slot -> ColorDialog(vm.palette.colors[slot], onDismiss = { editColor = null }) { vm.setCustomColor(slot, it); editColor = null } }
     var eraseBackup by remember { mutableStateOf(true) }

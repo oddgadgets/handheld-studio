@@ -302,8 +302,7 @@ fun CamViewModel.deletePhotos(list: List<CameraSave.Photo>) {
 /** Puts the album back as it was before the last delete (or the library photos last put in the bin). */
 fun CamViewModel.undoDelete() {
     goneFrames?.let { l -> goneFrames = null; sfx(Sfx.OPEN); storeKept((kept + l).sortedBy { it.id }); return }
-    libUndo?.let { ids -> libUndo = null; unbinLibrary(ids); return }
-    stereoUndo?.let { k -> stereoUndo = null; unbinStereo(k); return }
+    ownUndo?.let { (ids, files) -> ownUndo = null; unbin(ids, files); return }
     cardUndo?.let { d -> cardUndo = null; recoverCard(d); return }
     val shown = save ?: return
     val old = undoAlbum ?: return
@@ -379,8 +378,10 @@ fun CamViewModel.recoverPhoto(photo: CameraSave.Photo) = recoverPhotos(listOf(ph
  * free slot and added to the album the camera has now.
  */
 fun CamViewModel.recoverPhotos(list: List<CameraSave.Photo>) {
-    if (list.any { it.stereo != null }) { recoverStereo(list.filter { it.stereo != null }); return }
-    if (list.any { it.inLibrary }) { unbinLibrary(list.filter { it.inLibrary && it.deleted }.mapNotNull { libraryItem(it)?.id }); return }
+    cardBinOf(list).takeIf { it.isNotEmpty() }?.let { recoverCard(it) }
+    val own = list.filter { it.inLibrary && it.deleted }
+    if (own.isNotEmpty()) unbin(own.mapNotNull { libraryItem(it)?.id }, own.mapNotNull { it.stereo?.uri?.toString() })
+    if (list.any { it.inLibrary || it.stereo != null }) return
     val shown = save ?: return
     val targets = list.filter { it.slot >= 0 && it.deleted && !it.empty }
     if (targets.isEmpty()) return
@@ -459,8 +460,10 @@ private fun CamViewModel.writeInfo(p: CameraSave.Photo, doing: String, make: (By
 
 /** Wipes deleted photos' pictures from the camera for good: they can't be recovered after this. */
 fun CamViewModel.forgetPhotos(list: List<CameraSave.Photo>) {
-    if (list.any { it.stereo != null }) { forgetStereo(list.filter { it.stereo != null }); return }
-    if (list.any { it.inLibrary }) { forgetLibrary(list.filter { it.inLibrary }); return }
+    // Photos on this phone; the SD card's bin. Never the cartridge's along with them.
+    if (list.any { it.inLibrary || it.stereo != null }) { viewModelScope.launch {
+        list.filter { !it.inLibrary && it.deleted }.takeIf { it.isNotEmpty() }?.let { forgetCard(it) }
+        list.filter { it.inLibrary && (it.deleted || binHours == 0) }.takeIf { it.isNotEmpty() }?.let { eraseOwn(it) } }; return }
     val shown = save ?: return
     val targets = list.filter { it.slot >= 0 && it.deleted }
     if (targets.isEmpty()) return

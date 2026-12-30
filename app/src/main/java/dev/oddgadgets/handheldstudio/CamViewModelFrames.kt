@@ -412,5 +412,6 @@ suspend fun CamViewModel.shareAllUris(only: List<CameraSave.Photo>? = null): Arr
     val list = only ?: bulkPhotos()
     if (list.isEmpty()) { sfx(Sfx.ERROR); message = "There are no photos to share."; return null }
     busy = "Preparing photos…"
-    try { return forShare { ArrayList(Storage.sharePngs(Storage.shareDir(ctx), list.size, { list[it].fileStem }, { exportBitmap(list[it]) }) { progress = it }.map { Storage.uriOf(ctx, it) }) } } finally { busy = null; progress = null }
+    try { return forShare { ArrayList(Storage.shareFiles(Storage.shareDir(ctx), list.size, { list[it].stereo?.name ?: "${list[it].fileStem}.png" },
+        { i, o -> list[i].stereo?.let { stereoWrite(it, o) } ?: exportBitmap(list[i]).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o) }) { progress = it }.map { Storage.uriOf(ctx, it) }) } } finally { busy = null; progress = null }
 }

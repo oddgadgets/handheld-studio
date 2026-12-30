@@ -107,6 +107,11 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadKept() }
     val s = vm.lsdj
     val idle = vm.busy == null
+    // A Mario Paint song on its way into a save that's being picked.
+    var saving by remember { mutableStateOf<PaintSong?>(null) }
+    val paintSave = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> val f = saving; saving = null; if (u != null && f != null) vm.songToSave(f, u) }
+    fun painted(f: PaintSong, file: java.io.File? = null) = listOf(RowAct(if (file != null) "Edit" else "Edit a copy", Icons.Default.Edit) { vm.editSong(f, file) }, RowAct("Audio", Icons.Default.MusicNote) { vm.sfx(Sfx.CLICK); audioOf = f },
+        RowAct("Into a save…", Icons.Default.SaveAlt) { vm.sfx(Sfx.CLICK); saving = f; paintSave.launch(arrayOf("*/*")) })
     // Deleted songs that are still there, and what's left of damaged ones.
     val found by androidx.compose.runtime.produceState(emptyList<LsdjRescue.Found>(), s) { value = if (s == null) emptyList() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { LsdjRescue.found(s) } }
     // The list Play moves through: saved songs in order, then the working one.
@@ -201,14 +206,15 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 items(vm.keptSongs, key = { "kept${it.file.name}" }) { k -> val lsdj = k.song as? LsdjSave.SongFile
                     SongRow(vm, k.song.name.ifBlank { "(no name)" }, (k.song as? PaintSong)?.let(::about) ?: k.file.nameWithoutExtension.takeIf { it != k.song.name.trim() }, vm.playingSong == "kept:${k.file.name}",
                         { vm.playSong("kept:${k.file.name}", k.song, vm.keptSongs.map { "kept:${it.file.name}" to it.song }) },
-                        (if (lsdj != null) common({ it(lsdj) }, keep = false, edit = true) else listOf(audio { it(k.song) })) + RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(k.song.name, if (lsdj != null) LsdjSave.NAME else null) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
+                        (if (lsdj != null) common({ it(lsdj) }, keep = false, edit = true) else painted(k.song as PaintSong, k.file)) + RowAct("Rename", Icons.Default.Edit) { vm.sfx(Sfx.CLICK); naming = Triple(k.song.name, if (lsdj != null) LsdjSave.NAME else null) { n -> vm.renameKept(k, n) } } + RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); forgetting = k },
                         add = if (lsdj != null && s != null && idle) RowAct("Put back", Icons.Default.Add) { vm.putBack(k) } else null, moves = movesOver(vm))
                 }
             }
             // The songs that come with Mario Paint, out of the user's own game file.
-            vm.paintSound?.songs?.takeIf { it.isNotEmpty() }?.let { l ->
-                item(key = "paintLabel") { GroupLabel(MarioPaint.NAME, movesOver(vm)) }
-                items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, about(f), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, listOf(audio { it(f) }), moves = movesOver(vm)) }
+            if (vm.paintSound != null || vm.hasPaint || vm.keptSongs.any { it.song is PaintSong }) { val l = vm.paintSound?.songs.orEmpty()
+                item(key = "paintLabel") { Row(movesOver(vm).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { GroupLabel(MarioPaint.NAME) }
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.editSong() }) { GbIcon(Icons.Default.Add); Text("New song") } } }
+                items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, about(f), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f), moves = movesOver(vm)) }
             }
         }
     }
@@ -235,6 +241,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
             dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); forgetting = null }) { Text("Cancel") } })
     }
     LsdjDialog(vm)
+    SongEditor(vm)
     KitsWindow(vm)
     deleting?.let { song ->
         AppDialog(onDismissRequest = { deleting = null },

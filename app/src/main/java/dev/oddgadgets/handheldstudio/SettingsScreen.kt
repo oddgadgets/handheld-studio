@@ -451,6 +451,7 @@ internal fun SettingsScreen(
                             SettingRow("Find color sets", icon = Icons.Default.Palette, subtitle = "Filter shots that go together") {
                                 PxSwitch(vm.findSets, { vm.toggleFindSets() })
                             }
+                            if (vm.paintFound) SettingRow("Show Mario Paint", icon = Icons.Default.Brush, subtitle = "Tab in the library") { PxSwitch(vm.paintOn, { vm.sfx(Sfx.CLICK); vm.turnPaint(!vm.paintOn) }) }
                         }
                         // The phone's own camera and pictures: an extra, not part of the cartridge.
                         Group(vm, "Phone", Icons.Default.PhotoCamera) {

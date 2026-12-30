@@ -1000,7 +1000,7 @@ abstract class AnimBase {
     files.forEach { it.delete() }; r.runOnUiThread { vm.scanStereo() }; settle(); say("looked again, originals gone")
     r.runOnUiThread { vm.message = null; vm.wantPage = Page.STEREO }; step(1500); Thread.sleep(600); step(400); snap("page")
     r.runOnUiThread { vm.stereoOpen = vm.stereoFiles.first() }; repeat(30) { Thread.sleep(80); step(80) }; snap("still opens"); r.runOnUiThread { vm.stereoOpen = null }; step(300)
-    r.runOnUiThread { vm.forgetStereo(vm.stereoPhotos.take(1)) }; settle(); r.runOnUiThread { vm.scanStereo() }; settle(); say("one deleted")
+    r.runOnUiThread { vm.pickBinHours(0); vm.forgetPhotos(vm.stereoPhotos.take(1)) }; settle(); r.runOnUiThread { vm.scanStereo() }; settle(); say("one deleted")
     File(out, "stereoKeep.txt").writeText(log.toString()); board("stereoKeep", 2, 4) }
   /** A made-up 3DS video (two eyes, a tone) in the 3D viewer: playing, paused, and its export menus, in three looks. */
   fun stereoVideo() { val app = RuntimeEnvironment.getApplication()
@@ -1570,6 +1570,9 @@ abstract class AnimBase {
           TestCard.full = ".MPO"; r.runOnUiThread { vm.recoverCard(vm.cardBin.map { it.dir }) }; repeat(20) { Thread.sleep(60); step(100) }; println("\nCARD full ${nin.list()!!.sorted()} bin ${vm.cardBin.size} says ${vm.message}")
           TestCard.full = null; r.runOnUiThread { vm.recoverCard(vm.cardBin.map { it.dir }) }; repeat(20) { Thread.sleep(60); step(100) }; println("\nCARD room again ${nin.list()!!.sorted()} bin ${vm.cardBin.size}")
           val bin = File(app.filesDir, "card-bin"); bin.deleteRecursively(); bin.writeText("x"); r.runOnUiThread { vm.deleteCardStereo(listOf(vm.stereoPhotoOf(again()))) }; repeat(20) { Thread.sleep(60); step(100) }; println("\nCARD no copy ${nin.list()!!.sorted()} says ${vm.message}"); bin.delete() } }
+      // A flat one of a console's goes as it is; any other flat file doesn't.
+      if (look == null) { val f = File(app.cacheDir, "HNI_0077.JPG").apply { writeBytes(jpeg(eye(0, 77))) }; r.runOnUiThread { vm.copyToCard(listOf(StereoFile(f.name, android.net.Uri.fromFile(f), f.lastModified(), flat = true, size = f.length()))) }; repeat(20) { Thread.sleep(60); step(100) }
+        println("\nCARD flat ${nin.list()!!.sorted()} the same ${nin.listFiles()!!.count { it.readBytes().contentEquals(f.readBytes()) }} says ${vm.message}") }
       r.runOnUiThread { vm.wantPage = Page.STEREO }; Thread.sleep(600); step(1500); snap("library $n")
       hit("HNI_0001"); repeat(30) { Thread.sleep(80); step(80) }; snap("viewer $n"); r.runOnUiThread { vm.wantPage = Page.ALBUM }; step(800) }
     board("sdCard", 3, 5) }
@@ -2532,6 +2535,44 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   fun paintTabB() = paintTab("paintTabB", IntroStyle.GBC, IntroStyle.GBA)
   fun paintTabC() = paintTab("paintTabC", IntroStyle.SGB, IntroStyle.GBP)
   fun paintTabD() = paintTab("paintTabD", IntroStyle.CTR)
+  /** Flat photo files (a DSi's) in Photos among the drawn ones, 3D ones only in 3D: opened, picked together, shared, saved, removed, undone, recovered and gone for good; then the Mario Paint tab's switch. */
+  private fun flatPhotos(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    fun eye(dx: Int, k: Int) = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); c.drawColor(0xFF88AACC.toInt()); val p = android.graphics.Paint()
+      for (i in 0 until 40) { p.color = 0xFF000000.toInt() or (i * (0x5A3C71 + k * 991) and 0xFFFFFF); c.drawRect((i * 53 % 600 + dx).toFloat(), (i * 37 % 440).toFloat(), (i * 53 % 600 + dx + 44).toFloat(), (i * 37 % 440 + 36).toFloat(), p) } }
+    val flat = List(2) { File(app.cacheDir, "HNI_000${it + 1}.JPG").apply { writeBytes(jpeg(eye(0, it))) } }; val deep = File(app.cacheDir, "HNI_0009.MPO").apply { writeBytes(Stereo.mpo(jpeg(eye(0, 5)), jpeg(eye(6, 5)))) }
+    for (l in looks) { val n = l?.name ?: "plain"; Library.load(app).forEach { Library.remove(app, it.id) }; File(app.filesDir, "stereo").deleteRecursively()
+      app.getSharedPreferences("settings", 0).edit().remove("stereoOpen").remove("paintOn").remove("binHours").commit()
+      start("gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
+      fun wait(ms: Int = 24) = repeat(ms) { Thread.sleep(40); step(120) }
+      fun own() = vm.photosOf(Page.LIBRARY)
+      fun files() = own().count { it.stereo != null }
+      fun tell(w: String) = println("PAINT $n $w: page ${vm.shownPage} tabs ${vm.libraryTabs} photos ${own().size} of them files ${files()} bin ${vm.binnedOf(Page.LIBRARY)} | 3D ${vm.photosOf(Page.STEREO).size} | says ${vm.message ?: vm.undoOffer}")
+      vm.addToLibrary(photos.filter { !it.empty }.take(4)); wait(40); vm.message = null
+      r.runOnUiThread { vm.openStereoFiles(flat.map { Uri.fromFile(it) }) }; wait(); tell("flat opened"); check(files() == 2 && vm.shownPage == Page.LIBRARY && Page.STEREO !in vm.libraryTabs) { "flat ones are in Photos" }; got += "$n photos" to front()
+      r.onAllNodes(hasClickAction() and hasContentDescription("HNI_0001", substring = true)).onFirst().performClick(); Thread.sleep(500); step(900); got += "$n viewer" to front()
+      // Something new in the library while it's open: it stays.
+      r.runOnUiThread { vm.addToLibrary(photos.filter { !it.empty }.drop(4).take(1)) }; wait(30); vm.message = null; println("PAINT $n viewer stays ${vm.photoOpen}"); back(); step(700)
+      r.onAllNodes(hasClickAction() and hasContentDescription("HNI_0001", substring = true)).onFirst().performTouchInput { longClick() }; step(500); got += "$n one picked" to front(); hit("All"); step(500); got += "$n all picked" to front(); hit("Save"); wait(12); got += "$n save" to front(); r.runOnUiThread { vm.saveAsk = null }; step(500); r.onAllNodes(hasClickAction() and hasText(tr("Cancel"), ignoreCase = true)).onLast().performClick(); step(500)
+      val all = own(); val shared = ArrayList<Uri>(); var done = false; r.runOnUiThread { kotlinx.coroutines.MainScope().launch { shared += vm.shareAllUris(all).orEmpty(); done = true } }; for (k in 0..60) { if (done) break; wait(1) }
+      println("PAINT $n shared ${shared.map { it.lastPathSegment }}"); println("PAINT $n sizes ${all.map { p -> vm.exportBitmap(p).let { "${it.width}x${it.height}" } }}")
+      vm.message = null; r.runOnUiThread { vm.removeFromLibrary(all) }; wait(40); tell("removed"); check(own().isEmpty() && vm.binnedOf(Page.LIBRARY) == all.size) { "all in the bin" }
+      r.runOnUiThread { vm.undoDelete() }; wait(40); vm.undoOffer = null; tell("undone"); check(own().size == all.size && files() == 2) { "all back" }
+      r.runOnUiThread { vm.removeFromLibrary(own().filter { it.stereo != null } + own().first { it.stereo == null }) }; wait(40); vm.undoOffer = null; r.runOnUiThread { if (!vm.showDeletedOn) vm.toggleShowDeleted() }; wait(20); got += "$n bin" to front()
+      r.runOnUiThread { vm.recoverPhotos(own().filter { it.deleted && it.stereo?.name != "HNI_0002.JPG" }) }; wait(40); tell("recovered"); check(vm.binnedOf(Page.LIBRARY) == 1) { "one left in the bin" }
+      r.runOnUiThread { vm.forgetPhotos(own().filter { it.deleted }) }; wait(50); tell("for good"); check(files() == 1 && vm.binnedOf(Page.LIBRARY) == 0) { "one gone for good" }; r.runOnUiThread { if (vm.showDeletedOn) vm.toggleShowDeleted() }; wait(12); vm.message = null
+      r.runOnUiThread { vm.openStereoFiles(listOf(Uri.fromFile(deep))) }; wait(30); tell("3D opened"); vm.stereoOpen = null; step(500); got += "$n three" to front(); check(vm.photosOf(Page.STEREO).size == 1 && files() == 1) { "3D apart" }
+      r.runOnUiThread { vm.wipeStereo(false) }; wait(20); tell("3D wiped"); check(files() == 1 && vm.photosOf(Page.STEREO).isEmpty()) { "flat ones stay" }; vm.message = null
+      // The switch.
+      val d = MarioPaintTest.blank(); for (y in 30 until 90) for (x in 40 until 160) MarioPaintTest.dot(d, 0x6000, x, y, 1 + x / 20); val save = File(app.cacheDir, "flat.srm").also { it.writeBytes(MarioPaintTest.pack(d)) }
+      check(!vm.paintFound) { "nothing of it yet" }; r.runOnUiThread { vm.openSaveFile(Uri.fromFile(save)) }; wait(50); vm.message = null; tell("painting"); check(Page.PAINT in vm.libraryTabs) { "its tab" }
+      r.runOnUiThread { vm.wantPage = Page.SETTINGS }; wait(10); r.runOnUiThread { vm.openSettings("PHOTOS") }; wait(10); got += "$n switch" to front(); r.runOnUiThread { vm.turnPaint(false) }; wait(4); r.runOnUiThread { vm.openSettings(null); vm.wantPage = Page.LIBRARY }; wait(12); tell("off"); check(Page.PAINT !in vm.libraryTabs && vm.library.any { it.paint }) { "hidden, kept" }; got += "$n off" to front()
+      MarioPaintTest.dot(d, 0x6000, 9, 9, 3); save.writeBytes(MarioPaintTest.pack(d)); r.runOnUiThread { vm.openSaveFile(Uri.fromFile(save)) }; wait(50); vm.message = null; tell("another"); check(Page.PAINT in vm.libraryTabs) { "back on" }
+      println("PAINT $n no words for $missed"); scen.close() }
+    board(name, 2, 8) }
+  fun flatPhotosA() = flatPhotos("flatPhotosA", null, IntroStyle.DMG)
+  fun flatPhotosB() = flatPhotos("flatPhotosB", IntroStyle.GBC, IntroStyle.GBA)
+  fun flatPhotosC() = flatPhotos("flatPhotosC", IntroStyle.SGB, IntroStyle.GBP)
+  fun flatPhotosD() = flatPhotos("flatPhotosD", IntroStyle.CTR)
   /** GIFs opened: one of Game Boy photos (its first is in the library as a still) comes in as it is, opened again it's there already; any other is framed while it plays, in grey and in colour. */
   private fun gifs(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
     fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
@@ -2617,6 +2658,51 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       r.runOnUiThread { vm.openSettings(null); vm.message = null; vm.openSaveFile(rom) }; until { vm.message != null }; wait(12); println("PAINT $n game first: ${vm.message} songs ${vm.songsUnlocked}"); snap("$n game first")
       println("PAINT $n no words for $missed"); scen.close() }
     board(name, 2, 11) }
+  /** Making a Mario Paint song: new without its game, notes tapped down, one too many, erased, back and forward, played from a step, kept, changed again, into a save, thrown away, and one Android closed the app on. */
+  private fun songEditor(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
+    val tune = PaintSongTest.song(24, true, 80, *List(12) { listOf(it * 2, it % 3, it, 1 + it) }.toTypedArray())
+    val game = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: PaintSongTest.game(0xC00E4, 0x17310, tune).also { r -> MarioPaintTest.game(0x50000, 0x72400).let { g -> g.copyInto(r, 0x50000, 0x50000, 0x60000); g.copyInto(r, 0x72000, 0x72000, 0x78000); g.copyInto(r, 0x7FC0, 0x7FC0, 0x7FE0) } }
+    val save = MarioPaintTest.pack(MarioPaintTest.blank().also { d -> for (y in 0 until 60) for (x in 0 until 60) MarioPaintTest.dot(d, 0x6000, 40 + x, 40 + y, 1); PaintSongTest.song(9, true, 30, listOf(0, 0, 2, 5)).copyInto(d, 0xB800) })
+    fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $what") }
+    for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      start("nosave" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear()
+      fun wait(k: Int = 12) = repeat(k) { Thread.sleep(40); step(100) }
+      fun until(k: Int = 300, ok: () -> Boolean) { var i = 0; while (!ok() && i++ < k) { Thread.sleep(25); step(40) } }
+      /** A tap on the staff, by step and height as it's laid out. */
+      fun tap(st: Int, note: Int?) { val node = r.onNode(hasContentDescription(tr("Staff"))); val sz = node.fetchSemanticsNode().size; val d = act.resources.displayMetrics.density; val top = 24 * d; val row = minOf((sz.height - top) / 15, 26 * d); val stepW = maxOf(row * 1.9f, 36 * d) + 4 * d
+        val x = 8 * d + (st + 0.5f) * stepW; val y = if (note == null) top / 2 else top + (sz.height - top - row * 15) / 2 + row * (14 - note); node.performTouchInput { down(androidx.compose.ui.geometry.Offset(x, y)); up() }; step(500) }
+      r.runOnUiThread { vm.openSaveFile(file("my tune.srm", save)) }; until { vm.message != null }; r.runOnUiThread { vm.message = null; vm.wantPage = Page.SONGS }; wait(20); snap("$n songs")
+      hit("New song"); wait(); snap("$n new"); check("$n opened", vm.songEdit != null); val e = vm.songEdit!!
+      tap(0, 8); tap(1, 13); tap(2, 1); check("$n three notes ${e.song.notes}", e.song.notes == 3 && e.song.has(0, 8) && e.song.has(1, 13) && e.song.has(2, 1))
+      hit("Yoshi"); tap(3, 5); hit("Heart"); tap(3, 7); hit("Car"); tap(3, 9); hit("Dog"); tap(3, 11); snap("$n full"); check("$n four at once ${e.song.notes}", e.song.notes == 6 && !e.song.has(3, 11)); check("$n car", e.song.note(3, 0)?.instrument == 13)
+      hit("Eraser"); tap(3, 7); check("$n erased", !e.song.has(3, 7)); hit("Undo"); check("$n undone", e.song.has(3, 7)); hit("Redo"); check("$n redone", !e.song.has(3, 7))
+      for (k in 0..13) { hit(PaintPlayer.NAMES[k]); tap(k % 8, 2 + k % 12) }; tap(5, null); check("$n from ${e.from}", e.from == 5); hit("3/4"); check("$n beats", e.song.beats == 3); snap("$n more")
+      hit("Play"); wait(4); check("$n waits for the game", vm.playingSong == null); snap("$n asks"); r.runOnUiThread { vm.lsdjRomWanted = false; vm.message = null; vm.useLsdjRom(file("paint.sfc", game)) }; until { vm.playingSong != null }; wait(4); println("PAINT $n plays ${vm.playingSong} at ${vm.heardStep()} says ${vm.message}"); vm.message = null
+      check("$n plays the edit", vm.playingSong == "editing"); snap("$n playing"); hit("Loop"); wait(3); check("$n loops", e.song.loops); if (vm.playingSong != null) hit("Stop"); wait(3); check("$n stopped", vm.playingSong == null)
+      hit("End here"); check("$n ends ${e.song.steps}", e.song.steps == 6); snap("$n end"); val made = e.song; hit("Clear"); check("$n cleared", e.song.notes == 0 && e.song.steps == 6); snap("$n clear"); hit("Undo"); check("$n back", e.song === made)
+      hit("Save"); until { vm.message != null }; wait(); println("PAINT $n kept: ${vm.message} ${vm.keptSongs.map { it.song.name }}"); check("$n closed", vm.songEdit == null && vm.keptSongs.size == 2); vm.message = null; snap("$n kept")
+      // Changed again: the same file, one song still.
+      val k = vm.keptSongs.first { it.song.name == made.name }; r.runOnUiThread { vm.editSong(k.song as PaintSong, k.file) }; wait(); hit("Mario"); tap(4, 13); hit("Close"); wait(3); snap("$n keep?"); hit("Keep"); until { vm.message != null }; wait(3); check("$n same file", vm.keptSongs.size == 2 && (vm.keptSongs.first { it.file == k.file }.song as PaintSong).has(4, 13)); vm.message = null
+      // Closed with nothing changed: no question. Thrown away: as it was.
+      r.runOnUiThread { vm.editSong(k.song as PaintSong, k.file) }; wait(4); hit("Close"); wait(4); check("$n closes by itself", vm.songEdit == null)
+      r.runOnUiThread { vm.editSong(vm.paintSound!!.songs[0]) }; wait(); snap("$n game's"); hit("Clear"); hit("Mario"); tap(1, 3); hit("Close"); wait(3); hit("Throw away"); wait(4); check("$n thrown away", vm.songEdit == null && vm.keptSongs.size == 2)
+      // Into a save: its drawing stays.
+      val uri = file("into.srm", save); r.runOnUiThread { vm.message = null; vm.songToSave(made, uri) }; until { vm.message != null }; println("PAINT $n into a save: ${vm.message}"); check("$n written ${vm.message}", vm.message!!.startsWith("In Download")); vm.message = null
+      // Parked when the app goes away, and there again after.
+      r.runOnUiThread { vm.editSong() }; wait(4); tap(2, 6); r.runOnUiThread { vm.parkEdit() }; val f = File(app.filesDir, "song-open.paintsong"); check("$n parked", f.exists() && PaintSong.read(f.readBytes())!!.has(2, 6)); hit("Close"); wait(3); hit("Throw away"); wait(4); check("$n not parked any more", !f.exists())
+      println("PAINT $n done, no words for $missed"); scen.close() }
+    board(name, 2, 13) }
+  /** The song editor on its side, on a tablet and with big letters. */
+  fun songEditorSizes() { val app = RuntimeEnvironment.getApplication(); val f = File(app.cacheDir, "paint.sfc"); f.writeBytes(System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: PaintSongTest.game(0xC00E4, 0x17310, PaintSongTest.song(24, true, 80, *List(12) { listOf(it * 2, it % 3, it, 1 + it) }.toTypedArray())))
+    for ((q, big) in listOf("w800dp-h360dp-land" to 1f, "w800dp-h1200dp-port" to 1f, "w360dp-h640dp-port" to 1.6f, "w600dp-h260dp-land" to 1f)) for (l in listOf(null, IntroStyle.SGB, IntroStyle.GBP)) { org.robolectric.RuntimeEnvironment.setQualifiers("+$q"); org.robolectric.RuntimeEnvironment.setFontScale(big)
+      start("gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); r.runOnUiThread { vm.playSong("x", PaintSong.empty("x")) }; repeat(4) { Thread.sleep(40); step(60) }; r.runOnUiThread { vm.useLsdjRom(Uri.fromFile(f)) }; repeat(60) { if (vm.paintSound == null) { Thread.sleep(40); step(60) } }; r.runOnUiThread { vm.message = null; vm.wantPage = Page.SONGS }; repeat(6) { Thread.sleep(40); step(100) }
+      vm.message = null; r.runOnUiThread { vm.stopSong(); vm.editSong(vm.paintSound!!.songs[0]) }; repeat(8) { Thread.sleep(40); step(100) }; snap("$q $l"); scen.close() }
+    board("songEditorSizes", 2, 6) }
+  fun songEditorA() = songEditor("songEditorA", null, IntroStyle.DMG)
+  fun songEditorB() = songEditor("songEditorB", IntroStyle.GBC, IntroStyle.GBA)
+  fun songEditorC() = songEditor("songEditorC", IntroStyle.SGB, IntroStyle.GBP)
+  fun songEditorD() = songEditor("songEditorD", IntroStyle.CTR)
   fun paintSongsA() = paintSongs("paintSongsA", null, IntroStyle.DMG)
   fun paintSongsB() = paintSongs("paintSongsB", IntroStyle.GBC, IntroStyle.GBA)
   fun paintSongsC() = paintSongs("paintSongsC", IntroStyle.SGB, IntroStyle.GBP)

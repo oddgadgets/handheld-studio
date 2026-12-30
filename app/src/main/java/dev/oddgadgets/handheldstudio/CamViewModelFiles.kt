@@ -280,7 +280,9 @@ fun CamViewModel.exportSav() = viewModelScope.launch {
 /** The size picked, or as much of it as fits in memory (a contact sheet at its biggest doesn't). */
 internal fun fitScale(w: Int, h: Int, scale: Int) = generateSequence(scale) { it - 1 }.first { it <= 1 || w.toLong() * h * it * it <= 24_000_000L }
 
-fun CamViewModel.exportBitmap(photo: CameraSave.Photo, turn: Int = turnOf(photo)): Bitmap = framed(photo, scale = fitScale(photo.width, photo.height, scale), lcd = lcd).let { b ->
+fun CamViewModel.exportBitmap(photo: CameraSave.Photo, turn: Int = turnOf(photo)): Bitmap = photo.stereo?.let { f ->
+    // A photo file is its own picture: no palette, frame or size.
+    val b = java.io.ByteArrayOutputStream().also { stereoWrite(f, it) }.toByteArray(); BitmapFactory.decodeByteArray(b, 0, b.size) ?: error("Couldn't read ${f.name}.") } ?: framed(photo, scale = fitScale(photo.width, photo.height, scale), lcd = lcd).let { b ->
     if (turn == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(turn * 90f) }, false) }
 
 /** Quarter turns clockwise [p] is saved, shared and shown with (**Rotate**); an animation's are its first picture's. Prints stay as they are. */
@@ -308,7 +310,7 @@ fun CamViewModel.photoWindow(p: CameraSave.Photo): android.graphics.RectF = runC
     w
 }.getOrElse { android.graphics.RectF(0f, 0f, 1f, 1f) }
 
-fun CamViewModel.savePhoto(photo: CameraSave.Photo) = if (photo.frames != null) saveAnimation(photo.stills, photo.frameMs)
+fun CamViewModel.savePhoto(photo: CameraSave.Photo) = if (photo.stereo != null) saveStereoFiles(listOf(photo)) else if (photo.frames != null) saveAnimation(photo.stills, photo.frameMs)
     else saveFile("Saved ${photo.title} to Pictures/Handheld Studio.", SaveFx.Kind.PHOTO, listOf(photo)) { Storage.savePng(ctx, exportBitmap(photo), "${photo.fileStem}-${Storage.stamp()}", "") }
 
 /**
@@ -367,7 +369,7 @@ private fun CamViewModel.songsCame(song: Boolean = false, go: Boolean = false, q
 private suspend fun CamViewModel.stem(uri: Uri) = fileName(uri)?.substringBeforeLast('.')?.trim()?.take(40)?.ifEmpty { null } ?: MarioPaint.NAME
 private suspend fun CamViewModel.showPaint(had: Boolean) {
     sfx(Sfx.SAVED); message = if (had) "You already have these." else "Its stamps and letters are in Draw."
-    wantPage = Page.PAINT
+    turnPaint(true); wantPage = Page.PAINT
     for (n in 0 until 40) { if (shownPage == Page.PAINT && wantPage == null && pageTurn == null && pageSwap == null) break; kotlinx.coroutines.delay(50) }
     if (shownPage == Page.PAINT) { sfx(Sfx.OPEN); albumOpen = cameraAlbum.containsKey(MarioPaint.NAME) }
 }
@@ -462,15 +464,15 @@ fun CamViewModel.saveAll(only: List<CameraSave.Photo>? = null) = viewModelScope.
         val saved = withContext(Dispatchers.IO) {
             val have = Storage.savedNames(ctx)
             list.filterIndexed { i, p ->
-                val bmp = exportBitmap(p); val name = Storage.contentName(p.fileStem, bmp)
-                val new = name !in have
-                if (new) Storage.savePng(ctx, bmp, name, folder) else skipped++
+                val new = p.stereo?.let { saveFlat(it, have, folder) } ?: run { val bmp = exportBitmap(p); val name = Storage.contentName(p.fileStem, bmp)
+                    (name !in have).also { if (it) Storage.savePng(ctx, bmp, name, folder) } }
+                if (!new) skipped++
                 progress = (i + 1f) / list.size
                 new
             }
         }
         busy = null; progress = null
-        if (saved.isNotEmpty()) playSave(SaveFx.Kind.PHOTO, saved)
+        if (saved.isNotEmpty()) playSave(SaveFx.Kind.PHOTO, saved.filter { it.stereo == null })
         sfx(if (saved.isEmpty()) Sfx.CLICK else Sfx.SAVED)
         message = when {
             saved.isEmpty() -> "All of them were saved already."

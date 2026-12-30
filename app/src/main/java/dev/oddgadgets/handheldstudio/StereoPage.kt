@@ -189,7 +189,8 @@ internal fun rememberToCard(vm: CamViewModel): (List<StereoFile>) -> Unit {
         text = { Text("3DS size opens quickly. Full size stays sharp when zoomed in.") },
         confirmButton = { AppButton(shape = btnShape(), onClick = { go(false) }) { Text("3DS size") } },
         dismissButton = { AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { go(true) }) { Text("Full size") } })
-    return { fs -> vm.sfx(Sfx.OPEN); asking = fs }
+    // Flat ones go as they are: no size to pick.
+    return { fs -> asking = fs; if (fs.all { it.flat }) go(false) else vm.sfx(Sfx.OPEN) }
 }
 
 /**

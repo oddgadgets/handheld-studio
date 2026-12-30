@@ -105,36 +105,8 @@ fun CamViewModel.stereoPhotoOf(f: StereoFile): CameraSave.Photo = (stereoPhotos 
 /** A card photo that's in 3D photos already (a copy is the same size to the byte). */
 fun CamViewModel.stereoKept(p: CameraSave.Photo): Boolean = p.stereo?.let(::stereoKept) == true
 /** Card photos (with the flat copy beside each) as they were before a delete: folder, name, bytes, for Undo. */
-internal fun CamViewModel.forgetUndos() { libUndo = null; stereoUndo = null; cardUndo = null }
+internal fun CamViewModel.forgetUndos() { ownUndo = null; cardUndo = null }
 
-/** Own 3D photos into the bin (with no bin: gone at once), as Remove does in the Library. */
-fun CamViewModel.binStereo(photos: List<CameraSave.Photo>) = viewModelScope.launch {
-    val t = photos.filter { it.stereo != null && it.inLibrary && !it.deleted }
-    if (t.isEmpty()) return@launch
-    val idx = t.map { it.index }.toSet()
-    if (binHours == 0) { val gone = dropStereo(t) { i, then -> eraseOut(i, then) }
-        if (gone.size == t.size) message = if (t.size == 1) "Gone for good." else "${t.size} photos are gone for good."; return@launch }
-    val now = System.currentTimeMillis()
-    animateOut(idx, soft = true) { putStereoBin(stereoBin + t.associate { it.stereo!!.uri.toString() to now }) }
-    forgetUndos(); stereoUndo = t.map { it.stereo!!.uri.toString() }
-    val how = binLabel(binHours).lowercase()
-    undoOffer = if (binHours < 0) (if (t.size == 1) "In the bin." else "${t.size} photos in the bin.")
-        else if (t.size == 1) "In the bin for $how." else "${t.size} photos in the bin for $how."
-}
-fun CamViewModel.recoverStereo(photos: List<CameraSave.Photo>) {
-    cardBinOf(photos).takeIf { it.isNotEmpty() }?.let { recoverCard(it) }
-    unbinStereo(photos.filter { it.inLibrary }.mapNotNull { it.stereo?.uri?.toString() })
-}
-internal fun CamViewModel.unbinStereo(keys: List<String>) = viewModelScope.launch {
-    putStereoBin(stereoBin - keys.toSet())
-    revive(stereoPhotos.filter { it.stereo!!.uri.toString() in keys }.map { it.index }.toSet())
-}
-/** Delete forever: own ones off the phone, out of the bin. */
-fun CamViewModel.forgetStereo(photos: List<CameraSave.Photo>) = viewModelScope.launch {
-    photos.filter { !it.inLibrary && it.deleted }.takeIf { it.isNotEmpty() }?.let { forgetCard(it) }
-    val t = photos.filter { it.stereo != null && (it.inLibrary || !it.deleted) }; if (t.isEmpty()) return@launch
-    dropStereo(t) { i, then -> eraseOut(i, then) }
-}
 /**
  * Deletes [photos]' files first, then plays [out] (the delete animation) on just the ones that went and takes them
  * away: nothing says or shows "deleted" for one that's still there (owner). Returns the files that went.
@@ -200,7 +172,7 @@ fun CamViewModel.openStereoFiles(uris: List<Uri>) = viewModelScope.launch {
     if (got.isEmpty()) return@launch
     val kept = got.map { f -> StereoFile(f.name, Uri.fromFile(f), f.lastModified(), flat = !stereoName(f.name), size = f.length()) }
     ownStereoFiles = kept + ownStereoFiles.filter { o -> kept.none { it.uri == o.uri } }
-    showStereo()
+    if (kept.any { !it.flat }) showStereo() else wantPage = Page.LIBRARY
     if (kept.size == 1) kept.first().let { if (it.flat) startConvert(it.uri) else stereoOpen = it }
     // Only a photo a 3DS took brings its theme (the phone's own 3D shots and other pictures don't).
     if (withContext(Dispatchers.IO) { got.any { stereoName(it.name) && ctrMade(it) } }) unlock(IntroStyle.CTR)
@@ -210,6 +182,16 @@ internal fun ctrMade(f: java.io.File): Boolean = runCatching { f.inputStream().u
     val b = ByteArray(65536); var n = 0
     while (n < b.size) { val r = s.read(b, n, b.size - n); if (r < 0) break; n += r }
     CtrPhoto.fromCtr(b.copyOf(n)) } }.getOrDefault(false)
+/** Reads [ownStereo]; what's been in the bin long enough goes for good. */
+internal suspend fun CamViewModel.loadOwnStereo(): List<StereoFile> {
+    var own = withContext(Dispatchers.IO) { ownStereo() }
+    val was = withContext(Dispatchers.IO) { StereoBin.read(stereoBinFile) }; val bin = was.filterKeys { k -> own.any { it.uri.toString() == k } }
+    val old = bin.filterValues { Library.expired(it, System.currentTimeMillis()) }.keys
+    if (old.isNotEmpty()) { val gone = removeStereoFiles(own.filter { it.uri.toString() in old }); own = own.filter { it !in gone } }
+    if (bin - old == was) stereoBin = was else putStereoBin(bin - old)
+    ownStereoFiles = own
+    return own
+}
 /**
  * Every `.MPO` in the folder (4 levels down, so DCIM/100NIN03 on a 3DS card), newest first; and the `.JPG`s in a
  * DS camera's folders (`…NIN0x`: DSi and 3DS), except the flat copy a 3DS keeps next to each `.MPO`. Handheld Studio's own
@@ -217,12 +199,7 @@ internal fun ctrMade(f: java.io.File): Boolean = runCatching { f.inputStream().u
  */
 fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
     val tree = stereoTree
-    var own = withContext(Dispatchers.IO) { ownStereo() }
-    // The bin: what's been in it long enough goes for good.
-    val bin = withContext(Dispatchers.IO) { StereoBin.read(stereoBinFile) }.filterKeys { k -> own.any { it.uri.toString() == k } }
-    val old = bin.filterValues { Library.expired(it, System.currentTimeMillis()) }.keys
-    if (old.isNotEmpty()) { val gone = removeStereoFiles(own.filter { it.uri.toString() in old }); own = own.filter { it !in gone } }
-    putStereoBin(bin - old)
+    val own = loadOwnStereo()
     if (tree == null) cardGames = emptyList()
     var reached = true; var fromCtr = false
     val found = if (tree == null) emptyList() else withContext(Dispatchers.IO) {
@@ -238,14 +215,13 @@ fun CamViewModel.scanStereo(said: Boolean = false) = viewModelScope.launch {
         cardGames = games
         DsFiles.alone(out) { it.name }.sortedWith(compareByDescending<StereoFile> { it.name.substringBeforeLast('.') }.thenByDescending { it.date })
     }
-    ownStereoFiles = own
     // The card taken out: what was read stays, as a cartridge's photos do once read.
     cardOut = tree != null && !reached && cardStereo.isNotEmpty()
     val newest = if (cardLimit > 0) found.sortedByDescending { it.date }.take(cardLimit) else found
     if (!cardOut) { if (sdOpen && newest.isNotEmpty()) readCardPhotos(newest) else cardStereo = newest }
     fingerprints(own + cardStereo)
     // 3D photos on the card open their page up, as opening one does.
-    if (found.isNotEmpty()) findStereo()
+    if (found.any { !it.flat }) findStereo()
     if (said) message = null
     // A 3DS's card (3D photos or videos in its own folders) brings its theme.
     if (fromCtr) unlock(IntroStyle.CTR)
@@ -260,7 +236,8 @@ fun CamViewModel.keepStereo(files: List<StereoFile>) = viewModelScope.launch {
     if (got.size < files.size) { sfx(Sfx.ERROR); message = "Couldn't keep ${files.size - got.size}." }
     if (got.isEmpty()) return@launch
     ownStereoFiles = withContext(Dispatchers.IO) { ownStereo() }; fingerprints(ownStereoFiles + cardStereo)
-    sfx(Sfx.SAVED); if (got.size == files.size) message = if (got.size == 1) "Kept in 3D photos." else "${got.size} kept in 3D photos."
+    sfx(Sfx.SAVED); if (got.size == files.size) message = if (files.none { it.flat }) (if (got.size == 1) "Kept in 3D photos." else "${got.size} kept in 3D photos.")
+        else if (got.size == 1) "Kept ${got[0].name.substringBeforeLast('.')} in the library." else "Kept ${got.size} photos in the library."
 }
 /** Whether [f] is on the picked SD card already. */
 fun CamViewModel.onCard(f: StereoFile): Boolean = stereoTree?.let { f.uri.toString().startsWith(it.toString()) } == true
@@ -272,7 +249,7 @@ fun CamViewModel.onCard(f: StereoFile): Boolean = stereoTree?.let { f.uri.toStri
  */
 fun CamViewModel.copyToCard(files: List<StereoFile>, full: Boolean = false) = viewModelScope.launch {
     val tree = stereoTree ?: run { message = "Pick the SD card first."; return@launch }
-    val todo = files.filter { !onCard(it) && (!it.flat || it.video) }
+    val todo = files.filter { !onCard(it) && (!it.flat || dsName(it.name)) }
     if (todo.isEmpty()) { message = "Already on the card."; return@launch }
     busy = "Copying to the SD card…"
     val n = withContext(Dispatchers.IO) { runCatching {
@@ -305,6 +282,8 @@ fun CamViewModel.copyToCard(files: List<StereoFile>, full: Boolean = false) = vi
             val bytes = stereoData(f, hold = false) ?: continue
             // A 3DS video goes as it is: it's the 3DS's own file.
             if (f.video) { if (StereoVideo.isAvi(bytes) && put("HNI_%04d.AVI".format(next++), "video/avi", bytes)) done++; continue }
+            // A console's own flat photo too.
+            if (f.flat) { if (put("HNI_%04d.JPG".format(next++), "image/jpeg", bytes)) done++; continue }
             val depth = stereoDepth(f)
             val photo = if (CtrPhoto.fromCtr(bytes)) CtrPhoto.flatOf(bytes)?.let { flat -> CtrPhoto.Out(bytes.copyOf(), flat.copyOf()).also { o ->
                 // A 3DS's own photo keeps its depth unless one was set in Handheld Studio.
