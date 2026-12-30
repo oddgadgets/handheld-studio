@@ -4,6 +4,27 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -177,4 +198,55 @@ internal fun bounceScale(f: Float, out: Float): Float {
     val come = 0.78f + 0.22f * f
     val go = if (out <= 0.35f) 1f + 0.035f * kotlin.math.sin(out / 0.35f * Math.PI.toFloat() / 2f) else { val q = (out - 0.35f) / 0.65f; 1.035f - 0.255f * q * q }
     return come * go
+}
+
+/** A window as big as the screen, for making something: Draw, the song editor and LSDj. It turns with the phone (the rest of the app stays upright);
+ * [content] is told whether it lies on its side. The activity isn't made anew for that, so nothing stops. */
+@Composable
+internal fun FullWindow(onBack: () -> Unit, content: @Composable androidx.compose.foundation.layout.BoxWithConstraintsScope.(Boolean) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.DisposableEffect(context) {
+        val act = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull(); val was = act?.requestedOrientation
+        // As the phone is set: with turning off there, it stays upright.
+        act?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER
+        onDispose { was?.let { act.requestedOrientation = it } } }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onBack, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val c = MaterialTheme.colorScheme
+        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = c.surface, contentColor = c.onSurface) {
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)) { content(maxWidth > maxHeight) } }
+    }
+}
+
+/** Its top row: away, what it's called ([title]), back and forth, and done ([keep]: what that does). */
+@Composable
+internal fun EditBar(vm: CamViewModel, onClose: () -> Unit, canUndo: Boolean, onUndo: () -> Unit, canRedo: Boolean, onRedo: () -> Unit, keep: String, canKeep: Boolean, onKeep: () -> Unit, title: @Composable (Modifier) -> Unit) =
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        AppIconButton("Close", onClick = onClose) { SmallIcon(androidx.compose.material.icons.Icons.Default.Close) }
+        title(Modifier.weight(1f))
+        AppIconButton("Undo", enabled = canUndo, onClick = { vm.sfx(Sfx.CLICK); onUndo() }) { SmallIcon(androidx.compose.material.icons.Icons.AutoMirrored.Default.Undo) }
+        AppIconButton("Redo", enabled = canRedo, onClick = { vm.sfx(Sfx.CLICK); onRedo() }) { SmallIcon(androidx.compose.material.icons.Icons.AutoMirrored.Default.Redo) }
+        AppIconButton(keep, enabled = canKeep, onClick = onKeep) { SmallIcon(androidx.compose.material.icons.Icons.Default.Check) }
+    }
+
+/** Leaving it with something changed. */
+@Composable
+internal fun KeepChanges(vm: CamViewModel, onBack: () -> Unit, note: String? = null, onDone: (Boolean) -> Unit) =
+    AppDialog(onDismissRequest = onBack, title = { Text("Keep your changes?") }, text = note?.let { { Text(it) } },
+        confirmButton = { AppButton(shape = btnShape(), onClick = { onDone(true) }) { Text("Keep") } },
+        dismissButton = { Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+            AppTextButton(shape = btnShape(), onClick = { onDone(false) }) { Text("Throw away") }
+            AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); onBack() }) { Text("Back") } } })
+
+/** Things to pick one of, always in reach: [across] in a row, a cell each on [paper], or lit up when it's the one. */
+@Composable
+internal fun <T> PickGrid(all: List<T>, across: Int, picked: T, name: (T) -> String, onPick: (T) -> Unit, modifier: Modifier = Modifier, paper: androidx.compose.ui.graphics.Color? = null, enabled: (T) -> Boolean = { true }, content: @Composable (T) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+        all.chunked(across).forEach { row -> Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+            row.forEach { t -> val on = t == picked; val can = enabled(t); val label = tr(name(t))
+                Box(Modifier.weight(1f).height(44.dp).clip(pxShape(6.dp)).background(paper ?: if (on) c.primary else c.surfaceVariant).border(if (on) 3.dp else 1.dp, if (on) c.primary else c.outline, pxShape(6.dp))
+                    .semantics { contentDescription = label; selected = on }.clickable(enabled = can, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(t) }.alpha(if (can) 1f else 0.35f), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides if (paper != null) androidx.compose.material3.LocalContentColor.current else if (on) c.onPrimary else c.onSurfaceVariant) { content(t) } } }
+            repeat(across - row.size) { Spacer(Modifier.weight(1f)) } } }
+    }
 }

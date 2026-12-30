@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Flip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
@@ -54,6 +56,13 @@ object PixelIcons {
         "Undo" to "..#.... .##.... ######. .##...# ..#...# ......# ..####.",
         "Redo" to "....#.. ....##. .###### #...##. #...#.. #...... .####..",
         "Flip" to "...#... .#.#.#. ##.#.## ##.#.## ##.#.## .#.#.#. ...#...",
+        "DrawSpray" to "#.#.... .#..##. #.#.##. ...#### ...#..# ...#..# ...####",
+        "DrawLine" to "......# .....#. ....#.. ...#... ..#.... .#..... #......",
+        "DrawEraser" to "...###. ..#...# .#...## ##..##. ####.#. .####.. ..##...",
+        "CropSquare" to "####### #.....# #.....# #.....# #.....# #.....# #######",
+        "RadioButtonUnchecked" to "..###.. .#...#. #.....# #.....# #.....# .#...#. ..###..",
+        "HighlightAlt" to "##.#.## #.....# ....... #..#..# ...##.. #..###. ##.#...",
+        "Colorize" to ".....## ....### ..####. ...##.. ..#.#.. .#..... #......",
         // The TV with a line through it: no border.
         "TvOff" to "####### #....## #...#.# #..#..# ##.#### .##.#.. ######.",
         // Four corners pushed out: stretched to fill.
@@ -196,6 +205,9 @@ private fun ImageVector.shortName() = name.substringAfterLast('.')
     if (gap) Spacer(Modifier.width(6.dp))
 }
 
+/** Left and right swapped, or top and bottom ([down]): one icon, turned. */
+@Composable fun FlipIcon(down: Boolean) { androidx.compose.foundation.layout.Box(if (down) Modifier.rotate(90f) else Modifier) { GbIcon(androidx.compose.material.icons.Icons.Default.Flip, gap = false) }; Spacer(Modifier.width(6.dp)) }
+
 /** A tick: the pixel one in GB mode, the regular one otherwise. For picked photos, swatches and checkboxes. */
 @Composable fun CheckMark(color: Color = LocalContentColor.current) {
     if (LocalGbLook.current) PixelIcon("Check", color)
@@ -208,3 +220,14 @@ private fun ImageVector.shortName() = name.substringAfterLast('.')
     else if (LocalPlayerLook.current) PlayerLook.Icon(icon, 18.dp, color)
     else Icon(icon, null, Modifier.size(18.dp), tint = color)
 }
+
+/** Draw's tools Material has no drawing of: ours, thick lines like its own. */
+private fun toolIcon(name: String, draw: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit) = ImageVector.Builder("Filled.$name", 24.dp, 24.dp, 24f, 24f).apply {
+    addPath(androidx.compose.ui.graphics.vector.PathData(draw), pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd, fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black)) }.build()
+private fun androidx.compose.ui.graphics.vector.PathBuilder.shape(vararg at: Float) { moveTo(at[0], at[1]); for (i in 2 until at.size step 2) lineTo(at[i], at[i + 1]); close() }
+internal val LineIcon: ImageVector by lazy { toolIcon("DrawLine") { shape(19f, 3.6f, 20.4f, 5f, 5f, 20.4f, 3.6f, 19f) } }
+/** A block on its side, its used end cut off by a line. */
+internal val EraserIcon: ImageVector by lazy { toolIcon("DrawEraser") { shape(14.5f, 3f, 21f, 9.5f, 9.5f, 21f, 3f, 14.5f); shape(14.5f, 5.8f, 18.2f, 9.5f, 12.6f, 15.1f, 8.9f, 11.4f) } }
+/** A can with its puff. */
+internal val SprayIcon: ImageVector by lazy { toolIcon("DrawSpray") { shape(10f, 9f, 20f, 9f, 20f, 21f, 10f, 21f); shape(12f, 13f, 18f, 13f, 18f, 17f, 12f, 17f); shape(12.5f, 4f, 17.5f, 4f, 17.5f, 7.5f, 12.5f, 7.5f)
+    for ((x, y) in listOf(8f to 4.6f, 4.6f to 2.6f, 4.6f to 6.6f, 8f to 8.4f, 1.6f to 4.6f)) shape(x - 1f, y - 1f, x + 1f, y - 1f, x + 1f, y + 1f, x - 1f, y + 1f) } }

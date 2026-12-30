@@ -57,6 +57,18 @@ class LsdjPadTest {
         assertTrue(LsdjHelp.read(ByteArray(100)).isEmpty()); assertEquals(LsdjShortcut.entries.toList(), LsdjShortcut.of(emptyList()))
     }
 
+    /** With the phone on its side: every button is where it's drawn, in the area and beside the picture. */
+    @Test fun onItsSideThePictureIsBetweenTheButtons() {
+        for ((w, h, mid) in listOf(Triple(2257f, 900f, 940f), Triple(1700f, 700f, 860f), Triple(3000f, 1700f, 1900f), Triple(1300f, 560f, 460f))) {
+            val s = Pad.Layout(w, h, mid); val left = (w - mid) / 2; val right = w - left
+            assertEquals(listOf(Pad.A, Pad.B, Pad.SELECT, Pad.START), listOf(s.a, s.b, s.select, s.start).map { s.at(it) })
+            val d = s.r * 0.7f
+            assertEquals(listOf(Pad.LEFT, Pad.RIGHT, Pad.UP, Pad.DOWN), listOf(Offset(-d, 0f), Offset(d, 0f), Offset(0f, -d), Offset(0f, d)).map { s.at(s.cross + it) })
+            assertTrue(s.cross.x - s.r >= 0 && s.cross.x + s.r <= left && s.cross.y - s.r >= 0); assertTrue(s.b.x - s.ab >= right && s.a.x + s.ab <= w && s.a.y - s.ab >= 0)
+            assertTrue((s.a - s.b).getDistance() > s.ab * 2); assertTrue(s.select.y + s.pill.height * 0.6f + 9.5f * s.pill.height * 0.16f <= h)
+        }
+    }
+
     @Test fun theCrossGivesOneDirection() {
         for (deg in 0 until 360 step 5) { val a = Math.toRadians(deg.toDouble())
             val m = l.at(l.cross + Offset(kotlin.math.cos(a).toFloat(), kotlin.math.sin(a).toFloat()) * (l.r * 0.7f))

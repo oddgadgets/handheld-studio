@@ -330,6 +330,33 @@ abstract class AnimBase {
       println("COLOR $n edited: ${Library.load(app).first { it.id == d.id }.let { it.from + " " + it.color!!.over.contentEquals(o) }}")
       vm.message = null; step(400); r.onAllNodes(hasClickAction() and hasContentDescription(vm.libraryPhotos.first { it.title.startsWith("Drawing") }.title)).onFirst().performClick(); Thread.sleep(300); step(900); got += "viewer" to front(); missed.clear(); scen.close() }
     board("drawColor${looks[0]}", 3, 4) }
+  /** Draw as a whole: every tool on a grey photo, into colour with the picker, a piece cut out and kept as a stamp, wiped; on its side; music from the game file. */
+  private fun drawAll(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
+    fun check(what: String, ok: Boolean) { if (!ok) println("DRAW FAIL $what") }; val game = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() }
+    for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+      game?.let { g -> CartFont.store(app, MarioPaint.sheets(g)!!, MarioPaint.FILE); File(app.filesDir, PaintTunes.FILE).writeBytes(PaintTunes.read(g)!!) }
+      start("nosave" to true, "gbMode" to (l != null), "intro" to (l?.name ?: "OFF"), "theme" to (l ?: IntroStyle.DMG).name, "language" to lang[(l?.ordinal ?: 0) % lang.size]); hit("Later"); missed.clear(); repeat(10) { Thread.sleep(40); step(100) }
+      fun pic() = r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst()
+      fun go(vararg p: Pair<Float, Float>) { pic().performTouchInput { p.forEachIndexed { i, (x, y) -> androidx.compose.ui.geometry.Offset(width * x, height * y).let { if (i == 0) down(it) else moveTo(it) } }; up() }; step(250) }
+      var px: ByteArray? = null; var on: IntArray? = null; val photo = CameraSave(save(11)).photos.first { !it.empty && !it.deleted }; val job = Draw.Job(128, 112, photo.pixels, "Draw", "Keep in library") { p, o -> px = p; on = o }
+      r.runOnUiThread { vm.drawing = job }; step(900); snap("$n pen"); val box = pic().fetchSemanticsNode().boundsInRoot; println("DRAW $n picture ${box.width.toInt()} x ${box.height.toInt()}, ${"%.3f".format(box.width / box.height)}")
+      go(0.1f to 0.1f, 0.4f to 0.12f); hit("5 px"); go(0.1f to 0.2f, 0.4f to 0.22f); hit("Spray"); hit("20 px"); go(0.7f to 0.15f, 0.8f to 0.2f); snap("$n spray"); hit("Rectangle"); hit("2 px"); go(0.1f to 0.35f, 0.3f to 0.6f); hit("Circle"); hit("Filled in"); go(0.4f to 0.35f, 0.6f to 0.6f); hit("Line"); go(0.7f to 0.35f, 0.9f to 0.6f); snap("$n shapes")
+      val grey = job.sheet.now.over; check("$n drawn ${grey.count { it != 0 }}", grey.count { it == 4 } > 600 && !job.sheet.color); hit("Eraser"); go(0.05f to 0.45f, 0.95f to 0.45f); check("$n rubbed out", job.sheet.now.over.count { it != 0 } < grey.count { it != 0 }); snap("$n eraser")
+      hit("Color…"); snap("$n picker"); r.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onLast().performTextReplacement("#E03090"); step(300); snap("$n typed"); hit("Use"); step(400); check("$n into color", job.sheet.color && vm.mixed.firstOrNull() == 0xFFE03090.toInt())
+      hit("Pen"); go(0.1f to 0.75f, 0.5f to 0.7f); check("$n pink", job.sheet.now.over.any { it == 0xFFE03090.toInt() }); hit("Text"); r.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput("HI"); step(200); hit("×2"); go(0.7f to 0.8f); snap("$n text")
+      hit("Stamp"); hit("×3"); go(0.85f to 0.3f); snap("$n stamp"); hit("Fill"); hit("Dots"); go(0.02f to 0.98f); snap("$n fill")
+      hit("Select"); hit("Cut out"); hit("Only what's drawn"); snap("$n select"); go(0.08f to 0.3f, 0.34f to 0.64f); check("$n piece", job.sheet.now.laid.size == 1 && job.sheet.now.laid[0].s.argb != null); go(0.2f to 0.45f, 0.5f to 0.75f); hit("Rotate"); snap("$n move"); hit("Keep as stamp"); check("$n kept stamp", vm.myStamps.size == 1); hit("Stamp"); hit("Yours"); snap("$n yours")
+      hit("Pick"); go(0.3f to 0.72f); check("$n picked", vm.mixed.size >= 1); hit("Zoom"); snap("$n close"); r.onAllNodes(hasText(tr("Zoom"), substring = true) and hasClickAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); step(300); hit("Mirror"); snap("$n mirror")
+      if (game != null) { hit("Music: 1"); snap("$n music"); hit("Tune 3"); check("$n tune", vm.paintTune == 3 && vm.paintMusic != null) }
+      hit("Eraser"); now("Blinds"); step(330); got += "$n wiping" to front(); step(900); check("$n wiped", job.sheet.now.over.none { it != 0 }); hit("Undo", last = false); hit("Close"); snap("$n leaving"); hit("Back"); hit("Keep in library"); step(600); check("$n kept", vm.drawing == null && on?.any { it == 0xFFE03090.toInt() } == true && px!!.contentEquals(photo.pixels))
+      // A border: shades only, in two sizes.
+      run { r.runOnUiThread { vm.drawBorder() }; step(900); repeat(5) { Thread.sleep(60); step(100) }; hit("Wide"); hit("Rectangle"); hit("5 px"); go(0.05f to 0.05f, 0.95f to 0.95f); hit("Line round photo"); snap("$n border"); hit("Close"); hit("Throw away"); check("$n thrown away", vm.drawing == null) }
+      println("DRAW $n done, no words for $missed"); scen.close() }
+    board(name, looks.size.coerceAtLeast(2), 20) }
+  fun drawAllA() = drawAll("drawAllA", null, IntroStyle.DMG)
+  fun drawAllB() = drawAll("drawAllB", IntroStyle.GBC, IntroStyle.GBA)
+  fun drawAllC() = drawAll("drawAllC", IntroStyle.SGB, IntroStyle.GBP)
+  fun drawAllD() = drawAll("drawAllD", IntroStyle.CTR)
   /** On a colour photo: two stamps on one spot and a pen stroke over them; Move: the top one tapped, tapped again for the one under it, that recoloured, dragged out from under, and undone. */
   fun recolor() { val app = RuntimeEnvironment.getApplication(); app.getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for (l in listOf(null, IntroStyle.GBP, IntroStyle.DMG)) { val n = l?.name ?: "plain"; start("gbMode" to (l != null), "theme" to (l ?: IntroStyle.DMG).name); hit("Later"); missed.clear(); var kept: IntArray? = null; val zero = shots()
@@ -521,6 +548,9 @@ abstract class AnimBase {
     fun open(vararg p: Pair<String, Any>) { rom.copyTo(File(app.filesDir, "lsdj.gb"), overwrite = true); start("nosave" to true, *p); hit("Later")
       r.runOnUiThread { vm.wantPage = Page.SONGS }; step(1500); r.runOnUiThread { vm.openLsdj() }; for (k in 1..200) { Thread.sleep(50); step(50); if (vm.lsdjMachine != null) break }; step(600) }
     for (t in looks) { open("gbMode" to (t != null), "lsdjShortcuts" to true); if (t != null) { r.runOnUiThread { vm.pickTheme(t) }; step(1200); vm.message = null }
+      if (t == IntroStyle.SGB) { hit("Screen and sound"); step(400); snap("tuning"); hit("Screen and sound"); step(300) }
+      snap("as it is $t"); r.runOnUiThread { vm.toggleLsdjWhole() }; repeat(12) { Thread.sleep(60); step(100) }; snap("edge to edge $t"); r.runOnUiThread { vm.showLsdjShortcuts(false) }; repeat(6) { Thread.sleep(60); step(100) }; snap("whole, no row $t"); r.runOnUiThread { vm.showLsdjShortcuts(true); vm.toggleLsdjWhole() }; step(600)
+      println("PAINT keys $t orientation ${r.runCatching { var o = 0; runOnUiThread { scen.onActivity { o = it.requestedOrientation } }; o }.getOrNull()}")
       hit("Select"); step(300); println("PAINT keys $t block=${vm.lsdjMachine?.block}"); snap("row $t"); hit("Controls"); step(600); snap("controls $t"); hit("Select/copy/paste"); step(300); if (t in listOf(null, IntroStyle.DMG, IntroStyle.CTR)) snap("copy $t")
       r.runOnUiThread { vm.closeLsdj(false) }; step(300); scen.close() }
     board("lsdjKeys", 2, 7) }
@@ -2682,6 +2712,8 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       fun tap(st: Int, note: Int?) { val node = r.onNode(hasContentDescription(tr("Staff"))); val sz = node.fetchSemanticsNode().size; val d = act.resources.displayMetrics.density; val top = 24 * d; val row = minOf((sz.height - top) / 15, 26 * d); val stepW = maxOf(row * 1.9f, 36 * d) + 4 * d
         val x = 8 * d + (st + 0.5f) * stepW; val y = if (note == null) top / 2 else top + (sz.height - top - row * 15) / 2 + row * (14 - note); node.performTouchInput { down(androidx.compose.ui.geometry.Offset(x, y)); up() }; step(500) }
       r.runOnUiThread { vm.openSaveFile(file("my tune.srm", save)) }; until { vm.message != null }; r.runOnUiThread { vm.message = null; vm.wantPage = Page.SONGS }; wait(20); snap("$n songs")
+      // A drag starts after 8 dp, as on a phone; the test setup waits for 16, more than a line of the staff with the phone on its side.
+      android.view.ViewConfiguration.get(act).let { c -> org.robolectric.shadow.api.Shadow.extract<Any>(c).let { s -> s.javaClass.getDeclaredField("touchSlop").run { isAccessible = true; setInt(s, (8 * act.resources.displayMetrics.density).toInt()) } }; check("$n slop", android.view.ViewConfiguration.get(act).scaledTouchSlop == (8 * act.resources.displayMetrics.density).toInt()) }
       hit("New song"); wait(); snap("$n new"); check("$n opened", vm.songEdit != null); val e = vm.songEdit!!
       tap(0, 8); tap(1, 13); tap(2, 1); check("$n three notes ${e.song.notes}", e.song.notes == 3 && e.song.has(0, 8) && e.song.has(1, 13) && e.song.has(2, 1))
       hit("Yoshi"); tap(3, 5); hit("Heart"); tap(3, 7); hit("Car"); tap(3, 9); hit("Dog"); tap(3, 11); snap("$n full"); check("$n four at once ${e.song.notes}", e.song.notes == 6 && !e.song.has(3, 11)); check("$n car", e.song.note(3, 0)?.instrument == 13)
@@ -2719,6 +2751,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
   private fun paintFill(name: String, vararg looks: IntroStyle?) { val app = RuntimeEnvironment.getApplication(); val lang = listOf("en", "nl", "es", "ja", "de", "fr", "it")
     fun file(n: String, b: ByteArray) = File(app.cacheDir, n).also { it.writeBytes(b) }.let(Uri::fromFile)
     fun check(what: String, ok: Boolean) { if (!ok) println("PAINT FAIL $what") }
+    fun away() { hit("Close"); step(300); hit("Throw away") }
     val save = MarioPaintTest.pack(MarioPaintTest.blank().also { d -> for (y in 0 until 100) for (x in 0 until 140) if (x < 3 || y < 3 || x > 136 || y > 96 || x in 70..72) MarioPaintTest.dot(d, 0x6000, 40 + x, 40 + y, 13) })
     val game = System.getenv("MARIO_PAINT_SFC")?.let { File(it).readBytes() } ?: MarioPaintTest.game(0x50000, 0x72400)
     for (l in looks) { val n = l?.name ?: "plain"; app.getSharedPreferences("settings", 0).edit().clear().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit(); app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
@@ -2726,12 +2759,12 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       fun wait(k: Int = 12) = repeat(k) { Thread.sleep(40); step(100) }
       fun until(k: Int = 300, ok: () -> Boolean) { var i = 0; while (!ok() && i++ < k) { Thread.sleep(25); step(40) } }
       fun at(x: Float, y: Float) { r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * x, height * y)); up() }; step(300) }
-      r.runOnUiThread { vm.openSaveFile(file("a.srm", save)) }; until { vm.library.isNotEmpty() }; wait(); r.runOnUiThread { vm.drawPhoto(vm.libraryPhotos[0]) }; wait(6); missed.clear(); hit("Fill"); snap("$n no game"); at(0.3f, 0.5f); hit("Cancel"); wait(4)
+      r.runOnUiThread { vm.openSaveFile(file("a.srm", save)) }; until { vm.library.isNotEmpty() }; wait(); r.runOnUiThread { vm.drawPhoto(vm.libraryPhotos[0]) }; wait(6); missed.clear(); hit("Fill"); snap("$n no game"); at(0.3f, 0.5f); away(); wait(4)
       r.runOnUiThread { vm.openSaveFile(file("paint.sfc", game)) }; until { vm.paintFills.isNotEmpty() }; wait(20); check("$n 90 fills ${vm.paintFills.size}", vm.paintFills.size == 90); back(); wait(4); vm.message = null
       r.runOnUiThread { vm.drawPhoto(vm.libraryPhotos.first { it.color != null }) }; wait(6); hit("Fill"); hit("Mario Paint"); hit("Pattern 1"); at(0.3f, 0.5f); hit("Pattern 32"); at(0.55f, 0.5f); hit("Pattern 81"); at(0.95f, 0.95f); snap("$n filled")
       hit("Undo", last = false); snap("$n undone"); hit("Dots"); at(0.95f, 0.95f); hit("Mario Paint"); r.runOnUiThread { }; hit("Pen"); r.onAllNodes(hasContentDescription(tr("Drawing"))).onFirst().performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.1f, height * 0.9f)); moveTo(androidx.compose.ui.geometry.Offset(width * 0.9f, height * 0.1f)); up() }; step(300); snap("$n pen")
       val had = vm.library.size; hit("Keep in library"); until { vm.library.size > had }; wait(); val kept = vm.library.filter { it.color?.over != null }.maxBy { it.savedAt }.color!!.over!!; check("$n kept ${kept.distinct().size}", kept.distinct().size >= 5 && kept.any { it == vm.paintFills[0].argb!![0] })
-      r.runOnUiThread { vm.drawPhoto(CameraSave(save(11)).photos.filter { !it.empty && !it.deleted }[3]) }; wait(6); hit("Fill"); hit("Mario Paint"); at(0.05f, 0.05f); at(0.5f, 0.9f); snap("$n grey"); hit("Cancel"); wait(3)
+      r.runOnUiThread { vm.drawPhoto(CameraSave(save(11)).photos.filter { !it.empty && !it.deleted }[3]) }; wait(6); hit("Fill"); hit("Mario Paint"); at(0.05f, 0.05f); at(0.5f, 0.9f); snap("$n grey"); away(); wait(3)
       println("PAINT $n done, no words for $missed"); scen.close() }
     board(name, 2, 10) }
   fun paintFillA() = paintFill("paintFillA", null, IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)

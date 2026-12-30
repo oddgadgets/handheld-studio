@@ -119,92 +119,26 @@ class PaintSound private constructor(private val ram: ByteArray, val songs: List
         return (low * (p shr 8) + (low * (p and 255) shr 8) + high * (p and 255) + ((high * (p shr 8) and 255) shl 8)) and 0x3FFF
     }
 
-    /**
-     * One of the sound chip's voices, 32000 times a second: a sample of 4-bit steps (BRR) read at any pitch, smoothed between
-     * four of its points, under an envelope. After Martin Korth's notes on the chip (Fullsnes).
-     */
-    inner class Voice : Band.Voice {
-        private var v: Voicing? = null; private var at = 0; private var loop = 0; private var head = 0; private var pos = 0; private var wait = 0
-        private val pcm = IntArray(16); private val was = IntArray(3); private var p1 = 0; private var p2 = 0
-        private var env = 0; private var stage = OFF; private var time = 0
-        override var left = 0; private set; override var right = 0; private set
-        override val silent get() = stage == OFF
-
-        override fun start(instrument: Int, note: Int) { val n = voicing(instrument, note); v = n; at = w(DIRECTORY + 4 * n.sample); loop = w(DIRECTORY + 4 * n.sample + 2); p1 = 0; p2 = 0; was.fill(0); block(); pos = 0; env = 0; stage = ATTACK; wait = 5 }
-        override fun letGo() { if (stage != OFF) stage = RELEASE }
-
-        /** The next sixteen points of the sample; false at the end of one that doesn't go round. */
-        private fun block() {
-            head = b(at); val shift = head shr 4
-            for (i in 0 until 16) {
-                val nib = b(at + 1 + i / 2).let { if (i % 2 == 0) it shr 4 else it and 15 }.let { if (it > 7) it - 16 else it }
-                var s = if (shift <= 12) nib shl shift shr 1 else if (nib < 0) -0x800 else 0
-                val older = p2 shr 1
-                when (head shr 2 and 3) {
-                    1 -> s += (p1 shr 1) + (-p1 shr 5)
-                    2 -> s += p1 - older + (older shr 4) + (p1 * -3 shr 6)
-                    3 -> s += p1 - older + (p1 * -13 shr 7) + (older * 3 shr 4)
-                }
-                s = (s.coerceIn(-32768, 32767) * 2).toShort().toInt(); pcm[i] = s; p2 = p1; p1 = s
-            }
-        }
-        private fun point(i: Int) = if (i < 0) was[i + 3] else pcm[i]
-
-        override fun next() {
-            val n = v; left = 0; right = 0; if (n == null || stage == OFF) return
-            if (wait > 0) { wait--; return }
-            val i = pos shr 12; val f = pos shr 4 and 255
-            var s = (CURVE[255 - f] * point(i - 3) shr 11) + (CURVE[511 - f] * point(i - 2) shr 11) + (CURVE[256 + f] * point(i - 1) shr 11)
-            s = (s.toShort() + (CURVE[f] * point(i) shr 11)).coerceIn(-32768, 32767) and -2
-            s = s * env shr 11 and -2; left = s * n.left shr 7; right = s * n.right shr 7
-            envelope(n)
-            pos += n.pitch
-            while (pos >= 0x10000) { pos -= 0x10000; for (k in 0..2) was[k] = pcm[13 + k]
-                if (head and 1 != 0) { if (head and 2 == 0) { stage = OFF; env = 0; return }; at = loop } else at += 9
-                block() }
-        }
-        private fun envelope(n: Voicing) {
-            time++
-            if (stage == RELEASE) { env -= 8; if (env <= 0) { env = 0; stage = OFF }; return }
-            fun due(rate: Int) = RATES[rate].let { it != 0 && time % it == 0 }
-            fun sink() { env -= (env - 1 shr 8) + 1 }
-            if (n.adsr and 0x80 != 0) when (stage) {
-                ATTACK -> { val rate = (n.adsr and 15) * 2 + 1; if (due(rate)) env += if (rate < 31) 0x20 else 0x400; if (env > 0x7FF) { env = 0x7FF; stage = DECAY } }
-                DECAY -> { if (due((n.adsr shr 3 and 14) + 16)) sink(); if (env shr 8 == n.slope shr 5) stage = SUSTAIN }
-                else -> if (due(n.slope and 31)) sink()
-            } else if (n.gain < 0x80) env = n.gain * 16
-            else if (due(n.gain and 31)) when (n.gain shr 5) { 4 -> env -= 0x20; 5 -> sink(); 6 -> env += 0x20; else -> env += if (env < 0x600) 0x20 else 8 }
-            env = env.coerceIn(0, 0x7FF)
-        }
-    }
+    /** One of the sound chip's voices ([SnesVoice]), set as the game does for a note. */
+    inner class Voice : Band.Voice { private val v = SnesVoice(ram)
+        override val left get() = v.left; override val right get() = v.right; override val silent get() = v.silent
+        override fun start(instrument: Int, note: Int) { val n = voicing(instrument, note); v.pitch = n.pitch; v.volumeLeft = n.left; v.volumeRight = n.right; v.adsr = n.adsr; v.slope = n.slope; v.gain = n.gain; v.start(DIRECTORY + 4 * n.sample) }
+        override fun letGo() = v.letGo()
+        override fun next() = v.next() }
 
     companion object {
         private const val CYMBAL = 0x10; private const val STAND_IN = 18
         const val RATE = 32000; const val FILE = "mariopaint-sound.bin"
         private const val SAMPLES = 0x254C; private const val VOLUMES = 0x256A; private const val PANS = 0x2588; private const val FIRST = 0x25A6; private const val KEYS = 0x25C4; private const val FINE = 0x2687; private const val LENGTHS = 0x26A5
-        private const val SCALE = 0xE7A; private const val PAN = 0xE31; private const val DIRECTORY = 0x6C00; private const val SETTINGS = 0x6E00
-        private const val OFF = 0; private const val ATTACK = 1; private const val DECAY = 2; private const val SUSTAIN = 3; private const val RELEASE = 4
-        /** How many samples apart an envelope's steps are, by its rate. */
-        private val RATES = intArrayOf(0, 2048, 1536, 1280, 1024, 768, 640, 512, 384, 320, 256, 192, 160, 128, 96, 80, 64, 48, 40, 32, 24, 20, 16, 12, 10, 8, 6, 5, 4, 3, 2, 1)
-        /** The chip's curve between points, by the formula ares uses. */
-        private val CURVE = DoubleArray(512) { i -> val k = 511.5 - i; val s = sin(PI * k * 1.28 / 1024); val t = (cos(PI * k * 2 / 1023) - 1) * 0.5; val u = (cos(PI * k * 4 / 1023) - 1) * 0.08; s * (t + u + 1) / k }
-            .let { c -> IntArray(512).also { out -> for (f in 0 until 128) { val four = intArrayOf(255 - f, 511 - f, 256 + f, f); val sum = 2048 / four.sumOf { c[it] }
-                for (k in four) { out[k] = Math.round(c[k] * sum).toInt() } } } }
+        private const val SCALE = 0xE7A; private const val PAN = 0xE31; private const val DIRECTORY = PaintBlocks.DIRECTORY; private const val SETTINGS = PaintBlocks.SETTINGS
 
         /**
-         * Out of the game's [file]. It sends its sound chip blocks (length, address, bytes; 0 ends them): its program with a first
+         * Out of the game's [file]. It sends its sound chip ([PaintBlocks]) its program with a first
          * set of sounds when it's turned on, then other sounds for each screen. The composer's are the ones where every
          * instrument has a sample of its own (the others leave a stand-in of 32 points for what they don't use). Null when they aren't there.
          */
-        fun read(file: ByteArray): PaintSound? { val rom = SuperBorders.plain(file); fun w(at: Int) = (rom[at].toInt() and 255) or (rom[at + 1].toInt() and 255 shl 8)
-            /** The blocks from [from] on, put in [ram]; where they went, or null when it's something else. */
-            fun load(from: Int, ram: ByteArray): Set<Int>? { val got = HashSet<Int>(); var at = from
-                while (at + 4 <= rom.size) { val n = w(at); val to = w(at + 2); if (n == 0) return got; if (at + 4 + n > rom.size || to + n > ram.size) return null; rom.copyInto(ram, to, at + 4, at + 4 + n); got += to; at += 4 + n }
-                return null }
-            fun starts(address: Int) = (0 until rom.size - 4).asSequence().filter { rom[it + 2] == address.toByte() && rom[it + 3] == (address shr 8).toByte() }
-            val base = starts(0x500).filter { w(it) in 0x2200..0x6000 }.firstNotNullOfOrNull { at -> ByteArray(0x10000).takeIf { load(at, it)?.containsAll(listOf(DIRECTORY, SETTINGS)) == true } } ?: return null
-            val songs = PaintSong.inGame(rom)
-            return starts(SETTINGS).firstNotNullOfOrNull { at -> val ram = base.copyOf(); if (load(at, ram)?.contains(DIRECTORY) == true) of(ram, songs) else null } }
+        fun read(file: ByteArray): PaintSound? { val b = PaintBlocks(file); val (_, base) = b.base() ?: return null; val songs = PaintSong.inGame(b.rom)
+            return b.starts(SETTINGS).firstNotNullOfOrNull { at -> val ram = base.copyOf(); if (b.load(at, ram)?.contains(DIRECTORY) == true) of(ram, songs) else null } }
         /** One kept before ([bytes]). */
         fun kept(file: ByteArray): PaintSound? = if (file.size < 0x10000) null else
             of(file.copyOf(0x10000), (0 until (file.size - 0x10000) / PaintSong.SIZE).mapNotNull { PaintSong.of(file, 0x10000 + it * PaintSong.SIZE, "${MarioPaint.NAME} ${it + 1}") })
@@ -228,7 +162,7 @@ class PaintPlayer(private val sound: Band, private val song: PaintSong) : TunePl
     /** The song from the top: once ([onePass], or when it doesn't start over), else for [maxSeconds]. What still sounds at its end rings out. */
     private fun play(maxSeconds: Int, onePass: Boolean, cancel: () -> Boolean, apart: ((List<ShortArray>) -> Unit)?, out: (ShortArray, Double) -> Unit): TunePlayer.Length {
         val voices = List(PaintSong.VOICES) { sound.voice() }; val off = LongArray(PaintSong.VOICES) { Long.MAX_VALUE }
-        val whole = Resampler(); val each = List(PaintSong.VOICES) { Resampler() }
+        val whole = Resampler(320); val each = List(PaintSong.VOICES) { Resampler(320) }
         fun at(n: Int) = Math.round(song.at(n) * PaintSound.RATE)
         fun last(n: Int) = n >= song.steps && (onePass || !song.loops)
         var step = from.coerceIn(0, song.steps - 1); var due = at(step); var t = due; var frames = 0; val limit = t + maxSeconds.toLong() * PaintSound.RATE
@@ -265,13 +199,6 @@ class PaintPlayer(private val sound: Band, private val song: PaintSong) : TunePl
         return SongMidi.write(notes, until, song.name, 60 / song.stepSeconds, PARTS, song.beats)
     }
 
-    /** 32000 to 44100 a second: 441 out for every 320 in. */
-    private class Resampler { private val held = ShortArray((TAPS - 1) * 2)
-        fun next(pcm: ShortArray): ShortArray { val all = held + pcm; val n = pcm.size / 2 * 441 / 320; val out = ShortArray(n * 2)
-            for (m in 0 until n) { val p = m * 320L; val i = (p / 441).toInt(); val row = SINC[(p % 441).toInt()]
-                for (c in 0..1) { var s = 0f; for (k in 0 until TAPS) s += row[k] * all[(i + k) * 2 + c]; out[2 * m + c] = Math.round(s).coerceIn(-32768, 32767).toShort() } }
-            all.copyInto(held, 0, all.size - held.size); return out } }
-
     companion object {
         /** The game's own volume for all of it, and as loud as our other songs. */
         private fun level(s: Int) = ((s.coerceIn(-32768, 32767) * MASTER shr 7) * LOUDER).toInt().coerceIn(-32768, 32767).toShort()
@@ -283,13 +210,23 @@ class PaintPlayer(private val sound: Band, private val song: PaintSong) : TunePl
         /** A quarter second: a whole number of samples on both sides. */
         private const val CHUNK = PaintSound.RATE / 4
         private const val CUT = PaintSound.RATE * 18 / 1000; private const val MASTER = 0x70; private const val LOUDER = 1.0
-        private const val TAPS = 16
-        private val SINC = Array(441) { f -> val row = DoubleArray(TAPS) { k -> val x = k - (TAPS / 2 - 1) - f / 441.0; (if (x == 0.0) 1.0 else sin(PI * x * 0.96) / (PI * x * 0.96)) * (0.5 + 0.5 * cos(PI * x / (TAPS / 2))) }
-            val sum = row.sum(); FloatArray(TAPS) { (row[it] / sum).toFloat() } }
         /** Its thirteen notes, the B under middle C to the G above the staff. */
         internal val STAFF = intArrayOf(59, 60, 62, 64, 65, 67, 69, 71, 72, 74, 76, 77, 79)
         /** The pictures on its instruments; channel 10 is left out: it's drums. */
         val NAMES = listOf("Mario", "Mushroom", "Yoshi", "Star", "Flower", "Game Boy", "Dog", "Cat", "Pig", "Swan", "Face", "Plane", "Boat", "Car", "Heart")
         private val PARTS = NAMES.mapIndexed { i, n -> SongMidi.Part(n, if (i < 9) i else i + 1, false) }
     }
+}
+
+/** The console's 32000 a second to ours: 441 out for every [every] in, so 320 makes 44100 and 640 makes 22050. */
+internal class Resampler(private val every: Int) {
+    private val taps = 16 * (every / 320); private val held = ShortArray((taps - 1) * 2)
+    private val sinc = made.getOrPut(every) { val wide = 0.96 * 320 / every; Array(441) { f -> val row = DoubleArray(taps) { k -> val x = k - (taps / 2 - 1) - f / 441.0; (if (x == 0.0) 1.0 else sin(PI * x * wide) / (PI * x * wide)) * (0.5 + 0.5 * cos(PI * x / (taps / 2))) }
+        val sum = row.sum(); FloatArray(taps) { (row[it] / sum).toFloat() } } }
+    /** [pcm] in stereo, a whole number of [every]. */
+    fun next(pcm: ShortArray): ShortArray { val all = held + pcm; val n = pcm.size / 2 * 441 / every; val out = ShortArray(n * 2)
+        for (m in 0 until n) { val p = m * every.toLong(); val i = (p / 441).toInt(); val row = sinc[(p % 441).toInt()]
+            for (c in 0..1) { var s = 0f; for (k in 0 until taps) s += row[k] * all[(i + k) * 2 + c]; out[2 * m + c] = Math.round(s).coerceIn(-32768, 32767).toShort() } }
+        all.copyInto(held, 0, all.size - held.size); return out }
+    private companion object { val made = java.util.concurrent.ConcurrentHashMap<Int, Array<FloatArray>>() }
 }

@@ -504,7 +504,7 @@ fun CamScreen(vm: CamViewModel) {
     combining?.let { job -> CombineDialog(vm, job) { combining = null } }
     vm.tagging?.let { TagsDialog(vm, it) { vm.tagging = null; vm.pickDone++ } }
     vm.merging?.let { MergeDialog(vm, it) { vm.merging = null; vm.mergeEditing = null; vm.mergeStart = null } }
-    vm.drawing?.let { DrawDialog(vm, it) { vm.drawing = null } }
+    vm.drawing?.let { DrawScreen(vm, it) { vm.drawing = null } }
     vm.painting?.let { PaintDialog(vm, it) }
     // The Camera page's three filter shots open the same dialog.
     // A library photo open in the viewer follows its entry: new colours after an edit, closed once it's gone.

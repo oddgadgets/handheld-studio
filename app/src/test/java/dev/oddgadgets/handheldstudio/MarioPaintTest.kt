@@ -69,8 +69,8 @@ class MarioPaintTest {
         assertNull(MarioPaint.sheets(ByteArray(0x100000).also { java.util.Random(3).nextBytes(it) }))
     }
     @Test fun `a stamp keeps its own colours unless a palette is picked`() {
-        val s = Draw.Stamp(2, 1, intArrayOf(3, -1), intArrayOf(red, 0)); assertEquals(red, Draw.stamp(IntArray(4), 4, 1, s, 1, 0, 1, null)[0])
-        val p = Palettes.builtIn[1]; assertEquals(p.argb(3), Draw.stamp(IntArray(4), 4, 1, s, 1, 0, 1, p)[0]); assertEquals(0, Draw.stamp(IntArray(4), 4, 1, s, 1, 0, 1, null)[1])
+        val s = Draw.Stamp(2, 1, intArrayOf(3, -1), intArrayOf(red, 0)); assertEquals(red, Draw.stamp(IntArray(4), 4, 1, s, 1, 0, 1, Draw.colors(s, null))[0])
+        val p = Palettes.builtIn[1]; assertEquals(p.argb(3), Draw.stamp(IntArray(4), 4, 1, s, 1, 0, 1, Draw.colors(s, p))[0]); assertEquals(0, Draw.stamp(IntArray(4), 4, 1, s, 1, 0, 1, Draw.colors(s, null))[1])
     }
     @Test fun `animations are the same only when every picture is`() {
         fun part(v: Int) = CameraSave.Part(1, 1, byteArrayOf(v.toByte()), null)

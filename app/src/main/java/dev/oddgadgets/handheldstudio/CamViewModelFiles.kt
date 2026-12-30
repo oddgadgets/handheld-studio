@@ -360,10 +360,11 @@ private suspend fun CamViewModel.openCube(data: ByteArray): Boolean { if (busy !
     sfx(Sfx.SAVED); message = "GameCube font added."; return true }
 fun CamViewModel.forgetCubeFont() { cubeFont = null; sfx(Sfx.DELETED); viewModelScope.launch(Dispatchers.IO) { CubeFont.forget(ctx) } }
 
-/** Mario Paint's game file: its stamps and letters for Draw, its colouring book for the library, its instruments and songs for Songs; false when it has none we know. */
+/** Mario Paint's game file: its stamps and letters for Draw, its colouring book for the library, its instruments and songs for Songs, its music for drawing; false when it has none we know. */
 internal suspend fun CamViewModel.keepPaint(data: ByteArray): Boolean {
     val (sheets, book, sound) = withContext(Dispatchers.Default) { Triple(MarioPaint.sheets(data), MarioPaint.pages(data), PaintSound.read(data)) }
     if (sound != null) { withContext(Dispatchers.IO) { paintSoundFile.writeSafely(sound.bytes()) }; paintSound = sound }
+    withContext(Dispatchers.Default) { PaintTunes.read(data) }?.let { withContext(Dispatchers.IO) { paintMusicFile.writeSafely(it) }; paintMusic = it }
     if (sheets == null) return false
     withContext(Dispatchers.IO) { CartFont.store(ctx, sheets, MarioPaint.FILE) }; paintSheets = sheets
     keepPictures(MarioPaint.NAME, book); return true
@@ -377,11 +378,11 @@ fun CamViewModel.usePaintGame(uri: android.net.Uri) = viewModelScope.launch {
 /** The same, then shown: its pictures open up in the library, like the camera's. */
 private suspend fun CamViewModel.openPaint(data: ByteArray) {
     if (busy != null) return
-    val had = paintSheets != null; val heard = paintSound != null
+    val had = paintSheets != null; val heard = paintSound != null; val tunes = paintMusic != null
     busy = "Getting the stamps…"
     val ok = try { keepPaint(data) } finally { busy = null }
     if (!ok) { sfx(Sfx.ERROR); message = "Couldn't find stamps in that game."; return }
-    showPaint(had); if (!heard) songsCame(quiet = had)
+    showPaint(had, music = !tunes && paintMusic != null); if (!heard) songsCame(quiet = had)
 }
 /** Mario Paint's songs can be heard now, or one came in: said (after what was said already, unless [quiet]), and the page is there. */
 private fun CamViewModel.songsCame(song: Boolean = false, go: Boolean = false, quiet: Boolean = false) {
@@ -391,8 +392,8 @@ private fun CamViewModel.songsCame(song: Boolean = false, go: Boolean = false, q
 }
 /** [uri]'s name without its ending. */
 internal suspend fun CamViewModel.stem(uri: Uri, or: String = MarioPaint.NAME) = fileName(uri)?.substringBeforeLast('.')?.trim()?.take(40)?.ifEmpty { null } ?: or
-private suspend fun CamViewModel.showPaint(had: Boolean) {
-    sfx(Sfx.SAVED); message = if (had) "You already have these." else "Its stamps and letters are in Draw."
+private suspend fun CamViewModel.showPaint(had: Boolean, music: Boolean = false) {
+    sfx(Sfx.SAVED); message = if (had && music) "Its music is in Draw now." else if (had) "You already have these." else "Its stamps and letters are in Draw."
     turnPaint(true); wantPage = Page.PAINT
     for (n in 0 until 40) { if (shownPage == Page.PAINT && wantPage == null && pageTurn == null && pageSwap == null) break; kotlinx.coroutines.delay(50) }
     if (shownPage == Page.PAINT) { sfx(Sfx.OPEN); albumOpen = cameraAlbum.containsKey(MarioPaint.NAME) }
@@ -404,7 +405,7 @@ fun CamViewModel.openCardPaint() = viewModelScope.launch {
     try {
         var new = false
         val heard = paintSound != null
-        if (paintSheets == null || paintSound == null || paintFills.isEmpty()) { val had = paintSheets != null; busy = "Getting the stamps…"; try { new = c.games.any { keepPaint(bytes(it)) } && !had } finally { busy = null } }
+        if (paintSheets == null || paintSound == null || paintMusic == null || paintFills.isEmpty()) { val had = paintSheets != null; busy = "Getting the stamps…"; try { new = c.games.any { keepPaint(bytes(it)) } && !had } finally { busy = null } }
         val saves = c.saves.mapNotNull { u -> bytes(u).let { b -> withContext(Dispatchers.Default) { MarioPaint.read(b) } }?.let { stem(u) to it } }
         if (saves.isNotEmpty()) { sdOpen = false; bringPaint(saves); if (new) message = listOfNotNull(message, "Its stamps and letters are in Draw.").joinToString(" "); if (!heard && saves.all { it.second.song == null }) songsCame() }
         else if (paintSheets != null) { sdOpen = false; showPaint(had = !new); if (!heard) songsCame(quiet = !new) } else { sfx(Sfx.ERROR); message = "Couldn't find stamps in that game." }

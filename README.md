@@ -33,7 +33,7 @@ Your handheld's photos, songs and saves on your Android phone.
 - **The camera's album:** delete, recover and undo; put photos back on the cartridge; write comments and hotspots; turn any picture into a camera photo.
 - **Library:** keep photos on the phone, so you can empty the cartridge and shoot again. Tags, favorites, and a bin with undo.
 - **Combine:** color from red, green and blue filter shots, HDR, panoramas, montages, contact sheets, GIFs and MP4s. All can be edited or split again later. GIFs open as animations too.
-- **Draw:** pen, fill, text and stamps in four shades, on a photo or a border of your own. On a color photo: pen, text and stamps, each in a palette you pick. Stamps and text stack, and can be moved and recolored.
+- **Draw:** full screen, laid out like Mario Paint: pen, spray, lines, rectangles, circles, fills, eraser, text and stamps, on a photo or a border of your own. In the photo's four shades, or in any color with the color picker. Copy or cut out a piece, turn it, keep it as a stamp of your own. Open your own Mario Paint game file and its music plays while you draw (or turn it off). Turn your phone on its side for more room, here, in the Mario Paint song editor and in LSDj.
 - **Live camera:** see what the camera sees, on your phone. Take pictures, HDR and time-lapses, or stream it to OBS.
 - **Print:** Brother QL and PT label printers and the Epson TM-T70II, over Wi-Fi or USB, calibrated for your paper. Only the QL-710W has been tried so far.
 - **gb-printer-web:** export to it and import from it.

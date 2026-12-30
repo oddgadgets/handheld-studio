@@ -81,7 +81,8 @@ internal fun PaletteTiles(items: List<Pair<String, List<Int>?>>, picked: Int, on
                     .border(if (sel) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), pxShape(10.dp))
                     .clickable { onPick(i) }
                     .padding(6.dp)
-                    .width(76.dp),
+                    // As wide as its longest word.
+                    .width(IntrinsicSize.Min).widthIn(76.dp, 120.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Outlined so a swatch the same colour as the background still shows.

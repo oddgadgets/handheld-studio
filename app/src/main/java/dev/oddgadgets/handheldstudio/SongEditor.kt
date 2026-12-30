@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,8 +40,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -108,20 +105,13 @@ fun SongEditor(vm: CamViewModel) {
     val owner = LocalLifecycleOwner.current
     DisposableEffect(e, owner) { val obs = LifecycleEventObserver { _, ev -> if (ev == Lifecycle.Event.ON_STOP) vm.parkEdit() }
         owner.lifecycle.addObserver(obs); onDispose { owner.lifecycle.removeObserver(obs) } }
-    Dialog(onDismissRequest = { leave() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
-            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) { val wide = maxWidth > maxHeight
+    FullWindow({ leave() }) { wide ->
                 // Room for a button next to the hint: not with big letters on a small screen, or lying down on a very low one.
                 val roomy = maxHeight >= 320.dp && maxWidth / LocalDensity.current.fontScale >= 300.dp
                 Column(Modifier.fillMaxSize()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AppIconButton("Close", onClick = { leave() }) { SmallIcon(Icons.Default.Close) }
+                    EditBar(vm, { leave() }, e.canUndo, { back(e::undo) }, e.canRedo, { back(e::redo) }, "Save", e.changed && song.notes > 0, { vm.closeEdit(true) }) { m ->
                         Text(song.name, own = true, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).clickable(onClickLabel = tr("Rename")) { vm.sfx(Sfx.CLICK); naming = true }.padding(vertical = 12.dp))
-                        AppIconButton("Undo", enabled = e.canUndo, onClick = { vm.sfx(Sfx.CLICK); back(e::undo) }) { SmallIcon(Icons.Default.Undo) }
-                        AppIconButton("Redo", enabled = e.canRedo, onClick = { vm.sfx(Sfx.CLICK); back(e::redo) }) { SmallIcon(Icons.Default.Redo) }
-                        AppIconButton("Save", enabled = e.changed && song.notes > 0, onClick = { vm.closeEdit(true) }) { SmallIcon(Icons.Default.Check) }
-                    }
+                            modifier = m.clickable(onClickLabel = tr("Rename")) { vm.sfx(Sfx.CLICK); naming = true }.padding(vertical = 12.dp)) }
                     Staff(vm, e, Modifier.fillMaxWidth().weight(1f)) { full = it; say = null }
                     // Whose instruments, kept with the song (Settings has what goes for the rest): only a choice once the game's are there.
                     @Composable fun whose() { if (vm.paintSound != null) { val ours = vm.onOurs(song); MenuChip(if (ours) "Handheld Studio" else MarioPaint.NAME, Icons.Default.MusicNote, listOf(MarioPaint.NAME, "Handheld Studio"), if (ours) 1 else 0) { k ->
@@ -149,29 +139,18 @@ fun SongEditor(vm: CamViewModel) {
                     }
                     if (!wide) speed(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
                 }
-            }
-        }
     }
     if (naming) NameDialog(song.name, null, { n -> naming = false; e.change(song.named(n)) }) { vm.sfx(Sfx.CLOSE); naming = false }
-    if (asking) AppDialog(onDismissRequest = { asking = false }, title = { Text("Keep your changes?") }, text = { Text("Kept in Handheld Studio.") },
-        confirmButton = { AppButton(shape = btnShape(), onClick = { asking = false; vm.closeEdit(true) }) { Text("Keep") } },
-        dismissButton = { Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            AppTextButton(shape = btnShape(), onClick = { asking = false; vm.closeEdit(false) }) { Text("Throw away") }
-            AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); asking = false }) { Text("Back") } } })
+    if (asking) KeepChanges(vm, { asking = false }, "Kept in Handheld Studio.") { asking = false; vm.closeEdit(it) }
 }
 
 /** All fifteen and the eraser, [across] in a row: always in reach. */
 @Composable
 private fun Instruments(vm: CamViewModel, e: SongEdit, across: Int) {
-    val icons = vm.paintInstruments; val c = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        (0..PaintSong.INSTRUMENTS).chunked(across).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { row.forEach { i ->
-            val ins = i.takeIf { it < PaintSong.INSTRUMENTS }; val on = e.instrument == ins; val name = tr(ins?.let { PaintPlayer.NAMES[it] } ?: "Eraser")
-            Box(Modifier.weight(1f).height(44.dp).clip(pxShape(6.dp)).background(PAPER).border(if (on) 3.dp else 1.dp, if (on) c.primary else c.outline, pxShape(6.dp))
-                .semantics { contentDescription = name; selected = on }.clickable(role = Role.RadioButton) { e.instrument = ins; if (ins != null) vm.hearNote(ins, 8) else vm.sfx(Sfx.CLICK) }, contentAlignment = Alignment.Center) {
-                if (ins != null) Canvas(Modifier.size(32.dp)) { picture(icons[ins], center, size.width) } else CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides INK) { SmallIcon(Icons.Default.Close, INK) }
-            } } } }
-    }
+    val icons = vm.paintInstruments
+    PickGrid((0..PaintSong.INSTRUMENTS).toList(), across, e.instrument ?: PaintSong.INSTRUMENTS, { PaintPlayer.NAMES.getOrElse(it) { "Eraser" } },
+        { i -> e.instrument = i.takeIf { it < PaintSong.INSTRUMENTS }; if (e.instrument != null) vm.hearNote(i, 8) else vm.sfx(Sfx.CLICK) }, Modifier.fillMaxWidth().padding(horizontal = 8.dp), PAPER) { i ->
+        if (i < PaintSong.INSTRUMENTS) Canvas(Modifier.size(32.dp)) { picture(icons[i], center, size.width) } else SmallIcon(EraserIcon, INK) }
 }
 
 private val PAPER = Color(0xFFFDFBF4); private val INK = Color(0xFF26262E)
@@ -202,7 +181,9 @@ private fun Staff(vm: CamViewModel, e: SongEdit, modifier: Modifier, onFull: (Bo
         val says = tr("Staff")
         Box(Modifier.fillMaxSize().horizontalScroll(scroll)) {
             Canvas(Modifier.width(left * 2 + step * PaintSong.STEPS).fillMaxHeight().semantics { contentDescription = says }.pointerInput(e, stepPx, topPx, rowPx) {
-                detectTapGestures { p -> val n = ((p.x - leftPx) / stepPx).toInt().coerceIn(0, PaintSong.STEPS - 1)
+                // Where the finger came down counts: lifting it, it may roll onto the next line.
+                var p = Offset.Zero
+                detectTapGestures(onPress = { p = it }) { val n = ((p.x - leftPx) / stepPx).toInt().coerceIn(0, PaintSong.STEPS - 1)
                     if (p.y < rulerPx) { if (n < e.song.steps) { vm.sfx(Sfx.CLICK); e.from = n; if (vm.playingSong == EDITING) vm.playEdit(n) } else { vm.sfx(Sfx.CLICK); e.change(e.song.ending(n + 1)); e.from = n; if (vm.playingSong == EDITING) vm.playEdit(n) }
                         return@detectTapGestures }
                     if (n >= e.song.steps) { vm.sfx(Sfx.ERROR); return@detectTapGestures }

@@ -1376,6 +1376,7 @@ Pick save|Elegir|セーブを選ぶ|Kies save|Wählen|Choisir|Escolher|Scegli
 That's not a Mario Paint save.|No es una partida de Mario Paint.|マリオペイントのセーブではありません。|Dat is geen save van Mario Paint.|Das ist kein Spielstand von Mario Paint.|Ce n'est pas une sauvegarde de Mario Paint.|Isso não é um save do Mario Paint.|Non è un salvataggio di Mario Paint.
 In Download/Handheld Studio/Mario Paint.|En Download/Handheld Studio/Mario Paint.|Download/Handheld Studio/Mario Paintにあります。|In Download/Handheld Studio/Mario Paint.|In Download/Handheld Studio/Mario Paint.|Dans Download/Handheld Studio/Mario Paint.|Em Download/Handheld Studio/Mario Paint.|In Download/Handheld Studio/Mario Paint.
 Controls|Controles|操作方法|Bediening|Steuerung|Commandes|Controles|Comandi
+Edge to edge|De borde a borde|画面いっぱい|Beeldvullend|Randlos|Bord à bord|De ponta a ponta|A tutto schermo
 Shortcut buttons|Botones de atajo|ショートカットボタン|Snelknoppen|Kurztasten|Boutons raccourcis|Botões de atalho|Pulsanti rapidi
 Full manual|Manual completo|完全マニュアル|Hele handleiding|Ganzes Handbuch|Manuel complet|Manual completo|Manuale completo
 Position|Posición|再生位置|Positie|Position|Position|Posição|Posizione
@@ -1401,6 +1402,35 @@ End here|Acabar aquí|ここで終わり|Hier eindigen|Hier enden|Finir ici|Acab
 Clear|Vaciar|全部消す|Leegmaken|Leeren|Vider|Limpar|Svuota
 Three notes at most here.|Aquí caben tres notas.|ここは3音までです。|Hooguit drie noten.|Nur drei Noten hier.|Trois notes au plus ici.|Aqui só cabem três notas.|Qui tre note al massimo.
 Staff|Pentagrama|五線譜|Notenbalk|Notenzeile|Portée|Pauta|Pentagramma
+Spray|Spray|スプレー|Spuitbus|Spray|Bombe|Spray|Spray
+Line|Línea|直線|Lijn|Linie|Ligne|Linha|Linea
+Rectangle|Rectángulo|四角|Rechthoek|Rechteck|Rectangle|Retângulo|Rettangolo
+Circle|Círculo|円|Cirkel|Kreis|Cercle|Círculo|Cerchio
+Filled in|Con relleno|塗りつぶし|Gevuld|Gefüllt|Plein|Preenchido|Pieno
+Wipe it all|Borrar todo|全部消す|Alles wissen|Alles wegwischen|Tout effacer|Apagar tudo|Cancella tutto
+Sweep|Barrido|さっと|Veeg|Wischen|Balayage|Varrida|Passata
+Cut out|Recortar|切り取る|Uitknippen|Ausschneiden|Découper|Recortar|Ritaglia
+Only what's drawn|Solo lo dibujado|描いた所だけ|Alleen wat getekend is|Nur Gezeichnetes|Seulement le dessin|Só o desenhado|Solo il disegno
+Color…|Color…|カラー…|Kleur…|Farbe…|Couleur…|Cor…|Colore…
+Pick|Tomar|色をとる|Oppikken|Aufnehmen|Pipette|Conta-gotas|Contagocce
+Tap the picture for its color.|Toca la imagen para tomar su color.|絵をタップして色をとろう。|Tik op het plaatje voor de kleur.|Tipp ins Bild für die Farbe.|Touche l'image pour prendre sa couleur.|Toque na imagem para pegar a cor.|Tocca l'immagine per prenderne il colore.
+Flip|Voltear|裏返す|Omdraaien|Umdrehen|Retourner|Inverter|Capovolgi
+Upside down|Boca abajo|上下逆|Ondersteboven|Kopfüber|Tête en bas|De cabeça para baixo|Sottosopra
+Keep as stamp|Guardar como sello|スタンプにする|Bewaren als stempel|Als Stempel behalten|Garder en tampon|Guardar como carimbo|Tieni come timbro
+It's with your stamps.|Está con tus sellos.|自分のスタンプに入ったよ。|Staat bij je stempels.|Ist bei deinen Stempeln.|C'est avec tes tampons.|Está com seus carimbos.|È tra i tuoi timbri.
+Yours|Tuyos|自分の|Van jou|Deine|Les tiens|Seus|Tuoi
+Remove from yours|Quitar de los tuyos|自分のから外す|Weg bij de jouwe|Aus deinen entfernen|Retirer des tiens|Tirar dos seus|Togli dai tuoi
+Music|Música|音楽|Muziek|Musik|Musique|Música|Musica
+Music: Off|Música: no|音楽: オフ|Muziek: uit|Musik: aus|Musique : non|Música: não|Musica: no
+Music: {#}|Música: {}|音楽: {}|Muziek: {}|Musik: {}|Musique : {}|Música: {}|Musica: {}
+Tune {#}|Melodía {}|曲 {}|Deuntje {}|Melodie {}|Air {}|Melodia {}|Brano {}
+Sounds are off in Settings.|Los sonidos están apagados en Ajustes.|設定で音がオフだよ。|Geluid staat uit bij Instellingen.|Der Ton ist in den Einstellungen aus.|Les sons sont coupés dans les Réglages.|Os sons estão desligados nos Ajustes.|I suoni sono spenti nelle Impostazioni.
+Open your Mario Paint game file again for its music.|Abre otra vez tu juego de Mario Paint para su música.|音楽を使うにはマリオペイントのゲームをもう一度開いてね。|Open je Mario Paint-spel nog eens voor de muziek.|Öffne dein Mario-Paint-Spiel noch mal für die Musik.|Rouvre ton jeu Mario Paint pour sa musique.|Abra de novo seu jogo Mario Paint para ter a música.|Riapri il tuo gioco Mario Paint per la musica.
+Its music is in Draw now.|Su música ya está en Dibujar.|音楽が「描く」に入ったよ。|De muziek zit nu in Tekenen.|Die Musik ist jetzt in Zeichnen.|Sa musique est dans Dessiner.|A música está em Desenhar.|La musica ora è in Disegna.
+Nothing drawn there.|Ahí no hay nada dibujado.|そこには何も描いてないよ。|Daar is niks getekend.|Da ist nichts gezeichnet.|Rien de dessiné ici.|Não há nada desenhado aí.|Lì non c'è niente di disegnato.
+Drag round a piece.|Arrastra alrededor de un trozo.|ドラッグでかこもう。|Sleep om een stuk heen.|Zieh um ein Stück.|Glisse autour d'un morceau.|Arraste em volta de um pedaço.|Trascina attorno a un pezzo.
+Pick a color|Elige un color|色をえらぼう|Kies een kleur|Such dir eine Farbe aus|Choisis une couleur|Escolha uma cor|Scegli un colore
+Hue|Tono|色あい|Tint|Farbton|Teinte|Matiz|Tinta
 Eraser|Goma|消しゴム|Gum|Radierer|Gomme|Borracha|Gomma
 Mushroom|Champiñón|キノコ|Paddenstoel|Pilz|Champignon|Cogumelo|Fungo
 Star|Estrella|星|Ster|Stern|Étoile|Estrela|Stella

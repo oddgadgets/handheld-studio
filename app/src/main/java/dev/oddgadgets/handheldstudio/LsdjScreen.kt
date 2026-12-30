@@ -8,16 +8,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Gamepad
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.StopCircle
@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,8 +57,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
@@ -66,15 +65,17 @@ internal object Pad {
     const val A = 1; const val B = 2; const val SELECT = 4; const val START = 8
     const val RIGHT = 0x10; const val LEFT = 0x20; const val UP = 0x40; const val DOWN = 0x80
 
-    /** Where the buttons sit in a [w] × [h] area: the cross left, B and A right, Select and Start below. */
-    class Layout(val w: Float, val h: Float) {
-        val r = minOf(w * 0.17f, h * 0.30f)
-        val cross = Offset(w * 0.24f, h * 0.42f)
-        val a = Offset(w * 0.86f, h * 0.34f)
-        val b = Offset(w * 0.66f, h * 0.50f)
+    /** Where the buttons sit in a [w] × [h] area: the cross left, B and A right, Select and Start below. With the phone on its side the
+     * picture is between them, [mid] wide: Select goes under the cross and Start under B and A. */
+    class Layout(val w: Float, val h: Float, mid: Float = 0f) {
+        private val side = (w - mid) / 2; private val beside = mid > 0
+        val r = if (beside) minOf(side * 0.40f, h * 0.25f) else minOf(w * 0.17f, h * 0.30f)
+        val cross = if (beside) Offset(side / 2, h * 0.34f) else Offset(w * 0.24f, h * 0.42f)
+        val a = if (beside) Offset(w - side / 2 + r * 0.62f, h * 0.34f - r * 0.3f) else Offset(w * 0.86f, h * 0.34f)
+        val b = if (beside) Offset(w - side / 2 - r * 0.62f, h * 0.34f + r * 0.3f) else Offset(w * 0.66f, h * 0.50f)
         val ab = r * 0.52f
-        val select = Offset(w * 0.37f, h * 0.84f)
-        val start = Offset(w * 0.63f, h * 0.84f)
+        val select = if (beside) Offset(side / 2, h * 0.80f) else Offset(w * 0.37f, h * 0.84f)
+        val start = if (beside) Offset(w - side / 2, h * 0.80f) else Offset(w * 0.63f, h * 0.84f)
         val pill = Size(r * 1.0f, r * 0.34f)
 
         /**
@@ -113,7 +114,7 @@ internal object Pad {
     }
 }
 
-/** LSDj full screen: its picture over the buttons. Leaving asks what to do with changes. */
+/** LSDj full screen: its picture over the buttons, or between them with the phone on its side. Leaving asks what to do with changes. */
 @Composable
 fun LsdjDialog(vm: CamViewModel) {
     val m = vm.lsdjMachine ?: return
@@ -130,16 +131,18 @@ fun LsdjDialog(vm: CamViewModel) {
         if (quiet) m.stop() else if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) m.start()
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    Dialog(onDismissRequest = { leave() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    FullWindow({ leave() }) { wide ->
         // The phone going to sleep would stop the song.
         val view = androidx.compose.ui.platform.LocalView.current
         DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
-        val bg = MaterialTheme.colorScheme.surface; val ink = MaterialTheme.colorScheme.onSurface
-        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = bg, contentColor = ink) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val ink = MaterialTheme.colorScheme.onSurface
+        val border = vm.lsdjBorder; val shape = border?.let(::borderRatio) ?: (160f / 144f); val whole = vm.lsdjWhole
+        // [beside]: the picture stands between its name and its buttons, with this much room at either side.
+        @Composable fun bar(beside: androidx.compose.ui.unit.Dp?) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIconButton("Close LSDj", onClick = { leave() }) { SmallIcon(Icons.Default.Close) }
-                Text(vm.machineSong?.name?.ifBlank { null } ?: "LSDj", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(vm.machineSong?.name?.ifBlank { null } ?: "LSDj", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = if (beside == null) Modifier.weight(1f) else Modifier.width(beside - 60.dp)); if (beside != null) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 AppIconButton("Controls", onClick = { vm.sfx(Sfx.CLICK); helping = true }) { SmallIcon(Icons.Default.Gamepad) }
                 AppIconButton("Screen and sound", onClick = { vm.sfx(Sfx.CLICK); tuning = !tuning }) { SmallIcon(Icons.Default.Tune, if (tuning) MaterialTheme.colorScheme.primary else ink) }
                 if (vm.recording) Text("%d:%02d".format(vm.recordedSecs.toInt() / 60, vm.recordedSecs.toInt() % 60), style = MaterialTheme.typography.bodyMedium)
@@ -147,30 +150,44 @@ fun LsdjDialog(vm: CamViewModel) {
                     SmallIcon(if (vm.recording) Icons.Default.StopCircle else Icons.Default.FiberManualRecord, if (vm.recording) MaterialTheme.colorScheme.error else ink)
                 }
             }
+        }
+        @Composable fun shortcuts(at: Modifier) { if (vm.lsdjShortcuts) { val haptic = LocalHapticFeedback.current; val keys = remember(help) { LsdjShortcut.of(help) }
+            ChipRow(at) { keys.forEach { k -> PxChip(k == LsdjShortcut.SELECT && m.block, { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); m.shortcut(k) }, { Text(k.label) }) } } } }
+        /** The picture between the buttons, [high] with its shortcuts under it. */
+        @Composable fun androidx.compose.foundation.layout.BoxScope.middle(high: androidx.compose.ui.unit.Dp) = Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally) {
+            LsdjPicture(vm, m, border, whole, Modifier.size(high * shape, high)); shortcuts(Modifier.width(high * shape).padding(top = 4.dp)) }
+        val under = if (vm.lsdjShortcuts) 60.dp else 0.dp
+        if (wide && whole && !tuning && !m.failed) {
+            // From top to bottom: the row on top goes to its sides.
+            val high = minOf((maxWidth - 376.dp) / shape, maxHeight - under).coerceAtLeast(72.dp); val mid = high * shape; val side = (maxWidth - mid) / 2
+            Column(Modifier.fillMaxSize()) { bar(side); PadArea(m, ink, Modifier.fillMaxWidth().weight(1f), mid) }
+            middle(high)
+        } else Column(Modifier.fillMaxSize()) {
+            bar(null)
             if (tuning) Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ScreenChips(vm, vm.lsdjLcd) { vm.pickLsdjLcd(it) }
                 ChipRow {
                     // "Console", so it isn't mistaken for the Color screen above.
                     MenuChip("Console: " + if (m.color) "Color" else "Original", Icons.Default.VideogameAsset, listOf("Original", "Color"), if (m.color) 1 else 0) { if ((it == 1) != m.color) vm.toggleLsdjColor() }
                     PxChip(vm.songHum, { vm.sfx(Sfx.CLICK); vm.toggleSongHum() }, { Text("Hum") }, icon = Icons.Default.MusicNote)
+                    PxChip(vm.lsdjWhole, { vm.sfx(Sfx.CLICK); vm.toggleLsdjWhole() }, { Text("Edge to edge") }, icon = Icons.Default.Fullscreen)
                     if (vm.borders.isNotEmpty()) MenuChip("Border: ${vm.lsdjBorder?.name ?: "None"}", Icons.Default.Tv, listOf("None") + vm.borders.map { it.name }, vm.borders.indexOfFirst { it.id == vm.lsdjBorder?.id } + 1) { i ->
                         vm.pickLsdjBorder(if (i == 0) 0L else vm.borders[i - 1].id) }
                 }
             }
             if (m.failed) Text("LSDj stopped. Is it the right game file?", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
-            // On a wide window the picture leaves room for the buttons.
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val border = vm.lsdjBorder; val shape = border?.let(::borderRatio) ?: (160f / 144f)
-                val high = minOf((if (border != null) maxWidth else maxWidth - 16.dp) / shape, maxHeight * 0.6f)
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    LsdjPicture(vm, m, border, Modifier.size(high * shape, high))
-                    if (vm.lsdjShortcuts) { val haptic = LocalHapticFeedback.current; val keys = remember(help) { LsdjShortcut.of(help) }
-                        ChipRow(Modifier.padding(horizontal = 12.dp).padding(top = 4.dp)) { keys.forEach { k ->
-                            PxChip(k == LsdjShortcut.SELECT && m.block, { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); m.shortcut(k) }, { Text(k.label) }) } } }
+                val across = maxWidth; val room = maxHeight
+                // On a wide window the picture leaves room for the buttons.
+                if (wide) { val high = minOf((across - 320.dp) / shape, room - maxOf(under, 8.dp)).coerceAtLeast(72.dp)
+                    PadArea(m, ink, Modifier.fillMaxSize(), high * shape); middle(high)
+                } else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val high = minOf((if (border != null || whole) across else across - 16.dp) / shape, room * 0.6f)
+                    LsdjPicture(vm, m, border, whole, Modifier.size(high * shape, high))
+                    shortcuts(Modifier.padding(horizontal = 12.dp).padding(top = 4.dp))
                     PadArea(m, ink, Modifier.fillMaxWidth().weight(1f))
                 }
             }
-        }
         }
     }
     if (helping) LsdjControls(vm, help) { vm.sfx(Sfx.CLOSE); helping = false }
@@ -207,13 +224,15 @@ private fun LsdjControls(vm: CamViewModel, help: List<LsdjHelp.Page>, onClose: (
         dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLICK); links.openUri(LsdjHelp.MANUALS) }) { Text("Full manual") } })
 }
 
-/** The picture, in whole pixels as big as fits, on the picked screen and in its border ([LiveScreen]). */
+/** The picture, in whole pixels as big as fits, on the picked screen and in its border ([LiveScreen]). [whole]: right up to the edges; it's drawn a step too big
+ * and made smaller all at once, so every pixel stays as wide as the next. */
 @Composable
-private fun LsdjPicture(vm: CamViewModel, m: LsdjMachine, border: KeptFrame?, modifier: Modifier) {
+private fun LsdjPicture(vm: CamViewModel, m: LsdjMachine, border: KeptFrame?, whole: Boolean, modifier: Modifier) {
     val w = if (border?.player == true) PlayerBorders.W else if (border != null) SgbBorder.W else 160
     val h = if (border != null) SgbBorder.H else 144
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
-        val k = maxOf(1, minOf(constraints.maxWidth / w, constraints.maxHeight / h))
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val fits = minOf(constraints.maxWidth / w.toFloat(), constraints.maxHeight / h.toFloat())
+        val k = maxOf(1, if (whole) kotlin.math.ceil(fits - 0.02f).toInt() else fits.toInt()); val smaller = if (whole) fits / k else 1f
         val lcd = vm.lsdjLcd; val colors = vm.palette.colors
         // Plain until the screen is worked out.
         val live by androidx.compose.runtime.produceState<LiveScreen?>(null, lcd, border, colors, m.color, k) {
@@ -221,7 +240,8 @@ private fun LsdjPicture(vm: CamViewModel, m: LsdjMachine, border: KeptFrame?, mo
             if (value == null) value = withContext(Dispatchers.Default) { LiveScreen.make(LcdSpec(), b, colors, m.color, k) }
             if (lcd.enabled) value = withContext(Dispatchers.Default) { LiveScreen.make(lcd, b, colors, m.color, k) } else value = withContext(Dispatchers.Default) { LiveScreen.make(LcdSpec(), b, colors, m.color, k) }
         }
-        Canvas(Modifier.fillMaxSize()) {
+        val exact = with(androidx.compose.ui.platform.LocalDensity.current) { Modifier.requiredSize((w * k).toDp(), (h * k).toDp()) }
+        Canvas(if (smaller == 1f) Modifier.fillMaxSize() else exact.graphicsLayer { scaleX = smaller; scaleY = smaller; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
             val s = live ?: return@Canvas
             s.take(m, m.frames)
             translate(kotlin.math.floor((size.width - s.width * k) / 2), kotlin.math.floor((size.height - s.height * k) / 2)) { drawIntoCanvas { s.draw(it.nativeCanvas) } }
@@ -231,21 +251,21 @@ private fun LsdjPicture(vm: CamViewModel, m: LsdjMachine, border: KeptFrame?, mo
 
 /** The buttons; every finger counts, so Select + a direction, A + a direction and B + A work as on the console. */
 @Composable
-private fun PadArea(m: LsdjMachine, ink: Color, modifier: Modifier) {
-    val haptic = LocalHapticFeedback.current
+private fun PadArea(m: LsdjMachine, ink: Color, modifier: Modifier, /** The picture between the buttons, how wide; 0 = it's above them. */ between: androidx.compose.ui.unit.Dp = 0.dp) {
+    val haptic = LocalHapticFeedback.current; val mid = with(androidx.compose.ui.platform.LocalDensity.current) { between.toPx() }
     var shown by remember { mutableIntStateOf(0) }
     // Leaving mid-press lets go.
     DisposableEffect(m) { onDispose { m.press(0) } }
     Box(modifier
         // The phone's swipe back from the edge starts right beside the cross: not there.
-        .systemGestureExclusion { c -> val l = Pad.Layout(c.size.width.toFloat(), c.size.height.toFloat()); androidx.compose.ui.geometry.Rect(0f, l.cross.y - l.r * 1.3f, l.cross.x, l.cross.y + l.r * 1.3f) }
-        .pointerInput(m) {
+        .systemGestureExclusion { c -> val l = Pad.Layout(c.size.width.toFloat(), c.size.height.toFloat(), mid); androidx.compose.ui.geometry.Rect(0f, l.cross.y - l.r * 1.3f, l.cross.x, l.cross.y + l.r * 1.3f) }
+        .pointerInput(m, mid) {
         val fingers = Pad.Fingers()
         awaitPointerEventScope {
             while (true) {
                 val e = awaitPointerEvent()
                 val was = m.held
-                val mask = fingers.move(Pad.Layout(size.width.toFloat(), size.height.toFloat()), e.changes.filter { it.pressed }.map { it.id.value to it.position })
+                val mask = fingers.move(Pad.Layout(size.width.toFloat(), size.height.toFloat(), mid), e.changes.filter { it.pressed }.map { it.id.value to it.position })
                 e.changes.forEach { it.consume() }
                 if (mask != was) {
                     if (mask and was.inv() != 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -254,7 +274,7 @@ private fun PadArea(m: LsdjMachine, ink: Color, modifier: Modifier) {
             }
         }
     }) {
-        Canvas(Modifier.fillMaxSize()) { drawPad(Pad.Layout(size.width, size.height), shown, ink) }
+        Canvas(Modifier.fillMaxSize()) { drawPad(Pad.Layout(size.width, size.height, mid), shown, ink) }
     }
 }
 

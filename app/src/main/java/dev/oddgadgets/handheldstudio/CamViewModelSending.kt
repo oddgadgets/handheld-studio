@@ -187,7 +187,8 @@ internal suspend fun CamViewModel.keepStamps(two: ByteArray, name: String) {
 }
 /** A drawing kept as a new photo; it flies from the drawing onto its tile (or the menu). */
 internal fun CamViewModel.keepDrawing(src: CameraSave.Photo, px: ByteArray, over: IntArray?) = viewModelScope.launch {
-    val c = src.color?.drawn(over)
+    // A grey photo gone into colour: under the drawing it stays, in the nearest of the 64 colours a camera's three photos give.
+    val c = src.color?.drawn(over) ?: over?.let { o -> ColorCombine.Layers(src.width, src.height, listOf(16, 8, 0).map { s -> ByteArray(px.size) { i -> (3 - ((palette.argb(px[i].toInt()) shr s and 255) + 42) / 85).toByte() } } + null, over = o) }
     val p = CameraSave.Photo(98, -1, src.width, src.height, c?.grey() ?: px, deleted = false, empty = false, label = "Drawing", color = c)
     try {
         val had = library.mapTo(HashSet()) { it.id }

@@ -249,6 +249,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** -1 = the theme's: on Super and Player the border picked on the Frames page, or the first of theirs. */
     /** The row of [LsdjShortcut]s over the buttons. */
     var lsdjShortcuts by mutableStateOf(prefs.getBoolean("lsdjShortcuts", false)); internal set
+    /** LSDj's picture as big as the screen, not in whole steps. */
+    var lsdjWhole by mutableStateOf(prefs.getBoolean("lsdjWhole", false)); private set
+    fun toggleLsdjWhole() { lsdjWhole = !lsdjWhole; prefs.edit().putBoolean("lsdjWhole", lsdjWhole).apply() }
     internal var lsdjBorderPick by mutableStateOf(prefs.getLong("lsdjBorder", -1L))
     val lsdjBorder: KeptFrame? get() = if (lsdjBorderPick >= 0) borders.firstOrNull { it.id == lsdjBorderPick }
         else if (gbMode && (theme == IntroStyle.SGB || theme == IntroStyle.GBP)) (theme == IntroStyle.GBP).let { tv -> pickedBorder?.takeIf { it.player == tv } ?: borders.firstOrNull { it.player == tv } ?: pickedBorder ?: borders.firstOrNull() } else null
@@ -662,25 +665,36 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         } + drums)
     }
     private val musicTheme get() = theme == IntroStyle.GBP || theme == IntroStyle.CTR
-    internal val musicWanted get() = menuMusic && sounds && musicTheme && CartService.onScreen && lsdjMachine == null &&
-        android.os.SystemClock.uptimeMillis() - lsdjAt > MUSIC_BACK_MS
+    internal val musicWanted get() = musicNow() != Music.NONE
+    /** What plays under the app: a theme's own music, or while drawing one of Mario Paint's tunes ([PAINT] and up). */
+    private object Music { const val NONE = -1; const val PLAYER = 0; const val CTR = 1; const val PAINT = 2 }
+    private fun musicNow(): Int = if (!sounds || !CartService.onScreen || lsdjMachine != null || android.os.SystemClock.uptimeMillis() - lsdjAt <= MUSIC_BACK_MS) Music.NONE
+        else if (drawing != null && paintTune > 0 && paintMusic != null) Music.PAINT + paintTune - 1
+        else if (!menuMusic || !musicTheme) Music.NONE else if (theme == IntroStyle.CTR) Music.CTR else Music.PLAYER
+    /** Mario Paint's own music for drawing ([PaintTunes]), once its game file was opened; which tune plays, 0 = none. */
+    var paintMusic by mutableStateOf<ByteArray?>(null); internal set
+    var paintTune by mutableIntStateOf(prefs.getInt("paintTune", 1).coerceIn(0, PaintTunes.COUNT)); private set
+    fun pickPaintTune(n: Int) { paintTune = n; prefs.edit().putInt("paintTune", n).apply(); sfx(Sfx.CLICK) }
+    internal val paintMusicFile get() = java.io.File(ctx.filesDir, PaintTunes.FILE)
+    init { viewModelScope.launch { paintMusic = withContext(Dispatchers.IO) { paintMusicFile.takeIf { it.exists() }?.readBytes()?.let(PaintTunes::kept) } } }
     init {
         // One loop: renders the music the first time it's wanted, fades out quickly when it isn't, back in slowly.
         viewModelScope.launch(Dispatchers.Default) {
             var pcm: ShortArray? = null; var track: android.media.AudioTrack? = null; var pos = 0; var gain = 0.0
-            val ctr = ctrMusic; val mixed = ShortArray(MenuMusic.RATE / 10 * 2); var ctrOn = false
+            val ctr = ctrMusic; val mixed = ShortArray(MenuMusic.RATE / 10 * 2); var plays = Music.NONE
+            var chip: SnesSound? = null; var sampler: Resampler? = null; val raw = ShortArray(PaintSound.RATE / 10 * 2)
             val chunk = MenuMusic.RATE / 10 * 2; val buf = ShortArray(chunk)
             try {
                 while (isActive) {
                     if (playingSong != null || takePlaying || recording || micOn || kitOpen != null || audioProgress != null) lsdjTouched()
-                    val want = musicWanted
-                    if (!want && gain <= 0.0) ctr.reset()
-                    if (!want && gain <= 0.0) { if (track?.playState == android.media.AudioTrack.PLAYSTATE_PLAYING) track.pause(); kotlinx.coroutines.delay(250); continue }
-                    // The 3DS theme's own music, mixed as it goes. Switching between the two themes fades one out
-                    // (wantNow false) and only then starts the other.
-                    if (want && gain <= 0.0) ctrOn = theme == IntroStyle.CTR
-                    val wantNow = want && ctrOn == (theme == IntroStyle.CTR)
-                    val p = if (ctrOn) mixed.also { ctrMix().let { (t, parts) -> ctr.fill(it, t, parts) } } else pcm ?: MenuMusic.render().also { pcm = it }
+                    val want = musicNow()
+                    if (gain <= 0.0) { if (want == Music.NONE) ctr.reset(); if (want != plays) { chip = null; sampler = null }; plays = want }
+                    if (plays == Music.NONE) { if (track?.playState == android.media.AudioTrack.PLAYSTATE_PLAYING) track.pause(); kotlinx.coroutines.delay(250); continue }
+                    // One goes out before the next comes in. The 3DS theme's is mixed as it goes, Mario Paint's played by its own program.
+                    val wantNow = want == plays; val paint = plays >= Music.PAINT; val whole = plays == Music.PLAYER; val n = plays - Music.PAINT
+                    val ram = if (paint) paintMusic else null
+                    val p = if (paint) { val c = chip ?: PaintTunes.play(ram ?: ByteArray(0x10000), n).also { chip = it }; c.fill(raw); (sampler ?: Resampler(640).also { sampler = it }).next(raw) }
+                        else if (!whole) mixed.also { ctrMix().let { (t, parts) -> ctr.fill(it, t, parts) } } else pcm ?: MenuMusic.render().also { pcm = it }
                     val t = track ?: android.media.AudioTrack.Builder()
                         .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
                         .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setSampleRate(MenuMusic.RATE)
@@ -688,13 +702,14 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
                         .setTransferMode(android.media.AudioTrack.MODE_STREAM).setBufferSizeInBytes(chunk * 2 * 3).build().also { track = it }
                     if (t.playState != android.media.AudioTrack.PLAYSTATE_PLAYING) t.play()
                     // Out in 1.5 s, in over 8 s; quiet under the app (0.7 at most).
-                    val step = if (wantNow) 0.1 / (if (ctrOn) 3 else 8) else -0.1 / 1.5
+                    val step = if (paint) if (wantNow) 0.1 / 0.4 else -0.1 / 0.4 else if (wantNow) 0.1 / (if (!whole) 3 else 8) else -0.1 / 1.5
+                    val loud = if (paint) PaintTunes.LOUD[n] else 1.0
                     for (i in 0 until chunk / 2) {
                         gain = (gain + step / (chunk / 2)).coerceIn(0.0, 1.0)
-                        val g = 0.7 * gain * gain
-                        val at = if (ctrOn) 2 * i else pos
-                        for (k in 0..1) buf[2 * i + k] = (p[at + k] * g).toInt().toShort()
-                        if (!ctrOn) pos = (pos + 2) % p.size
+                        val g = 0.7 * gain * gain * loud
+                        val at = if (!whole) 2 * i else pos
+                        for (k in 0..1) buf[2 * i + k] = (p[at + k] * g).toInt().coerceIn(-32768, 32767).toShort()
+                        if (whole) pos = (pos + 2) % p.size
                     }
                     t.write(buf, 0, chunk)
                 }
@@ -938,7 +953,15 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Its picture stamps ([CartPics]). */
     internal var cameraPics by mutableStateOf<List<Draw.Stamp>>(emptyList())
     /** Draw's stamps, by kind. */
-    val stamps: List<Pair<String, List<Draw.Stamp>>> get() = listOf("Faces" to cameraStamps, "Pictures" to cameraPics, "Symbols" to cameraSymbols, "Photo!" to photoIcons, MarioPaint.NAME to paintStamps, "Handheld Studio" to Draw.OWN).filter { it.second.isNotEmpty() }
+    val stamps: List<Pair<String, List<Draw.Stamp>>> get() = listOf("Faces" to cameraStamps, "Pictures" to cameraPics, "Symbols" to cameraSymbols, "Photo!" to photoIcons, MarioPaint.NAME to paintStamps, "Yours" to myStamps, "Handheld Studio" to Draw.OWN).filter { it.second.isNotEmpty() }
+    /** Stamps cut out of your own drawings, the newest first. */
+    var myStamps by mutableStateOf<List<Draw.Stamp>>(emptyList()); private set
+    private val myStampsFile get() = java.io.File(ctx.filesDir, MyStamps.FILE)
+    fun keepStamps(l: List<Draw.Stamp>) { myStamps = l.take(MyStamps.MOST); val b = MyStamps.encode(myStamps); viewModelScope.launch(Dispatchers.IO) { synchronized(MyStamps) { myStampsFile.writeSafely(b) } } }
+    /** Colours mixed for drawing, the last one first. */
+    var mixed by mutableStateOf(prefs.getString("mixedColors", "").orEmpty().split(' ').mapNotNull { it.toLongOrNull(16)?.toInt() }); private set
+    fun keepColor(c: Int) { mixed = (listOf(c) + mixed.filter { it != c }).take(8); prefs.edit().putString("mixedColors", mixed.joinToString(" ") { "%08X".format(it) }).apply() }
+    init { viewModelScope.launch { withContext(Dispatchers.IO) { myStampsFile.takeIf { it.exists() }?.readBytes()?.let(MyStamps::decode) }?.let { myStamps = it } } }
     /** Photo!'s little icons, from its main font ([VwfFont.icons]). */
     private val photoIcons: List<Draw.Stamp> by androidx.compose.runtime.derivedStateOf { photoFonts.firstOrNull()?.let(VwfFont::icons).orEmpty() }
     /** Mario Paint's stamps and letters ([MarioPaint.sheets]), once its game file was opened. */

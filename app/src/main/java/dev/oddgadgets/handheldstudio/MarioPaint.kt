@@ -23,7 +23,8 @@ object MarioPaint {
     /** How long a picture of its animation stays by speed, 0 to 12, in sixtieths of a second (the game's own table). */
     internal val STAYS = intArrayOf(58, 48, 39, 31, 24, 18, 13, 10, 7, 5, 3, 2, 1)
     /** Its fifteen colours; 0 is paper. */
-    private val COLORS = intArrayOf(0, 0xFF0000, 0xFF8300, 0xFFFF00, 0x00FF00, 0x008341, 0x00FFFF, 0x0000FF, 0xC54120, 0x836200, 0xFFC583, 0xC500C5, 0xFFFFFF, 0x000000, 0x838383, 0xC5C5C5)
+    /** Its fifteen colours, from number 1. */
+    internal val COLORS = intArrayOf(0, 0xFF0000, 0xFF8300, 0xFFFF00, 0x00FF00, 0x008341, 0x00FFFF, 0x0000FF, 0xC54120, 0x836200, 0xFFC583, 0xC500C5, 0xFFFFFF, 0x000000, 0x838383, 0xC5C5C5)
 
     fun looksLike(data: ByteArray) = unpack(data) != null
 

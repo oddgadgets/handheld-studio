@@ -1,11 +1,19 @@
 package dev.oddgadgets.handheldstudio
 
 /**
- * Drawing on a photo in its four shades (0 = lightest … 3 = darkest), like the camera's own Paint: a pen in three
- * sizes, a fill, stamps, and mirror tricks. Works on a copy of the photo's pixels; [DrawDialog] keeps the result.
+ * Drawing on a photo: pen, spray, shapes, fills, an eraser, stamps, letters and mirror tricks. It all goes on a canvas over the
+ * photo, an IntArray with 0 where nothing is drawn: a shade + 1 on a grey photo, a colour on a coloured one. [DrawScreen] is the window.
  */
 object Draw {
-    enum class Tool(val label: String) { MOVE("Move"), PEN("Pen"), FILL("Fill"), STAMP("Stamp"), TEXT("Text"), PAPER("Paper") }
+    /** In the order they stand in. [sizes]: how thick or big it can be. */
+    enum class Tool(val label: String, val sizes: List<Int> = emptyList()) {
+        PEN("Pen", listOf(1, 2, 3, 5, 8)), SPRAY("Spray", listOf(6, 12, 20)), LINE("Line", listOf(1, 2, 3, 5, 8)), BOX("Rectangle", listOf(1, 2, 3, 5, 8)), CIRCLE("Circle", listOf(1, 2, 3, 5, 8)), FILL("Fill"),
+        ERASER("Eraser", listOf(2, 4, 8, 16)), STAMP("Stamp", listOf(1, 2, 3)), TEXT("Text", listOf(1, 2, 3)), SELECT("Select"), MOVE("Move"), PAPER("Paper");
+        /** Pulled from one corner to the other. */
+        val pulled get() = this == LINE || this == BOX || this == CIRCLE || this == SELECT
+        /** Puts down something that can be moved after. */
+        val puts get() = this == STAMP || this == TEXT || this == MOVE
+    }
 
     /**
      * [text] in Handheld Studio's own 5 × 7 letters as a stamp in [shade] (letters it hasn't got are left as a gap), with a
@@ -57,8 +65,8 @@ object Draw {
               val size: String = "", val others: List<Job> = emptyList(),
               /** A colour photo: drawn over in full colour, each stamp, text and stroke in a palette of its own. */
               val color: ColorCombine.Layers? = null,
-              /** The shades, and for a colour photo what's drawn over it. */
-              val keep: (ByteArray, IntArray?) -> Unit)
+              /** The shades, and for a colour photo, or a grey one gone into colour, what's drawn over it. */
+              val keep: (ByteArray, IntArray?) -> Unit) { internal val sheet by lazy { Sheet(this) } }
 
     /** [hole] back to the lightest shade (nothing is drawn where the screen goes). */
     fun clear(px: ByteArray, w: Int, hole: android.graphics.Rect?): ByteArray = if (hole == null) px else clear(px, w, hole.left, hole.top, hole.right, hole.bottom)
@@ -68,21 +76,46 @@ object Draw {
     }
 
     /** A stamp's shades, -1 where the photo shows through; [argb]: its own colours, when it has them (0 there). */
-    class Stamp(val w: Int, val h: Int, val px: IntArray, val argb: IntArray? = null)
+    class Stamp(val w: Int, val h: Int, val px: IntArray, val argb: IntArray? = null) {
+        private fun made(w: Int, h: Int, from: (Int, Int) -> Int) = Stamp(w, h, IntArray(w * h) { px[from(it % w, it / w)] }, argb?.let { a -> IntArray(w * h) { a[from(it % w, it / w)] } })
+        fun flipped(across: Boolean) = made(w, h) { x, y -> if (across) y * w + w - 1 - x else (h - 1 - y) * w + x }
+        /** A quarter to the right. */
+        fun turned() = made(h, w) { x, y -> (h - 1 - x) * w + y }
+        /** A text in one colour of your own; its edge black or white, whichever shows. */
+        fun inked(argb: Int, shade: Int): Stamp { val edge = if (light(argb)) BLACK else WHITE; val gray = colors(this, null)
+            return Stamp(w, h, px, IntArray(px.size) { val s = px[it]; if (s < 0) 0 else if (s == shade) argb else if (s == 0 || s == 3) edge else gray[it] }) }
+    }
+    const val BLACK = 0xFF000000.toInt(); const val WHITE = -1
+    fun light(c: Int) = GbExact.luma(c and 0xFFFFFF) >= 128
+    /** The shade nearest to a colour. */
+    fun shade(c: Int) = 3 - (GbExact.luma(c and 0xFFFFFF) + 42) / 85
 
-    /** A square of [size] around (x, y). */
+    /** A square of [size] around (x, y), a round one from 4 on. */
     private inline fun dot(w: Int, h: Int, x: Int, y: Int, size: Int, put: (Int) -> Unit) {
         val o = (size - 1) / 2
         for (dy in 0 until size) for (dx in 0 until size) {
             val a = x - o + dx; val b = y - o + dy
+            if (size > 3) { val p = 2 * dx - size + 1; val q = 2 * dy - size + 1; if (p * p + q * q > size * size) continue }
             if (a in 0 until w && b in 0 until h) put(b * w + a)
         }
     }
 
     /** A pen stroke from (x0, y0) to (x1, y1), no gaps however fast the finger moved. */
-    fun line(px: ByteArray, w: Int, h: Int, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, shade: Int): ByteArray { line(w, h, x0, y0, x1, y1, size) { px[it] = shade.toByte() }; return px }
-    /** The same in full colour. */
-    fun line(px: IntArray, w: Int, h: Int, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, argb: Int): IntArray { line(w, h, x0, y0, x1, y1, size) { px[it] = argb }; return px }
+    fun line(px: IntArray, w: Int, h: Int, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, ink: Int): IntArray { line(w, h, x0, y0, x1, y1, size) { px[it] = ink }; return px }
+    /** A puff from a spray can: loose dots within [size] across, more in the middle. */
+    fun spray(px: IntArray, w: Int, h: Int, x: Int, y: Int, size: Int, ink: Int, rnd: kotlin.random.Random = kotlin.random.Random): IntArray {
+        repeat(size * size / 24 + 2) { val r = size / 2.0 * rnd.nextDouble(); val t = rnd.nextDouble() * 2 * Math.PI; val a = Math.round(x + r * Math.cos(t)).toInt(); val b = Math.round(y + r * Math.sin(t)).toInt()
+            if (a in 0 until w && b in 0 until h) px[b * w + a] = ink }
+        return px }
+    /** A line, rectangle or circle ([tool]) from one corner to the other, [size] thick, or [full]. */
+    fun shape(px: IntArray, w: Int, h: Int, tool: Tool, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, full: Boolean, ink: Int): IntArray {
+        if (tool == Tool.LINE) return line(px, w, h, x0, y0, x1, y1, size, ink)
+        val l = minOf(x0, x1); val r = maxOf(x0, x1); val t = minOf(y0, y1); val b = maxOf(y0, y1)
+        val cx = (l + r) / 2.0; val cy = (t + b) / 2.0; val rx = (r - l + 1) / 2.0; val ry = (b - t + 1) / 2.0
+        fun inside(x: Int, y: Int) = if (tool == Tool.BOX) x in l..r && y in t..b else { val p = (x - cx) / rx; val q = (y - cy) / ry; p * p + q * q <= 1.0 }
+        for (y in maxOf(t, 0)..minOf(b, h - 1)) for (x in maxOf(l, 0)..minOf(r, w - 1))
+            if (inside(x, y) && (full || !(inside(x - size, y) && inside(x + size, y) && inside(x, y - size) && inside(x, y + size)))) px[y * w + x] = ink
+        return px }
     private inline fun line(w: Int, h: Int, x0: Int, y0: Int, x1: Int, y1: Int, size: Int, put: (Int) -> Unit) {
         var x = x0; var y = y0
         val dx = kotlin.math.abs(x1 - x0); val dy = -kotlin.math.abs(y1 - y0)
@@ -110,51 +143,48 @@ object Draw {
         for (i in seen.indices) if (seen[i]) put(i)
     }
     /**
-     * Everything of the same shade joined to (x, y) becomes [shade]; with a [pattern] only its dots do (the next shade when it's
-     * [shade] already, or they couldn't be seen); with a [tile] it's covered in that, one next to the other.
+     * Everything that looks the same ([seen]) joined to (x, y) becomes [ink] in [px]; with a [pattern] only its dots do ([other] when
+     * they couldn't be seen); with a [tile], in its [colors], it's covered in that, one next to the other.
      */
-    fun fill(px: ByteArray, w: Int, h: Int, x: Int, y: Int, shade: Int, pattern: FramePattern = FramePattern.NONE, tile: Stamp? = null): ByteArray {
-        val was = px.copyOf(); val dot = if (pattern != FramePattern.NONE && was.getOrNull(y * w + x) == shade.toByte()) next(shade) else shade
-        flood(w, h, x, y, { a, b -> was[a] == was[b] }) { i -> val s = if (tile != null) tile.px[tile.at(i, w)] else if (pattern == FramePattern.NONE || pattern.on(i % w, i / w)) dot else -1; if (s >= 0) px[i] = s.toByte() }
+    fun fill(px: IntArray, seen: IntArray, w: Int, h: Int, x: Int, y: Int, ink: Int, pattern: FramePattern = FramePattern.NONE, other: Int = ink, tile: Stamp? = null, colors: IntArray? = null): IntArray {
+        val dot = if (pattern != FramePattern.NONE && seen.getOrNull(y * w + x) == ink) other else ink
+        flood(w, h, x, y, { a, b -> seen[a] == seen[b] }) { i -> val v = if (tile != null) colors!![tile.at(i, w)] else if (pattern == FramePattern.NONE || pattern.on(i % w, i / w)) dot else 0; if (v != 0) px[i] = v }
         return px
     }
-    /** The same in full colour: [seen] is the picture as it looks, what's filled goes into [ink]. In the colours of [pal]; a [tile] without one in its own. */
-    fun fill(ink: IntArray, seen: IntArray, w: Int, h: Int, x: Int, y: Int, shade: Int, pattern: FramePattern, tile: Stamp?, pal: Palette?): IntArray {
-        val c = tile?.let { colors(it, pal) }; val p = pal ?: Palettes.builtIn[Palettes.DEFAULT_INDEX]
-        val dot = p.argb(if (pattern != FramePattern.NONE && seen.getOrNull(y * w + x) == p.argb(shade)) next(shade) else shade)
-        flood(w, h, x, y, { a, b -> seen[a] == seen[b] }) { i -> val v = if (c != null) c[tile.at(i, w)] else if (pattern == FramePattern.NONE || pattern.on(i % w, i / w)) dot else 0; if (v != 0) ink[i] = v }
-        return ink
-    }
-    private fun next(shade: Int) = if (shade < 3) shade + 1 else 2
+    /** The shade a pattern takes on its own shade. */
+    fun next(shade: Int) = if (shade < 3) shade + 1 else 2
     private fun Stamp.at(i: Int, across: Int) = i / across % h * w + i % across % w
 
     /** A line of one pixel round the photo's place [hole]. */
-    fun around(px: ByteArray, w: Int, h: Int, hole: android.graphics.Rect, shade: Int): ByteArray {
+    fun around(px: IntArray, w: Int, h: Int, hole: android.graphics.Rect, ink: Int): IntArray {
         val l = hole.left - 1; val t = hole.top - 1
-        for ((x, y) in listOf(l to t, hole.right to hole.bottom)) { line(px, w, h, l, y, hole.right, y, 1, shade); line(px, w, h, x, t, x, hole.bottom, 1, shade) }
+        for ((x, y) in listOf(l to t, hole.right to hole.bottom)) { line(px, w, h, l, y, hole.right, y, 1, ink); line(px, w, h, x, t, x, hole.bottom, 1, ink) }
         return px
     }
 
-    /** [s] centred on (x, y), each of its pixels [scale] × [scale]. */
-    fun stamp(px: ByteArray, w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int = 1): ByteArray { stamp(w, h, s, x, y, scale) { i, k -> px[i] = s.px[k].toByte() }; return px }
-    /** The same in full colour, in the colours of [pal]; null: in its own. */
-    fun stamp(px: IntArray, w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int, pal: Palette?): IntArray { val c = colors(s, pal); stamp(w, h, s, x, y, scale) { i, k -> px[i] = c[k] }; return px }
-    /** [s] in the colours of [pal], or its own without one (0 = see-through). */
-    fun colors(s: Stamp, pal: Palette?): IntArray = s.argb.takeIf { pal == null } ?: IntArray(s.px.size) { k -> s.px[k].let { if (it < 0) 0 else (pal ?: Palettes.builtIn[Palettes.DEFAULT_INDEX]).argb(it) } }
-    private inline fun stamp(w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int, put: (Int, Int) -> Unit) {
+    /** [s] in its [colors] (0 = see-through), centred on (x, y), each of its pixels [scale] × [scale]. */
+    fun stamp(px: IntArray, w: Int, h: Int, s: Stamp, x: Int, y: Int, scale: Int, colors: IntArray): IntArray {
         val l = x - s.w * scale / 2; val t = y - s.h * scale / 2
         for (j in 0 until s.h * scale) for (i in 0 until s.w * scale) {
-            val k = j / scale * s.w + i / scale; val a = l + i; val b = t + j
-            if (s.px[k] >= 0 && a in 0 until w && b in 0 until h) put(b * w + a, k)
+            val c = colors[j / scale * s.w + i / scale]; val a = l + i; val b = t + j
+            if (c != 0 && a in 0 until w && b in 0 until h) px[b * w + a] = c
         }
-    }
-
-    /** The left half mirrored onto the right ([across]), or the top half onto the bottom. */
-    fun mirror(px: ByteArray, w: Int, h: Int, across: Boolean): ByteArray {
-        if (across) for (y in 0 until h) for (x in 0 until w / 2) px[y * w + w - 1 - x] = px[y * w + x]
-        else for (y in 0 until h / 2) for (x in 0 until w) px[(h - 1 - y) * w + x] = px[y * w + x]
         return px
     }
+    /** [s] in the colours of [pal], or its own without one (0 = see-through). */
+    fun colors(s: Stamp, pal: Palette?): IntArray = s.argb.takeIf { pal == null } ?: IntArray(s.px.size) { k -> s.px[k].let { if (it < 0) 0 else (pal ?: Palettes.builtIn[Palettes.DEFAULT_INDEX]).argb(it) } }
+    /** The left half of what's [seen] mirrored onto the right ([across]), or the top half onto the bottom. */
+    fun mirror(px: IntArray, seen: IntArray, w: Int, h: Int, across: Boolean): IntArray {
+        if (across) for (y in 0 until h) for (x in 0 until w / 2) px[y * w + w - 1 - x] = seen[y * w + x]
+        else for (y in 0 until h / 2) for (x in 0 until w) px[(h - 1 - y) * w + x] = seen[y * w + x]
+        return px
+    }
+
+    /** Ways to wipe it all away: when each dot goes, 0 to 1. */
+    enum class Wipe(val label: String) { DOTS("Dots"), BLINDS("Blinds"), CIRCLE("Circle"), SWEEP("Sweep");
+        fun at(i: Int, w: Int, h: Int): Float { val x = i % w; val y = i / w
+            return when (this) { DOTS -> ((x * 73856093 xor y * 19349663) * -1640531535 ushr 24) / 256f; BLINDS -> y * 8 % h / h.toFloat(); SWEEP -> x / w.toFloat()
+                CIRCLE -> { val p = (2f * x - w) / w; val q = (2f * y - h) / h; 1f - kotlin.math.sqrt((p * p + q * q) / 2) } } } }
 
     /** The lightest shade reachable from the edge shows the photo through; enclosed light parts (eye whites) stay. */
     fun seeThrough(w: Int, h: Int, shades: IntArray): IntArray {
