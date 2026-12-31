@@ -89,7 +89,6 @@ internal object CardGames {
         return (lsdjs + left.map { Entry(it.stem, kinds[it]!!, it, null) }).sortedWith(compareBy({ it.kind == Kind.CAMERA }, { natural(it.name) }))
     }
     /** "SAV10" after "SAV9". */
-    private fun natural(s: String) = Regex("\\d+").replace(s.lowercase()) { it.value.padStart(8, '0') }
 
     /** [name] with the next number that none of [taken] has: "lsdj(SAV3)" → "lsdj(SAV4)", "lsdj" → "lsdj 2". */
     fun next(name: String, taken: Collection<String>): String {

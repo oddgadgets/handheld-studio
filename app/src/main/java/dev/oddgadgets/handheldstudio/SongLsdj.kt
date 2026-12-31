@@ -18,7 +18,7 @@ class SongLsdj(private val fresh: ByteArray) {
     /** A song, or the stretch of it from row [from], [most] at the longest. */
     class Part(val song: HugeSong, val from: Int = 0, val most: Int = Int.MAX_VALUE)
     /** The song, how many rows of each part are in it, and what's used of the room for phrases, chains, instruments and tables. */
-    class Made(val song: ByteArray, val parts: List<Int>, val room: List<Int>)
+    class Made(val song: ByteArray, val parts: List<Int>, val room: List<Int>, /** How much of the room for what ends a song is used, 0 to 1. */ val full: Float = 0f)
 
     private val out = fresh.copyOf(LsdjSave.SONG)
     private val phrases = HashMap<List<Int>, Int>(); private val chains = HashMap<List<Int>, Int>(); private val tables = HashMap<List<Int>, Int>(); private val sounds = LinkedHashMap<List<Int>, Int>(); private var row = 0; private var tempo = 0
@@ -33,7 +33,7 @@ class SongLsdj(private val fresh: ByteArray) {
         for (k in 0 until 16) put(CHAINS_AT + n * 16 + k, l.getOrElse(k) { 255 }); CHAINS_USED.let { put(it + n / 8, out[it + n / 8].toInt() or (1 shl n % 8)) }; chains[l] = n; return n }
 
     fun make(parts: List<Part>): Made { val fitted = parts.take(16).mapIndexed { n, p -> add(p, n) }
-        return Made(out, fitted, listOf(phrases.size, chains.size, sounds.size, tables.size)) }
+        return Made(out, fitted, listOf(phrases.size, chains.size, sounds.size, tables.size), maxOf(phrases.size / 255f, chains.size / 128f, row / 128f)) }
 
     /** Puts [part] after what's there, as the [n]th; gives how many of its rows fitted. */
     private fun add(part: Part, n: Int): Int { val from = part.song

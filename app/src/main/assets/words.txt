@@ -1087,7 +1087,6 @@ Photos|Fotos|写真|Foto's|Fotos|Photos|Fotos|Foto
 Open in LSDj|Abrir en LSDj|LSDjで開く|In LSDj openen|In LSDj öffnen|Ouvrir dans LSDj|Abrir no LSDj|Apri in LSDj
 Audio|Audio|オーディオ|Audio|Audio|Audio|Áudio|Audio
 Keep in Handheld Studio|Conservar en Handheld Studio|Handheld Studioに取り込む|In Handheld Studio bewaren|In Handheld Studio behalten|Garder dans Handheld Studio|Guardar no Handheld Studio|Tieni in Handheld Studio
-Put LSDj or Carillon in the reader|Mete LSDj o Carillon en el lector|LSDjかCarillonをリーダーに入れてください|Stop LSDj of Carillon in de lezer|Steck LSDj oder Carillon ins Lesegerät|Mets LSDj ou Carillon dans le lecteur|Ponha o LSDj ou o Carillon no leitor|Metti LSDj o Carillon nel lettore
 From the SD card|De la tarjeta SD|SDカードから|Van de SD-kaart|Von der SD-Karte|De la carte SD|Do cartão SD|Dalla scheda SD
 A repaired copy|Una copia reparada|修復したコピー|Een herstelde kopie|Eine reparierte Kopie|Une copie réparée|Uma cópia reparada|Una copia riparata
 From a backup|De una copia|バックアップから|Uit een back-up|Aus einem Backup|D'une copie|De um backup|Da un backup
@@ -1532,7 +1531,6 @@ Pick another name.|Elige otro nombre.|別の名前にしてください。|Kies 
 That's the same LSDj.|Es el mismo LSDj.|同じLSDjです。|Dat is dezelfde LSDj.|Das ist dasselbe LSDj.|C'est le même LSDj.|É o mesmo LSDj.|È lo stesso LSDj.
 It isn't on the card anymore.|Ya no está en la tarjeta.|もうカードにありません。|Het staat niet meer op de kaart.|Es ist nicht mehr auf der Karte.|Ce n'est plus sur la carte.|Não está mais no cartão.|Non è più sulla scheda.
 MIDI keyboard|Teclado MIDI|MIDIキーボード|MIDI-keyboard|MIDI-Keyboard|Clavier MIDI|Teclado MIDI|Tastiera MIDI
-Plug one in over USB.|Conecta uno por USB.|USBでつないでください。|Sluit er een aan via USB.|Schließ eins über USB an.|Branche-en un en USB.|Conecte um por USB.|Collegane una via USB.
 Play!|¡Toca!|弾いてください！|Speel maar!|Spiel los!|Joue !|Toque!|Suona!
 {} notes|{} notas|{}音|{} noten|{} Noten|{} notes|{} notas|{} note
 Tempo|Tempo|テンポ|Tempo|Tempo|Tempo|Andamento|Tempo
@@ -1543,15 +1541,69 @@ Record again|Grabar otra vez|もう一度録音|Opnieuw opnemen|Noch mal aufnehm
 Save to|Guardar en|保存先|Opslaan naar|Speichern in|Enregistrer dans|Salvar em|Salva in
 Save to…|Guardar en…|保存先…|Opslaan naar…|Speichern in…|Enregistrer dans…|Salvar em…|Salva in…
 This needs LSDj 9.4. Yours is another version.|Esto necesita LSDj 9.4. El tuyo es otra versión.|LSDj 9.4が必要です。お使いのものは別のバージョンです。|Hiervoor is LSDj 9.4 nodig. Die van jou is een andere versie.|Dafür brauchst du LSDj 9.4. Deins ist eine andere Version.|Il faut LSDj 9.4. Le tien est une autre version.|Isto precisa do LSDj 9.4. O seu é outra versão.|Serve LSDj 9.4. Il tuo è un'altra versione.
-Listening to the song…|Escuchando la canción…|曲を聴いています…|Luistert naar het nummer…|Hört sich den Song an…|Écoute du morceau…|Ouvindo a música…|Ascolto del brano…
-To LSDj|A LSDj|LSDjへ|Naar LSDj|Nach LSDj|Vers LSDj|Para o LSDj|In LSDj
-LSDj mix|Mezcla de LSDj|LSDjミックス|LSDj-mix|LSDj-Mix|Mix LSDj|Mix do LSDj|Mix LSDj
+Reading the notes…|Leyendo las notas…|音符を読んでいます…|De noten worden gelezen…|Liest die Noten…|Lecture des notes…|Lendo as notas…|Lettura delle note…
+First, your LSDj|Primero, tu LSDj|まずはLSDj|Eerst je LSDj|Zuerst dein LSDj|D'abord, ton LSDj|Primeiro, seu LSDj|Prima, il tuo LSDj
+This needs your own LSDj 9.4 game file (.gb).|Esto necesita tu propio archivo de LSDj 9.4 (.gb).|お持ちのLSDj 9.4のゲームファイル (.gb) が必要です。|Hiervoor is je eigen LSDj 9.4-spelbestand (.gb) nodig.|Dafür brauchst du deine eigene LSDj-9.4-Spieldatei (.gb).|Il faut ton propre fichier de jeu LSDj 9.4 (.gb).|Isto precisa do seu próprio arquivo do LSDj 9.4 (.gb).|Serve il tuo file di gioco LSDj 9.4 (.gb).
+Pick file…|Elegir archivo…|ファイルを選ぶ…|Bestand kiezen…|Datei wählen…|Choisir un fichier…|Escolher arquivo…|Scegli file…
+Pick songs|Elige canciones|曲を選ぶ|Kies nummers|Songs wählen|Choisis des morceaux|Escolha músicas|Scegli i brani
+Add songs|Añadir canciones|曲を追加|Nummers toevoegen|Songs hinzufügen|Ajouter des morceaux|Adicionar músicas|Aggiungi brani
+Pick one, or more to join them.|Elige una, o varias para unirlas.|1曲、またはつなげる曲をいくつか選んでください。|Kies er één, of meer om ze samen te voegen.|Wähl einen, oder mehrere zum Verbinden.|Choisis-en un, ou plusieurs pour les réunir.|Escolha uma, ou várias para juntar.|Scegline uno, o più per unirli.
+They go after the others.|Van después de las otras.|ほかの曲のあとに入ります。|Ze komen na de andere.|Sie kommen nach den anderen.|Ils viennent après les autres.|Elas vão depois das outras.|Vanno dopo gli altri.
+That's the most that fit.|No caben más.|これ以上は入りません。|Meer passen er niet in.|Mehr passen nicht rein.|Il n'y a pas de place pour plus.|Não cabem mais.|Di più non ce ne stanno.
+Picked: {}|Elegidas: {}|選択: {}|Gekozen: {}|Gewählt: {}|Choisis : {}|Escolhidas: {}|Scelti: {}
+Continue|Continuar|続ける|Doorgaan|Weiter|Continuer|Continuar|Continua
+From a file…|De un archivo…|ファイルから…|Uit een bestand…|Aus einer Datei…|Depuis un fichier…|De um arquivo…|Da un file…
+New LSDj song|Canción nueva de LSDj|新しいLSDjの曲|Nieuw LSDj-nummer|Neuer LSDj-Song|Nouveau morceau LSDj|Música nova do LSDj|Nuovo brano LSDj
+They play one after another.|Suenan una detrás de otra.|上から順に続けて鳴ります。|Ze spelen na elkaar.|Sie spielen nacheinander.|Ils se jouent l'un après l'autre.|Elas tocam uma após a outra.|Suonano uno dopo l'altro.
+Pick a part|Elegir una parte|一部を選ぶ|Kies een stuk|Teil wählen|Choisir un passage|Escolher um trecho|Scegli una parte
+Which part?|¿Qué parte?|どの部分?|Welk stuk?|Welcher Teil?|Quel passage ?|Qual trecho?|Quale parte?
+Play this part|Oír esta parte|この部分を再生|Dit stuk afspelen|Diesen Teil abspielen|Écouter ce passage|Tocar este trecho|Ascolta questa parte
+Play all|Reproducir todo|全部再生|Alles afspelen|Alles abspielen|Tout lire|Tocar tudo|Riproduci tutto
+a bit earlier|un poco antes|少し前へ|iets eerder|etwas früher|un peu plus tôt|um pouco antes|un po' prima
+a bit later|un poco después|少し後へ|iets later|etwas später|un peu plus tard|um pouco depois|un po' dopo
+Only {} of it fits.|Solo caben {}.|{}までしか入りません。|Er past maar {} van in.|Davon passen nur {}.|Seulement {} tient.|Só cabem {}.|Ci sta solo {}.
+Space left in the song: {}%|Espacio libre en la canción: {}%|曲の空き: {}%|Ruimte over in het nummer: {}%|Platz übrig im Song: {}%|Place libre dans le morceau : {}%|Espaço livre na música: {}%|Spazio libero nel brano: {}%
+Too long for LSDj. Pick shorter parts.|Demasiado largo para LSDj. Elige partes más cortas.|LSDjには長すぎます。もっと短く選んでください。|Te lang voor LSDj. Kies kortere stukken.|Zu lang für LSDj. Wähl kürzere Teile.|Trop long pour LSDj. Choisis des passages plus courts.|Longo demais para o LSDj. Escolha trechos menores.|Troppo lungo per LSDj. Scegli parti più corte.
+Drum kits and other samples don't come along.|Los kits de batería y otros samples no se incluyen.|ドラムキットなどのサンプルは入りません。|Drumkits en andere samples gaan niet mee.|Drumkits und andere Samples kommen nicht mit.|Les kits de batterie et autres samples ne suivent pas.|Kits de bateria e outros samples ficam de fora.|I kit di batteria e gli altri campioni restano fuori.
+Make song|Crear canción|曲を作る|Nummer maken|Song erstellen|Créer le morceau|Criar música|Crea brano
+Saved {}.sav to Download/Handheld Studio/LSDj.|{}.sav guardado en Download/Handheld Studio/LSDj.|{}.savをDownload/Handheld Studio/LSDjに保存しました。|{}.sav staat in Download/Handheld Studio/LSDj.|{}.sav ist in Download/Handheld Studio/LSDj gespeichert.|{}.sav est dans Download/Handheld Studio/LSDj.|{}.sav salvo em Download/Handheld Studio/LSDj.|{}.sav salvato in Download/Handheld Studio/LSDj.
+Plug in your keyboard with a USB cable.|Conecta tu teclado con un cable USB.|キーボードをUSBケーブルでつないでください。|Sluit je keyboard aan met een USB-kabel.|Schließ dein Keyboard mit einem USB-Kabel an.|Branche ton clavier avec un câble USB.|Conecte seu teclado com um cabo USB.|Collega la tua tastiera con un cavo USB.
+It's in My songs.|Está en Mis canciones.|「マイソング」に入れました。|Het staat bij Mijn nummers.|Er ist in Meine Songs.|Il est dans Mes morceaux.|Está em Minhas músicas.|È in I miei brani.
+My songs|Mis canciones|マイソング|Mijn nummers|Meine Songs|Mes morceaux|Minhas músicas|I miei brani
+Remix or join…|Remezclar o unir…|リミックス・つなげる…|Remixen of samenvoegen…|Remixen oder verbinden…|Remixer ou réunir…|Remixar ou juntar…|Remixa o unisci…
+No songs yet.|Aún no hay canciones.|まだ曲がありません。|Nog geen nummers.|Noch keine Songs.|Pas encore de morceaux.|Ainda não há músicas.|Ancora nessun brano.
+Change its name|Cambiar su nombre|名前を変える|Naam veranderen|Namen ändern|Changer son nom|Mudar o nome|Cambia nome
+Make music|Hacer música|音楽を作る|Muziek maken|Musik machen|Faire de la musique|Fazer música|Fai musica
+Make your own music, or add songs to play.|Haz tu propia música o añade canciones para oír.|自分で音楽を作るか、聴く曲を追加してください。|Maak zelf muziek, of voeg nummers toe om af te spelen.|Mach eigene Musik oder füg Songs zum Abspielen hinzu.|Fais ta propre musique, ou ajoute des morceaux à écouter.|Faça sua própria música ou adicione músicas para ouvir.|Fai la tua musica o aggiungi brani da ascoltare.
+Play it and record your ideas|Tócalo y graba tus ideas|弾いてアイデアを録音|Speel erop en neem je ideeën op|Spiel drauf und nimm deine Ideen auf|Joue et enregistre tes idées|Toque e grave suas ideias|Suona e registra le tue idee
+Remix or join songs|Remezclar o unir canciones|曲をリミックス・つなげる|Nummers remixen of samenvoegen|Songs remixen oder verbinden|Remixer ou réunir des morceaux|Remixar ou juntar músicas|Remixa o unisci brani
+Put songs together, whole or in parts|Junta canciones, enteras o por partes|曲をまるごと、または一部だけつなげます|Zet nummers bij elkaar, heel of in stukken|Setz Songs zusammen, ganz oder in Teilen|Assemble des morceaux, entiers ou en partie|Junte músicas, inteiras ou em partes|Metti insieme brani, interi o a pezzi
+Mario Paint song|Canción de Mario Paint|マリオペイントの曲|Mario Paint-nummer|Mario-Paint-Song|Morceau Mario Paint|Música do Mario Paint|Brano di Mario Paint
+Put notes on a sheet, easy to begin with|Pon notas en una partitura, fácil para empezar|楽譜に音符を置くだけ。はじめてでも簡単|Zet noten op een blad, makkelijk om mee te beginnen|Setz Noten aufs Blatt, leicht für den Anfang|Pose des notes sur une portée, facile pour débuter|Coloque notas na partitura, fácil para começar|Metti note sul foglio, facile per iniziare
+LSDj song|Canción de LSDj|LSDjの曲|LSDj-nummer|LSDj-Song|Morceau LSDj|Música do LSDj|Brano LSDj
+A whole studio on a Game Boy, takes some learning|Todo un estudio en un Game Boy, lleva algo de práctica|ゲームボーイの本格スタジオ。慣れが必要です|Een hele studio op een Game Boy, kost wat oefening|Ein ganzes Studio auf dem Game Boy, braucht etwas Übung|Tout un studio sur Game Boy, demande un peu de pratique|Um estúdio inteiro no Game Boy, pede um pouco de prática|Uno studio intero su Game Boy, serve un po' di pratica
+LSDj drum kits|Kits de batería de LSDj|LSDjのドラムキット|LSDj-drumkits|LSDj-Drumkits|Kits de batterie LSDj|Kits de bateria do LSDj|Kit di batteria LSDj
+Your own sounds, to use in LSDj|Tus propios sonidos para LSDj|LSDjで使う自分の音|Je eigen geluiden, voor in LSDj|Deine eigenen Sounds für LSDj|Tes propres sons, pour LSDj|Seus próprios sons para o LSDj|I tuoi suoni, da usare in LSDj
+Add songs from|Añadir canciones de|曲の追加元|Nummers toevoegen van|Songs hinzufügen von|Ajouter des morceaux depuis|Adicionar músicas de|Aggiungi brani da
+This phone|Este teléfono|このスマホ|Deze telefoon|Dieses Handy|Ce téléphone|Este celular|Questo telefono
+GBS, MIDI, LSDj and more, or a zip|GBS, MIDI, LSDj y más, o un zip|GBS、MIDI、LSDjなど、またはzip|GBS, MIDI, LSDj en meer, of een zip|GBS, MIDI, LSDj und mehr, oder ein Zip|GBS, MIDI, LSDj et d'autres, ou un zip|GBS, MIDI, LSDj e mais, ou um zip|GBS, MIDI, LSDj e altri, o uno zip
+LSDj or Carillon in the reader|LSDj o Carillon en el lector|リーダーのLSDjまたはCarillon|LSDj of Carillon in de lezer|LSDj oder Carillon im Lesegerät|LSDj ou Carillon dans le lecteur|LSDj ou Carillon no leitor|LSDj o Carillon nel lettore
+Plug in the reader first|Conecta antes el lector|先にリーダーをつないでください|Sluit eerst de lezer aan|Schließ zuerst das Lesegerät an|Branche d'abord le lecteur|Conecte antes o leitor|Collega prima il lettore
+The one from a flash cart|La de un cartucho flash|フラッシュカートのカード|Die uit een flashcart|Die aus einem Flashmodul|Celle d'une cartouche flash|O de um cartucho flash|Quella di una flashcart
+LSDj save|Partida de LSDj|LSDjのセーブ|LSDj-save|LSDj-Spielstand|Sauvegarde LSDj|Save do LSDj|Salvataggio LSDj
+Open a .sav to see and change its songs|Abre un .sav para ver y cambiar sus canciones|.savを開いて曲を見る・変える|Open een .sav om de nummers te zien en te veranderen|Öffne eine .sav, um ihre Songs zu sehen und zu ändern|Ouvre un .sav pour voir et changer ses morceaux|Abra um .sav para ver e mudar suas músicas|Apri un .sav per vedere e cambiare i suoi brani
+Here in Handheld Studio|Aquí, en Handheld Studio|このHandheld Studioの中|Hier in Handheld Studio|Hier in Handheld Studio|Ici, dans Handheld Studio|Aqui no Handheld Studio|Qui in Handheld Studio
+To hear anywhere, or its notes as MIDI|Para oír donde sea, o sus notas en MIDI|どこでも聴けます。MIDIにもできます|Om overal te horen, of de noten als MIDI|Überall hören, oder die Noten als MIDI|À écouter partout, ou ses notes en MIDI|Para ouvir em qualquer lugar, ou as notas em MIDI|Da ascoltare ovunque, o le note in MIDI
+The song itself, in Downloads|La canción en sí, en Descargas|曲のファイルをダウンロードへ|Het nummer zelf, in Downloads|Der Song selbst, in Downloads|Le morceau lui-même, dans Téléchargements|A própria música, em Downloads|Il brano stesso, in Download
+New LSDj save|Partida nueva de LSDj|新しいLSDjのセーブ|Nieuwe LSDj-save|Neuer LSDj-Spielstand|Nouvelle sauvegarde LSDj|Save novo do LSDj|Nuovo salvataggio LSDj
+A .sav with only this song, for a cart or emulator|Un .sav solo con esta canción, para cartucho o emulador|この曲だけの.sav。カートやエミュレーター用|Een .sav met alleen dit nummer, voor een cartridge of emulator|Eine .sav nur mit diesem Song, für Modul oder Emulator|Un .sav avec ce seul morceau, pour cartouche ou émulateur|Um .sav só com esta música, para cartucho ou emulador|Un .sav con solo questo brano, per cartuccia o emulatore
+LSDj in the reader|LSDj en el lector|リーダーのLSDj|LSDj in de lezer|LSDj im Lesegerät|LSDj dans le lecteur|LSDj no leitor|LSDj nel lettore
+Into a save that's on it|En una partida que tenga|中のセーブに入れます|In een save die erop staat|In einen Spielstand darauf|Dans une sauvegarde qui s'y trouve|Em um save que esteja nele|In un salvataggio che contiene
+{} is ready|{} está lista|{}ができました|{} is klaar|{} ist fertig|{} est prêt|{} está pronta|{} è pronto
+{} songs make no sound.|{} canciones no suenan.|{}曲は音が出ません。|{} nummers maken geen geluid.|{} Songs machen keinen Ton.|{} morceaux ne font aucun son.|{} músicas não fazem som.|{} brani non emettono suoni.
 From|Desde|開始|Van|Von|De|De|Da
 Until|Hasta|終了|Tot|Bis|À|Até|A
 No room left for this one.|No queda sitio para esta.|この曲の空きがありません。|Hier is geen plek meer voor.|Dafür ist kein Platz mehr.|Plus de place pour celui-ci.|Não há mais espaço para esta.|Non c'è più posto per questo.
-Fits until {}.|Cabe hasta {}.|{}まで入ります。|Past tot {}.|Passt bis {}.|Tient jusqu'à {}.|Cabe até {}.|Ci sta fino a {}.
-Add a song|Añadir una canción|曲を追加|Nummer toevoegen|Song hinzufügen|Ajouter un morceau|Adicionar uma música|Aggiungi un brano
-Samples stay behind.|Los samples no se incluyen.|サンプルは含まれません。|Samples gaan niet mee.|Samples kommen nicht mit.|Les samples ne suivent pas.|Os samples ficam de fora.|I campioni restano fuori.
 No other songs yet.|Aún no hay más canciones.|ほかの曲はまだありません。|Nog geen andere nummers.|Noch keine anderen Songs.|Pas encore d'autres morceaux.|Ainda não há outras músicas.|Ancora nessun altro brano.
 This becomes the animation in your save.|Será la animación de tu partida.|セーブのアニメーションになります。|Dit wordt de animatie in je save.|Das wird die Animation in deinem Spielstand.|Ce sera l'animation de ta sauvegarde.|Vira a animação do seu save.|Diventa l'animazione del tuo salvataggio.
 This becomes the drawing in your save.|Será el dibujo de tu partida.|セーブの絵になります。|Dit wordt de tekening in je save.|Das wird die Zeichnung in deinem Spielstand.|Ce sera le dessin de ta sauvegarde.|Vira o desenho do seu save.|Diventa il disegno del tuo salvataggio.
@@ -1580,8 +1632,6 @@ With the sound picked in the player.|Con el sonido elegido en el reproductor.|�
 Repeat song|Repetir canción|1曲リピート|Nummer herhalen|Song wiederholen|Répéter le morceau|Repetir música|Ripeti brano
 Album only|Solo el álbum|アルバムのみ|Alleen album|Nur Album|Album seul|Só o álbum|Solo album
 Audio file…|Archivo de audio…|音声ファイル…|Audiobestand…|Audiodatei…|Fichier audio…|Arquivo de áudio…|File audio…
-LSDj mix…|Mezcla de LSDj…|LSDjミックス…|LSDj-mix…|LSDj-Mix…|Mix LSDj…|Mix do LSDj…|Mix LSDj…
-LSDj song…|Canción de LSDj…|LSDjの曲…|LSDj-nummer…|LSDj-Song…|Morceau LSDj…|Música do LSDj…|Brano LSDj…
 The open save|La partida abierta|開いているセーブ|De open save|Der offene Spielstand|La sauvegarde ouverte|O save aberto|Il salvataggio aperto
 The open backup|La copia abierta|開いているバックアップ|De open back-up|Das offene Backup|La copie ouverte|O backup aberto|Il backup aperto
 Cart|Cartucho|カートリッジ|Cartridge|Modul|Cartouche|Cartucho|Cartuccia

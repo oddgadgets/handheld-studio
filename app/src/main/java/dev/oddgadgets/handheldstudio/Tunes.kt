@@ -39,7 +39,11 @@ fun Tune.about(more: String? = null) = about(program, seconds, listOfNotNull(all
 fun about(program: String, seconds: Double? = null, more: String? = null): String =
     listOfNotNull(tr(program), seconds?.let { s -> Math.round(s).toInt().coerceAtLeast(1).let { "%d:%02d".format(it / 60, it % 60) } }, more).joinToString(" · ")
 /** A text in a song file; none when it's empty or "<?>", as GBS files write what they don't know. */
-internal fun tuneText(b: ByteArray): String? = String(b, Charsets.UTF_8).let { if ('\uFFFD' in it) String(b, Charsets.ISO_8859_1) else it }.filter { !it.isISOControl() }.trim().takeIf { it.isNotEmpty() && it != "<?>" }
+internal fun tuneText(b: ByteArray, /** Keeps U+001F, which stands for a new line. */ breaks: Boolean = false): String? = String(b, Charsets.UTF_8).let { if ('\uFFFD' in it) String(b, Charsets.ISO_8859_1) else it }.filter { !it.isISOControl() || breaks && it == '\u001F' }.trim().takeIf { it.isNotEmpty() && it != "<?>" }
+/** Song [i] of a file: its own name, else its number there. */
+internal fun Tune.calledIn(i: Int) = own ?: tr("Song ${(this as? GbsSong)?.number ?: (i + 1)}")
+/** [s] to sort by, so 2 comes before 10. */
+internal fun natural(s: String) = Regex("\\d+").replace(s.lowercase()) { it.value.padStart(8, '0') }
 /** As much of [s] as fits in [max], never half a letter. */
 internal fun textBytes(s: String, max: Int): ByteArray { var t = s.trim(); while (t.toByteArray().size > max) t = t.dropLast(1); return t.toByteArray() }
 internal fun tuneKey(vararg b: ByteArray) = java.security.MessageDigest.getInstance("SHA-1").also { d -> b.forEach(d::update) }.digest().take(8).joinToString("") { "%02x".format(it) }
@@ -80,14 +84,16 @@ object TuneFiles {
     fun read(data: ByteArray, stem: String): Tune? = GbsSong.read(data, stem) ?: HugeSong.read(data, stem) ?: TbmSong.read(data, stem) ?: Carillon.read(data, stem) ?: VgmSong.read(data, stem) ?: FurSong.read(data, stem) ?: MidiSong.read(data, stem)
     /** One the app kept, by its [ending]. */
     fun kept(data: ByteArray, ending: String, stem: String): Tune? = when (ending) { PaintSong.ENDING -> PaintSong.read(data); "lsdsng" -> LsdjSave.readFile(data); else -> read(data, stem) }
-    /** Every song in a zip, as they're shared; empty when [data] is none, or has none. */
+    /** Every song in a zip, as they're shared, with the order and names of the lists in it; empty when [data] is none, or has none. */
     fun zipped(data: ByteArray): List<Tune> { if (data.size < 4 || data[0] != 'P'.code.toByte() || data[1] != 'K'.code.toByte()) return emptyList()
-        val out = ArrayList<Tune>()
+        val out = ArrayList<Pair<String, Tune>>(); val lists = ArrayList<Pair<String, ByteArray>>()
         java.util.zip.ZipInputStream(data.inputStream()).use { z -> while (true) { val e = runCatching { z.nextEntry }.getOrNull() ?: break; val file = e.name.substringAfterLast('/'); val ending = file.substringAfterLast('.', "").lowercase()
-            if (e.isDirectory || program(ending) == null || out.size >= 200) continue
+            val list = ending == "m3u"
+            if (e.isDirectory || !list && (program(ending) == null || out.size >= 200) || list && lists.size >= 1000) continue
             val b = java.io.ByteArrayOutputStream(); val part = ByteArray(1 shl 14)
-            runCatching { while (b.size() < BIGGEST) { val n = z.read(part); if (n < 0) break; b.write(part, 0, n) } }.onFailure { return out }
-            runCatching { kept(b.toByteArray(), if (ending == "lsdprj") "lsdsng" else ending, file.substringBeforeLast('.')) }.getOrNull()?.let { out += it } } }
-        return out }
-    private const val BIGGEST = 0x400000
+            runCatching { while (b.size() < if (list) LIST else BIGGEST) { val n = z.read(part); if (n < 0) break; b.write(part, 0, n) } }.onFailure { break }
+            if (list) { lists += file to b.toByteArray(); continue }
+            runCatching { kept(b.toByteArray(), if (ending == "lsdprj") "lsdsng" else ending, file.substringBeforeLast('.')) }.getOrNull()?.let { out += file.lowercase() to it } } }
+        val named = GbsSong.lists(lists); return out.map { (file, t) -> if (t is GbsSong) named[file]?.let(t::with) ?: t else t } }
+    private const val BIGGEST = 0x400000; private const val LIST = 0x10000
 }

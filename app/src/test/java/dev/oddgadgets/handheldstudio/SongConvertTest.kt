@@ -61,6 +61,16 @@ class SongConvertTest {
         assertEquals(25 + 16 % 12, b.step(0, 0)[0]); val second = b.step(0, 256); assertEquals(37, second[0]); assertEquals(7, second[2]); assertEquals(1, second[3])
         assertEquals("its own tempo", 0x10, b.step(0, 257)[2]); assertEquals(0, (0..3).count { b[0x1290 + 8 + it].toInt() != -1 }) }
 
+    @Test fun `what a joined song is called, and whether it fits`() { val s = MidiSong.make(List(64) { MidiSong.Hit(0, 60 + it % 12, 100, it / 4.0, it / 4.0 + 0.2) }, 120.0, "Evening walk")!!; val t = MidiSong.make(List(32) { MidiSong.Hit(0, 72, 100, it / 4.0, it / 4.0 + 0.2) }, 90.0, "y")!!
+        val one = SongMix.Part(s, s); val two = SongMix(listOf(one, SongMix.Part(t, t)))
+        assertEquals("EVENINGW", SongMix(listOf(one)).name(emptyList())); assertEquals("EVENING2", SongMix(listOf(one, one)).name(listOf("EVENINGW"))); assertEquals("MIX", two.name(listOf("SONG"))); assertEquals("MIX3", two.name(listOf("MIX", "MIX2"))); assertEquals("MINE", SongMix(two.parts, null, "MINE").name(listOf("MINE")))
+        fun made(l: List<SongMix.Part>) = SongMix(l, SongLsdj(blank).make(l.map { SongLsdj.Part(it.song, it.from * 16, (it.to - it.from) * 16) }))
+        val fine = made(listOf(one.with(from = 1, to = 3), SongMix.Part(t, t))); assertFalse(fine.short); assertTrue(fine.made!!.full in 0.001f..0.2f); assertEquals("0:02 – 0:06", fine.parts[0].span); assertFalse(fine.parts[0].whole); assertEquals(1, one.with(from = 9, to = 0).let { it.to - it.from })
+        val r = java.util.Random(1); val long = MidiSong.make(List(8000) { MidiSong.Hit(0, 48 + r.nextInt(40), 100, it / 4.0, it / 4.0 + 0.2) }, 120.0, "x")!!; assertTrue(made(listOf(SongMix.Part(long, long), one)).short) }
+
+    @Test fun `a new save opens with the song and lists it`() { val song = SongLsdj(blank).make(listOf(SongLsdj.Part(TuneFiles.read(file(), "x") as HugeSong))).song; val s = LsdjSave.empty(song).with(LsdjSave.SongFile("MIX", 0, song))!!.first
+        val back = LsdjSave(s.bytes); assertTrue(back.valid); assertEquals(listOf("MIX"), back.songs.map { it.name }); assertArrayEquals(song, back.working().song); assertArrayEquals(song, back.file(back.songs[0].slot).song) }
+
     @Test fun `too long for lsdj it says how much is in`() { val r = java.util.Random(1); val s = MidiSong.make(List(8000) { MidiSong.Hit(0, 48 + r.nextInt(40), 100, it / 4.0, it / 4.0 + 0.2) }, 120.0, "x")!!
         val m = SongLsdj(blank).make(listOf(SongLsdj.Part(s))); assertTrue("${m.parts}", m.parts[0] in 1000..4080); assertTrue(m.room[0] <= 255 && m.room[1] <= 128)
         val end = SongLsdj(blank).make(listOf(SongLsdj.Part(s, 7000))); assertEquals(1000, end.parts[0]) }

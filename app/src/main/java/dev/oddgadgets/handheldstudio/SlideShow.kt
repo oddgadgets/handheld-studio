@@ -74,13 +74,12 @@ internal fun SlideShow(vm: CamViewModel, photos: List<CameraSave.Photo>, first: 
     }
     val s = made[at]
     Dialog(::end, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val view = LocalView.current
+        StayAwake(); val view = LocalView.current
         DisposableEffect(view) {
-            view.keepScreenOn = true
             // Nothing but the photo: the phone's bars go, and come back with a swipe from the edge.
             (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w ->
                 WindowCompat.getInsetsController(w, view).run { systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; hide(WindowInsetsCompat.Type.systemBars()) } }
-            onDispose { view.keepScreenOn = false }
+            onDispose {}
         }
         var swept = 0f
         Box(Modifier.fillMaxSize().background(Color.Black)

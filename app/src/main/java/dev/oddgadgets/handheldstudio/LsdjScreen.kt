@@ -152,9 +152,7 @@ fun LsdjDialog(vm: CamViewModel) {
     DisposableEffect(Unit) { onDispose { midi.close() } }
     FullWindow({ leave() }) { wide ->
         PadKeysHere(remember(m) { PadKeys({ vm.padMap }) { m.pressKeys(it) } })
-        // The phone going to sleep would stop the song.
-        val view = androidx.compose.ui.platform.LocalView.current
-        DisposableEffect(view) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+        StayAwake()
         val ink = MaterialTheme.colorScheme.onSurface
         val border = vm.lsdjBorder; val shape = border?.let(::borderRatio) ?: (160f / 144f); val whole = vm.lsdjWhole
         // [beside]: the picture stands between its name and its buttons, with this much room at either side.

@@ -140,15 +140,19 @@ private class KeySound {
         finally { runCatching { track.pause(); track.flush() }; track.release() } }
 }
 
-/** Recording what's played on a MIDI keyboard; after that it's a song like any other ([onSave]). */
+/** Recording what's played on a MIDI keyboard; after that it's a song like any other ([keepPlayed]). */
 @Composable
-internal fun KeysWindow(vm: CamViewModel, onSave: (HugeSong) -> Unit, onClose: () -> Unit) { val ctx = LocalContext.current
+internal fun KeysWindow(vm: CamViewModel, onClose: () -> Unit) { val ctx = LocalContext.current
     val keys = remember { vm.stopSong(); MidiKeys(ctx.applicationContext) }; DisposableEffect(Unit) { onDispose { if (vm.playingSong == KEYS) vm.stopSong(); keys.close() } }
     var bpm by remember { mutableIntStateOf(120) }; var clicks by remember { mutableStateOf(true) }; var song by remember { mutableStateOf<HugeSong?>(null) }
     val recording = keys.take != null; val f = song
-    fun close() { vm.sfx(Sfx.CLOSE); onClose() }
+    // Nobody touches the phone while playing.
+    StayAwake(); var leaving by remember { mutableStateOf(false) }
+    fun keep() { val s = song ?: return; onClose(); vm.keepPlayed(s) }
+    fun close() { if (song != null) { vm.sfx(Sfx.OPEN); leaving = true } else { vm.sfx(Sfx.CLOSE); onClose() } }
+    if (leaving) { KeepChanges(vm, { leaving = false }) { if (it) keep() else { vm.sfx(Sfx.CLOSE); onClose() } }; return }
     AppDialog(onDismissRequest = { if (!recording) close() }, title = { Text("MIDI keyboard") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        keys.name.let { if (it != null) Text(it, own = true, style = MaterialTheme.typography.titleSmall) else Text("Plug one in over USB.") }
+        keys.name.let { if (it != null) Text(it, own = true, style = MaterialTheme.typography.titleSmall) else Text("Plug in your keyboard with a USB cable.") }
         if (recording) Text(if (keys.notes == 0) "Play!" else "${keys.notes} notes") else {
             Row(verticalAlignment = Alignment.CenterVertically) { Text("Tempo"); AppSlider("Tempo", bpm.toFloat(), { bpm = it.roundToInt() }, Modifier.weight(1f).padding(horizontal = 8.dp), valueRange = 50f..220f); Text("$bpm", own = true) }
             ChipRow { PxChip(clicks, { vm.sfx(Sfx.CLICK); clicks = !clicks }, { Text("Metronome") }) } }
@@ -157,7 +161,7 @@ internal fun KeysWindow(vm: CamViewModel, onSave: (HugeSong) -> Unit, onClose: (
                 GbIcon(if (recording) Icons.Default.Stop else Icons.Default.FiberManualRecord); Text(if (recording) "Stop" else if (f != null) "Record again" else "Record") }
             if (f != null) { val on = vm.playingSong == KEYS; AppTonalButton(shape = btnShape(), onClick = { vm.playSong(KEYS, f, listOf(KEYS to f)) }) { GbIcon(if (on) Icons.Default.Stop else Icons.Default.PlayArrow); Text(if (on) "Stop" else "Play") } } }
     } },
-        confirmButton = { SaveToButton({ f?.let { onClose(); onSave(it) } }, enabled = f != null && !recording) { GbIcon(Icons.Default.SaveAlt); Text("Save to") } },
+        confirmButton = { SaveToButton(::keep, enabled = f != null && !recording) { GbIcon(Icons.Default.SaveAlt); Text("Keep") } },
         dismissButton = { AppTextButton(shape = btnShape(), enabled = !recording, onClick = ::close) { Text("Cancel") } })
 }
 internal const val KEYS = "keys"

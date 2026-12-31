@@ -89,6 +89,7 @@ import kotlin.math.abs
  */
 @Composable
 fun DrawScreen(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
+    StayAwake()
     // Each size keeps what was drawn on it.
     val sheets = remember(given) { (listOf(given) + given.others).map { it.sheet } }; var at by remember(given) { mutableIntStateOf(0) }
     val sheet = sheets[at]; val job = sheet.job; val w = job.w; val h = job.h; val hole = job.hole; val now = sheet.now; val color = sheet.color

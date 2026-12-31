@@ -52,13 +52,15 @@ Your handheld's photos, songs and saves on your Android phone.
 - Record a set, and hear it back before you save it.
 - Put your own samples into its kits, from a sound file or the microphone.
 - Bring back deleted songs and repair damaged saves.
-- **Turn other songs into LSDj songs:** GBS, VGM, hUGETracker, Trackerboy, Furnace and MIDI files. Pick the part you want, or put up to 16 songs into one to remix them. Needs your own LSDj 9.4. Samples stay behind.
+- **Remix or join songs:** pick one or more (GBS, VGM, hUGETracker, Trackerboy, Furnace, MIDI or LSDj), put them in order, cut out the parts you want and listen. It becomes one new LSDj song, and the app shows how much space is left in it. Needs your own LSDj 9.4. Samples stay behind.
+- **New LSDj save:** any LSDj song in a save of its own, for a cart or emulator.
 - **LSDj copies** (off by default, Settings → Songs): copy, rename, delete or update the LSDj files on a flash cart's SD card, for carts that keep one save per game.
 
 **More music**
 - Read Carillon's songs from its cartridge or its save, and keep them as GBS files.
 - Play GBS files, VGM files (.vgm, .vgz: DefleMask and others make them), hUGETracker songs (.uge, also GB Studio's), Trackerboy songs (.tbm) and Furnace songs for one Game Boy (.fur), from the phone, an SD card or a zip, and save them as M4A, WAV, MIDI, GBS, one for hUGETracker or one file per channel.
-- Open MIDI files as Game Boy songs, or play one in on a MIDI keyboard over USB (new, not tried with a real keyboard yet).
+- Open MIDI files as Game Boy songs, or play your own on a MIDI keyboard over USB, keep it and remix it (new, not tried with a real keyboard yet).
+- Game soundtracks in a zip play in the album's order, with the names from its .m3u lists.
 
 **Player**
 - Shuffle, repeat, one album only, favorites and playlists, a sleep timer, and how often a song loops before the next one. It keeps playing in the background, with Android's own controls.

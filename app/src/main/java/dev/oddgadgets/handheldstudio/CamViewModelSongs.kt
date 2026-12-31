@@ -91,12 +91,12 @@ internal fun CamViewModel.changeSongs(label: String, done: () -> String?, make: 
     }
 }
 
-/** Song files (.lsdsng), or every song of another save that isn't here yet, into free slots of the open save; with none open, kept in Handheld Studio. */
-fun CamViewModel.addSongs(uris: List<Uri>) = viewModelScope.launch {
-    val files = try { withContext(Dispatchers.IO) { uris.flatMap { u -> val b = bytes(u); songsIn(u, b) ?: if (LsdjSave.looksLike(b)) missing(LsdjSave(b)) else listOf(LsdjSave.readFile(b)) } } }
+/** Song files, and every song of an LSDj save: into free slots of the open save (LSDj's, those that aren't there yet), or with none open or without [save], kept in Handheld Studio. */
+fun CamViewModel.addSongs(uris: List<Uri>, save: Boolean = true) = viewModelScope.launch {
+    val files = try { withContext(Dispatchers.IO) { uris.flatMap { u -> val b = bytes(u); songsIn(u, b) ?: if (LsdjSave.looksLike(b)) LsdjSave(b).let { o -> if (save) missing(o) else o.songs.map { o.file(it.slot) } } else listOf(LsdjSave.readFile(b)) } } }
         catch (e: Exception) { sfx(Sfx.ERROR); message = "No song in that file."; return@launch }
     // LSDj's go into the open save, the others are kept in Handheld Studio.
-    val (mine, others) = files.partition { lsdj != null && it is LsdjSave.SongFile }
+    val (mine, others) = files.partition { save && lsdj != null && it is LsdjSave.SongFile }
     if (files.isEmpty()) { sfx(Sfx.CLICK); message = "No new songs in there." }
     if (others.isNotEmpty()) keepSongs(others)
     if (mine.isNotEmpty()) addSongFiles(mine.map { it as LsdjSave.SongFile })
@@ -156,6 +156,9 @@ suspend fun CamViewModel.songUri(f: Tune): Uri? = forShare { Storage.uriOf(ctx, 
 fun CamViewModel.backUpSongs() { val s = lsdj ?: return
     saveFile("Backup saved to Download/Handheld Studio/LSDj.") { Storage.saveDownload(ctx, s.bytes, "LSDj-${Storage.stamp()}.sav", "LSDj") } }
 
+/** [f] in an LSDj save of its own: what LSDj opens with, and in its list. */
+fun CamViewModel.newSave(f: LsdjSave.SongFile) = saveFile("Saved ${f.name}.sav to Download/Handheld Studio/LSDj.") { val s = LsdjSave.empty(f.song); Storage.saveDownload(ctx, (s.with(f)?.first ?: s).bytes, "${f.name}.sav", "LSDj") }
+
 suspend fun CamViewModel.keptCount() = withContext(Dispatchers.IO) { keptDir.listFiles { f -> f.extension in TuneFiles.ENDINGS }.orEmpty().size }
 fun CamViewModel.loadKept() = viewModelScope.launch { loadLists()
     keptSongs = withContext(Dispatchers.IO) {
@@ -174,12 +177,14 @@ fun CamViewModel.keepSongs(files: List<Tune>) = viewModelScope.launch {
 /** The same, without a word; how many were new. */
 internal suspend fun CamViewModel.putSongs(files: List<Tune>): Int {
     val added = withContext(Dispatchers.IO) {
-        val have = keptDir.listFiles().orEmpty().map { it.readBytes() }.toMutableList()
+        val have = keptDir.listFiles().orEmpty().map { it to it.readBytes() }.toMutableList()
         files.count { f ->
-            val b = f.bytes()
-            if (have.any(f::same)) false
+            val b = f.bytes(); val old = have.firstOrNull { f.same(it.second) }
+            if (old == null) { val to = keptFile(f); to.writeSafely(b); have += to to b; true }
             else {
-                keptFile(f).writeSafely(b); have += b; true
+                // Kept before without its songs' names: those come with it now, under the name it has here.
+                val mine = (f as? GbsSong)?.takeIf { it.listed }?.let { GbsSong.read(old.second, old.first.nameWithoutExtension) }?.takeIf { !it.listed }?.with(f as GbsSong)
+                mine?.let { old.first.writeSafely(it.bytes()) }; mine != null
             }
         }
     }
@@ -489,7 +494,7 @@ internal suspend fun CamViewModel.keepLsdjRom(b: ByteArray) {
     withContext(Dispatchers.IO) { lsdjRomFile.writeSafely(b) }; romHeld = null; kitsState = ""
     lsdjRomName = romTitle(b)
     if (!MenuPages.songs) { unlockSongs(); return }
-    pendingPlay?.let { (_, then) -> pendingPlay = null; then() } ?: run { if (kitsAfter) { kitsAfter = false; openKits() } else sfx(Sfx.SAVED); message = if (mine) "LSDj added. The one with your kits is in Download/Handheld Studio/LSDj." else "LSDj added." }
+    pendingPlay?.let { then -> pendingPlay = null; then() } ?: run { if (kitsAfter) { kitsAfter = false; openKits() } else sfx(Sfx.SAVED); message = if (mine) "LSDj added. The one with your kits is in Download/Handheld Studio/LSDj." else "LSDj added." }
 }
 
 internal fun CamViewModel.romTitle(b: ByteArray) = String(b, 0x134, 15, Charsets.US_ASCII).trimEnd('\u0000', ' ').filter { it in ' '..'~' }
@@ -510,7 +515,7 @@ private suspend fun CamViewModel.plainPlayer(f: Tune, then: (() -> Unit)?): Tune
         is PaintSong -> { if (paintSound == null) cardPaint?.games?.forEach { u -> if (paintSound == null) runCatching { keepPaint(bytes(u)) } }
             return PaintPlayer(band(f), f).also { p -> val e = songEdit?.takeIf { playingSong == EDITING }; if (e != null) { p.from = e.start; p.live = { e.song } } else p.swap = { heardBand(f) } } }
     }
-    if (then != null) pendingPlay = f to then
+    if (then != null) pendingPlay = then
     message = if (then != null) "Pick your LSDj game file to play songs." else "Pick your LSDj game file first."
     lsdjRomWanted = true; return null
 }

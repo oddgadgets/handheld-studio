@@ -169,11 +169,8 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
             SettingRow("Stream", icon = Icons.Default.Tv, subtitle = vm.streamUrl ?: "Use it as a camera on a computer") {
                 PxSwitch(vm.streamUrl != null, { vm.toggleStream() })
             }
-            // Keeps the screen on while streaming, so the camera keeps running.
-            val view = androidx.compose.ui.platform.LocalView.current
-            // Also while the camera runs, so the phone doesn't go to sleep mid-shot.
-            val awake = vm.streamUrl != null || vm.liveRunning || vm.liveStarting
-            androidx.compose.runtime.DisposableEffect(awake) { view.keepScreenOn = awake; onDispose { view.keepScreenOn = false } }
+            // All the time it's open, whether the camera runs or not (owner).
+            StayAwake()
             // The volume keys take a picture while this page is open.
             androidx.compose.runtime.DisposableEffect(Unit) { vm.cameraPageOpen = true; onDispose { vm.cameraPageOpen = false } }
             SettingRow("Sharpen", icon = Icons.Default.AutoAwesome, subtitle = null) { PxSwitch(vm.liveSharpen, { vm.toggleLiveSharpen() }) }

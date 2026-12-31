@@ -118,6 +118,13 @@ fun AppWindow(onDismissRequest: () -> Unit, properties: DialogProperties = Dialo
     androidx.compose.ui.window.Dialog({ if (shut?.going != true) onDismissRequest() }, properties) { content() }
 }
 
+/** The phone doesn't go to sleep while this is up (and [on]): it would stop the song, the camera or the show. */
+@Composable internal fun StayAwake(on: Boolean = true) { val view = androidx.compose.ui.platform.LocalView.current
+    // Counted: a page on its way out doesn't let go for the one that's coming in.
+    androidx.compose.runtime.DisposableEffect(view, on) { fun count(by: Int) { val n = (awake[view] ?: 0) + by; awake[view] = n; view.keepScreenOn = n > 0 }
+        if (on) count(1); onDispose { if (on) count(-1) } } }
+private val awake = java.util.WeakHashMap<android.view.View, Int>()
+
 /** The Game Boy looks' windows have a line round them, a cell in from the edge, like a game's text box. */
 @Composable internal fun Modifier.textBox(): Modifier {
     if (!LocalGbLook.current) return this

@@ -27,6 +27,19 @@ class GbsTest {
         for (t in listOf(0x84, 0x44, 0x80)) assertTrue("$t", pcm(GbsSong.read(file(timer = t), "x")!!).any { it > 300 })
     }
     @Test fun `code in another bank is found, and memory is there`() { val p = pcm(GbsSong.read(file(banked = true), "x")!!.all[0]); assertEquals(128.0, hz(p, 0.1, 0.45), 4.0) }
+    private fun zip(vararg files: Pair<String, ByteArray>) = java.io.ByteArrayOutputStream().also { o -> java.util.zip.ZipOutputStream(o).use { z -> files.forEach { (n, b) -> z.putNextEntry(java.util.zip.ZipEntry(n)); z.write(b); z.closeEntry() } } }.toByteArray()
+    @Test fun `the lists in a zip give the songs their order and names`() { fun m(n: String, name: String) = "game.gbs::GBS,$n,$name - Some One\\, Other - The Game - \u00A91999 Us,0:32,,1".toByteArray(Charsets.ISO_8859_1)
+        val f = TuneFiles.zipped(zip("10 End.m3u" to m("0", "The End - again"), "2 Start.m3u" to m("$2", "Caf\u00E9, at night".replace(",", "\\,")), "a/GAME.gbs" to file(), "x.m3u" to "other.gbs::GBS,1,No".toByteArray(), "y.m3u" to ByteArray(9) { -1 })).single() as GbsSong
+        assertEquals(listOf(3, 1, 2), f.all.map { (it as GbsSong).number }); assertEquals(listOf("Caf\u00E9, at night", "The End - again", null), f.all.map { it.own }); assertEquals(3, f.number); assertEquals("Two tones 2", f.all[2].name); assertEquals("Song 2", f.all[2].calledIn(2)); assertEquals("Two tones", f.title)
+        // Kept, called something else, and known as the same with or without them.
+        val back = GbsSong.read(f.named("Mine").bytes(), "x")!!; assertEquals("Mine", back.title); assertEquals(f.all.map { it.own }, back.all.map { it.own }); assertArrayEquals(file(), GbsSong.read(file(), "x")!!.bytes())
+        val plain = GbsSong.read(file(), "x")!!; assertTrue(plain.same(f.bytes())); assertTrue(f.same(file())); assertFalse(plain.listed); assertEquals(plain.all.map { it.key }.toSet(), back.all.map { it.key }.toSet()); assertArrayEquals(pcm(plain.all[0]), pcm(back.all[1]))
+        // All in one list, and numbers that aren't in the file.
+        val one = TuneFiles.zipped(zip("game.gbs" to file(), "all.m3u" to "#x\r\ngame.gbs::GBS,1,B\r\ngame.gbs::GBS,77,C\r\ngame.gbs::GBS,0,A".toByteArray())).single(); assertEquals(listOf("B", "A", null), one.all.map { it.own }) }
+    @Test fun `play goes through all of a file, wherever it begins`() { fun kept(s: Tune) = CamViewModel.KeptSong(java.io.File("t.gbs"), s)
+        val k = kept(GbsSong.read(file(first = 3), "x")!!); assertEquals(listOf("kept:t.gbs#2", "kept:t.gbs#0", "kept:t.gbs#1"), k.round.map { it.first }); assertEquals(listOf("kept:t.gbs#0", "kept:t.gbs#1", "kept:t.gbs#2"), k.queue.map { it.first })
+        // A favorite stays the same song when the names come later.
+        val l = kept(GbsSong.read(file(first = 3), "x")!!.with(listOf(GbsSong.Track(2, "b"), GbsSong.Track(1, "a")))); assertEquals(listOf("kept:t.gbs#1", "kept:t.gbs#0", "kept:t.gbs#2"), l.round.map { it.first }); assertEquals(k.queue.toMap()["kept:t.gbs#1"]!!.key, l.queue.toMap()["kept:t.gbs#1"]!!.key) }
     @Test fun `one that runs into nothing stops`() { val f = file(); f[0x70 + 0x10] = 0xD3.toByte(); assertTrue(pcm(GbsSong.read(f, "x")!!).none { it > 300 }) }
     /** Real ones, when there's a folder of them outside the project. */
     @Test fun `real files`() { val dir = java.io.File(System.getenv("GBS_DIR") ?: "nothing"); org.junit.Assume.assumeTrue(dir.isDirectory)

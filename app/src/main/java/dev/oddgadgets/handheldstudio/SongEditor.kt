@@ -92,7 +92,7 @@ object SongIcons {
 /** Makes a Mario Paint song: a staff to tap notes on, its fifteen instruments, and how it goes. */
 @Composable
 fun SongEditor(vm: CamViewModel) {
-    val e = vm.songEdit ?: return; val song = e.song; val playing = vm.playingSong == EDITING
+    val e = vm.songEdit ?: return; val song = e.song; val playing = vm.playingSong == EDITING; StayAwake()
     var asking by remember(e) { mutableStateOf(false) }; var naming by remember(e) { mutableStateOf(false) }; var full by remember(e) { mutableStateOf(false) }
     // The app's own message line is behind this window.
     var say by remember(e) { mutableStateOf<String?>(null) }; val old = remember(e) { vm.message }

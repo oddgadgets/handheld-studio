@@ -173,7 +173,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** The window with what's on an SD card ([CardWindow]); the save opened from a flash cart; a song opened from a card, and one that can go back there. */
     internal var cardView by mutableStateOf<CardView?>(null)
     internal var cartHome by mutableStateOf<CardHome?>(null); internal var homeNewer by mutableStateOf(false)
-    /** Songs being put into an LSDj song ([mixIn]); how far listening to one is. */
+    /** An LSDj song being made out of others ([startMix]): which window is up, what's in it, and how far listening to one ([mixNow]) is. */
+    var mixAt by mutableStateOf<MixStep?>(null); internal set
+    internal var mixNow by mutableStateOf("")
     var mix by mutableStateOf<SongMix?>(null); internal set
     var mixing by mutableStateOf<Float?>(null); internal set
     internal var mixJob: kotlinx.coroutines.Job? = null; internal var mixFresh: Pair<ByteArray, ByteArray>? = null
@@ -234,9 +236,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     // ----- kept songs: song files in the app's own files, played, shared or put back from there -----
     class KeptSong(val file: java.io.File, val song: Tune) {
         /** What Play goes through, and what each is known by while it plays: one, or all a file has. */
-        val queue: List<Pair<String, Tune>> by lazy { val all = song.all; all.mapIndexed { i, t -> (if (all.size > 1) "kept:${file.name}#$i" else "kept:${file.name}") to t } }
+        val queue: List<Pair<String, Tune>> by lazy { val all = song.all; all.mapIndexed { i, t -> (if (all.size > 1) "kept:${file.name}#${(t as? GbsSong)?.let { it.number - 1 } ?: i}" else "kept:${file.name}") to t } }
         /** The one to begin with. */
         val first get() = queue.firstOrNull { it.second.name == song.name } ?: queue[0]
+        /** [queue] from [first] on and round to the one before it: a game's file can begin with its last songs, and that's not all there is. */
+        val round get() = queue.indexOf(first).let { queue.drop(it) + queue.take(it) }
         fun playing(key: String?) = key != null && (key == "kept:${file.name}" || key.startsWith("kept:${file.name}#"))
     }
     var keptSongs by mutableStateOf<List<KeptSong>>(emptyList()); internal set
@@ -428,7 +432,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Set when Play needs the user's LSDj game file: the Songs page opens the picker. */
     var lsdjRomWanted by mutableStateOf(false)
     internal var playJob: kotlinx.coroutines.Job? = null
-    internal var pendingPlay: Pair<Tune, () -> Unit>? = null
+    internal var pendingPlay: (() -> Unit)? = null
     /** The pictures of its instruments, out of the same file; ours until then. */
     internal val paintInstruments: List<androidx.compose.ui.graphics.ImageBitmap> by androidx.compose.runtime.derivedStateOf { SongIcons.of(paintSheets) }
     /** Mario Paint's instruments and the songs in it, once its game file was opened: kept in the app's files only. */
