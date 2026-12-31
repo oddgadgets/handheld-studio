@@ -1,5 +1,6 @@
 package dev.oddgadgets.handheldstudio
 
+import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.abs
@@ -70,6 +71,41 @@ class SongConvertTest {
 
     @Test fun `a new save opens with the song and lists it`() { val song = SongLsdj(blank).make(listOf(SongLsdj.Part(TuneFiles.read(file(), "x") as HugeSong))).song; val s = LsdjSave.empty(song).with(LsdjSave.SongFile("MIX", 0, song))!!.first
         val back = LsdjSave(s.bytes); assertTrue(back.valid); assertEquals(listOf("MIX"), back.songs.map { it.name }); assertArrayEquals(song, back.working().song); assertArrayEquals(song, back.file(back.songs[0].slot).song) }
+
+    /** All that sounds on a channel, in order: the step it's on, its note as it's played, and its instrument. Phrases may hop, and be played higher. */
+    private fun ByteArray.heard(ch: Int): List<Triple<Int, Int, Int>> {
+        fun at(i: Int) = this[i].toInt() and 255
+        val out = ArrayList<Triple<Int, Int, Int>>(); var step = 0
+        for (row in 0 until 128) { val chain = at(0x1290 + row * 4 + ch); if (chain == 255) break
+            for (k in 0 until 16) { val p = at(0x2080 + chain * 16 + k); if (p == 255) break
+                val up = this[0x2880 + chain * 16 + k].toInt()
+                for (s in 0 until 16) { val i = p * 16 + s; if (at(0x4000 + i) == 8) break; if (at(i) != 0) out.add(Triple(step, at(i) + up, at(0x7000 + i))); step++ } } }
+        return out }
+    @Test fun `what repeats takes no more room`() { val tune = listOf(0, 4, 7, 4, 9, 7, 12, 11, 7, 5, 4, 2)
+        // Three in a bar, an upbeat of two, then the same twelve notes in other keys.
+        fun song(bars: Int): HugeSong = MidiSong.make((0 until 12 * bars + 2).map { val n = it - 2; MidiSong.Hit(0, if (n < 0) 60 else 60 + tune[n % 12] + n / 12 % 5, 100, it / 4.0, it / 4.0 + 0.24) }, 120.0, "x")!!
+        val s = song(40); val a = SongLsdj(blank, false).make(listOf(SongLsdj.Part(s))); val b = SongLsdj(blank).make(listOf(SongLsdj.Part(s)))
+        assertEquals(a.parts, b.parts); for (c in 0..3) assertEquals("$c", a.song.heard(c), b.song.heard(c)); assertTrue("${a.room} ${b.room}", b.room[0] * 2 < a.room[0]); assertTrue(b.full < a.full)
+        // Twice in a mix it's there once.
+        val two = SongLsdj(blank).make(List(2) { SongLsdj.Part(s) }); assertTrue("${b.room} ${two.room}", two.room[0] <= b.room[0] + 4) }
+
+    /** With the owner's own LSDj (LSDJ_GB, LSDJ_FRESH): packed or not, it tells the sound chip the same at the same time. UGE_SONGS: a folder with more songs to try. */
+    @Test fun `packed it plays the same in LSDj`() { val f = File(System.getenv("LSDJ_GB") ?: "nothing"); val g = File(System.getenv("LSDJ_FRESH") ?: "nothing"); org.junit.Assume.assumeTrue(f.exists() && g.exists()); val rom = f.readBytes(); val fresh = g.readBytes().copyOf(LsdjSave.SONG)
+        val tune = listOf(0, 4, 7, 4, 9, 7, 12, 11, 7, 5, 4, 2); val own = MidiSong.make((0 until 290).flatMap { val n = it - 2; listOfNotNull(MidiSong.Hit(0, if (n < 0) 60 else 60 + tune[n % 12] + n / 12 % 5, 100, it / 4.0, it / 4.0 + 0.24), if (n % 6 == 0) MidiSong.Hit(1, 36 + n / 12 % 5, 100, it / 4.0, it / 4.0 + 1) else null) }, 120.0, "x")!!
+        fun play(m: SongLsdj.Made, secs: Double): Map<Int, List<Pair<Double, Int>>> { val p = LsdjPlayer(rom.size / 0x4000, SgbBorder.Header(rom).type) { n -> rom.copyOfRange(n * 0x4000, n * 0x4000 + 0x4000) }; val gb = p.boot(LsdjSave.empty(m.song).bytes); val at = gb.clock; val out = HashMap<Int, MutableList<Pair<Double, Int>>>()
+            // NR44 is written twice now and then.
+            gb.apu!!.onWrite = { r, v -> val t = (gb.clock - at) / 4194304.0; if (r != 0x25 && r !in 0x30..0x3F) out.getOrPut(r) { ArrayList() }.let { l -> if (r != 0x23 || l.isEmpty() || t - l.last().first > 0.001) l += t to v } }
+            gb.held = LsdjPlayer.START; p.run(gb, 0.12); gb.held = 0; p.run(gb, secs); return out }
+        val songs = listOf("own" to own) + File(System.getenv("UGE_SONGS") ?: "nothing").listFiles().orEmpty().sorted().map { it.name to HugeSong.read(it.readBytes(), it.name)!! }
+        for (bad in songs.parallelStream().map { (name, s) -> val l = listOf(SongLsdj.Part(s, 0, 800)); val a = SongLsdj(fresh, false).make(l); val b = SongLsdj(fresh).make(l); val secs = minOf(30.0, minOf(a.parts[0], b.parts[0]) * SongLsdj.seconds(s)); val x = play(a, secs); val y = play(b, secs); println("$name ${a.room} ${b.room} $secs s ${x.values.sumOf { it.size }}")
+            (x.keys + y.keys).firstOrNull { r -> val p = x[r].orEmpty(); val q = y[r].orEmpty(); abs(p.size - q.size) > 2 || p.zip(q).any { (v, w) -> v.second != w.second || abs(v.first - w.first) > 0.004 } }?.let { "$name: register $it" } ?: "" }.toList()) assertEquals("", bad) }
+
+    @Test fun `channels can stay behind, and an empty one takes no room`() { val s = TuneFiles.read(file(), "x") as HugeSong; assertEquals(15, SongLsdj.channels(s)); val all = SongLsdj(blank).make(listOf(SongLsdj.Part(s), SongLsdj.Part(s)))
+        val p = SongMix.Part(s, s); assertTrue(p.asIs); val q = p.with(channels = 0b0101); assertEquals(listOf("Pulse 2", "Noise"), q.without); assertTrue(q.whole); assertFalse(q.asIs); assertEquals(5, q.with(from = 0).channels)
+        val b = SongLsdj(blank).make(listOf(q.written, q.written)); assertTrue(b.room[0] < all.room[0]); for (c in 0..3) assertEquals("$c", if (c % 2 == 0) all.song.heard(c).map { it.first to it.second } else emptyList(), b.song.heard(c).map { it.first to it.second })
+        for (c in listOf(1, 3)) assertEquals(-1, b.song[0x1290 + c].toInt())
+        // Left out of one only, it waits there for the next.
+        val m = SongLsdj(blank).make(listOf(q.written, p.written)); assertEquals(all.song.heard(1).filter { it.first >= 16 }.map { it.first to it.second }, m.song.heard(1).map { it.first to it.second }) }
 
     @Test fun `too long for lsdj it says how much is in`() { val r = java.util.Random(1); val s = MidiSong.make(List(8000) { MidiSong.Hit(0, 48 + r.nextInt(40), 100, it / 4.0, it / 4.0 + 0.2) }, 120.0, "x")!!
         val m = SongLsdj(blank).make(listOf(SongLsdj.Part(s))); assertTrue("${m.parts}", m.parts[0] in 1000..4080); assertTrue(m.room[0] <= 255 && m.room[1] <= 128)

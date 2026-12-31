@@ -156,7 +156,7 @@ internal fun SoundWindow(vm: CamViewModel, onClose: () -> Unit) { val s = vm.son
             Text("Tone", style = MaterialTheme.typography.titleSmall)
             ChipRow { listOf("As it is", "Softer", "Softest").forEachIndexed { i, l -> PxChip(s.soft == i, { vm.sound(s.copy(soft = i)) }, { Text(l) }) } }
             if (vm.scopeOn) Text("Tap a wave to mute it. Hold it to hear only that one.", style = MaterialTheme.typography.bodySmall)
-            if (f !is PaintSong) listOf("Pulse 1", "Pulse 2", "Wave", "Noise").forEachIndexed { c, name -> Text(name, style = MaterialTheme.typography.titleSmall)
+            if (f !is PaintSong) CHANNELS.forEachIndexed { c, name -> Text(name, style = MaterialTheme.typography.titleSmall)
                 ChipRow { (if (c == 3) Patch.NOISE else Patch.TUNED).forEach { p -> PxChip(s.parts[c] == p, { vm.sound(s.with(c, p)) }, { Text(p.label) }) } } }
         } },
         confirmButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); onClose() }) { Text("Close") } },

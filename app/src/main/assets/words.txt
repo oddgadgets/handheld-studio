@@ -1659,3 +1659,6 @@ Tap one, then press the button you want for it.|Toca uno y pulsa el botón que q
 Press it…|Púlsalo…|押してください…|Druk erop…|Drück sie…|Appuie…|Carrega…|Premi…
 Up|Arriba|上|Omhoog|Hoch|Haut|Cima|Su
 Down|Abajo|下|Omlaag|Runter|Bas|Baixo|Giù
+Channels|Canales|チャンネル|Kanalen|Kanäle|Canaux|Canais|Canali
+Without {}|Sin {}|{}なし|Zonder {}|Ohne {}|Sans {}|Sem {}|Senza {}
+Too many instruments for LSDj: some notes get one that's close.|Demasiados instrumentos para LSDj: algunas notas usan uno parecido.|LSDjには音色が多すぎます。一部の音は近い音色になります。|Te veel instrumenten voor LSDj: sommige noten krijgen er een die erop lijkt.|Zu viele Instrumente für LSDj: Manche Noten bekommen ein ähnliches.|Trop d'instruments pour LSDj : certaines notes en prennent un proche.|Instrumentos demais para o LSDj: algumas notas usam um parecido.|Troppi strumenti per LSDj: alcune note ne usano uno simile.

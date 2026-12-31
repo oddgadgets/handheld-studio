@@ -452,7 +452,7 @@ internal fun SongRow(vm: CamViewModel, name: String, sub: String?, playing: Bool
                 else { val m = Modifier.size(40.dp).semantics { selected = on }; val none = PaddingValues(0.dp); if (on) AppButton(turn, m, contentPadding = none) { SmallIcon(Icons.Default.Check) } else AppOutlinedButton(turn, m, border = outlineBorder(), contentPadding = none) { SmallIcon(Icons.Default.Add) } } } }
             Column(Modifier.weight(1f).clickable(onClickLabel = tr("Actions")) { if (tick != null) tick.second() else if (more.isEmpty()) onSave?.invoke() else { vm.sfx(Sfx.CLICK); open = true } }.padding(vertical = 4.dp)) {
                 Text(name, own = name != "(no name)", style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                sub?.split('\n')?.forEach { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
             }
             @Composable fun act(label: String, icon: ImageVector, quiet: Boolean = false, onClick: () -> Unit) =
                 AppIconButton("${tr(label)} $name", onClick = onClick, modifier = Modifier.size(40.dp), quiet = quiet) { SmallIcon(icon) }

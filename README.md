@@ -52,7 +52,7 @@ Your handheld's photos, songs and saves on your Android phone.
 - Record a set, and hear it back before you save it.
 - Put your own samples into its kits, from a sound file or the microphone.
 - Bring back deleted songs and repair damaged saves.
-- **Remix or join songs:** pick one or more (GBS, VGM, hUGETracker, Trackerboy, Furnace, MIDI or LSDj), put them in order, cut out the parts you want and listen. It becomes one new LSDj song, and the app shows how much space is left in it. Needs your own LSDj 9.4. Samples stay behind.
+- **Remix or join songs:** pick one or more (GBS, VGM, hUGETracker, Trackerboy, Furnace, MIDI or LSDj), put them in order, cut out the parts you want, leave out channels you don't need and listen. It becomes one new LSDj song, and the app shows how much space is left in it. Needs your own LSDj 9.4. Samples stay behind.
 - **New LSDj save:** any LSDj song in a save of its own, for a cart or emulator.
 - **LSDj copies** (off by default, Settings → Songs): copy, rename, delete or update the LSDj files on a flash cart's SD card, for carts that keep one save per game.
 

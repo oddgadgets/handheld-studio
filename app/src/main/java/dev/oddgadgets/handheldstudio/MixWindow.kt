@@ -51,9 +51,12 @@ import kotlin.math.roundToInt
 /** Songs on their way into one LSDj song ([SongLsdj]), in the order they'll play: what's picked, and what came of it. */
 class SongMix(val parts: List<Part>, /** What's made of them; null while that's being done. */ val made: SongLsdj.Made? = null, /** What the user called it. */ val called: String? = null) {
     /** A song in it, from bar [from] until [to]: a bar is 16 steps, what an LSDj phrase has. */
-    class Part(val tune: Tune, val song: HugeSong, val from: Int = 0, val to: Int = bars(song)) { val bars get() = bars(song); val second get() = 16 * SongLsdj.seconds(song); val whole get() = from == 0 && to == bars
+    class Part(val tune: Tune, val song: HugeSong, val from: Int = 0, val to: Int = bars(song), /** The channels it has, a bit for each, and those that come along. */ val has: Int = SongLsdj.channels(song), val channels: Int = has) { val bars get() = bars(song); val second get() = 16 * SongLsdj.seconds(song); val whole get() = from == 0 && to == bars
         val rows get() = minOf((to - from) * 16, SongLsdj.rows(song) - from * 16); val span get() = "${clock(from * second)} – ${clock(to * second)}"
-        fun with(from: Int = this.from, to: Int = this.to) = Part(tune, song, from.coerceIn(0, bars - 1), to.coerceIn(from.coerceIn(0, bars - 1) + 1, bars)) }
+        /** The names of the channels left out. */
+        val without get() = CHANNELS.filterIndexed { c, _ -> (has and channels.inv()) shr c and 1 != 0 }; val asIs get() = whole && without.isEmpty()
+        val written get() = SongLsdj.Part(song, from * 16, (to - from) * 16, channels)
+        fun with(from: Int = this.from, to: Int = this.to, channels: Int = this.channels) = Part(tune, song, from.coerceIn(0, bars - 1), to.coerceIn(from.coerceIn(0, bars - 1) + 1, bars), has, channels) }
     fun with(parts: List<Part>) = SongMix(parts, null, called)
     /** Not all of it fits in LSDj. */
     val short get() = made?.let { m -> parts.indices.any { (m.parts.getOrNull(it) ?: 0) < parts[it].rows } } == true
@@ -117,7 +120,7 @@ fun CamViewModel.closeMix() { mixJob?.cancel(); mixing = null; mix = null; mixAt
 /** What's playing of it isn't what it is any more. */
 internal fun CamViewModel.quietMix() { if (SongMix.own(playingSong)) stopSong() }
 private suspend fun CamViewModel.written(parts: List<SongMix.Part>): SongLsdj.Made? { val blank = mixBlank() ?: return null
-    return withContext(Dispatchers.Default) { SongLsdj(blank).make(parts.map { SongLsdj.Part(it.song, it.from * 16, (it.to - it.from) * 16) }) } }
+    return withContext(Dispatchers.Default) { val m = SongLsdj(blank, cancel = { !isActive }).make(parts.map { it.written }); if (isActive) m else null } }
 /** Writes what's picked; quick enough to do again with every change. */
 internal suspend fun CamViewModel.makeMix(m: SongMix) { val made = written(m.parts) ?: return; if (mix === m) mix = SongMix(m.parts, made, m.called) }
 /** One part the way LSDj will play it; again = stop. */
@@ -204,7 +207,7 @@ private fun OrderSongs(vm: CamViewModel, m: SongMix) { var naming by remember { 
     fun set(parts: List<SongMix.Part>) { vm.quietMix(); vm.mix = m.with(parts) }
     if (leaving) { KeepChanges(vm, { leaving = false }) { keep -> leaving = false; if (keep) vm.finishMix() else { vm.sfx(Sfx.CLOSE); vm.closeMix() } }; return }
     // One song as it came is nothing to lose.
-    fun close() { if (some && (!one || !m.parts[0].whole || m.called != null)) { vm.sfx(Sfx.OPEN); vm.quietMix(); leaving = true } else { vm.sfx(Sfx.CLOSE); vm.closeMix() } }
+    fun close() { if (some && (!one || !m.parts[0].asIs || m.called != null)) { vm.sfx(Sfx.OPEN); vm.quietMix(); leaving = true } else { vm.sfx(Sfx.CLOSE); vm.closeMix() } }
     AppDialog(onDismissRequest = ::close, title = { Text("New LSDj song") },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth().clickable { vm.sfx(Sfx.OPEN); vm.quietMix(); naming = true }, verticalAlignment = Alignment.CenterVertically) { Text(tr("Name") + ": " + vm.mixName, Modifier.weight(1f), own = true, style = MaterialTheme.typography.titleMedium)
@@ -212,8 +215,8 @@ private fun OrderSongs(vm: CamViewModel, m: SongMix) { var naming by remember { 
             if (!one) Text("They play one after another.", style = MaterialTheme.typography.bodyMedium)
             Column { m.parts.forEachIndexed { i, p -> val id = "${SongMix.KEY}:$i"; val name = p.tune.name.ifBlank { tr("(no name)") }; val fits = m.made?.parts?.getOrNull(i)
                 fun move(by: Int) { vm.sfx(Sfx.CLICK); set(m.parts.toMutableList().also { it.add(i + by, it.removeAt(i)) }) }
-                val cut = if (p.bars > 1) RowAct("Pick a part", Icons.Default.ContentCut) { vm.sfx(Sfx.OPEN); vm.quietMix(); vm.mixAt = MixStep.Cut(i) } else null
-                SongRow(vm, if (one) name else "${i + 1}. $name", if (p.whole) tr("Whole song") + " · " + SongMix.clock(p.bars * p.second) else p.span, vm.playingSong == id, { vm.hearPart(id, p) }, listOfNotNull(cut,
+                val cut = if (p.bars > 1 || p.has.countOneBits() > 1) RowAct("Pick a part", Icons.Default.ContentCut) { vm.sfx(Sfx.OPEN); vm.quietMix(); vm.mixAt = MixStep.Cut(i) } else null
+                SongRow(vm, if (one) name else "${i + 1}. $name", (if (p.whole) tr("Whole song") + " · " + SongMix.clock(p.bars * p.second) else p.span) + p.without.takeIf { it.isNotEmpty() }?.let { l -> "\n" + tr("Without ${l.joinToString { tr(it) }}") }.orEmpty(), vm.playingSong == id, { vm.hearPart(id, p) }, listOfNotNull(cut,
                     if (i > 0) RowAct("Move up", Icons.Default.KeyboardArrowUp) { move(-1) } else null, if (i < m.parts.lastIndex) RowAct("Move down", Icons.Default.KeyboardArrowDown) { move(1) } else null,
                     if (m.parts.size < SongMix.MOST) RowAct("Duplicate", Icons.Default.ContentCopy) { vm.sfx(Sfx.CLICK); set(m.parts.toMutableList().also { it.add(i + 1, p.with()) }) } else null,
                     if (!one) RowAct("Remove", Icons.Default.Delete) { vm.sfx(Sfx.CLICK); set(m.parts.filterIndexed { k, _ -> k != i }) } else null), add = cut,
@@ -223,6 +226,7 @@ private fun OrderSongs(vm: CamViewModel, m: SongMix) { var naming by remember { 
                     AppTonalButton(shape = btnShape(), modifier = Modifier.fillMaxWidth(), enabled = some, onClick = { m.made?.let { val f = LsdjSave.SongFile(vm.mixName, 0, it.song); vm.playSong(SongMix.KEY, f, listOf(SongMix.KEY to f)) } }) { GbIcon(if (on) Icons.Default.Stop else Icons.Default.PlayArrow); Text(if (on) "Stop" else "Play all") } }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { Text("Space left in the song: ${((1 - room) * 100).toInt()}%", style = MaterialTheme.typography.bodySmall); PxProgress(room)
                 if (m.short) Text("Too long for LSDj. Pick shorter parts.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            if (m.made?.swapped == true) Text("Too many instruments for LSDj: some notes get one that's close.", style = MaterialTheme.typography.bodySmall)
             if (m.parts.any { it.tune !is HugeSong }) Text("Drum kits and other samples don't come along.", style = MaterialTheme.typography.bodySmall)
         } },
         confirmButton = { SaveToButton({ vm.finishMix() }, enabled = some) { Text("Make song") } },
@@ -232,7 +236,9 @@ private fun OrderSongs(vm: CamViewModel, m: SongMix) { var naming by remember { 
 /** Which part of a song goes in: where it begins and ends, to the bar, and how that sounds. */
 @Composable
 private fun CutSong(vm: CamViewModel, at: Int, was: SongMix.Part) { var p by remember(was) { mutableStateOf(was) }; val id = SongMix.CUT; val on = vm.playingSong == id
-    fun set(x: SongMix.Part) { if (x.from == p.from && x.to == p.to) return; vm.quietMix(); p = x }
+    fun set(x: SongMix.Part) { if (x.from == p.from && x.to == p.to && x.channels == p.channels) return; vm.quietMix(); p = x }
+    // What's heard goes on with it or without it; one always stays.
+    fun turn(c: Int) { val to = p.channels xor (1 shl c); if (to == 0) return; vm.sfx(Sfx.CLICK); set(p.with(channels = to)); if (on) vm.hearPart(id, p) }
     fun close() { vm.quietMix(); vm.mixAt = MixStep.Order }
     /** Its time, a bar earlier or later, and the slider for bigger steps. */
     @Composable fun end(label: String, bar: Int, range: IntRange, pick: (Int) -> Unit) = Column {
@@ -243,10 +249,12 @@ private fun CutSong(vm: CamViewModel, at: Int, was: SongMix.Part) { var p by rem
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(p.tune.name.ifBlank { tr("(no name)") }, own = true, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // Pushed past the other end, it takes that along.
-            end("From", p.from, 0..p.bars - 1) { set(p.with(from = it, to = maxOf(p.to, it + 1))) }
-            end("Until", p.to, 1..p.bars) { set(p.with(from = minOf(p.from, it - 1), to = it)) }
+            if (p.has.countOneBits() > 1) { Text("Channels", style = MaterialTheme.typography.titleSmall)
+                ChipRow { CHANNELS.forEachIndexed { c, name -> if (p.has shr c and 1 != 0) PxChip(p.channels shr c and 1 != 0, { turn(c) }, { Text(name) }) } } }
+            if (p.bars > 1) { end("From", p.from, 0..p.bars - 1) { set(p.with(from = it, to = maxOf(p.to, it + 1))) }
+            end("Until", p.to, 1..p.bars) { set(p.with(from = minOf(p.from, it - 1), to = it)) } }
             ChipRow { AppTonalButton(shape = btnShape(), onClick = { vm.hearPart(id, p) }) { GbIcon(if (on) Icons.Default.Stop else Icons.Default.PlayArrow); Text(if (on) "Stop" else "Play this part") }
-                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = !p.whole, onClick = { vm.sfx(Sfx.CLICK); set(p.with(0, p.bars)) }) { Text("Whole song") } } } },
+                if (p.bars > 1) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = !p.whole, onClick = { vm.sfx(Sfx.CLICK); set(p.with(0, p.bars)) }) { Text("Whole song") } } } },
         confirmButton = { AppButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLICK); if (p !== was) vm.mix?.let { m -> vm.mix = m.with(m.parts.mapIndexed { i, x -> if (i == at) p else x }) }; close() }) { Text("Done") } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLOSE); close() }) { Text("Back") } })
 }

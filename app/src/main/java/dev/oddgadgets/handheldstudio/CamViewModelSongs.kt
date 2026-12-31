@@ -545,13 +545,9 @@ fun CamViewModel.playSong(key: String, f: Tune, queue: List<Pair<String, Tune>>?
                     track.play()
                     // The speaker takes the next stretch when it needs one, so it plays in time however fast it's made.
                     // One that starts over goes round as often as it's set to; then it fades.
-                    val round = GbRecorder.LoopFinder(rate); val known = f.turn?.let { (it * rate).toInt() }; var first = known ?: -1; var made = 0; var fade = 0; val out = rate * 4; var over = false; var gain = 1f
-                    // Once round is only known after the second time: for just once it's looked up ahead of the ear.
-                    var end = -1
-                    fun until(): Int? = when { !endsItself(key) -> null
-                        songLoops == 1 && end >= 0 -> end
-                        first >= 0 -> first + (songLoops - 1) * (known ?: round.turn)
-                        else -> rate * 600 }
+                    val round = java.util.concurrent.atomic.AtomicReference(f.turn?.let { (it * rate).toInt() }?.let { it to it }); var made = 0; var fade = 0; val out = rate * 4; var over = false; var gain = 1f
+                    // Once round is only known after the second time: it's looked up ahead of the ear.
+                    fun until(): Int? = if (!endsItself(key)) null else round.get()?.let { (first, turn) -> first + (songLoops - 1) * turn } ?: (rate * 600)
                     // What's muted, the soft edge and a recording come last, right before the speaker: made ahead, they'd come too late.
                     val soft = Soften(); var done = false; val next = java.util.concurrent.SynchronousQueue<Made>(); val slice = rate / 100
                     speaker = launch { var room = 0; var more = 0; var late = 0
@@ -571,8 +567,7 @@ fun CamViewModel.playSong(key: String, f: Tune, queue: List<Pair<String, Tune>>?
                     val ear = object : PartsEar { override val wants get() = songScope.wants || songMute.on
                         override fun hear(p: List<ShortArray>) { parts = p; if (songScope.wants) songScope.hear(p) } }
                     player.stream({ !isActive || over }, { songHum }, ear) { pcm, t ->
-                        if (first < 0 && made < rate * 600) { round.add(pcm); round.passEnd()?.let { first = it } }
-                        if (songLoops == 1 && first < 0 && once == null && endsItself(key)) once = launch { val l = tunePlayer(f)?.record(600, true, false, {}, { !isActive }, null) {}; if (isActive && l?.looped == true) end = l.frames - (l.fade * rate).toInt() }
+                        if (round.get() == null && once == null && endsItself(key)) once = launch { val l = tunePlayer(f)?.record(600, true, false, {}, { !isActive }, null) {}; if (isActive && l != null) round.set(l.frames - (l.fade * rate).toInt() to l.turn) }
                         val from = if (fade > 0) 0 else until()?.let { it - made } ?: Int.MAX_VALUE; made += pcm.size / 2; songScope.moved(pcm.size / 2)
                         val each = parts; parts = null; val sounds = listOf(pcm) + each.orEmpty()
                         for (i in from.coerceAtLeast(0) until pcm.size / 2) { val g = (1 - fade++ / out.toFloat()).coerceAtLeast(0f); for (x in sounds) for (k in 2 * i..2 * i + 1) x[k] = (x[k] * g).toInt().toShort() }; over = fade >= out

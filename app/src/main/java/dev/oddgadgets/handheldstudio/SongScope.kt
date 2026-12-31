@@ -96,4 +96,5 @@ internal fun ScopeRow(s: SongScope, lanes: Int, paused: Boolean, mute: ChannelMu
                 drawRect(if (there) ink else quiet, Offset(x * u, a * u), Size(u, (b - a + 1) * u)) } } } }
 }
 
-private val CHANNELS = listOf("Pulse 1", "Pulse 2", "Wave", "Noise")
+/** What the channels are called. */
+internal val CHANNELS = listOf("Pulse 1", "Pulse 2", "Wave", "Noise")

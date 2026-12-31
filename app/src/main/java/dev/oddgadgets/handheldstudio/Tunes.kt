@@ -51,7 +51,7 @@ internal fun tuneKey(vararg b: ByteArray) = java.security.MessageDigest.getInsta
 /** One song and what it takes to hear it. All sound is stereo, 16-bit, at 44100. */
 interface TunePlayer {
     /** How much of what was handed over is the song, and how many seconds of its end fade out. */
-    class Length(val frames: Int, val fade: Double, /** It went round: the fade is the start of the repeat. */ val looped: Boolean = false)
+    class Length(val frames: Int, val fade: Double, /** It went round: the fade is the start of the repeat, and once round takes this many samples. */ val turn: Int = 0) { val looped get() = turn > 0 }
     /** What each channel is called when they're saved one by one. */
     val channels: List<String>
     /** Plays it as it's made: a quarter second at a time, with the time so far; [parts] gets the channels of it just before. */

@@ -78,8 +78,7 @@ class SongPlayerTest {
         // Eight notes of a second and a half, over and over: 12 s a turn.
         val g = GbRecorder({ _, _ -> var n = 0; ChipSource(60.0) { a -> if (n == 0) { a.write(0x26, 0x80); a.write(0x25, 0xFF); a.write(0x24, 0x77) }
             if (n % 90 == 0) { val p = 2048 - intArrayOf(298, 250, 199, 400, 150, 333, 280, 120)[n / 90 % 8]; a.write(0x11, 0x80); a.write(0x12, 0xF0 - 0x10 * (n / 90 % 8)); a.write(0x13, p and 255); a.write(0x14, 0x80 or (p shr 8)) }; n++ } })
-        val f = GbRecorder.LoopFinder(44100); var first: Int? = null; var made = 0; g.stream(80) { pcm, _ -> made += pcm.size / 2; if (first == null) { f.add(pcm); first = f.passEnd() } }
-        println("$first ${f.turn}"); assertEquals(12.0, f.turn / 44100.0, 0.1); assertEquals(0.0, first!! % f.turn / 44100.0, 0.6)
+        val l = g.record(80, onePass = true) {}; assertEquals(12.0, l.turn / 44100.0, 0.01); assertEquals(15.0, l.frames / 44100.0, 0.05)
     }
 
     @Test fun softerTakesTheEdgeOff() {
