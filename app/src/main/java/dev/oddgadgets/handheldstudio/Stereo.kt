@@ -9,9 +9,8 @@ package dev.oddgadgets.handheldstudio
 object Stereo {
     /** The two JPEGs in an MPO (left, right), or null if it isn't one with two pictures. */
     fun split(mpo: ByteArray): Pair<ByteArray, ByteArray>? {
-        fun u16(o: Int, big: Boolean) = if (big) ((mpo[o].toInt() and 255) shl 8) or (mpo[o + 1].toInt() and 255)
-            else ((mpo[o + 1].toInt() and 255) shl 8) or (mpo[o].toInt() and 255)
-        fun u32(o: Int, big: Boolean) = if (big) (u16(o, true) shl 16) or u16(o + 2, true) else (u16(o + 2, false) shl 16) or u16(o, false)
+        fun u16(o: Int, big: Boolean) = if (big) mpo.be16(o) else mpo.le16(o)
+        fun u32(o: Int, big: Boolean) = if (big) mpo.be32(o) else mpo.le32(o)
         if (mpo.size < 16 || mpo[0] != 0xFF.toByte() || mpo[1] != 0xD8.toByte()) return null
         // The first picture's markers up to its data, looking for APP2 "MPF".
         var i = 2

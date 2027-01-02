@@ -28,10 +28,7 @@ internal object PlayerSounds {
     /** The echo: [ms] apart, alternating sides, each [fb] of the one before. */
     class Echo(val ms: Int = 170, val fb: Double = 0.42, val first: Double = 0.38)
 
-    private fun hz(name: String): Double {
-        val n = "C C# D D# E F F# G G# A A# B".split(' ').indexOf(name.dropLast(1))
-        return 440.0 * 2.0.pow((n + 12 * (name.last().digitToInt() + 1) - 69) / 12.0)
-    }
+    private fun hz(name: String) = Pitch.hz(name)
 
     /** What each sound is: our own little phrases. */
     fun notes(s: Sfx): Pair<List<Note>, Echo?> = when (s) {

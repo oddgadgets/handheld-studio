@@ -13,7 +13,7 @@ object PhotoFrames {
     fun find(banks: Int, bank: (Int) -> ByteArray): List<Frame> {
         val got = HashMap<Int, ByteArray>()
         fun rom(n: Int) = got.getOrPut(n) { bank(n) }
-        fun word(b: ByteArray, at: Int) = (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8)
+        fun word(b: ByteArray, at: Int) = b.le16(at)
         fun upper(a: Int) = a in 0x4000..0x7FFF
         for (n in 1 until banks) {
             val b = rom(n)

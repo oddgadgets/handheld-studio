@@ -358,4 +358,3 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFile(at: Offset
     drawRect(shades[3], c, Size(cw, ch)); drawRect(shades[1], c + Offset(cell, cell), Size(cw - 2 * cell, ch * 0.5f))
 }
 
-private fun ease(x: Float) = 1f - (1f - x.coerceIn(0f, 1f)).let { it * it * it }

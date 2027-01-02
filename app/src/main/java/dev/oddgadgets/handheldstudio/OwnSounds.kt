@@ -55,7 +55,7 @@ object OwnSounds : Band {
     }
 
     private fun make(instrument: Int, note: Int): DoubleArray {
-        val f = 440 * 2.0.pow((PaintPlayer.STAFF[note - 1] - 69) / 12.0); val n = ((length(instrument, note) + 0.02) * RATE).toInt()
+        val f = Pitch.hz(PaintPlayer.STAFF[note - 1].toDouble()); val n = ((length(instrument, note) + 0.02) * RATE).toInt()
         return when (instrument) {
             // Mario: a plucked wooden bar with a bit of string in it.
             0 -> tones(n, { f }, 9) { h, _, t -> exp(-t * (3.5 + h * 2.2)) / h.toDouble().pow(1.25) * if (h == 4) 2.2 else 1.0 }

@@ -41,7 +41,7 @@ object SgbBorder {
         val tiles = ByteArray(8192)
         // The four palettes in use, the 512 it can pick from, and for how long each was the screen's main one.
         val now = Array(4) { IntArray(4) { 0xFFFFFF } }; var table: ByteArray? = null; var set = false; val shown = LinkedHashMap<List<Int>, Int>()
-        fun word(b: ByteArray, at: Int) = (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8)
+        fun word(b: ByteArray, at: Int) = b.le16(at)
         // Colour 0 is the same in all four.
         fun shared(c: Int) { for (p in now) p[0] = c }
         var due = 0; var what = 0; var second = false
@@ -115,7 +115,7 @@ object SgbBorder {
 
     /** Tiles (4 bits a pixel), then [data]: a 32 × 28 map and four palettes of 16. Null when there's nothing in it. */
     internal fun picture(tiles: ByteArray, data: ByteArray): IntArray? {
-        fun word(at: Int) = (data[at].toInt() and 0xFF) or ((data[at + 1].toInt() and 0xFF) shl 8)
+        fun word(at: Int) = data.le16(at)
         val colors = IntArray(64) { (0xFF shl 24) or rgb(word(0x800 + it * 2)) }
         val out = IntArray(W * H)
         for (my in 0 until 28) for (mx in 0 until 32) {

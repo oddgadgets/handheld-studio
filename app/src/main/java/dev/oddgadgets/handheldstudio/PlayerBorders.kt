@@ -19,9 +19,9 @@ object PlayerBorders {
 
     class Found(val name: String, val picture: IntArray)
 
-    private fun u32(b: ByteArray, o: Int) = ((b[o].toInt() and 255) shl 24) or ((b[o + 1].toInt() and 255) shl 16) or ((b[o + 2].toInt() and 255) shl 8) or (b[o + 3].toInt() and 255)
-    private fun u16(b: ByteArray, o: Int) = ((b[o].toInt() and 255) shl 8) or (b[o + 1].toInt() and 255)
-    private fun le32(b: ByteArray, o: Int) = (b[o].toInt() and 255) or ((b[o + 1].toInt() and 255) shl 8) or ((b[o + 2].toInt() and 255) shl 16) or ((b[o + 3].toInt() and 255) shl 24)
+    private fun u32(b: ByteArray, o: Int) = b.be32(o)
+    private fun u16(b: ByteArray, o: Int) = b.be16(o)
+    private fun le32(b: ByteArray, o: Int) = b.le32(o)
 
     /** Whether [head] (the file's first 0x40 bytes or more) is a GameCube disc image, plain or CISO. */
     fun isDisc(head: ByteArray): Boolean = head.size >= 0x20 && (String(head, 0, 4, Charsets.ISO_8859_1) == "CISO" || u32(head, 0x1C) == 0xC2339F3D.toInt())

@@ -33,7 +33,7 @@ class TbmSong private constructor(private val data: ByteArray, private val modul
     private val round by lazy { ChipDriver.round(part.hz, TbmPlayer(this) { _, _ -> }) }
     override val seconds get() = round.first
     override fun player(): TunePlayer = ChipTune.of(this, part.hz, round, Math.round(part.hz * 60 * 16 / (part.speed * part.beat.coerceAtLeast(1))).toInt().coerceIn(20, 999)) { TbmPlayer(this, it) }
-    private fun text(at: Int): String? = tuneText(data.copyOfRange(at, at + TEXT).takeWhile { it.toInt() != 0 }.toByteArray())
+    private fun text(at: Int): String? = tuneText(data, at, TEXT)
 
     companion object {
         const val ENDING = "tbm"; const val PROGRAM = "Trackerboy"

@@ -159,13 +159,14 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit) {
             HorizontalDivider()
             TileGrid(vm, grid, held, spots.mapNotNull { sp -> sp.kept?.let { sp.key to it.id } }, picked, { picked = it }, 0.dp, pad.calculateBottomPadding(), Modifier.weight(1f)) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "add") {
+                    // Making one first, so it's in sight: it sat off the edge of this row.
                     ChipRow {
                         @Composable fun add(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean = true, onClick: () -> Unit) =
                             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = on, onClick = { vm.sfx(Sfx.CLICK); onClick() }) { GbIcon(icon); Text(label) }
+                        AppButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLICK); vm.drawBorder() }) { GbIcon(Icons.Default.Brush); Text("New frame or border") }
                         add("From the cartridge", CartridgeIcon, vm.busy == null) { vm.readBorder() }
                         add("From game files…", Icons.Default.FolderOpen, vm.busy == null) { files.launch(arrayOf("*/*")) }
                         add("Picture…", Icons.Default.Image) { picture.launch("image/*") }
-                        add("Draw a border", Icons.Default.Brush) { vm.drawBorder() }
                     }
                 }
                 spots.forEach { s ->

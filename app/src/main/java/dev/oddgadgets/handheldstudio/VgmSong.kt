@@ -48,7 +48,7 @@ class VgmSong private constructor(private val data: ByteArray, private val log: 
         private const val RATE = 44100.0; private const val MOST = 0x1000000
         /** Song, game, system and maker, each in English and Japanese; then the date, who made the file, and notes. */
         private const val TAGS = 11
-        private fun word(d: ByteArray, at: Int) = if (at + 4 > d.size) 0 else (d[at].toInt() and 255) or (d[at + 1].toInt() and 255 shl 8) or (d[at + 2].toInt() and 255 shl 16) or (d[at + 3].toInt() shl 24)
+        private fun word(d: ByteArray, at: Int) = if (at + 4 > d.size) 0 else d.le32(at)
         /** An offset in the header counts from where it's written; 0: there's none. */
         private fun offset(d: ByteArray, at: Int) = word(d, at).let { if (it <= 0 || it > d.size) 0 else at + it }
         private fun marked(d: ByteArray, at: Int, mark: String) = at >= 0 && d.size >= at + 4 && mark.indices.all { d[at + it] == mark[it].code.toByte() }

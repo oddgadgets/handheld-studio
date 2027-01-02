@@ -27,7 +27,7 @@ internal class LookFx(
             SaveStyle.PHONE, DeleteLook.ZOOM, EraseLook.WARP, PageLook.FADE, LibraryHit.WIGGLE)
         /** Super: always moving. A TV, the mosaic, a vacuum and a scoop for the photos; they bounce onto a pile and go in a puff of smoke, or a cartoon bang for good. */
         private val SGB = LookFx(LoadEffect.MOSAIC, PlugLook.PLUG, SendLook.VACUUM, BundleLook.SCOOP, CombineLook.PILE,
-            SaveStyle.DISK, DeleteLook.POOF, EraseLook.EXPLODE, PageLook.MOSAIC, LibraryHit.WIGGLE)
+            SaveStyle.DISK, DeleteLook.POOF, EraseLook.EXPLODE, PageLook.IRIS, LibraryHit.WIGGLE)
         /** Player: shows off its cubes: they fly in and build the photo, crash and burst into a new one, and it breaks back into them. */
         private val GBP = LookFx(LoadEffect.FLY, PlugLook.RING, SendLook.BITS, BundleLook.SCOOP, CombineLook.BURST,
             SaveStyle.FOLDER, DeleteLook.SHRED, EraseLook.EXPLODE, PageLook.SLIDE, LibraryHit.WIGGLE)

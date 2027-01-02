@@ -35,7 +35,7 @@ internal object PlayerBoot {
                 val env = if (rising) u * u * u else exp(-t / decay)
                 put(o + i, lp2 * 3 * env * vol, pan) }
         }
-        fun hz(semis: Int) = 440.0 * Math.pow(2.0, semis / 12.0)  // from A4
+        fun hz(semis: Int) = Pitch.hz(69.0 + semis)  // from A4
         // It lands: a deep knock.
         tone(GBP_LAND - 40, 400, 75.0, 0.55, 0.12, toHz = 42.0, attack = 2.0); noise(GBP_LAND - 40, 80, 0.3, 0.025)
         // Each step: a knock and a whole-step cluster, walking down in whole tones, leaping up every fourth.

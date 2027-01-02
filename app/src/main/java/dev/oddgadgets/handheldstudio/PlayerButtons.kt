@@ -132,8 +132,9 @@ private fun Modifier.metal(gold: Boolean, enabled: Boolean, red: Boolean = false
     val face = if (red && gold) listOf(0xFF5C1210, 0xFFA82C24, 0xFFE46A58, 0xFFA82C24, 0xFF5C1210)
         else if (red) listOf(0xFF3A1212, 0xFF6C2624, 0xFF9A4640, 0xFF6C2624, 0xFF3A1212)
         else if (saves) listOf(0xFF1E4A16, 0xFF3C8A2C, 0xFF86D66A, 0xFF3C8A2C, 0xFF1E4A16)
-        else if (gold) listOf(0xFF5E5010, 0xFFA89430, 0xFFE0D470, 0xFFA89430, 0xFF5E5010)
-        else listOf(0xFF3E4044, 0xFF7C7E84, 0xFFB0B2B8, 0xFF7C7E84, 0xFF3E4044)
+        else if (gold) listOf(0xFF5E5010, 0xFF9A8828, 0xFFC8B850, 0xFF9A8828, 0xFF5E5010)
+        // Its glow kept dim enough for white words across the middle (it was 2:1 there; now about 3.5:1, with their dark edge).
+        else listOf(0xFF34363A, 0xFF64666C, 0xFF888A90, 0xFF64666C, 0xFF34363A)
     val i = 2.6f * l; val inner = Size(w - 2 * i, h - 2 * i); val ri = CornerRadius(maxOf(0f, r - i))
     drawRoundRect(Brush.horizontalGradient(face.map { Color(it).copy(alpha = a) }, i, w - i), Offset(i, i), inner, ri)
     drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f * a), Color.Transparent, Color.Black.copy(alpha = 0.25f * a)), i, h - i), Offset(i, i), inner, ri)

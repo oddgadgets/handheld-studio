@@ -27,8 +27,8 @@ internal object StereoVideo {
         val durationMs get() = frames * frameUs / 1000
     }
 
-    private fun u16(b: ByteArray, o: Int) = (b[o].toInt() and 255) or (b[o + 1].toInt() and 255 shl 8)
-    private fun u32(b: ByteArray, o: Int) = u16(b, o) or (u16(b, o + 2) shl 16)
+    private fun u16(b: ByteArray, o: Int) = b.le16(o)
+    private fun u32(b: ByteArray, o: Int) = b.le32(o)
     private fun id(b: ByteArray, o: Int) = String(b, o, 4, Charsets.ISO_8859_1)
 
     fun isAvi(b: ByteArray) = b.size > 12 && id(b, 0) == "RIFF" && id(b, 8) == "AVI "

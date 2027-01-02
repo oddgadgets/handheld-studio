@@ -210,13 +210,7 @@ class SoundFx {
         stems.values.forEach { runCatching { it?.release() } }; stems.clear()
     }
 
-    private fun build(pcm: ShortArray, stereo: Boolean = false): AudioTrack = AudioTrack.Builder()
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-        .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate)
-            .setChannelMask(if (stereo) AudioFormat.CHANNEL_OUT_STEREO else AudioFormat.CHANNEL_OUT_MONO).build())
-        .setTransferMode(AudioTrack.MODE_STATIC)
-        .setBufferSizeInBytes(pcm.size * 2)
-        .build().also { it.write(pcm, 0, pcm.size) }
+    private fun build(pcm: ShortArray, stereo: Boolean = false): AudioTrack = pcmTrack(rate, stereo, pcm = pcm, game = true, effect = true)
 
     /** One sound part: a square wave (duty 0.125–0.5) or noise, with a frequency sweep and a volume fade. */
     private class Tone(val ms: Int, val hz: Double, val toHz: Double = hz, val duty: Double = 0.5, val vol: Double = 0.5, val fade: Double = 1.0, val noise: Boolean = false)

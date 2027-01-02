@@ -264,7 +264,7 @@ internal fun SettingsScreen(
                             }
                             // The camera's own lettering and Mario Paint's, once read off a cartridge or game file.
                             if (vm.gbMode && !vm.playerLook && !vm.ctrLook && vm.gameFonts.isNotEmpty()) Column {
-                                SettingRow("Font", icon = Icons.Default.TextFields, subtitle = "From your games: experimental") {}
+                                SettingRow("Font", icon = Icons.Default.TextFields, subtitle = "Letters from your games, still a try-out") {}
                                 ChipRow {
                                     PxChip(vm.cameraFont == null, { vm.pickCameraFont(null) }, label = { Text("Theme") }, modifier = Modifier.chosen(vm.cameraFont == null))
                                     vm.gameFonts.forEach { (n, _) -> PxChip(vm.cameraFont == n, { vm.pickCameraFont(n) }, label = { Text(n) }, modifier = Modifier.chosen(vm.cameraFont == n)) }

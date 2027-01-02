@@ -18,8 +18,8 @@ object CtrPhoto {
 
     // --- reading ---
 
-    private fun u16(b: ByteArray, o: Int) = (b[o].toInt() and 255 shl 8) or (b[o + 1].toInt() and 255)
-    private fun u32(b: ByteArray, o: Int) = (u16(b, o) shl 16) or u16(b, o + 2)
+    private fun u16(b: ByteArray, o: Int) = b.be16(o)
+    private fun u32(b: ByteArray, o: Int) = b.be32(o)
     private val TYPE_SIZE = intArrayOf(0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8, 4, 8)
     private fun size(type: Int, count: Int) = (if (type in 1..12) TYPE_SIZE[type] else 1) * count
 

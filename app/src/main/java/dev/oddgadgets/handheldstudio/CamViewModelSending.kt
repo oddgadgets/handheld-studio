@@ -105,7 +105,7 @@ fun CamViewModel.drawNew(paint: Boolean = false) {
  */
 fun CamViewModel.drawBorder(from: KeptFrame? = null) = viewModelScope.launch {
     sfx(Sfx.OPEN)
-    if (from == null) { val wide = borderJob("Draw a border", null, around = true, size = "Wide"); drawing = borderJob("Draw a border", null, around = false, size = "Thin", others = listOf(wide)); return@launch }
+    if (from == null) { val wide = borderJob("New frame or border", null, around = true, size = "Border"); drawing = borderJob("New frame or border", null, around = false, size = "Frame", others = listOf(wide)); return@launch }
     val src = withContext(Dispatchers.IO) { keptPicture(from, PRINT_FRAME) }
     drawing = borderJob("Draw on ${from.name}", src, from.around, from.player, from.takeIf { it.own && it.shades })
 }

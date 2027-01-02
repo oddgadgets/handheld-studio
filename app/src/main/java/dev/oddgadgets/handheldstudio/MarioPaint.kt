@@ -135,7 +135,7 @@ object MarioPaint {
     internal fun unpack(file: ByteArray): ByteArray? {
         if (file.size !in 0x8000..0x20200) return null
         val data = SuperBorders.plain(file)
-        fun word(at: Int) = (data[at].toInt() and 255) or (data[at + 1].toInt() and 255 shl 8)
+        fun word(at: Int) = data.le16(at)
         val end = SIZE_AT + 2 + word(SIZE_AT)
         if (word(SIZE_AT) and 1 != 0 || end !in BITS_AT + 2..0x8000) return null
         // Two words a node: where 0 and 1 lead, or 0 and the byte it stands for.

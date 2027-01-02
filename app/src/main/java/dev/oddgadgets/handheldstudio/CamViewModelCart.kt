@@ -217,15 +217,18 @@ fun CamViewModel.pickReviveLook(l: ReviveLook?) = reviveFx.set(l)
 /** The photos at [indices] (cartridge or library) go, as [look]; then [then] changes what's shown. [soft]: they can be recovered. */
 internal suspend fun CamViewModel.animateOut(indices: Set<Int>, soft: Boolean, look: DeleteLook = deleteLook, then: suspend () -> Unit) {
     withContext(Dispatchers.Main) {
-        // Outside GB mode they just fade.
-        val l = if (gbMode) look else if (soft) DeleteLook.STAMP else DeleteLook.EXPLODE
+        // Outside GB mode they just fade. With deleted photos shown it stays where it is, marked: a look that takes it away stamps it instead.
+        val l = (if (gbMode) look else if (soft) DeleteLook.STAMP else DeleteLook.EXPLODE).let { if (soft && showDeleted && !it.marks) DeleteLook.STAMP else it }
         if (l == DeleteLook.OFF) { sfx(Sfx.CLICK); then(); return@withContext }
         stamping = soft; outLook = l
         exploding = indices
         sfx(when (l) { DeleteLook.STAMP -> Sfx.STAMP; DeleteLook.EXPLODE -> Sfx.EXPLODE; DeleteLook.CORRUPT -> Sfx.GLITCH; DeleteLook.GLITCH -> Sfx.DYING; DeleteLook.TEAR -> Sfx.CLICK; else -> Sfx.SWISH })
         // A fade is all there at once, and over sooner than any of the looks.
-        val ms = if (!gbMode) FADE_MS + 20L else l.ms + 60L * (indices.size - 1).coerceAtMost(10)
-        if (l == DeleteLook.SHRED) { repeat((ms / 90).toInt()) { sendTick(0.5f + 0.2f * (it % 2)); kotlinx.coroutines.delay(90) }; kotlinx.coroutines.delay(ms % 90) }
+        // Deleted photos shown and a look with a marked state of its own: into that, and it stays ([MarkFx]).
+        val marking = gbMode && soft && showDeleted && l.ownMark
+        val ms = if (!gbMode) FADE_MS + 20L else (if (marking) l.markMs else l.ms) + 60L * (indices.size - 1).coerceAtMost(10)
+        if (marking) { repeat((ms / 120).toInt()) { sendTick(0.3f + 0.1f * (it % 3)); kotlinx.coroutines.delay(120) }; kotlinx.coroutines.delay(ms % 120) }
+        else if (l == DeleteLook.SHRED) { repeat((ms / 90).toInt()) { sendTick(0.5f + 0.2f * (it % 2)); kotlinx.coroutines.delay(90) }; kotlinx.coroutines.delay(ms % 90) }
         else if (l == DeleteLook.POOF) { val at = (l.ms * POOF_AT).toLong(); kotlinx.coroutines.delay(at); sfx(Sfx.POP); sendTick(0.8f); kotlinx.coroutines.delay(ms - at) }
         // The rot crackles, closer and closer together; then a jolt for each twitch, weaker and weaker.
         else if (l == DeleteLook.GLITCH) { val run = l.ms - 50f; var at = 0f; suspend fun to(q: Float) { kotlinx.coroutines.delay(((q - at) * run).toLong().coerceAtLeast(1)); at = q }
@@ -362,6 +365,7 @@ internal suspend fun CamViewModel.revive(indices: Set<Int>) = withContext(Dispat
     reviving = indices
     // Developing: it comes up tick by tick, and the chime is for the finished picture.
     if (l == ReviveLook.GLOW) { sfx(Sfx.HEAVENLY); kotlinx.coroutines.delay(l.ms) }
+    else if (l == ReviveLook.REWIND && showDeleted && deleteLook.ownMark) { sfx(Sfx.SWISH); kotlinx.coroutines.delay(deleteLook.markMs); sfx(Sfx.LAND) }
     else if (l == ReviveLook.REWIND) { val ms = deleteLook.backMs; val all = deleteLook.ms
         // The ticks of the way out, backwards, and then it's in its place.
         sfx(Sfx.SWISH); var at = 0L
@@ -380,6 +384,8 @@ fun CamViewModel.recoverPhoto(photo: CameraSave.Photo) = recoverPhotos(listOf(ph
  * free slot and added to the album the camera has now.
  */
 fun CamViewModel.recoverPhotos(list: List<CameraSave.Photo>) {
+    // An Undo still offered would undo what's been done another way by now.
+    undoOffer = null
     cardBinOf(list).takeIf { it.isNotEmpty() }?.let { recoverCard(it) }
     val own = list.filter { it.inLibrary && it.deleted }
     if (own.isNotEmpty()) unbin(own.mapNotNull { libraryItem(it)?.id }, own.mapNotNull { it.stereo?.uri?.toString() })
@@ -462,6 +468,7 @@ private fun CamViewModel.writeInfo(p: CameraSave.Photo, doing: String, make: (By
 
 /** Wipes deleted photos' pictures from the camera for good: they can't be recovered after this. */
 fun CamViewModel.forgetPhotos(list: List<CameraSave.Photo>) {
+    undoOffer = null
     // Photos on this phone; the SD card's bin. Never the cartridge's along with them.
     if (list.any { it.inLibrary || it.stereo != null }) { viewModelScope.launch {
         list.filter { !it.inLibrary && it.deleted }.takeIf { it.isNotEmpty() }?.let { forgetCard(it) }

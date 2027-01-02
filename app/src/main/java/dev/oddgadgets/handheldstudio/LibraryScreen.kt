@@ -134,8 +134,9 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                                 shelf == Shelf.CARD -> "Nothing for Handheld Studio on this card"; counts.isNotEmpty() -> "$counts on this phone"; else -> "" },
                             onSaveAll = if (ready) ({ vm.saveStereoFiles(live) }) else null,
                             onShareAll = if (ready) ({ scope.launch { shareStereo(context, vm, live) }; Unit }) else null,
-                            showAll = live.isNotEmpty(), hint = if (photos.isEmpty()) "" else null,
-                            showDeleted = if (bin > 0 || shelf == Shelf.CARD && vm.cardBin.isNotEmpty() && vm.binHours != 0) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
+                            showAll = live.isNotEmpty(), hint = if (photos.isEmpty()) "" else null, picking = picked.isNotEmpty(),
+                            // There whenever something can go in the bin, only usable once something has: the page doesn't jump at the first delete.
+                            showDeleted = if (photos.isNotEmpty() && vm.binHours != 0) vm.showDeletedOn else null, onShowDeleted = if (bin > 0 || shelf == Shelf.CARD && vm.cardBin.isNotEmpty()) ({ vm.toggleShowDeleted() }) else null, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
                             more = { StereoShelfButtons(vm, card = shelf == Shelf.CARD) })
                     } else {
                     PhotosHeader(null,
@@ -143,19 +144,19 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                             bin.let { b -> if (b > 0) " · $b in the bin" else "" },
                         onSaveAll = if (ready) ({ vm.askSaveAll(photos) }) else null,
                         onShareAll = if (ready) ({ sharePhotos(context, scope, vm, photos); Unit }) else null,
-                        showAll = photos.isNotEmpty(), hint = if (photos.isEmpty()) "" else null,
-                        showDeleted = if (bin > 0) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
+                        showAll = photos.isNotEmpty(), hint = if (photos.isEmpty()) "" else null, picking = picked.isNotEmpty(),
+                        showDeleted = if (photos.isNotEmpty() && vm.binHours != 0) vm.showDeletedOn else null, onShowDeleted = if (bin > 0) ({ vm.toggleShowDeleted() }) else null, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
                         // Only once there's enough to look for something in.
                         search = if (everything.size > 12 || vm.search.isNotEmpty()) vm.search else null, onSearch = { vm.search = it.take(40) },
                         more = {
                             ChipRow {
-                                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.drawNew(paint) }) { GbIcon(Icons.Default.Brush); Text("New drawing") }
-                                if (paint) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.CLICK); openSave.launch(arrayOf("*/*")) }) {
-                                    GbIcon(Icons.Default.FolderOpen); Text("Open save…")
-                                }
                                 // Any picture of the phone's, turned into a Game Boy photo: there for everyone, with or without a camera cartridge.
                                 if (!paint) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { pickPicture.launch("image/*") }) {
                                     GbIcon(Icons.Default.FolderOpen); Text("Add a picture…")
+                                }
+                                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.drawNew(paint) }) { GbIcon(Icons.Default.Brush); Text("New drawing") }
+                                if (paint) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.CLICK); openSave.launch(arrayOf("*/*")) }) {
+                                    GbIcon(Icons.Default.FolderOpen); Text("Open save…")
                                 }
                                 if (!paint) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { fromPrinter = true }) {
                                     GbIcon(Icons.Default.Print); Text("Printer adapter…")

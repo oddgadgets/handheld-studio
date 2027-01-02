@@ -65,6 +65,7 @@ internal fun LineUpControls(vm: CamViewModel, line: LineUp, photos: List<CameraS
             if (line.shifts.any { it != 0 to 0 }) AppTextButton(shape = btnShape(), onClick = { vm.sfx(Sfx.CLICK); line.shifts = List(photos.size) { 0 to 0 } }) { Text("Reset") }
         }
         ChipRow { photos.indices.forEach { k -> PxChip(line.moving == k, { vm.sfx(Sfx.CLICK); line.moving = if (line.moving == k) null else k }, { Text(names[k]) }) } }
-        if (line.moving != null) Text("Drag the picture to move it.", style = MaterialTheme.typography.bodySmall)
+        // What the numbers are for, before one is picked.
+        Text(if (line.moving != null) "Drag the picture to move it." else "Pick a photo if it's not in line with the others.", style = MaterialTheme.typography.bodySmall)
     }
 }

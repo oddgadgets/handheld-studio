@@ -39,6 +39,9 @@ fun Tune.about(more: String? = null) = about(program, seconds, listOfNotNull(all
 fun about(program: String, seconds: Double? = null, more: String? = null): String =
     listOfNotNull(tr(program), seconds?.let { s -> Math.round(s).toInt().coerceAtLeast(1).let { "%d:%02d".format(it / 60, it % 60) } }, more).joinToString(" · ")
 /** A text in a song file; none when it's empty or "<?>", as GBS files write what they don't know. */
+/** A name field of [len] bytes at [at], up to its first 0: GBS and Trackerboy keep their titles so. */
+internal fun tuneText(b: ByteArray, at: Int, len: Int): String? = tuneText(b.copyOfRange(at, at + len).takeWhile { it.toInt() != 0 }.toByteArray())
+
 internal fun tuneText(b: ByteArray, /** Keeps U+001F, which stands for a new line. */ breaks: Boolean = false): String? = String(b, Charsets.UTF_8).let { if ('\uFFFD' in it) String(b, Charsets.ISO_8859_1) else it }.filter { !it.isISOControl() || breaks && it == '\u001F' }.trim().takeIf { it.isNotEmpty() && it != "<?>" }
 /** Song [i] of a file: its own name, else its number there. */
 internal fun Tune.calledIn(i: Int) = own ?: tr("Song ${(this as? GbsSong)?.number ?: (i + 1)}")

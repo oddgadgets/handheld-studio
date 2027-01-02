@@ -36,7 +36,7 @@ class GbsSong private constructor(private val data: ByteArray, val number: Int, 
     /** How often its player is called: by the timer, or each time the screen is done. */
     private val hz get() = if (timer and 4 == 0 || timer and 0x78 == 0x40) ChipSource.SCREEN else 262144.0 / intArrayOf(64, 1, 4, 16)[timer and 3] / (256 - byte(14)) * if (timer and 0x80 != 0) 2 else 1
 
-    private fun text(at: Int): String? = tuneText(data.copyOfRange(at, at + TEXT).takeWhile { it.toInt() != 0 }.toByteArray())
+    private fun text(at: Int): String? = tuneText(data, at, TEXT)
 
     internal fun console(apart: Boolean = false): MiniGb { val rom = cartridge(); val color = timer and 0x80 != 0 || (DATA until data.size - 1).any { byte(it) == 0xE0 && byte(it + 1) == 0x70 }
         return MiniGb(rom.size / BANK, MiniGb.GBS, superGb = false, color = color) { n -> rom.copyOfRange(n * BANK, (n + 1) * BANK) }.also { gb -> gb.apu = GbApu(GbRecorder.RATE, color).also { it.apart = apart } } }

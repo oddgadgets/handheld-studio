@@ -179,7 +179,8 @@ class SongUge(private val hz: Double, /** LSDj sets its waves going again all th
 
     companion object {
         private fun half(p: Int) = (12 * log2(2004.0 / (2048 - minOf(p, 2047)))).coerceIn(0.0, 71.0)
-        private fun speed(r: Int) = log2(524288.0 / (if (r and 7 == 0) 0.5 else (r and 7).toDouble()) / (1 shl (r shr 4) + 1))
+        /** How fast the noise channel's register [r] (NR43) clocks its shift register, as log2 of hertz: 524288 / r / 2^(s+1). */
+        internal fun speed(r: Int) = log2(524288.0 / (if (r and 7 == 0) 0.5 else (r and 7).toDouble()) / (1 shl (r shr 4) + 1))
         private val NOISES = DoubleArray(64) { speed(HugePlayer.poly(it)) }
         private fun noise(r: Int): Int { val s = speed(r); return NOISES.indices.minBy { abs(NOISES[it] - s) } }
     }

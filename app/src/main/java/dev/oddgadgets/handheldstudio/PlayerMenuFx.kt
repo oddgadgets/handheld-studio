@@ -27,7 +27,7 @@ internal object MenuIn {
     /** One frame of the console, in ms. */
     private const val F = 1000f / 60f
     const val STEP = 2 * F; const val TURN = 19 * F; private const val UP = 12 * F; private const val DOWN = 7 * F
-    private fun ease(v: Float) = v.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+    private fun ease(v: Float) = smoothstep(v)
     /** Until the last of [n] lies flat. */
     fun ms(n: Int) = STEP * (n - 1).coerceAtLeast(0) + TURN + 5 * F
     /** How far icon [k] still has to turn, [t] ms in: 90 degrees to 0. */

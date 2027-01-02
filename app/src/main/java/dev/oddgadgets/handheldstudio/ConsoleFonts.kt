@@ -262,7 +262,7 @@ object CartFont {
 object VwfFont {
     /** The fonts in [bank] (16 KB, seen at 0x4000), each in the kept form: table size / 128, recode table, widths, bitmaps. */
     fun find(bank: ByteArray): List<ByteArray> {
-        fun u16(o: Int) = (bank[o].toInt() and 255) or ((bank[o + 1].toInt() and 255) shl 8)
+        fun u16(o: Int) = bank.le16(o)
         val out = ArrayList<ByteArray>()
         for (o in 0 until bank.size - 7) {
             val attr = bank[o].toInt() and 255

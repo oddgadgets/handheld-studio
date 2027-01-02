@@ -248,12 +248,14 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 // The songs that come with Mario Paint are out of the user's own game file.
                 val l = vm.paintSound?.songs.orEmpty()
                 fun kind(what: String, icon: ImageVector) = item(key = "make$what") { Row(movesOver(vm).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { GbIcon(icon); Text(what, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f)) } }
-                if (vm.keptSongs.isEmpty() && l.isEmpty()) item(key = "noneKept") { Text("None yet.", style = MaterialTheme.typography.bodyMedium, modifier = movesOver(vm)) }
+                if (vm.keptSongs.isEmpty()) item(key = "noneKept") { Text("None yet.", style = MaterialTheme.typography.bodyMedium, modifier = movesOver(vm)) }
                 // The icons they have on an SD card's page too.
                 if (lsdjs.isNotEmpty()) kind(LsdjSave.PROGRAM, Icons.Default.VideogameAsset); kept("lsdj", lsdjs)
-                if (paints.isNotEmpty() || l.isNotEmpty()) kind(MarioPaint.NAME, Icons.Default.Brush); kept("paint", paints)
-                items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, f.about(), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f) + remix(f) + lists("paint:${f.name}", f), { save(f) }, moves = movesOver(vm)) }
+                if (paints.isNotEmpty()) kind(MarioPaint.NAME, Icons.Default.Brush); kept("paint", paints)
                 if (others.isNotEmpty()) { kind("Other songs", Icons.Default.MusicNote); kept("others", others) }
+                // Not the user's: the game's own, under a heading of their own.
+                if (l.isNotEmpty()) item(key = "paintGameLabel") { GroupLabel("Came with Mario Paint", movesOver(vm)) }
+                items(l, key = { "paint${it.name}" }) { f -> SongRow(vm, f.name, f.about(), vm.playingSong == "paint:${f.name}", { vm.playSong("paint:${f.name}", f, l.map { "paint:${it.name}" to it }) }, painted(f) + remix(f) + lists("paint:${f.name}", f), { save(f) }, moves = movesOver(vm)) }
             }
         }
     }

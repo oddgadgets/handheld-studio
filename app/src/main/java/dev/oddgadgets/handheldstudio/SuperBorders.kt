@@ -50,7 +50,7 @@ object SuperBorders {
     /** Some copiers put 512 bytes of their own in front. */
     /** Without the 512 bytes a copier put in front. */
     internal fun plain(file: ByteArray) = if (file.size % 1024 == 512) file.copyOfRange(512, file.size) else file
-    private fun word(b: ByteArray, at: Int) = (b[at].toInt() and 0xFF) or ((b[at + 1].toInt() and 0xFF) shl 8)
+    private fun word(b: ByteArray, at: Int) = b.le16(at)
 
     /**
      * Words as they are, except the marker (the first word): then a place in what's been unpacked and how many words to

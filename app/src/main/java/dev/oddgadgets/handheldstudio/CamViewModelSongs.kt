@@ -642,10 +642,7 @@ internal fun CamViewModel.songSound(p: TunePlayer, progress: (Float) -> Unit): C
         val pcm = SongAudio.Pcm.of(raw, RATE, len.frames, len.fade); return Clip.Sound(len.frames * 1_000_000L / RATE, SongAudio.aac(pcm) { progress(0.7f + it * 0.3f) }) } finally { raw.delete() } }
 
 /** Music as it's made or read: writing waits while its buffer ([frames]) is full. */
-private fun streamTrack(rate: Int, frames: Int) = android.media.AudioTrack.Builder()
-    .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-    .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build())
-    .setTransferMode(android.media.AudioTrack.MODE_STREAM).setBufferSizeInBytes(frames * 4).build()
+private fun streamTrack(rate: Int, frames: Int) = pcmTrack(rate, stereo = true, bytes = frames * 4)
 
 /** Whether what plays can be changed: an LSDj song in LSDj, a Mario Paint one in its editor. */
 val CamViewModel.canEditPlaying get() = playingTune.let { it is LsdjSave.SongFile || it is PaintSong }

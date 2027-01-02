@@ -260,6 +260,15 @@ fun CombineOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
             if (t < meet + MERGE * 0.4f) drawBurst(crashed, pics, List(n, c::glass),
                 List(n) { burstAt(it, Burst.CRASH) }, if (join) end(c.shots[0]) else Size(w, h), merged[0], Burst.grid(c.result.width, c.result.height), mid, whole)
         } else if (t < meet + MERGE * 0.4f) {
+            // Pile up: a shelf slides in under where they land, so the pile lies on something; it drops away once they're one.
+            if (c.look == CombineLook.PILE) {
+                val wide = snap(maxOf(whole.width, w) * 1.3f); val thick = 3 * cell; val top = snap(mid.y + whole.height / 2f)
+                val x = snap(mid.x - wide / 2f) - snap((1f - ((t - GATHER * 0.4f) / (GATHER * 0.6f)).coerceIn(0f, 1f)).let { it * it } * (size.width / 2f + wide))
+                val fall = ((t - meet) / (MERGE * 0.4f)).coerceIn(0f, 1f).let { snap(it * it * size.height * 0.6f) }
+                fxRect(shades[3], Offset(x + cell, top + thick + fall), Size(wide, cell), cell)
+                fxRect(shades[3], Offset(x, top + fall), Size(wide, thick), cell)
+                fxRect(shades[1], Offset(x + cell, top + fall + cell), Size(wide - 2 * cell, cell), cell)
+            }
             val places = c.shots.mapIndexed { i, p ->
                 val from = homes[i]?.let { it - origin } ?: Offset(mid.x, size.height + h)
                 val to = target(i)
@@ -521,7 +530,6 @@ private fun channelPicture(p: CameraSave.Photo, channel: Int, gain: Float): andr
     return android.graphics.Bitmap.createBitmap(px, p.width, p.height, android.graphics.Bitmap.Config.ARGB_8888)
 }
 
-private fun ease(x: Float) = 1f - (1f - x.coerceIn(0f, 1f)).let { it * it * it }
 private fun lerp(a: Offset, b: Offset, f: Float) = Offset(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
 private fun quadTo(a: Offset, c: Offset, b: Offset, f: Float): Offset {
     val u = 1f - f

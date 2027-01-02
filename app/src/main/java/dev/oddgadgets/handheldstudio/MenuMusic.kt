@@ -15,10 +15,7 @@ internal object MenuMusic {
         listOf("F#2", "C#3", "E3", "A3"), listOf("G2", "D3", "A3", "B3"), listOf("E2", "B2", "F#3", "G3"), listOf("A2", "D3", "E3", "A3"))
     private val BELLS = listOf("D5", "E5", "F#5", "A5", "B5", "D6")
 
-    private fun hz(name: String): Double {
-        val n = "C C# D D# E F F# G G# A A# B".split(' ').indexOf(name.dropLast(1))
-        return 440.0 * 2.0.pow((n + 12 * (name.last().digitToInt() + 1) - 69) / 12.0)
-    }
+    private fun hz(name: String) = Pitch.hz(name)
 
     /** The loop's length in ms: the chords twice. */
     val loopMs = CHORDS.size * CHORD_MS * 2

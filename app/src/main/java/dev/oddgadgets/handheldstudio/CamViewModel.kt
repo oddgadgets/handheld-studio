@@ -687,6 +687,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     fun lsdjTouched() { lsdjAt = android.os.SystemClock.uptimeMillis() }
     /** The page on screen (for the 3DS music's mix). */
     var shownPage by mutableStateOf(Page.ALBUM)
+    /** The pages come through to get to it, for Back; kept here so a new look's screen has them too. */
+    var pageTrail: List<Page> = emptyList()
     /** The 3D camera: counting down (1) or sliding (2), else 0 (for the 3DS music). */
     var stereoShot by mutableIntStateOf(0)
     /** When the app began building itself up after the 3DS intro ([LocalBuild]), and the ms since (-1 = not building). */
@@ -779,11 +781,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
                     val ram = if (paint) paintMusic else null
                     val p = if (paint) { val c = chip ?: PaintTunes.play(ram ?: ByteArray(0x10000), n).also { chip = it }; c.fill(raw); (sampler ?: Resampler(640).also { sampler = it }).next(raw) }
                         else if (!whole) mixed.also { ctrMix().let { (t, parts) -> ctr.fill(it, t, parts) } } else pcm ?: MenuMusic.render().also { pcm = it }
-                    val t = track ?: android.media.AudioTrack.Builder()
-                        .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                        .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setSampleRate(MenuMusic.RATE)
-                            .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build())
-                        .setTransferMode(android.media.AudioTrack.MODE_STREAM).setBufferSizeInBytes(chunk * 2 * 3).build().also { track = it }
+                    val t = track ?: pcmTrack(MenuMusic.RATE, stereo = true, bytes = chunk * 2 * 3, game = true).also { track = it }
                     if (t.playState != android.media.AudioTrack.PLAYSTATE_PLAYING) t.play()
                     // Out at once, or it lies over the start of a song; in over 8 s; quiet under the app (0.7 at most).
                     val step = if (paint) if (wantNow) 0.1 / 0.4 else -0.1 / 0.4 else if (wantNow) 0.1 / (if (!whole) 3 else 8) else -0.1 / 0.4
@@ -1012,9 +1010,20 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             androidx.compose.runtime.snapshotFlow { gbMode to theme }.drop(1).collectLatest { (retro, t) ->
                 do kotlinx.coroutines.delay(800) while (modeSwitching || introStartedAt != null || unlocking.isLocked || pageTurn != null || pageSwap != null)
+                // Some launchers end the app's task when the icon switches: it then opens where it was, without its intro.
+                prefs.edit().putString("iconPage", shownPage.name + "|" + (settingsPage ?: "") + "|" + System.currentTimeMillis()).commit()
                 kotlinx.coroutines.withContext(Dispatchers.IO) { LauncherIcon.apply(ctx, retro, t) }
             }
         }
+    }
+    /** The page the app was on when the icon switched, if it's being opened again right after ([iconPage]); read once. */
+    internal fun cameBack(): Boolean {
+        val k = prefs.getString("iconPage", null) ?: return false; prefs.edit().remove("iconPage").apply()
+        val (page, sub, at) = k.split("|").takeIf { it.size == 3 } ?: return false
+        if (System.currentTimeMillis() - (at.toLongOrNull() ?: 0) > 15_000) return false
+        val p = Page.entries.firstOrNull { it.name == page } ?: return false
+        wantPage = p; if (p == Page.SETTINGS && sub.isNotEmpty()) settingsPage = sub
+        return true
     }
     /** Where the bar at the bottom starts (Super, 3DS), root pixels: a page turn stays above it. */
     var dockTop: Float? = null

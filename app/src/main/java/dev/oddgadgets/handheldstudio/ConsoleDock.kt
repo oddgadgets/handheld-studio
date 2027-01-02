@@ -107,6 +107,10 @@ internal object Wood {
 private fun SuperDock(page: Page, onGo: (Page) -> Unit, placed: (Page, androidx.compose.ui.layout.LayoutCoordinates) -> Unit, onMenu: () -> Unit) {
     val cellPx = (LocalScreenGrid.current?.cellPx ?: 4).toFloat()
     val cell = with(LocalDensity.current) { cellPx.toDp() }
+    // Tiles as big as there's room for (big text makes every cell bigger): 17 cells, down to 13 round the 11-cell drawing.
+    val n = MenuPages.shown.size + 1
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val side = (((wide / cell).toInt() - 10) / n - 2).coerceIn(13, 17)
     Row(
         Modifier.fillMaxWidth()
             .drawWithCache {
@@ -126,16 +130,15 @@ private fun SuperDock(page: Page, onGo: (Page) -> Unit, placed: (Page, androidx.
             .padding(start = cell * 5, end = cell * 5, top = cell * 6, bottom = cell * 5),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
-        SuperTile("Menu", "Menu", null, false, cell, cellPx) { onMenu() }
-        MenuPages.shown.forEach { p -> Box(Modifier.onGloballyPositioned { placed(p, it) }.knocked(p)) { SuperTile(p.name, p.label, superTint(p), p == page.home, cell, cellPx) { onGo(p) } } }
+        SuperTile("Menu", "Menu", null, false, cell, cellPx, side) { onMenu() }
+        MenuPages.shown.forEach { p -> Box(Modifier.onGloballyPositioned { placed(p, it) }.knocked(p)) { SuperTile(p.name, p.label, superTint(p), p == page.home, cell, cellPx, side) { onGo(p) } } }
     }
 }
 
 /** A tile: black outline, white rim, its colour, a hard shadow down-right. [tint] null = pressed into the wood. Picked = pushed down onto its shadow. */
 @Composable
-private fun SuperTile(icon: String, label: String, tint: Color?, picked: Boolean, cell: Dp, c: Float, onClick: () -> Unit) {
+private fun SuperTile(icon: String, label: String, tint: Color?, picked: Boolean, cell: Dp, c: Float, side: Int = 17, onClick: () -> Unit) {
     val down by animateFloatAsState(if (picked) 1f else 0f, spring(dampingRatio = 0.4f, stiffness = 900f), label = "tile")
-    val side = 17
     Box(Modifier.size(cell * (side + 2)).tap(label, picked, onClick)) {
         val push = kotlin.math.round(down * 2f) * c
         Box(Modifier.size(cell * side)

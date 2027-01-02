@@ -260,7 +260,7 @@ enum class BundleLook(val label: String) { SCOOP("Scooped up"), GULP("Swallowed"
  * passing, and takes each one in as it goes by ([homes] = their middles), then ends up at [hold] (its top left).
  */
 internal class Scoop(val homes: List<Offset>, val photo: Size, val w: Float, val h: Float, val screen: Size, val hold: Offset) {
-    private fun smooth(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+    private fun smooth(x: Float) = smoothstep(x)
     private val start = screen.height + h * 0.7f
     /** Its mouth's height at [t] ms. */
     fun top(t: Float) = start + (hold.y - start) * smooth(t / TRAVEL)

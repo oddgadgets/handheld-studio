@@ -246,18 +246,6 @@ internal suspend fun CamViewModel.showBackup(s: CameraSave, data: ByteArray, uri
         sfx(Sfx.SHUTTER)
 }
 
-/**
- * Made-up photos to try the app with, no reader or backup needed: a few drawn scenes opened like a backup (edits
- * stay in memory until Save backup writes them as a new file). Nothing of anyone's, nothing from a game.
- */
-fun CamViewModel.openSample() = viewModelScope.launch {
-    if (busy != null) return@launch
-    try {
-        val data = withContext(Dispatchers.Default) { SamplePhotos.save() }
-        showBackup(CameraSave(data), data, null, "Sample photos")
-    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
-}
-
 /** Everything in Handheld Studio as one file in Download, where it stays when the app goes. */
 fun CamViewModel.backUpAll() = viewModelScope.launch {
     if (busy != null) return@launch

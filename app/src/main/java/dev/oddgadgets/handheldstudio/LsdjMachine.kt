@@ -73,14 +73,8 @@ class LsdjMachine(rom: ByteArray, start: ByteArray, /** Runs as a Game Boy Color
 
     private fun loop() {
         runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO) }
-        val min = android.media.AudioTrack.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_OUT_STEREO, android.media.AudioFormat.ENCODING_PCM_16BIT)
-        val track = android.media.AudioTrack.Builder()
-            .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_GAME)
-                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setSampleRate(rate)
-                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build())
-            .setTransferMode(android.media.AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(maxOf(min * 2, rate * 4 * 240 / 1000)).build()
+        val min = pcmLeast(rate, stereo = true)
+        val track = pcmTrack(rate, stereo = true, bytes = maxOf(min * 2, rate * 4 * 240 / 1000), game = true)
         // Starts small, so a press is heard quickly, and grows a little each time the phone couldn't keep up.
         var wait = maxOf(min / 4, rate * 60 / 1000)
         track.setBufferSizeInFrames(wait)

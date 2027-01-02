@@ -57,7 +57,6 @@ fun PlainIntro(title: String, startedAt: Long, onDone: () -> Unit) {
     androidx.activity.compose.BackHandler { if (exitAt == null) exitAt = t }
     val e = exitAt
     val out = if (e == null) 0f else ((t - e).toFloat() / PLAIN_EXIT_MS).coerceIn(0f, 1f)
-    fun ease(x: Float) = 1f - (1f - x.coerceIn(0f, 1f)).pow(3)
     // Icon: a spring from small to full size (a little overshoot, settles), fading in over the first part.
     val q = (t / 520f).coerceIn(0f, 1f)
     val spring = 1f - exp(-5.5f * q) * kotlin.math.cos(2.2f * PI.toFloat() * q) * (1f - q)

@@ -271,9 +271,12 @@ object CartStamps {
 
     fun load(ctx: android.content.Context): List<Draw.Stamp> {
         java.io.File(ctx.filesDir, "stamps.bin").delete() // before 0.4.50: cut in the wrong places
-        return java.io.File(ctx.filesDir, FILE).takeIf { it.exists() }?.readBytes()?.let(::decode).orEmpty()
+        return load(ctx, FILE)
     }
-    fun store(ctx: android.content.Context, l: List<Draw.Stamp>) = java.io.File(ctx.filesDir, FILE).writeBytes(encode(l))
+    /** Stamps kept in the app's file [name]: the camera's faces, pictures and symbols all go this way. */
+    fun load(ctx: android.content.Context, name: String) = java.io.File(ctx.filesDir, name).takeIf { it.exists() }?.readBytes()?.let(::decode).orEmpty()
+    fun store(ctx: android.content.Context, name: String, l: List<Draw.Stamp>) = java.io.File(ctx.filesDir, name).writeSafely(encode(l))
+    fun store(ctx: android.content.Context, l: List<Draw.Stamp>) = store(ctx, FILE, l)
 }
 
 /**
@@ -295,8 +298,8 @@ object CartSymbols {
         return if (out.size >= 40) out else emptyList()
     }
 
-    fun load(ctx: android.content.Context) = java.io.File(ctx.filesDir, FILE).takeIf { it.exists() }?.readBytes()?.let(CartStamps::decode).orEmpty()
-    fun store(ctx: android.content.Context, l: List<Draw.Stamp>) = java.io.File(ctx.filesDir, FILE).writeBytes(CartStamps.encode(l))
+    fun load(ctx: android.content.Context) = CartStamps.load(ctx, FILE)
+    fun store(ctx: android.content.Context, l: List<Draw.Stamp>) = CartStamps.store(ctx, FILE, l)
 }
 
 /**
@@ -315,8 +318,8 @@ object CartPics {
         return if (out.size >= 12) CartBlock.run(two.copyOf(0x4000), 0x2000, 5, 5, 20) + out else emptyList()
     }
 
-    fun load(ctx: android.content.Context) = java.io.File(ctx.filesDir, FILE).takeIf { it.exists() }?.readBytes()?.let(CartStamps::decode).orEmpty()
-    fun store(ctx: android.content.Context, l: List<Draw.Stamp>) = java.io.File(ctx.filesDir, FILE).writeBytes(CartStamps.encode(l))
+    fun load(ctx: android.content.Context) = CartStamps.load(ctx, FILE)
+    fun store(ctx: android.content.Context, l: List<Draw.Stamp>) = CartStamps.store(ctx, FILE, l)
 }
 
 /**

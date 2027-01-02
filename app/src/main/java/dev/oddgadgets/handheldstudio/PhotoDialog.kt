@@ -308,6 +308,9 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                         }
                         if (sgb.any { it.id == vm.around }) inks(around = true)
                         if (sgb.any { it.id == vm.around && it.player }) PxChip(vm.playerStretch, { vm.togglePlayerStretch() }, { Text("Stretch") }, icon = Icons.Default.Fullscreen)
+                    }
+                    // What it's saved as on a row of its own: behind the colours and frames it was out of sight.
+                    ChipRow {
                         val sizes = ((if (l.enabled) LcdSpec.MIN_SCALE else 1)..10).toList()
                         MenuChip("Size: ×$sc", Icons.Default.PhotoSizeSelectLarge, sizes.map { "×$it" }, sizes.indexOf(sc)) { vm.updateScale(sizes[it]) }
                         if (p.stereo == null) MenuChip("Shape: ${tr(vm.shape.label)}", Icons.Default.CropSquare, ExportShape.entries.map { it.label }, vm.shape.ordinal) { vm.pickShape(ExportShape.entries[it]) }

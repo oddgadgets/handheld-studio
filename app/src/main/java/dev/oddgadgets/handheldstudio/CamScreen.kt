@@ -66,10 +66,12 @@ fun CamScreen(vm: CamViewModel) {
     // Photos being combined into one colour picture.
     var combining by remember { mutableStateOf<Combine?>(null) }
     var managePrinters by remember { mutableStateOf(false) }
-    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(Page.ALBUM) }
+    // From the view model: switching the look builds this screen anew, and it used to land on the Cartridge page then.
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(vm.shownPage) }
     var navOpen by remember { mutableStateOf(false) }
     // The pages you came through: back to the one before goes backwards, anywhere else is a step forward.
-    var trail by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(arrayListOf<Page>()) }
+    var trail by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(ArrayList(vm.pageTrail)) }
+    LaunchedEffect(trail) { vm.pageTrail = trail.toList() }
     fun go(want: Page, tapped: Boolean = false) {
         // With the SD card open, Library opens on its 3D photos (the tab still switches to Photos). Library tapped again
         // in the bar goes on to its next tab (owner); from the menu it only closes it, as any page does.
@@ -381,18 +383,17 @@ fun CamScreen(vm: CamViewModel) {
                     Column {
                         run {
                             val ready = vm.busy == null
-                            val sets by produceState(emptyList<List<CameraSave.Photo>>(), save, vm.findSets, vm.partial, vm.library.size) {
-                                value = if (vm.findSets && !vm.partial) withContext(Dispatchers.Default) { vm.colorSets(save) } else emptyList()
+                            // Both at once: HDR sets leave out the color sets' photos, and worked out apart one flashed up for a moment after each delete.
+                            val found by produceState(emptyList<List<CameraSave.Photo>>() to emptyList<List<CameraSave.Photo>>(), save, vm.findSets, vm.partial, vm.library.size) {
+                                value = if (vm.findSets && !vm.partial) withContext(Dispatchers.Default) { vm.colorSets(save).let { it to vm.hdrSets(save, it) } } else emptyList<List<CameraSave.Photo>>() to emptyList()
                             }
-                            val brackets by produceState(emptyList<List<CameraSave.Photo>>(), save, sets, vm.library.size) {
-                                value = if (vm.findSets && !vm.partial) withContext(Dispatchers.Default) { vm.hdrSets(save, sets) } else emptyList()
-                            }
+                            val (sets, brackets) = found
                             PhotosHeader(null, if (vm.partial) "${save.activeCount} of 30 photos · reading the rest…" else "${save.activeCount} of 30 photos · ${vm.saveSource}",
                                 onSaveAll = if (ready) ({ vm.askSaveAll() }) else null,
                                 onShareAll = if (ready) ({ sharePhotos(context, scope, vm, vm.bulkPhotos()); Unit }) else null,
                                 showDeleted = vm.showDeletedOn, onShowDeleted = if (vm.partial) null else ({ vm.toggleShowDeleted() }),
                                 // As in the Library: with nothing to save or hold, no Save all / Share all or hint.
-                                showAll = shown.isNotEmpty(), hint = if (shown.isEmpty()) "" else null,
+                                showAll = shown.isNotEmpty(), hint = if (shown.isEmpty()) "" else null, picking = picked.isNotEmpty(),
                                 sets = sets.map { l -> l.first().title.removePrefix("Photo ") + "–" + l.last().title.removePrefix("Photo ") to { vm.sfx(Sfx.OPEN); combining = Combine(l) } } +
                                     brackets.map { l -> "HDR set " + l.first().title.removePrefix("Photo ") + "–" + l.last().title.removePrefix("Photo ") to { vm.sfx(Sfx.OPEN); vm.mergeStart = Merge.Mode.HDR; vm.merging = l } })
                             // An opened backup that was edited: write it back.
@@ -613,14 +614,12 @@ internal sealed class ConfirmAction(val title: String, val text: String, val but
 }
 
 
-/** No reader: the app still does things. Made-up photos to try it with, or a picture of the phone's made into one. */
+/** No reader: the app still does things, with a picture of the phone's made into a photo. */
 @Composable
 private fun NoReaderCard(vm: CamViewModel) {
     Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("No reader?", style = MaterialTheme.typography.titleSmall)
-        ChipRow {
-            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.OPEN); vm.openSample() }) {
-                GbIcon(Icons.Default.AutoAwesome); Text("Try sample photos") }
+        ButtonRow {
             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); vm.askPicture = true; vm.wantPage = Page.LIBRARY }) {
                 GbIcon(Icons.Default.FolderOpen); Text("Add a picture…") }
         }
@@ -702,20 +701,20 @@ internal fun ReaderCard(vm: CamViewModel, onOpenBackup: () -> Unit, onSdCard: ()
             // Same height busy or not, so the album below never jumps when a read starts or ends. Just plugged in,
             // the lit button stays a moment for the bump, then the read's bar takes over.
             val busy = vm.busy?.takeIf { !holdBar }
-            Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
                 if (busy != null) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(busy, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     PxProgress(vm.progress)
-                } else if (!present) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                } else if (!present) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Nothing to read yet: what else there is to do.
                     var at by remember { mutableStateOf(Offset.Zero) }
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.openFrom = at; onOpenBackup() },
-                        modifier = Modifier.weight(1f).height(52.dp).onGloballyPositioned { at = it.boundsInRoot().center },
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp).onGloballyPositioned { at = it.boundsInRoot().center },
                         contentPadding = PaddingValues(horizontal = 4.dp)) {
                         GbIcon(Icons.Default.FolderOpen); Text("Open a file…", maxLines = 2)
                     }
                     // An SD card opens here like a cartridge: 3D photos, games, LSDj (Library is in the menu).
-                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); onSdCard() }, modifier = Modifier.height(52.dp),  // as wide as its words: they never break
+                    AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); onSdCard() }, modifier = Modifier.fillMaxHeight().heightIn(min = 52.dp),  // as wide as its words: they never break
                         contentPadding = PaddingValues(horizontal = 8.dp)) {
                         GbIcon(Icons.Default.SdCard); Text("SD card", maxLines = 1)
                     }

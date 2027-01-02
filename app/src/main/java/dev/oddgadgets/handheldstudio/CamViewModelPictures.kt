@@ -147,6 +147,8 @@ fun CamViewModel.putOverwrites(n: Int): Int {
 fun CamViewModel.putOnCamera(list: List<CameraSave.Photo>, back: Boolean = false) {
     val shown = save
     if (shown == null || (!readerPresent && fileCart == null)) { sfx(Sfx.ERROR); message = "Read the cartridge first."; return }
+    // Nothing (left) to put: not a wrong size.
+    if (list.isEmpty()) return
     val pics = list.filter { it.width == GbPicture.W && it.height == GbPicture.H }
     if (pics.isEmpty()) { sfx(Sfx.ERROR); message = "Only 128 × 112 photos fit on $cartName."; return }
     // Copies fly off to the cartridge and push into the cable for as long as the write takes.

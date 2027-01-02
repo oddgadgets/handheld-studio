@@ -152,6 +152,14 @@ abstract class AnimBase {
   fun merge() { libPage(3); vm.merging = cuts(); step(600)
     r.onAllNodes(hasText("Panorama", ignoreCase = true) and hasClickAction()).onFirst().performClick(); Thread.sleep(1500); step(600)
     r.onAllNodes(hasText("Add…", ignoreCase = true) and hasClickAction()).onFirst().performClick(); step(400); pop("merge") }
+  /** The Songs page's two windows, Make music and Add songs, in a few looks. */
+  fun songWindows() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).putBoolean("songsUnlocked", true).commit()
+    fun shot(n: String) { pop("tmp"); got += n to android.graphics.BitmapFactory.decodeFile(File(out, "tmp.png").path) }
+    for (n in listOf("plain", "DMG", "GBP", "CTR")) {
+      start("gbMode" to (n != "plain"), "theme" to (if (n == "plain") "DMG" else n), "intro" to "OFF"); hit("Later"); r.runOnUiThread { vm.wantPage = Page.SONGS }; step(900)
+      hit("Make music"); Thread.sleep(300); step(900); shot("$n make"); hit("Cancel"); step(700)
+      hit("Add songs"); Thread.sleep(300); step(900); shot("$n add"); hit("Cancel"); step(700) }
+    board("songWindows", 2, 4) }
   /** Dragging the photos of a panorama against each other, side by side and stacked, in a few looks. */
   fun panoDrag() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     start("gbMode" to true); hit("Later"); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(900)
@@ -205,6 +213,15 @@ abstract class AnimBase {
     val o = Bitmap.createBitmap(row.sumOf { it.width } + gap * (row.size + 1), h + 2 * gap, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(o); c.drawColor(0xFFDDE3E8.toInt()); var x = gap.toFloat()
     for (b in row) { val p = Paint(3).apply { shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(android.graphics.Matrix().apply { setTranslate(x, gap.toFloat()) }) } }; c.drawRoundRect(x, gap.toFloat(), x + b.width, gap + h.toFloat(), 28f, 28f, p); x += b.width + gap }
     File(out, "store-readme.png").outputStream().use { o.compress(Bitmap.CompressFormat.PNG, 100, it) }; board("storeShots", 3, 6) }
+  /** The README's second picture: drawing, the song editor and the Songs page, plain look, made-up things only. */
+  fun readmeMore() { org.robolectric.RuntimeEnvironment.setQualifiers("w411dp-h820dp-420dpi")
+    drawAll("readmeDraw", null); songEditor("readmeSong", null)
+    val all = got.toMap(); println("README shots ${all.keys}")
+    val h = 900; val gap = 36; val row = listOf("plain stamp", "plain more", "plain kept").mapNotNull { all[it] }.map { b -> Bitmap.createScaledBitmap(b, b.width * h / b.height, h, true) }
+    val o = Bitmap.createBitmap(row.sumOf { it.width } + gap * (row.size + 1), h + 2 * gap, Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(o); c.drawColor(0xFFDDE3E8.toInt()); var x = gap.toFloat()
+    for (b in row) { val p = Paint(3).apply { shader = android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply { setLocalMatrix(android.graphics.Matrix().apply { setTranslate(x, gap.toFloat()) }) } }
+      c.drawRoundRect(x, gap.toFloat(), x + b.width, gap.toFloat() + h, 28f, 28f, p); x += b.width + gap }
+    File(out, "readme-more.png").outputStream().use { o.compress(Bitmap.CompressFormat.PNG, 100, it) } }
   /** A colour picture coming apart into its shots, and an animation into its photos. */
   fun splitColor() { libPage(2); val c = shots(); vm.keepColor(c); step(4000); vm.splitColor(vm.library.first { it.color != null }.id); sheet("splitColor", 24, 70) }
   fun splitAnim() { libPage(2); vm.keepAnimation(photos.drop(3).take(3), 250); step(6000); vm.splitParts(vm.library.first { it.parts != null }.id); sheet("splitAnim", 24, 70) }
@@ -423,7 +440,7 @@ abstract class AnimBase {
       if (game != null) { hit("Music: 1"); snap("$n music"); hit("Tune 3"); check("$n tune", vm.paintTune == 3 && vm.paintMusic != null) }
       hit("Eraser"); now("Blinds"); step(330); got += "$n wiping" to front(); step(900); check("$n wiped", job.sheet.now.over.none { it != 0 }); hit("Undo", last = false); hit("Close"); snap("$n leaving"); hit("Back"); hit("Keep in library"); step(600); check("$n kept", vm.drawing == null && on?.any { it == 0xFFE03090.toInt() } == true && px!!.contentEquals(photo.pixels))
       // A border: shades only, in two sizes.
-      run { r.runOnUiThread { vm.drawBorder() }; step(900); repeat(5) { Thread.sleep(60); step(100) }; hit("Wide"); hit("Rectangle"); hit("5 px"); go(0.05f to 0.05f, 0.95f to 0.95f); hit("Line round photo"); snap("$n border"); hit("Close"); hit("Throw away"); check("$n thrown away", vm.drawing == null) }
+      run { r.runOnUiThread { vm.drawBorder() }; step(900); repeat(5) { Thread.sleep(60); step(100) }; hit("Border"); hit("Rectangle"); hit("5 px"); go(0.05f to 0.05f, 0.95f to 0.95f); hit("Line round photo"); snap("$n border"); hit("Close"); hit("Throw away"); check("$n thrown away", vm.drawing == null) }
       println("DRAW $n done, no words for $missed"); scen.close() }
     board(name, looks.size.coerceAtLeast(2), 20) }
   fun drawAllA() = drawAll("drawAllA", null, IntroStyle.DMG)
@@ -1100,10 +1117,10 @@ abstract class AnimBase {
   /** Borders as kept up to 0.4.54: one saved, and the picked one, not saved. */
   private val oldBorders = arrayOf<Pair<String, Any>>("savedBorders" to "[{\"name\":\"Old saved\",\"spec\":\"1,STRIPES,3,true,3,3,false,\\nSAVED ONE\\n\"}]", "frameSpec" to "2,DOTS,0,true,3,0,false,\nOLD ONE\n", "frame" to "MADE")
   private fun borderMaker(t: IntroStyle) { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().apply { oldBorders.forEach { putString(it.first, it.second as String) } }.commit(); inLook(t, 6); fun wait(n: Int) = repeat(n) { Thread.sleep(40); step(100) }
-    r.runOnUiThread { vm.wantPage = Page.FRAMES }; wait(20); println("\nBORDER choices ${frameChoices(vm).map { it.label }}"); hit("Draw a border"); wait(6)
+    r.runOnUiThread { vm.wantPage = Page.FRAMES }; wait(20); println("\nBORDER choices ${frameChoices(vm).map { it.label }}"); hit("New frame or border"); wait(6)
     fun tap(f: Float, g: Float) { r.onNodeWithContentDescription("Drawing").performTouchInput { down(androidx.compose.ui.geometry.Offset(width * f, height * g)); up() }; step(200) }
     hit("Fill"); hit("Checker"); tap(0.03f, 0.5f); hit("Line round photo"); hit("Text"); step(200); r.onNode(hasSetTextAction()).performTextInput("HELLO"); hit("♥"); step(200); tap(0.51f, 0.05f); snap("thin"); got += "thin all" to allWindows()
-    hit("Wide"); step(300); snap("wide"); hit("Thin"); step(300); hit("Keep"); wait(12); snap("kept"); println("\nBORDER kept ${vm.kept.map { "${it.name} ${it.around} ${it.own} ${it.shades}" }} frame ${vm.frame} said ${vm.message}"); vm.message = null
+    hit("Border"); step(300); snap("wide"); hit("Frame"); step(300); hit("Keep"); wait(12); snap("kept"); println("\nBORDER kept ${vm.kept.map { "${it.name} ${it.around} ${it.own} ${it.shades}" }} frame ${vm.frame} said ${vm.message}"); vm.message = null
     hit("Old saved"); wait(8); snap("old saved"); println("\nBORDER picked ${frameName(vm)} left ${RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).all.keys.filter { "order" in it || it == "frameSpec" }}")
     r.runOnUiThread { vm.drawPicked() }; wait(6); snap("drawn on"); hit("Stamp"); tap(0.05f, 0.5f); hit("Keep"); wait(12); snap("replaced"); println("\nBORDER after ${vm.frame} choices ${frameChoices(vm).map { it.label }}"); board("border$t", 2, 4) }
   /** Draw: a stamp put down, dragged away again from its edge, Undo puts it back, a pen line fixes it. */
@@ -1443,6 +1460,64 @@ abstract class AnimBase {
     for (k in 0 until 10) { val at = vm.deleteLook.backMs * k / 9 + 20; r.runOnUiThread { vm.reviving = setOf(i) }; step(at); tile("$t back $at"); r.runOnUiThread { vm.reviving = emptySet() }; step(300) }
     for (k in 0 until 10) { val l = when (vm.eraseLook) { EraseLook.GLITCH -> DeleteLook.GLITCH; EraseLook.SHRED -> DeleteLook.SHRED; EraseLook.WARP -> DeleteLook.WARP; else -> DeleteLook.EXPLODE }; if (vm.eraseLook == EraseLook.WIPE) { if (k == 0) r.runOnUiThread { vm.previewErase(i) }; step(110) } else { r.runOnUiThread { vm.outLook = l; vm.exploding = setOf(i) }; step(l.ms * k / 9 + 20) }
       tile("$t ${vm.eraseLook} $k"); if (vm.eraseLook != EraseLook.WIPE) { r.runOnUiThread { vm.exploding = emptySet() }; step(300) } }; step(1500) }
+  /** One photo's whole story per look, in a row: before, deleted (three moments), at rest hidden and shown, recovered, deleted again, for good, after. */
+  fun storyA() { for (t in listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)) story(t); board("storyA", 3, 13) }
+  fun storyB() { for (t in listOf(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)) story(t); board("storyB", 3, 13) }
+  /** Deleting with deleted photos shown: it should stay, marked, not go and come back. */
+  fun storyC() { for (t in listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA, IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)) storyShown(t); board("storyC", 3, 6) }
+  private fun storyShown(t: IntroStyle) { inLook(t, 9); val p = photos[4]; val i = p.index; val s = vm.save!!
+    fun tile(n: String) { val b = front(); got += "$t $n" to Bitmap.createBitmap(b, b.width * 20 / 100, b.height * 38 / 100, b.width * 60 / 100, b.height * 34 / 100) }
+    val marked = s.withAlbum(s.albumWithout(setOf(p.slot))); r.runOnUiThread { vm.showDeleted = true; vm.hold() }; step(500)
+    for (f in listOf(0.3f, 0.6f, 0.8f, 0.97f)) { val l = if (vm.deleteLook.marks) vm.deleteLook else DeleteLook.STAMP; r.runOnUiThread { vm.save = s; vm.outLook = l; vm.stamping = true; vm.exploding = setOf(i) }; step((l.ms * f).toLong()); tile("$l ${(f * 100).toInt()}"); r.runOnUiThread { vm.exploding = emptySet() }; step(200) }
+    r.runOnUiThread { vm.stamping = false; vm.save = marked }; step(80); tile("then"); step(700); tile("rest")
+    r.runOnUiThread { vm.showDeleted = false; vm.save = s; vm.letGo() }; step(500) }
+  /** The Library's story: kept, removed (bin hidden, then shown with its hours), recovered, removed, deleted for good. Real calls, frames at rest and in between. */
+  fun storyLib() { for (t in listOf(IntroStyle.DMG, IntroStyle.GBP, IntroStyle.CTR)) storyLibrary(t); board("storyLib", 3, 9) }
+  fun storyLibFull() { full = true; storyLibrary(IntroStyle.DMG); board("storyLibFull", 3, 9) }
+  private var full = false
+  private fun storyLibrary(t: IntroStyle) { inLook(t, 6); r.runOnUiThread { vm.addToLibrary(photos) }; step(4000); r.runOnUiThread { vm.wantPage = Page.LIBRARY }; step(2500)
+    fun tile(n: String) { val b = front(); got += "$t $n" to (if (full) b else Bitmap.createBitmap(b, 0, b.height * 18 / 100, b.width, b.height * 40 / 100)) }
+    fun lib(k: Int) = vm.libraryPhotos.filter { !it.deleted }[k]
+    tile("kept"); val p = lib(1)
+    r.runOnUiThread { vm.removeFromLibrary(listOf(p)) }; step(250); tile("removing"); step(2500); tile("removed")
+    r.runOnUiThread { vm.toggleShowDeleted() }; step(900); tile("shown")
+    r.runOnUiThread { vm.recoverPhotos(vm.libraryPhotos.filter { it.deleted }) }; step(300); tile("recovering"); step(2500); tile("back")
+    r.runOnUiThread { vm.removeFromLibrary(listOf(lib(1))) }; step(250); tile("shown, removing"); step(2500); tile("in the bin")
+    r.runOnUiThread { vm.forgetPhotos(vm.libraryPhotos.filter { it.deleted }) }; step(2500); tile("forever"); r.runOnUiThread { vm.toggleShowDeleted() }; step(500) }
+  /** Marked in place, each look its own: marking, lying there, coming back, marked again, for good from there. */
+  fun markA() { for (t in listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA)) marked(t); board("markA", 3, 12) }
+  fun markB() { for (t in listOf(IntroStyle.SGB, IntroStyle.GBP, IntroStyle.CTR)) marked(t); board("markB", 3, 12) }
+  fun markC() { for ((t, l) in listOf(IntroStyle.DMG to DeleteLook.SHRED, IntroStyle.DMG to DeleteLook.FALL, IntroStyle.GBC to DeleteLook.POOF, IntroStyle.CTR to DeleteLook.SHRED)) marked(t, l); board("markC", 3, 12) }
+  private fun marked(t: IntroStyle, want: DeleteLook? = null) { inLook(t, 9); if (want != null) r.runOnUiThread { vm.pickDeleteLook(want) }; val p = photos[4]; val i = p.index; val s = vm.save!!
+    fun tile(n: String) { val b = front(); got += "$t $n" to Bitmap.createBitmap(b, b.width * 20 / 100, b.height * 38 / 100, b.width * 60 / 100, b.height * 34 / 100) }
+    val marked = s.withAlbum(s.albumWithout(setOf(p.slot))); val j = marked.photos.first { it.slot == p.slot }.index; r.runOnUiThread { vm.showDeleted = true; vm.hold() }; step(500)
+    val l = vm.deleteLook; val ms = if (l.ownMark) l.markMs else l.ms
+    for (f in listOf(0.25f, 0.5f, 0.75f)) { r.runOnUiThread { vm.save = s; vm.outLook = l; vm.stamping = true; vm.exploding = setOf(i) }; step((ms * f).toLong()); tile("$l ${(f * 100).toInt()}"); r.runOnUiThread { vm.exploding = emptySet() }; step(200) }
+    r.runOnUiThread { vm.stamping = false; vm.save = marked }; step(900); tile("marked")
+    for (f in listOf(0.35f, 0.7f)) { r.runOnUiThread { vm.save = s; vm.reviving = setOf(i) }; step((ms * f).toLong()); tile("back ${(f * 100).toInt()}"); r.runOnUiThread { vm.reviving = emptySet() }; step(100) }
+    r.runOnUiThread { vm.save = s }; step(700); tile("back")
+    r.runOnUiThread { vm.save = marked }; step(700)
+    val e = when (vm.eraseLook) { EraseLook.GLITCH -> DeleteLook.GLITCH; EraseLook.SHRED -> DeleteLook.SHRED; EraseLook.WARP -> DeleteLook.WARP; else -> DeleteLook.EXPLODE }
+    if (vm.eraseLook == EraseLook.WIPE) { r.runOnUiThread { vm.previewErase(j) }; for (k in 1..3) { step(130); tile("forever WIPE $k") }; step(1500) }
+    else for (f in listOf(0.2f, 0.5f, 0.85f)) { r.runOnUiThread { vm.outLook = e; vm.stamping = false; vm.exploding = setOf(j) }; step((e.ms * f).toLong()); tile("forever $e ${(f * 100).toInt()}"); r.runOnUiThread { vm.exploding = emptySet() }; step(200) }
+    r.runOnUiThread { vm.save = marked.withSlotWiped(p.slot) }; step(700); tile("after")
+    r.runOnUiThread { vm.showDeleted = false; vm.save = s; vm.letGo(); if (want != null) vm.pickDeleteLook(null) }; step(500) }
+  private fun story(t: IntroStyle) { inLook(t, 9); val p = photos[4]; val i = p.index; val s = vm.save!!
+    fun tile(n: String) { val b = front(); got += "$t $n" to Bitmap.createBitmap(b, b.width * 20 / 100, b.height * 38 / 100, b.width * 60 / 100, b.height * 34 / 100) }
+    val marked = s.withAlbum(s.albumWithout(setOf(p.slot))); val j = marked.photos.first { it.slot == p.slot }.index; r.runOnUiThread { vm.hold() }
+    tile("before")
+    for (f in listOf(0.3f, 0.6f, 0.95f)) { r.runOnUiThread { vm.outLook = vm.deleteLook; vm.stamping = true; vm.exploding = setOf(i) }; step((vm.deleteLook.ms * f).toLong()); tile("${vm.deleteLook} ${(f * 100).toInt()}"); r.runOnUiThread { vm.exploding = emptySet() }; step(200) }
+    r.runOnUiThread { vm.stamping = false; vm.showDeleted = false; vm.save = marked }; step(600); tile("hidden")
+    r.runOnUiThread { vm.showDeleted = true }; step(800); tile("shown")
+    val back = vm.deleteLook.backMs.coerceAtLeast(300)
+    for (f in listOf(0.3f, 0.7f)) { r.runOnUiThread { vm.save = s; vm.reviving = setOf(i) }; step((back * f).toLong()); tile("back ${(f * 100).toInt()}"); r.runOnUiThread { vm.reviving = emptySet() }; step(100) }
+    r.runOnUiThread { vm.save = s }; step(700); tile("back")
+    r.runOnUiThread { vm.save = marked }; step(600)
+    val l = when (vm.eraseLook) { EraseLook.GLITCH -> DeleteLook.GLITCH; EraseLook.SHRED -> DeleteLook.SHRED; EraseLook.WARP -> DeleteLook.WARP; else -> DeleteLook.EXPLODE }
+    if (vm.eraseLook == EraseLook.WIPE) { r.runOnUiThread { vm.previewErase(j) }; for (k in 1..3) { step(130); tile("forever WIPE $k") }; step(1500) }
+    else for (f in listOf(0.3f, 0.6f, 0.9f)) { r.runOnUiThread { vm.outLook = l; vm.stamping = false; vm.exploding = setOf(j) }; step((l.ms * f).toLong()); tile("forever ${vm.eraseLook} ${(f * 100).toInt()}"); r.runOnUiThread { vm.exploding = emptySet() }; step(200) }
+    r.runOnUiThread { vm.save = marked.withSlotWiped(p.slot) }; step(700); tile("after")
+    r.runOnUiThread { vm.showDeleted = false; vm.save = s; vm.letGo() }; step(500) }
   /** Deleting in one look: marked (hidden, then with deleted photos shown), and for good; every [ms]. */
   private fun leaving(t: IntroStyle, name: String) { inLook(t, 9)
     fun tiles(n: String, k: Int, ms: Long) = repeat(k) { step(ms); val b = front(); got += "$n ${(it + 1) * ms}" to Bitmap.createBitmap(b, 0, b.height * 38 / 100, b.width, b.height * 34 / 100) }
@@ -2415,6 +2490,12 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       c.save(); c.translate((if (at[0] != 0) at[0] else lp?.x ?: 0).toFloat(), (if (at[1] != 0) at[1] else lp?.y ?: 0).toFloat()); v.draw(c); c.restore() }
     return b }
   /** The menus under a photo in the looks that have them: palette, frame, border, size. */
+  /** The plain viewer with a frame on: every row of what can be changed. */
+  fun viewerRows() { withBorders("gbMode" to false); step(1500); vm.message = null
+    hit(photos[1].title); Thread.sleep(400); step(1200); got += "top" to allWindows()
+    r.onAllNodes(hasText("Frame: ", substring = true) and hasClickAction()).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); step(900)
+    r.onAllNodes(hasText("FlashGBX") and hasClickAction()).onLast().performClick(); Thread.sleep(300); step(1200); got += "framed" to allWindows()
+    scen.close(); board("viewerRows", 2, 2) }
   fun photoMenus() { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putStringSet("unlocked", IntroStyle.entries.drop(1).map { it.name }.toSet()).commit()
     for (t in listOf(null, IntroStyle.GBP, IntroStyle.CTR)) { withBorders("gbMode" to (t != null)); if (t != null) r.runOnUiThread { vm.pickTheme(t); vm.pickCtrDark(CtrDark.DARK) }; step(1500); vm.message = null; val n = t?.label ?: "Plain"
       r.runOnUiThread { vm.selectPalette(vm.palettes.size - 4) }
@@ -3468,7 +3549,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
       for (k in 0 until 18) { p.color = (0xFF000000 or r.nextInt(0xFFFFFF).toLong()).toInt(); c.drawRect(r.nextInt(w).toFloat(), r.nextInt(h).toFloat(), r.nextInt(w).toFloat(), r.nextInt(h).toFloat(), p) }
       p.color = 0xFF202020.toInt(); p.textSize = 28f; c.drawText(if (seed == 1) "CARTRIDGE" else "LIBRARY", 20f, 50f, p); return b.asImageBitmap() }
     val old = page(1); val new = page(2)
-    val cases = listOf(Triple(PageLook.MOSAIC, 4, "mosaic"), Triple(PageLook.FADE, 4, "fade 4"), Triple(PageLook.FADE, 16, "fade 16"))
+    val cases = listOf(Triple(PageLook.MOSAIC, 4, "mosaic"), Triple(PageLook.FADE, 4, "fade 4"), Triple(PageLook.FADE, 16, "fade 16"), Triple(PageLook.IRIS, 1, "iris"))
     val cols = 13; val sheet = Bitmap.createBitmap(cols * (w + 6), cases.size * (h + 6), Bitmap.Config.ARGB_8888); sheet.eraseColor(0xFF666666.toInt())
     cases.forEachIndexed { row, (look, steps, _) ->
       for (k in 0 until cols) { val t = k / (cols - 1f); val img = androidx.compose.ui.graphics.ImageBitmap(w, h)
@@ -3514,7 +3595,7 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     hit(photos[1].title, long = true); hit("Delete"); snap("$n delete"); back(); step(700); hit("Cancel")
     r.runOnUiThread { vm.merging = ps.take(3) }; step(1200); snap("$n merge"); back(); step(700)
     hit(photos[1].title); step(700); snap("$n viewer"); hit("Print"); step(700); snap("$n print"); back(); step(700); back(); step(700)
-    r.runOnUiThread { vm.wantPage = Page.FRAMES }; step(2500); hit("Edit MADE UP GAME"); snap("$n name field"); hit("Draw a border"); step(700); snap("$n border editor"); board("windows$n", 3, 7) }
+    r.runOnUiThread { vm.wantPage = Page.FRAMES }; step(2500); hit("Edit MADE UP GAME"); snap("$n name field"); hit("New frame or border"); step(700); snap("$n border editor"); board("windows$n", 3, 7) }
   // The rest of the walk (2026-12-28): windows in other languages, the menu, Draw, Report.
   private fun lang(code: String) { RuntimeEnvironment.getApplication().getSharedPreferences("settings", 0).edit().putString("language", code).commit() }
   fun windowsNL() { lang("nl"); windows(IntroStyle.GBC) }

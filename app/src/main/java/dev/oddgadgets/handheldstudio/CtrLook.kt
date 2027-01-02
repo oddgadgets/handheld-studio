@@ -395,10 +395,7 @@ private const val CTR_EXIT = 380L
  * trouble a small dissonant stab. Little echo: a small room.
  */
 internal object CtrSounds {
-    private fun hz(name: String): Double {
-        val n = "C C# D D# E F F# G G# A A# B".split(' ').indexOf(name.dropLast(1))
-        return 440.0 * 2.0.pow((n + 12 * (name.last().digitToInt() + 1) - 69) / 12.0)
-    }
+    private fun hz(name: String) = Pitch.hz(name)
     private val room = Echo(70, 0.25, 0.16)
     fun notes(s: Sfx): Pair<List<Note>, Echo?> = when (s) {
         // A touch: a tiny bright tick.

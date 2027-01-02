@@ -108,6 +108,8 @@ fun PhotosHeader(
     sets: List<Pair<String, () -> Unit>> = emptyList(),
     /** What's typed in the search box, and what typing does; null: no search box. */
     search: String? = null, onSearch: (String) -> Unit = {},
+    /** Photos are being picked: the hint makes way (its row stays, so nothing moves). */
+    picking: Boolean = false,
 ) {
     Column {
         if (title != null) Text(title, style = MaterialTheme.typography.titleLarge)
@@ -132,7 +134,8 @@ fun PhotosHeader(
         if (more != null && showAll && (LocalCtrLook.current || LocalPlayerLook.current)) Spacer(Modifier.height(6.dp))
         more?.invoke()
         if (hint != "") Row(Modifier.height(32.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            if (sets.isEmpty()) Text(hint ?: "Hold a photo to select.", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // While picking, the bar below says what to do: the same line twice said two different things.
+            if (sets.isEmpty() && !picking) Text(hint ?: "Hold a photo to select.", style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             sets.forEach { (which, open) ->
                 Row(Modifier.fillMaxHeight().clickable(onClick = open).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     GbIcon(if (which.startsWith("HDR")) Icons.Default.HdrOn else Icons.Default.Palette); Text(if (which.startsWith("HDR")) which else "Color set $which", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)

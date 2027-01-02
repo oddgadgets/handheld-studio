@@ -141,9 +141,6 @@ internal fun CamViewModel.putOnCard(tree: Uri, folder: String, name: String, dat
 /** Plays [s] as LSDj does; the one before stops. */
 fun CamViewModel.playSample(s: LsdjKits.Sample, half: Boolean) {
     stopSample(); stopSong(); val pcm = LsdjKits.heard(s, half = half); if (pcm.isEmpty()) return
-    runCatching { sampleTrack = android.media.AudioTrack.Builder()
-        .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-        .setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setSampleRate(44100).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
-        .setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build().also { it.write(pcm, 0, pcm.size); it.play() } }
+    runCatching { sampleTrack = pcmTrack(44100, stereo = false, pcm = pcm).also { it.play() } }
 }
 internal fun CamViewModel.stopSample() { sampleTrack?.let { t -> runCatching { t.stop() }; t.release() }; sampleTrack = null }

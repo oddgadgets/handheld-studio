@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
             },
             ContextCompat.RECEIVER_EXPORTED,
         )
-        if (savedInstanceState == null && vm.introOn) vm.playIntro()
+        if (savedInstanceState == null && !vm.cameBack() && vm.introOn) vm.playIntro()
         if (savedInstanceState == null) opened(intent)
         LauncherIcon.apply(this, vm.gbMode, vm.theme)
         setContent {

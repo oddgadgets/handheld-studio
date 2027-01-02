@@ -1,7 +1,12 @@
 package dev.oddgadgets.handheldstudio
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
@@ -26,7 +31,10 @@ internal enum class Choosing { MAKE, ADD }
 
 /** On a button that's one of a list: what it is, and in a few words what that's for. */
 @Composable
-internal fun RowScope.ChoiceText(icon: ImageVector, what: String, about: String? = null) { GbIcon(icon)
+internal fun RowScope.ChoiceText(icon: ImageVector, what: String, about: String? = null) {
+    // Beside the name: in the pixel looks on its line (the words under it can run to three), elsewhere a list's own size, in the middle.
+    Box(Modifier.align(if (LocalGbLook.current) Alignment.Top else Alignment.CenterVertically).then(if (LocalGbLook.current) Modifier.padding(end = 8.dp) else Modifier.width(34.dp)), contentAlignment = Alignment.TopStart) {
+        if (LocalGbLook.current) GbIcon(icon, gap = false) else if (LocalPlayerLook.current) PlayerLook.Icon(icon, 24.dp) else androidx.compose.material3.Icon(icon, null, Modifier.size(24.dp)) }
     Column(Modifier.weight(1f)) { Text(if (LocalGbLook.current) tr(what).replace("…", "...") else tr(what), style = MaterialTheme.typography.titleSmall, own = true); if (about != null) Text(about, style = MaterialTheme.typography.bodySmall) } }
 
 @Composable
@@ -40,12 +48,12 @@ private fun Choice(icon: ImageVector, what: String, about: String, enabled: Bool
 /** Every way to make a song, for somebody who knows none of them. */
 @Composable
 internal fun MakeMusic(vm: CamViewModel, onKeys: () -> Unit, onClose: () -> Unit) = Choices(vm, "Make music", onClose) {
-    Choice(Icons.Default.Piano, "MIDI keyboard", "Play it and record your ideas") { onClose(); vm.sfx(Sfx.OPEN); onKeys() }
-    Choice(Icons.Default.Sync, "Remix or join songs", "Put songs together, whole or in parts") { onClose(); vm.startMix() }
-    // Works for everybody ([OwnSounds]).
+    // Easiest first; what needs more (a keyboard, LSDj) after. Works for everybody ([OwnSounds]).
     Choice(Icons.Default.Brush, "Mario Paint song", "Put notes on a sheet, easy to begin with") { onClose(); vm.editSong() }
+    Choice(Icons.Default.Sync, "Remix or join songs", "Put songs together, whole or in parts") { onClose(); vm.startMix() }
     Choice(Icons.Default.VideogameAsset, "LSDj song", "A whole studio on a Game Boy, takes some learning") { onClose(); vm.newInLsdj() }
     Choice(Icons.Default.GraphicEq, "LSDj drum kits", "Your own sounds, to use in LSDj") { onClose(); vm.openKits() }
+    Choice(Icons.Default.Piano, "MIDI keyboard", "Plug one in, play and record your ideas") { onClose(); vm.sfx(Sfx.OPEN); onKeys() }
 }
 
 /** Everywhere songs can come from. */

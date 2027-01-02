@@ -214,8 +214,8 @@ internal class FatCard(private val store: ((at: Long, data: ByteArray) -> Unit)?
 
     private fun letter(i: Int) = if (i < 5) 1 + i * 2 else if (i < 11) 14 + (i - 5) * 2 else 28 + (i - 11) * 2
     private fun signed(b: ByteArray) = b[510] == 0x55.toByte() && b[511] == 0xAA.toByte()
-    private fun short(b: ByteArray, o: Int) = (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8)
-    private fun int(b: ByteArray, o: Int) = short(b, o).toLong() or (short(b, o + 2).toLong() shl 16)
+    private fun short(b: ByteArray, o: Int) = b.le16(o)
+    private fun int(b: ByteArray, o: Int) = b.le32(o).toLong() and 0xFFFFFFFFL
     private fun short(b: ByteArray, o: Int, v: Int) { b[o] = v.toByte(); b[o + 1] = (v shr 8).toByte() }
     private fun int(b: ByteArray, o: Int, v: Long) { short(b, o, (v and 0xFFFF).toInt()); short(b, o + 2, (v shr 16 and 0xFFFF).toInt()) }
 

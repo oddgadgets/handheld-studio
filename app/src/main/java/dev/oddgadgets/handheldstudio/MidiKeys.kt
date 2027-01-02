@@ -120,10 +120,8 @@ private class KeySound {
     fun start() { on = true; Thread(::run, "keys").start() }
     fun stop() { on = false }
     private fun run() { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
-        val rate = GbRecorder.RATE; val least = android.media.AudioTrack.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_OUT_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
-        val track = runCatching { android.media.AudioTrack.Builder().setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            .setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(rate).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
-            .setPerformanceMode(android.media.AudioTrack.PERFORMANCE_MODE_LOW_LATENCY).setBufferSizeInBytes(maxOf(least, 512)).build() }.getOrNull() ?: return
+        val rate = GbRecorder.RATE; val least = pcmLeast(rate, stereo = false)
+        val track = runCatching { pcmTrack(rate, stereo = false, bytes = maxOf(least, 512), quick = true) }.getOrNull() ?: return
         val voices = ArrayList<Pair<Int, ChipBand.Voice>>(); val let = HashSet<Int>(); val out = ShortArray(128); var last = Int.MIN_VALUE; var tick = -1; var high = false
         try { track.play()
             while (on) {

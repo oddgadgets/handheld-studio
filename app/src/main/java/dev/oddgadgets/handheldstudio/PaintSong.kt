@@ -22,7 +22,7 @@ class PaintSong private constructor(override val name: String, val data: ByteArr
     fun playedOn(ours: Boolean?) = PaintSong(name, data, ours)
     override val key by lazy { tuneKey(data) }
 
-    private fun word(at: Int) = (data[at].toInt() and 255) or (data[at + 1].toInt() and 255 shl 8)
+    private fun word(at: Int) = data.le16(at)
     /** The end's place on the screen: 16 before the first step, 8 dots to a step. */
     val steps = ((word(NOTES) - 16) / 8).coerceIn(1, STEPS)
     val loops get() = word(NOTES + 2) != 0

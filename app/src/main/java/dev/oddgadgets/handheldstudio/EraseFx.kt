@@ -50,6 +50,8 @@ enum class DeleteLook(val label: String, val ms: Long) { STAMP("Stamp", EXPLODE_
     ZOOM("Zoom", 700),
     /** What [EraseLook.WARP] does; not offered here. */
     WARP("Warp", 800);
+    /** It can stay in its place, marked, when deleted photos are shown ([animateOut] stamps instead of the others). */
+    val marks get() = this == STAMP || this == CORRUPT || this == OFF || ownMark
     /** What falls is out of sight for the last part, so coming back skips that. */
     private val seen get() = if (this == FALL) 0.75f else 1f
     /** Backwards ([ReviveLook.REWIND]): how long, and where in it that is after [g] 0..1 of that. */
@@ -87,7 +89,7 @@ internal fun deleteTicks(l: DeleteLook): List<Pair<Float, Float>> = when (l) {
 /** Swelling and turning white until here, then pulled out into the beam ([warp]). */
 internal const val WARP_AT = 0.3f
 /** A warp at [t]: how wide and how high it is, how far up (in its own heights) and how white. A quick swell, thinner and longer, and off. */
-internal fun warp(t: Float): FloatArray { fun smooth(x: Float) = x.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+internal fun warp(t: Float): FloatArray { fun smooth(x: Float) = smoothstep(x)
     val swell = smooth(t / WARP_AT); val pull = smooth((t - WARP_AT) / 0.35f); val off = ((t - 0.62f) / 0.38f).coerceIn(0f, 1f)
     return floatArrayOf((1f + 0.14f * swell) * (1f - 0.95f * pull), (1f - 0.12f * swell) * (1f + 1.3f * pull), -14f * off * off, swell) }
 /** Where the torn photo comes apart ([drawTorn]). */
@@ -195,6 +197,20 @@ fun WipeOverlay(vm: CamViewModel, centers: Map<Int, Offset>) {
 }
 
 private const val STRIPS = 8
+
+/** The shredder jammed (a photo marked with it, [MarkFx]): it comes up, takes a third of the photo and stops there. [m] 0..1, backwards it gives it back. */
+internal fun Modifier.jammed(m: Float, dark: Color, light: Color): Modifier = if (m <= 0f) this else drawWithContent {
+    val u = size.width / 128f; val h = size.height
+    fun snap(v: Float) = kotlin.math.round(v / u) * u
+    val tall = snap(14 * u * (m / 0.2f).coerceAtMost(1f)); val top = h - tall
+    val fed = snap(((m - 0.2f) / 0.6f).coerceIn(0f, 1f) * h * 0.3f)
+    // It rattles while it pulls, and is stuck still once it's jammed.
+    val rattle = if (m in 0.2f..0.8f && (m * 60).toInt() % 2 == 0) u else 0f
+    clipRect(0f, 0f, size.width, top + rattle) { translate(0f, fed) { this@drawWithContent.drawContent() } }
+    if (FxLook.soft) { softPlate(Offset(-3 * u, top + rattle), Size(size.width + 6 * u, tall), 5 * u, Color(0xFFA9B0B8), CtrLook.fxShades[3], CtrLook.fxShades[3]); if (tall > 8 * u) fxRect(Color.White, Offset(0f, top + 3 * u + rattle), Size(size.width, 2 * u), u); return@drawWithContent }
+    drawRect(dark, Offset(-3 * u, top + rattle), Size(size.width + 6 * u, tall))
+    if (tall > 8 * u) drawRect(light, Offset(0f, top + 3 * u + rattle), Size(size.width, 2 * u))
+}
 
 /** A shredder at the photo's bottom edge pulls it in; it comes out underneath as strips, which drop. [t] runs 0 to 1. */
 internal fun Modifier.shredded(t: Float, dark: Color, light: Color): Modifier = if (t <= 0f) this else drawWithContent {

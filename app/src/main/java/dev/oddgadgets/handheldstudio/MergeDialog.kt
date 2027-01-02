@@ -11,9 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
@@ -132,12 +134,15 @@ fun MergeDialog(vm: CamViewModel, given: List<CameraSave.Photo>, onDismiss: () -
                 ScrollRow(gap = 6.dp) {
                     photos.forEachIndexed { i, p ->
                         val thumb = remember(p, vm.palette) { evenPixels(PhotoRenderer.render(p, vm.palette)).asImageBitmap() }
-                        Image(thumb, tr(p.title), Modifier.heightIn(max = 56.dp).aspectRatio(p.width.toFloat() / p.height).noGrid()
-                            .border(if (i == chosen) 3.dp else 0.dp, if (i == chosen) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
-                            .clickable { vm.sfx(Sfx.CLICK); chosen = i }, filterQuality = FilterQuality.Low)
+                        // The picked one has a ring with a gap round it: a frame touching it read as part of the photo.
+                        Image(thumb, tr(p.title), Modifier.clickable { vm.sfx(Sfx.CLICK); chosen = i }
+                            .border(3.dp, if (i == chosen) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent).padding(5.dp)
+                            .heightIn(max = 52.dp).aspectRatio(p.width.toFloat() / p.height).noGrid(), filterQuality = FilterQuality.Low)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Which one the buttons move.
+                    Text("${chosen + 1}:", style = MaterialTheme.typography.titleSmall, own = true)
                     fun move(d: Int) { vm.sfx(Sfx.CLICK); fun <T> List<T>.moved() = toMutableList().also { l -> val x = l.removeAt(chosen); l.add(chosen + d, x) }
                         line.shifts = line.shifts.moved(); photos = photos.moved(); chosen += d }
                     @Composable fun small(text: String, what: String, on: Boolean, act: () -> Unit) = AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = on, onClick = act,
@@ -297,8 +302,17 @@ fun ChipRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     ScrollRow(modifier.fillMaxWidth(), 6.dp) { content() }
 }
 
+/** A page's few main actions: every one in sight with all its words, going on to a second line when they don't fit (a [ChipRow] scrolls). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ButtonRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+}
+
 /** A [ScrollRow] opens where the chosen one ([chosen]) can be seen; after that it stays where it's put. */
-class RowStart(val state: androidx.compose.foundation.ScrollState) { var box: androidx.compose.ui.layout.LayoutCoordinates? = null; var aim by androidx.compose.runtime.mutableIntStateOf(0); var done = false }
+class RowStart(val state: androidx.compose.foundation.ScrollState) { var box: androidx.compose.ui.layout.LayoutCoordinates? = null; var aim by androidx.compose.runtime.mutableIntStateOf(0); var done = false
+    /** Asked again after it opened: it glides there instead of opening there. */
+    var again by androidx.compose.runtime.mutableIntStateOf(0) }
 val LocalRowStart = androidx.compose.runtime.compositionLocalOf<RowStart?> { null }
 
 /** On the chosen one of a row's buttons. */
@@ -306,13 +320,17 @@ val LocalRowStart = androidx.compose.runtime.compositionLocalOf<RowStart?> { nul
 fun Modifier.chosen(yes: Boolean): Modifier {
     val row = LocalRowStart.current ?: return this
     val room = with(androidx.compose.ui.platform.LocalDensity.current) { 40.dp.roundToPx() }
-    return if (!yes || row.done) this else onGloballyPositioned { c ->
+    // Picked later (a palette just added, a pick made elsewhere): brought into sight once, if it's out of it.
+    val was = remember { booleanArrayOf(yes) }; val newly = yes && !was[0]; was[0] = yes
+    var look by remember { mutableStateOf(false) }; if (newly) look = true
+    return if (!yes || (row.done && !look)) this else onGloballyPositioned { c ->
         val box = row.box?.takeIf { it.isAttached && it.size.width > 0 }
-        if (row.done || box == null) return@onGloballyPositioned
+        if ((row.done && !look) || box == null) return@onGloballyPositioned
         // Measured inside the row: its window may still be growing or turning into place.
         val x = box.localPositionOf(c, androidx.compose.ui.geometry.Offset.Zero).x.toInt() + row.state.value
-        if (x + c.size.width > box.size.width - room) row.aim = x - room
-        row.done = true
+        if (look && row.done) { val seen = row.state.value; if (x < seen + room || x + c.size.width > seen + box.size.width - room) { row.aim = (if (x < seen + room) x - room else x + c.size.width - box.size.width + room).coerceAtLeast(0); row.again++ }; look = false }
+        else if (x + c.size.width > box.size.width - room) row.aim = x - room
+        row.done = true; look = false
     }
 }
 
@@ -330,19 +348,25 @@ fun ScrollRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp = 
     var tight by remember { mutableStateOf(false) }
     LaunchedEffect(state.maxValue) { if (state.maxValue in 1..24) tight = true }
     val start = remember { RowStart(state) }
-    LaunchedEffect(start.aim) { if (start.aim > 0) state.scrollTo(start.aim) }
+    LaunchedEffect(start.aim, start.again) { if (start.again > 0) state.animateScrollTo(start.aim) else if (start.aim > 0) state.scrollTo(start.aim) }
     // Only as it opens: picking something later doesn't move it.
     LaunchedEffect(Unit) { repeat(3) { withFrameNanos { } }; start.done = true }
     // Pixel looks: a "<" / ">" block on each side, beside the row (never over a chip's words); tapping it scrolls.
     val over = gb && state.maxValue > 24
     val scope = rememberCoroutineScope()
     var wide by remember { mutableStateOf(0) }
+    /** The ">" block and its gap: as much room as a "<" takes. */
+    var side by remember { mutableStateOf(0) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.runtime.CompositionLocalProvider(LocalRowStart provides start) { Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         @Composable fun arrow(text: String, on: Boolean, by: Int) = Text(text,
             Modifier.alpha(if (on) 1f else 0f).clickable(enabled = on) { scope.launch { state.animateScrollBy(by * wide * 0.7f) } }
                 .background(MaterialTheme.colorScheme.primary).padding(horizontal = 4.dp),
             color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge)
-        if (over) { arrow("<", less, -1); androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp)) }
+        // "<" only once it's scrolled, in a place of its own; the row goes on by as much, so what's under the finger stays put.
+        val left = over && less
+        LaunchedEffect(left) { if (side > 0) state.scrollBy(if (left) side.toFloat() else -side.toFloat()) }
+        if (left) { arrow("<", true, -1); androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp)) }
         Row(Modifier.weight(1f).onPlaced { start.box = it; wide = it.size.width }
             .then(if (gb) Modifier else Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
@@ -355,6 +379,6 @@ fun ScrollRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp = 
                 })
             .horizontalScroll(state), horizontalArrangement = Arrangement.spacedBy(if (tight) gap / 3 else gap),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, content = content)
-        if (over) { androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp)); arrow(">", more, 1) }
+        if (over) { androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp)); androidx.compose.foundation.layout.Box(Modifier.onPlaced { side = it.size.width + with(density) { 4.dp.roundToPx() } }) { arrow(">", more, 1) } }
     } }
 }

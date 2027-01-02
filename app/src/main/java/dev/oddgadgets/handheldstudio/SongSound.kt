@@ -131,7 +131,7 @@ class ChipBand(private val sound: () -> SongSound, lsdj: Boolean) : ChipEar {
     companion object {
         private const val RATE = GbRecorder.RATE; private const val SIZE = 4096; private const val LOUD = 6200.0
         private val SINE = DoubleArray(SIZE) { sin(2 * PI * it / SIZE) }
-        private fun freq(key: Double) = 440 * 2.0.pow((key - 69) / 12)
+        private fun freq(key: Double) = Pitch.hz(key)
         private fun whole(n: Int, rise: Double, holds: Boolean, end: Double, fall: (Int) -> Double = { 0.0 }, loud: (Int) -> Double) = Tones(DoubleArray(n) { it + 1.0 }, DoubleArray(n) { loud(it + 1) }, DoubleArray(n) { fall(it + 1) }, rise, holds, end)
         private val OF = mapOf(
             Patch.PIANO to whole(9, 0.003, false, 0.08, { 0.9 + 0.7 * it }) { 1 / it.toDouble().pow(1.4) },

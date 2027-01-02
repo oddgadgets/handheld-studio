@@ -41,8 +41,8 @@ object LsdjKits {
         fun named(n: String) = Kit(slot, n, samples, loops)
     }
 
-    private fun u8(b: ByteArray, at: Int) = b[at].toInt() and 0xFF
-    private fun u16(b: ByteArray, at: Int) = u8(b, at) or (u8(b, at + 1) shl 8)
+    private fun u8(b: ByteArray, at: Int) = b.u8(at)
+    private fun u16(b: ByteArray, at: Int) = b.le16(at)
 
     /** The banks that are kits or free to become one, in order: a kit's number is its place here. */
     fun banks(rom: ByteArray): List<Int> = (1 until rom.size / BANK).filter { b -> val a = u8(rom, b * BANK); val c = u8(rom, b * BANK + 1); a == 0x60 && c == 0x40 || a == 0xFF && c == 0xFF }

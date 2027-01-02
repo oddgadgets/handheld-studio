@@ -286,10 +286,8 @@ internal fun StereoView(vm: CamViewModel, p: CameraSave.Photo, next: NextPhoto, 
     val track by produceState<android.media.AudioTrack?>(null, sound) {
         val (pcm, rate) = sound ?: return@produceState
         val t = withContext(Dispatchers.IO) { runCatching {
-            android.media.AudioTrack.Builder().setAudioFormat(android.media.AudioFormat.Builder().setSampleRate(rate)
-                .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO).build())
-                .setTransferMode(android.media.AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
-                .let { t -> t.write(pcm, 0, pcm.size); t.setLoopPoints(0, pcm.size, -1)
+            pcmTrack(rate, stereo = false, pcm = pcm)
+                .let { t -> t.setLoopPoints(0, pcm.size, -1)
                     // One that couldn't be set up (swiping through videos quickly can run out of players) is dropped: silent, never a crash.
                     if (t.state == android.media.AudioTrack.STATE_INITIALIZED) t else { t.release(); null } } }.getOrNull() }
         value = t

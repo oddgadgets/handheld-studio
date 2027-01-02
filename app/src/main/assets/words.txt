@@ -7,7 +7,7 @@ Hop in|Saltar dentro|飛びこむ|Erin springen|Reinhüpfen|Sauter dedans|Pular 
 Undo|Deshacer|元に戻す|Ongedaan maken|Rückgängig|Annuler|Desfazer|Annulla
 Not a camera. {} save.|No es una cámara. Datos de {}.|カメラではありません。セーブ {}。|Geen camera. Save van {}.|Keine Kamera. Spielstand: {}.|Pas une caméra. Sauvegarde : {}.|Não é uma câmera. Save: {}.|Non è una fotocamera. Salvataggio: {}.
 Not a camera.|No es una cámara.|カメラではありません。|Geen camera.|Keine Kamera.|Pas une caméra.|Não é uma câmera.|Non è una fotocamera.
-Get the border|Coger el borde|ボーダーを取り出す|Rand eruit halen|Rahmen holen|Prendre le cadre|Pegar a moldura|Prendi la cornice
+Get the border|Coger el borde|ボーダーを取り出す|Rand eruit halen|Rand holen|Prendre la bordure|Pegar a borda|Prendi il bordo
 Get the songs|Coger las canciones|曲を取り込む|Nummers ophalen|Songs holen|Récupérer les morceaux|Pegar as músicas|Prendi i brani
 Put a backup on it…|Ponerle una copia…|バックアップを書き込む…|Back-up erop zetten…|Backup draufspielen…|Y mettre une copie…|Pôr um backup nele…|Mettici un backup…
 Its saves are on its SD card.|Sus datos guardados están en su tarjeta SD.|セーブは中のSDカードにあります。|De saves staan op de SD-kaart erin.|Seine Spielstände sind auf seiner SD-Karte.|Ses sauvegardes sont sur sa carte SD.|Os saves estão no cartão SD dele.|I salvataggi sono sulla sua scheda SD.
@@ -192,18 +192,18 @@ Deleting {} photos for good…|Eliminando {} fotos para siempre…|写真{}枚�
 That's not a Game Boy Camera backup.|No es una copia de Game Boy Camera.|ポケットカメラのバックアップではありません。|Dat is geen back-up van een Game Boy Camera.|Das ist kein Backup einer Game Boy Camera.|Ce n'est pas une copie de Game Boy Camera.|Isso não é um backup da Game Boy Camera.|Non è un backup di Game Boy Camera.
 Writing save…|Escribiendo los datos…|セーブを書き込み中…|Save schrijven…|Spielstand wird geschrieben…|Écriture de la sauvegarde…|Gravando o save…|Scrivo il salvataggio…
 Save written. Old one backed up.|Datos escritos. Copia de los anteriores hecha.|セーブを書き込みました。前のものはバックアップ済みです。|Save geschreven. Van de oude is een back-up gemaakt.|Spielstand geschrieben. Der alte ist gesichert.|Sauvegarde écrite. L'ancienne est copiée.|Save gravado. O antigo tem backup.|Salvataggio scritto. Quello vecchio è nel backup.
-Couldn't find borders in that Super Game Boy.|No se encontraron bordes en ese Super Game Boy.|そのスーパーゲームボーイにボーダーが見つかりません。|Geen randen gevonden in die Super Game Boy.|In diesem Super Game Boy sind keine Rahmen zu finden.|Aucun cadre trouvé dans ce Super Game Boy.|Nenhuma moldura encontrada nesse Super Game Boy.|Nessuna cornice trovata in quel Super Game Boy.
+Couldn't find borders in that Super Game Boy.|No se encontraron bordes en ese Super Game Boy.|そのスーパーゲームボーイにボーダーが見つかりません。|Geen randen gevonden in die Super Game Boy.|In diesem Super Game Boy sind keine Ränder zu finden.|Aucune bordure trouvée dans ce Super Game Boy.|Nenhuma borda encontrada nesse Super Game Boy.|Nessun bordo trovato in quel Super Game Boy.
 Player {#}|Player {}|プレーヤー {}|Speler {}|Player {}|Player {}|Player {}|Player {}
-Couldn't find Game Boy Player borders on that disc.|No se encontraron bordes de Game Boy Player en ese disco.|そのディスクにゲームボーイプレーヤーのボーダーが見つかりません。|Geen Game Boy Player-randen gevonden op die disc.|Auf dieser Disc sind keine Rahmen des Game Boy Player zu finden.|Aucun cadre du Game Boy Player trouvé sur ce disque.|Nenhuma moldura do Game Boy Player nesse disco.|Nessuna cornice del Game Boy Player su quel disco.
+Couldn't find Game Boy Player borders on that disc.|No se encontraron bordes de Game Boy Player en ese disco.|そのディスクにゲームボーイプレーヤーのボーダーが見つかりません。|Geen Game Boy Player-randen gevonden op die disc.|Auf dieser Disc sind keine Ränder des Game Boy Player zu finden.|Aucune bordure du Game Boy Player trouvée sur ce disque.|Nenhuma borda do Game Boy Player nesse disco.|Nessun bordo del Game Boy Player su quel disco.
 That file is too big.|Ese archivo es demasiado grande.|ファイルが大きすぎます。|Dat bestand is te groot.|Diese Datei ist zu groß.|Ce fichier est trop gros.|Esse arquivo é grande demais.|Quel file è troppo grande.
-Getting borders… {} of {}|Cogiendo bordes… {} de {}|ボーダーを取り出し中… {} / {}|Randen ophalen… {} van {}|Rahmen werden geholt… {} von {}|Récupération des cadres… {} sur {}|Pegando molduras… {} de {}|Prendo le cornici… {} di {}
-No borders or frames in those files.|No hay bordes ni marcos en esos archivos.|そのファイルにボーダーやフレームはありません。|Geen randen of kaders in die bestanden.|Keine Rahmen in diesen Dateien.|Aucun cadre dans ces fichiers.|Nenhuma moldura nesses arquivos.|Nessuna cornice in quei file.
+Getting borders… {} of {}|Cogiendo bordes… {} de {}|ボーダーを取り出し中… {} / {}|Randen ophalen… {} van {}|Ränder werden geholt… {} von {}|Récupération des bordures… {} sur {}|Pegando bordas… {} de {}|Prendo i bordi… {} di {}
+No borders or frames in those files.|No hay bordes ni marcos en esos archivos.|そのファイルにボーダーやフレームはありません。|Geen randen of kaders in die bestanden.|Keine Ränder oder Rahmen in diesen Dateien.|Aucune bordure ni aucun cadre dans ces fichiers.|Nenhuma borda ou moldura nesses arquivos.|Nessun bordo o cornice in quei file.
 Making a 3DS video…|Creando un vídeo de 3DS…|3DSの動画を作成中…|3DS-video maken…|3DS-Video wird erstellt…|Création d'une vidéo 3DS…|Criando um vídeo 3DS…|Creo un video 3DS…
 Making a 3D photo…|Creando una foto 3D…|3D写真を作成中…|3D-foto maken…|3D-Foto wird erstellt…|Création d'une photo 3D…|Criando uma foto 3D…|Creo una foto 3D…
 Couldn't make it 3D.|No se pudo hacer en 3D.|3Dにできませんでした。|Er kon geen 3D van worden gemaakt.|Umwandeln in 3D hat nicht geklappt.|Impossible de la passer en 3D.|Não deu para passar para 3D.|Impossibile farla in 3D.
-Getting the borders…|Cogiendo los bordes…|ボーダーを取り出し中…|Randen ophalen…|Rahmen werden geholt…|Récupération des cadres…|Pegando as molduras…|Prendo le cornici…
-No borders or frames in that game.|No hay bordes ni marcos en ese juego.|そのゲームにボーダーやフレームはありません。|Geen randen of kaders in dat spel.|Keine Rahmen in diesem Spiel.|Aucun cadre dans ce jeu.|Nenhuma moldura nesse jogo.|Nessuna cornice in quel gioco.
-Getting the border…|Cogiendo el borde…|ボーダーを取り出し中…|Rand ophalen…|Rahmen wird geholt…|Récupération du cadre…|Pegando a moldura…|Prendo la cornice…
+Getting the borders…|Cogiendo los bordes…|ボーダーを取り出し中…|Randen ophalen…|Ränder werden geholt…|Récupération des bordures…|Pegando as bordas…|Prendo i bordi…
+No borders or frames in that game.|No hay bordes ni marcos en ese juego.|そのゲームにボーダーやフレームはありません。|Geen randen of kaders in dat spel.|Keine Ränder oder Rahmen in diesem Spiel.|Aucune bordure ni aucun cadre dans ce jeu.|Nenhuma borda ou moldura nesse jogo.|Nessun bordo o cornice in quel gioco.
+Getting the border…|Cogiendo el borde…|ボーダーを取り出し中…|Rand ophalen…|Rand wird geholt…|Récupération de la bordure…|Pegando a borda…|Prendo il bordo…
 Backing up Handheld Studio…|Haciendo copia de Handheld Studio…|Handheld Studioをバックアップ中…|Back-up van Handheld Studio maken…|Handheld Studio wird gesichert…|Copie de Handheld Studio…|Fazendo backup do Handheld Studio…|Backup di Handheld Studio…
 Backup saved to Download/Handheld Studio.|Copia guardada en Download/Handheld Studio.|バックアップをDownload/Handheld Studioに保存しました。|Back-up opgeslagen in Download/Handheld Studio.|Backup in Download/Handheld Studio gespeichert.|Copie enregistrée dans Download/Handheld Studio.|Backup salvo em Download/Handheld Studio.|Backup salvato in Download/Handheld Studio.
 Wait until it's done, then try again.|Espera a que termine e inténtalo de nuevo.|終わるまで待ってから、もう一度どうぞ。|Wacht tot het klaar is en probeer het dan nog eens.|Warte, bis es fertig ist, und versuch es dann noch mal.|Attends que ce soit fini, puis réessaie.|Espere terminar e tente de novo.|Aspetta che finisca, poi riprova.
@@ -223,7 +223,7 @@ Saved to Download/Handheld Studio/Saves.|Guardado en Download/Handheld Studio/Sa
 Couldn't open that file.|No se pudo abrir ese archivo.|ファイルを開けませんでした。|Dat bestand ging niet open.|Die Datei ließ sich nicht öffnen.|Impossible d'ouvrir ce fichier.|Não deu para abrir esse arquivo.|Impossibile aprire quel file.
 Writing the save…|Escribiendo los datos…|セーブを書き込み中…|Save schrijven…|Der Spielstand wird geschrieben…|Écriture de la sauvegarde…|Gravando o save…|Scrivo il salvataggio…
 Written. The old save is in Download/Handheld Studio/Saves.|Escrito. Los datos anteriores están en Download/Handheld Studio/Saves.|書き込みました。前のセーブはDownload/Handheld Studio/Savesです。|Geschreven. De oude save staat in Download/Handheld Studio/Saves.|Geschrieben. Der alte Spielstand ist in Download/Handheld Studio/Saves.|Écrite. L'ancienne sauvegarde est dans Download/Handheld Studio/Saves.|Gravado. O save antigo está em Download/Handheld Studio/Saves.|Scritto. Il vecchio salvataggio è in Download/Handheld Studio/Saves.
-{} has no Super Game Boy border.|{} no tiene borde de Super Game Boy.|{}にスーパーゲームボーイのボーダーはありません。|{} heeft geen Super Game Boy-rand.|{} hat keinen Super-Game-Boy-Rahmen.|{} n'a pas de cadre Super Game Boy.|{} não tem moldura do Super Game Boy.|{} non ha una cornice Super Game Boy.
+{} has no Super Game Boy border.|{} no tiene borde de Super Game Boy.|{}にスーパーゲームボーイのボーダーはありません。|{} heeft geen Super Game Boy-rand.|{} hat keinen Super-Game-Boy-Rand.|{} n'a pas de bordure Super Game Boy.|{} não tem borda do Super Game Boy.|{} non ha un bordo Super Game Boy.
 Couldn't find frames in {}.|No se encontraron marcos en {}.|{}にフレームが見つかりません。|Geen kaders gevonden in {}.|Keine Rahmen in {} gefunden.|Aucun cadre trouvé dans {}.|Nenhuma moldura encontrada em {}.|Nessuna cornice trovata in {}.
 You already have these.|Ya los tienes.|もう持っています。|Deze heb je al.|Die hast du schon.|Tu les as déjà.|Você já tem essas.|Le hai già.
 {} had none.|{} no tenía.|{}にはありませんでした。|{}: niets gevonden.|{} hatte keine.|{} n'en avait pas.|{} não tinha nenhuma.|{} non ne aveva.
@@ -232,7 +232,7 @@ My palette|Mi paleta|マイパレット|Mijn palet|Meine Palette|Ma palette|Minh
 Mine {#}|Mía {}|マイ {}|Eigen {}|Meins {}|À moi {}|Minha {}|Mia {}
 You have it: {}.|Ya la tienes: {}.|もうあります: {}。|Die heb je al: {}.|Hast du schon: {}.|Tu l'as déjà : {}.|Você já tem: {}.|Ce l'hai già: {}.
 Camera {#}|Cámara {}|カメラ {}|Camera {}|Kamera {}|Caméra {}|Câmera {}|Fotocamera {}
-My border|Mi borde|マイボーダー|Mijn rand|Mein Rahmen|Mon cadre|Minha moldura|La mia cornice
+My border|Mi borde|マイボーダー|Mijn rand|Mein Rand|Ma bordure|Minha borda|Il mio bordo
 Reading Photo! rolls…|Leyendo carretes de Photo!…|Photo!のロールを読み込み中…|Photo!-rolletjes lezen…|Photo!-Filme werden gelesen…|Lecture des pellicules Photo!…|Lendo rolos do Photo!…|Leggo i rullini Photo!…
 Roll {#}|Carrete {}|ロール {}|Rolletje {}|Film {}|Pellicule {}|Rolo {}|Rullino {}
 No Photo! rolls on this cart.|No hay carretes de Photo! en este cartucho.|このカートリッジにPhoto!のロールはありません。|Geen Photo!-rolletjes op deze cassette.|Keine Photo!-Filme auf diesem Modul.|Pas de pellicule Photo! sur cette cartouche.|Nenhum rolo do Photo! neste cartucho.|Nessun rullino Photo! su questa cartuccia.
@@ -272,7 +272,7 @@ In the bin.|En la papelera.|ゴミ箱に入れました。|In de prullenbak.|Im 
 {} photos in the bin.|{} fotos en la papelera.|写真{}枚をゴミ箱に入れました。|{} foto's in de prullenbak.|{} Fotos im Papierkorb.|{} photos dans la corbeille.|{} fotos na lixeira.|{} foto nel cestino.
 In the bin for {}.|En la papelera durante {}.|{}はゴミ箱に残ります。|Nog {} in de prullenbak.|Noch {} im Papierkorb.|Dans la corbeille pour {}.|Na lixeira por {}.|Nel cestino per {}.
 {} photos in the bin for {}.|{} fotos en la papelera durante {}.|写真{}枚をゴミ箱へ。{}残ります。|{} foto's nog {} in de prullenbak.|{} Fotos noch {} im Papierkorb.|{} photos dans la corbeille pour {}.|{} fotos na lixeira por {}.|{} foto nel cestino per {}.
-Border|Borde|ボーダー|Rand|Rahmen|Cadre|Moldura|Cornice
+Border|Borde|ボーダー|Rand|Rand|Bordure|Borda|Bordo
 My frame|Mi marco|マイフレーム|Mijn kader|Mein Rahmen|Mon cadre|Minha moldura|La mia cornice
 Couldn't start the stream.|No se pudo iniciar la emisión.|配信を始められませんでした。|De stream startte niet.|Der Stream ließ sich nicht starten.|Impossible de lancer le stream.|Não deu para iniciar a transmissão.|Impossibile avviare lo streaming.
 Phone camera|Cámara del teléfono|スマホのカメラ|Telefooncamera|Handykamera|Caméra du téléphone|Câmera do celular|Fotocamera del telefono
@@ -328,12 +328,12 @@ No songs there.|Ahí no hay canciones.|曲がありません。|Daar staan geen 
 Couldn't open it. Is the card still in?|No se pudo abrir. ¿Sigue puesta la tarjeta?|開けませんでした。カードは入っていますか?|Openen lukte niet. Zit de kaart er nog in?|Öffnen ging nicht. Ist die Karte noch drin?|Impossible de l'ouvrir. La carte est-elle encore là ?|Não deu para abrir. O cartão ainda está aí?|Impossibile aprirla. La scheda è ancora inserita?
 Draw|Dibujar|描く|Tekenen|Zeichnen|Dessiner|Desenhar|Disegna
 Keep in library|Conservar en la biblioteca|ライブラリに取り込む|In bibliotheek bewaren|In der Bibliothek behalten|Garder dans la bibliothèque|Guardar na biblioteca|Tieni nella libreria
-Draw a border|Dibujar un borde|ボーダーを描く|Rand tekenen|Rahmen zeichnen|Dessiner un cadre|Desenhar uma moldura|Disegna una cornice
+Draw a border|Dibujar un borde|ボーダーを描く|Rand tekenen|Rand zeichnen|Dessiner une bordure|Desenhar uma borda|Disegna un bordo
 Wide|Ancho|広い|Breed|Breit|Large|Largo|Largo
 Thin|Estrecho|細い|Smal|Dünn|Fin|Fino|Sottile
 Draw on {}|Dibujar en {}|{}に描く|Op {} tekenen|Auf {} zeichnen|Dessiner sur {}|Desenhar em {}|Disegna su {}
-Drawn border|Borde dibujado|描いたボーダー|Getekende rand|Gezeichneter Rahmen|Cadre dessiné|Moldura desenhada|Cornice disegnata
-Border kept.|Borde conservado.|ボーダーを取り込みました。|Rand bewaard.|Rahmen behalten.|Cadre gardé.|Moldura guardada.|Cornice tenuta.
+Drawn border|Borde dibujado|描いたボーダー|Getekende rand|Gezeichneter Rand|Bordure dessinée|Borda desenhada|Bordo disegnato
+Border kept.|Borde conservado.|ボーダーを取り込みました。|Rand bewaard.|Rand behalten.|Bordure gardée.|Borda guardada.|Bordo tenuto.
 They're already in the library.|Ya están en la biblioteca.|もうライブラリにあります。|Ze staan al in de bibliotheek.|Sie sind schon in der Bibliothek.|Elles sont déjà dans la bibliothèque.|Já estão na biblioteca.|Sono già nella libreria.
 {} pictures in the library.|{} imágenes en la biblioteca.|ライブラリに画像{}枚。|{} afbeeldingen in de bibliotheek.|{} Bilder in der Bibliothek.|{} images dans la bibliothèque.|{} imagens na biblioteca.|{} immagini nella libreria.
 Drawing|Dibujo|イラスト|Tekening|Zeichnung|Dessin|Desenho|Disegno
@@ -609,10 +609,10 @@ Develop|Revelar|現像|Ontwikkelen|Entwickeln|Développer|Revelar|Sviluppo
 Previous|Anterior|前へ|Vorige|Vorheriges|Précédent|Anterior|Precedente
 Preview of a saved picture. Tap for the next photo.|Vista previa de una imagen guardada. Toca para la siguiente.|保存画像のプレビュー。タップで次の写真。|Voorbeeld van een opgeslagen foto. Tik voor de volgende.|Vorschau eines gespeicherten Bildes. Tipp für das nächste Foto.|Aperçu d'une image enregistrée. Touche pour la photo suivante.|Prévia de uma imagem salva. Toque para a próxima foto.|Anteprima di un'immagine salvata. Tocca per la foto successiva.
 Next|Siguiente|次へ|Volgende|Nächstes|Suivant|Próxima|Successiva
-Super Game Boy borders|Bordes de Super Game Boy|スーパーゲームボーイのボーダー|Super Game Boy-randen|Super-Game-Boy-Rahmen|Cadres Super Game Boy|Molduras do Super Game Boy|Cornici Super Game Boy
-Game Boy Player borders|Bordes de Game Boy Player|ゲームボーイプレーヤーのボーダー|Game Boy Player-randen|Game-Boy-Player-Rahmen|Cadres Game Boy Player|Molduras do Game Boy Player|Cornici Game Boy Player
-Borders|Bordes|ボーダー|Randen|Rahmen|Cadres|Molduras|Cornici
-no border|sin borde|ボーダーなし|geen rand|kein Rahmen|sans cadre|sem moldura|senza cornice
+Super Game Boy borders|Bordes de Super Game Boy|スーパーゲームボーイのボーダー|Super Game Boy-randen|Super-Game-Boy-Ränder|Bordures Super Game Boy|Bordas do Super Game Boy|Bordi Super Game Boy
+Game Boy Player borders|Bordes de Game Boy Player|ゲームボーイプレーヤーのボーダー|Game Boy Player-randen|Game-Boy-Player-Ränder|Bordures Game Boy Player|Bordas do Game Boy Player|Bordi Game Boy Player
+Borders|Bordes|ボーダー|Randen|Ränder|Bordures|Bordas|Bordi
+no border|sin borde|ボーダーなし|geen rand|kein Rand|sans bordure|sem borda|senza bordo
 Frames|Marcos|フレーム|Kaders|Rahmen|Cadres|Molduras|Cornici
 Off a cartridge|De un cartucho|カートリッジから|Van een cassette|Von einem Modul|D'une cartouche|De um cartucho|Da una cartuccia
 My pictures|Mis imágenes|マイ画像|Mijn afbeeldingen|Meine Bilder|Mes images|Minhas imagens|Le mie immagini
@@ -629,7 +629,7 @@ No frame|Sin marco|フレームなし|Geen kader|Kein Rahmen|Sans cadre|Sem mold
 As photo|Como la foto|写真と同じ|Als foto|Wie das Foto|Comme la photo|Como a foto|Come la foto
 Own colors|Colores propios|元の色|Eigen kleuren|Eigene Farben|Ses couleurs|Cores próprias|Colori propri
 Colors: {}|Colores: {}|色: {}|Kleuren: {}|Farben: {}|Couleurs : {}|Cores: {}|Colori: {}
-Player border|Borde de Player|プレーヤーのボーダー|Player-rand|Player-Rahmen|Cadre Player|Moldura do Player|Cornice Player
+Player border|Borde de Player|プレーヤーのボーダー|Player-rand|Player-Rand|Bordure Player|Borda do Player|Bordo Player
 Repeat|Repetir|くり返し|Herhalen|Wiederholen|Répéter|Repetir|Ripeti
 Zoom ×{#}|Zoom ×{}|ズーム ×{}|Zoom ×{}|Zoom ×{}|Zoom ×{}|Zoom ×{}|Zoom ×{}
 Left / right|Izquierda / derecha|左右|Links / rechts|Links / rechts|Gauche / droite|Esquerda / direita|Sinistra / destra
@@ -724,7 +724,7 @@ Stop recording|Parar la grabación|録音を止める|Opname stoppen|Aufnahme st
 Record|Grabar|録音|Opnemen|Aufnehmen|Enregistrer le son|Gravar som|Registra
 Console:|Consola:|本体:|Console:|Konsole:|Console :|Console:|Console:
 Hum|Zumbido|ハム音|Brom|Brummen|Ronflement|Zumbido|Ronzio
-Border: {}|Borde: {}|ボーダー: {}|Rand: {}|Rahmen: {}|Cadre : {}|Moldura: {}|Cornice: {}
+Border: {}|Borde: {}|ボーダー: {}|Rand: {}|Rand: {}|Bordure : {}|Borda: {}|Bordo: {}
 LSDj stopped. Is it the right game file?|LSDj se ha parado. ¿Es el archivo correcto?|LSDjが止まりました。正しいゲームファイルですか?|LSDj is gestopt. Is het wel het juiste spelbestand?|LSDj hat angehalten. Ist es die richtige Spieldatei?|LSDj s'est arrêté. Est-ce le bon fichier de jeu ?|O LSDj parou. É o arquivo de jogo certo?|LSDj si è fermato. È il file di gioco giusto?
 Keep your changes?|¿Conservar los cambios?|変更を残しますか?|Wijzigingen bewaren?|Änderungen behalten?|Garder tes changements ?|Guardar as mudanças?|Tenere le modifiche?
 Kept in Handheld Studio.|Conservado en Handheld Studio.|Handheld Studioに取り込みます。|Bewaard in Handheld Studio.|In Handheld Studio behalten.|Gardé dans Handheld Studio.|Guardado no Handheld Studio.|Tenuto in Handheld Studio.
@@ -802,9 +802,9 @@ Picture|Imagen|画像|Afbeelding|Bild|Image|Imagem|Immagine
 Palette|Paleta|パレット|Palet|Palette|Palette|Paleta|Palette
 Colors…|Colores…|色…|Kleuren…|Farben…|Couleurs…|Cores…|Colori…
 Rotate|Girar|回転|Draaien|Drehen|Tourner|Girar|Ruota
-Edit border|Editar borde|ボーダーを編集|Rand bewerken|Rahmen bearbeiten|Modifier le cadre|Editar moldura|Modifica cornice
+Edit border|Editar borde|ボーダーを編集|Rand bewerken|Rand bearbeiten|Modifier la bordure|Editar borda|Modifica bordo
 Size|Tamaño|サイズ|Formaat|Größe|Taille|Tamanho|Misura
-Border colors:|Colores del borde:|ボーダーの色:|Randkleuren:|Farben des Rahmens:|Couleurs du cadre :|Cores da moldura:|Colori della cornice:
+Border colors:|Colores del borde:|ボーダーの色:|Randkleuren:|Farben des Rands:|Couleurs de la bordure :|Cores da borda:|Colori del bordo:
 Frame colors:|Colores del marco:|フレームの色:|Kaderkleuren:|Rahmenfarben:|Couleurs du cadre :|Cores da moldura:|Colori della cornice:
 Palette: {}|Paleta: {}|パレット: {}|Palet: {}|Palette: {}|Palette : {}|Paleta: {}|Palette: {}
 Frame: {}|Marco: {}|フレーム: {}|Kader: {}|Rahmen: {}|Cadre : {}|Moldura: {}|Cornice: {}
@@ -965,7 +965,7 @@ From your own IPL.bin|De tu propio IPL.bin|自分のIPL.binから|Uit je eigen I
 GameCube font added.|Letra de GameCube añadida.|ゲームキューブのフォントを追加しました。|GameCube-letters toegevoegd.|GameCube-Schrift hinzugefügt.|Police GameCube ajoutée.|Fonte do GameCube adicionada.|Carattere GameCube aggiunto.
 No GameCube font in that file.|No hay letra de GameCube en ese archivo.|そのファイルにゲームキューブのフォントはありません。|Geen GameCube-letters in dat bestand.|Keine GameCube-Schrift in dieser Datei.|Pas de police GameCube dans ce fichier.|Nenhuma fonte do GameCube nesse arquivo.|Nessun carattere GameCube in quel file.
 Getting the font…|Leyendo la letra…|フォントを読み込み中…|Letters ophalen…|Schrift wird geholt…|Lecture de la police…|Lendo a fonte…|Leggo il carattere…
-From your games: experimental|De tus juegos: experimental|ゲームの文字: 実験中|Uit je games: experimenteel|Aus deinen Spielen: experimentell|De tes jeux : expérimental|Dos seus jogos: experimental|Dai tuoi giochi: sperimentale
+Letters from your games, still a try-out|Letras de tus juegos, aún en prueba|ゲームの文字（試験中）|Letters uit je games, nog een probeersel|Buchstaben aus deinen Spielen, noch ein Versuch|Lettres de tes jeux, encore à l'essai|Letras dos seus jogos, ainda em teste|Lettere dai tuoi giochi, ancora in prova
 Menu on the right|Menú a la derecha|メニューを右側に|Menu rechts|Menü rechts|Menu à droite|Menu à direita|Menu a destra
 Intro|Intro|イントロ|Intro|Intro|Intro|Intro|Intro
 Play|Reproducir|再生|Afspelen|Abspielen|Lire|Tocar|Riproduci
@@ -1021,7 +1021,7 @@ When Handheld Studio opens|Al abrir Handheld Studio|Handheld Studioを開いた�
 Version|Versión|バージョン|Versie|Version|Version|Versão|Versione
 Check|Comprobar|確認|Controleren|Prüfen|Vérifier|Verificar|Controlla
 Backup of Handheld Studio|Copia de Handheld Studio|Handheld Studioのバックアップ|Back-up van Handheld Studio|Backup von Handheld Studio|Copie de Handheld Studio|Backup do Handheld Studio|Backup di Handheld Studio
-Photos, borders, songs, 3D and settings in one file.|Fotos, bordes, canciones, 3D y ajustes en un archivo.|写真、ボーダー、曲、3D、設定を1つのファイルに。|Foto's, randen, nummers, 3D en instellingen in één bestand.|Fotos, Rahmen, Songs, 3D und Einstellungen in einer Datei.|Photos, cadres, morceaux, 3D et réglages en un fichier.|Fotos, molduras, músicas, 3D e ajustes num só arquivo.|Foto, cornici, brani, 3D e impostazioni in un solo file.
+Photos, borders, songs, 3D and settings in one file.|Fotos, bordes, canciones, 3D y ajustes en un archivo.|写真、ボーダー、曲、3D、設定を1つのファイルに。|Foto's, randen, nummers, 3D en instellingen in één bestand.|Fotos, Rahmen, Ränder, Songs, 3D und Einstellungen in einer Datei.|Photos, cadres, bordures, morceaux, 3D et réglages en un fichier.|Fotos, molduras, bordas, músicas, 3D e ajustes num só arquivo.|Foto, cornici, bordi, brani, 3D e impostazioni in un solo file.
 Back up|Hacer copia|バックアップ|Back-up maken|Sichern|Sauvegarder|Fazer backup|Fai backup
 Restore…|Restaurar…|復元…|Terugzetten…|Wiederherstellen…|Restaurer…|Restaurar…|Ripristina…
 Based on FlashGBX by Lesserkuma, with work by many others.|Basado en FlashGBX de Lesserkuma, con trabajo de muchos más.|LesserkumaのFlashGBXと、多くの人の成果をもとにしています。|Gebaseerd op FlashGBX van Lesserkuma, met werk van vele anderen.|Beruht auf FlashGBX von Lesserkuma, mit der Arbeit vieler anderer.|Basé sur FlashGBX de Lesserkuma, avec le travail de bien d'autres.|Baseado no FlashGBX, de Lesserkuma, com o trabalho de muitos outros.|Basato su FlashGBX di Lesserkuma, con il lavoro di molti altri.
@@ -1250,10 +1250,10 @@ Phone's|Auto|自動|Van telefoon|Wie Handy|Du téléphone|Do celular|Del telefon
 {#} songs|{} canciones|{}曲|{} nummers|{} Songs|{} morceaux|{} músicas|{} brani
 1 frame|1 marco|フレーム1個|1 kader|1 Rahmen|1 cadre|1 moldura|1 cornice
 {#} frames|{} marcos|フレーム{}個|{} kaders|{} Rahmen|{} cadres|{} molduras|{} cornici
-1 border|1 borde|ボーダー1個|1 rand|1 Rahmen|1 cadre|1 moldura|1 cornice
-{#} borders|{} bordes|ボーダー{}個|{} randen|{} Rahmen|{} cadres|{} molduras|{} cornici
-1 frame or border|1 marco o borde|フレームかボーダー1個|1 kader of rand|1 Rahmen|1 cadre|1 moldura|1 cornice
-{#} frames and borders|{} marcos y bordes|フレームとボーダー{}個|{} kaders en randen|{} Rahmen|{} cadres|{} molduras|{} cornici
+1 border|1 borde|ボーダー1個|1 rand|1 Rand|1 bordure|1 borda|1 bordo
+{#} borders|{} bordes|ボーダー{}個|{} randen|{} Ränder|{} bordures|{} bordas|{} bordi
+1 frame or border|1 marco o borde|フレームかボーダー1個|1 kader of rand|1 Rahmen oder Rand|1 cadre ou bordure|1 moldura ou borda|1 cornice o bordo
+{#} frames and borders|{} marcos y bordes|フレームとボーダー{}個|{} kaders en randen|{} Rahmen und Ränder|{} cadres et bordures|{} molduras e bordas|{} cornici e bordi
 1 3D photo|1 foto 3D|3D写真1枚|1 3D-foto|1 3D-Foto|1 photo 3D|1 foto 3D|1 foto 3D
 {#} 3D photos|{} fotos 3D|3D写真{}枚|{} 3D-foto's|{} 3D-Fotos|{} photos 3D|{} fotos 3D|{} foto 3D
 1 file|1 archivo|ファイル1個|1 bestand|1 Datei|1 fichier|1 arquivo|1 file
@@ -1575,7 +1575,7 @@ No songs yet.|Aún no hay canciones.|まだ曲がありません。|Nog geen num
 Change its name|Cambiar su nombre|名前を変える|Naam veranderen|Namen ändern|Changer son nom|Mudar o nome|Cambia nome
 Make music|Hacer música|音楽を作る|Muziek maken|Musik machen|Faire de la musique|Fazer música|Fai musica
 Make your own music, or add songs to play.|Haz tu propia música o añade canciones para oír.|自分で音楽を作るか、聴く曲を追加してください。|Maak zelf muziek, of voeg nummers toe om af te spelen.|Mach eigene Musik oder füg Songs zum Abspielen hinzu.|Fais ta propre musique, ou ajoute des morceaux à écouter.|Faça sua própria música ou adicione músicas para ouvir.|Fai la tua musica o aggiungi brani da ascoltare.
-Play it and record your ideas|Tócalo y graba tus ideas|弾いてアイデアを録音|Speel erop en neem je ideeën op|Spiel drauf und nimm deine Ideen auf|Joue et enregistre tes idées|Toque e grave suas ideias|Suona e registra le tue idee
+Plug one in, play and record your ideas|Conecta uno, toca y graba tus ideas|つないで弾いてアイデアを録音|Sluit er een aan, speel en neem je ideeën op|Schließ eins an, spiel und nimm deine Ideen auf|Branche-en un, joue et enregistre tes idées|Conecte um, toque e grave suas ideias|Collegane una, suona e registra le tue idee
 Remix or join songs|Remezclar o unir canciones|曲をリミックス・つなげる|Nummers remixen of samenvoegen|Songs remixen oder verbinden|Remixer ou réunir des morceaux|Remixar ou juntar músicas|Remixa o unisci brani
 Put songs together, whole or in parts|Junta canciones, enteras o por partes|曲をまるごと、または一部だけつなげます|Zet nummers bij elkaar, heel of in stukken|Setz Songs zusammen, ganz oder in Teilen|Assemble des morceaux, entiers ou en partie|Junte músicas, inteiras ou em partes|Metti insieme brani, interi o a pezzi
 Mario Paint song|Canción de Mario Paint|マリオペイントの曲|Mario Paint-nummer|Mario-Paint-Song|Morceau Mario Paint|Música do Mario Paint|Brano di Mario Paint
@@ -1672,12 +1672,10 @@ All its photos, Game Face, settings and scores.|Todas sus fotos, Game Face, ajus
 Put this backup on the cartridge?|¿Poner esta copia en el cartucho?|このバックアップをカートリッジに書き込みますか？|Deze back-up op de cassette zetten?|Dieses Backup aufs Modul schreiben?|Mettre cette copie sur la cartouche ?|Colocar este backup no cartucho?|Mettere questo backup sulla cartuccia?
 Replaces what's on the cartridge. What's on it now is backed up first.|Reemplaza lo que hay en el cartucho. Antes se hace una copia de lo que tiene.|カートリッジの中身を置き換えます。先に今の中身をバックアップします。|Vervangt wat op de cassette staat. Wat er nu op staat wordt eerst bewaard als back-up.|Ersetzt, was auf dem Modul ist. Vorher wird ein Backup davon gemacht.|Remplace ce qu'il y a sur la cartouche. Une copie de son contenu est faite d'abord.|Substitui o que está no cartucho. O que está nele agora é salvo em backup antes.|Sostituisce ciò che c'è sulla cartuccia. Prima viene fatto un backup di ciò che contiene.
 No reader?|¿Sin lector?|リーダーがない？|Geen lezer?|Kein Lesegerät?|Pas de lecteur ?|Sem leitor?|Nessun lettore?
-Try sample photos|Probar fotos de muestra|サンプル写真を試す|Voorbeeldfoto's proberen|Beispielfotos ansehen|Essayer des photos d'exemple|Testar fotos de exemplo|Prova le foto di esempio
 LSDj is in|LSDj está puesto|LSDjが入っています|LSDj zit erin|LSDj steckt drin|LSDj est insérée|LSDj está inserido|LSDj è inserita
 {} is in|{} está puesto|{}が入っています|{} zit erin|{} steckt drin|{} est insérée|{} está inserido|{} è inserita
 A backup is open. Read to see the cartridge.|Hay una copia abierta. Lee para ver el cartucho.|バックアップを開いています。読み込むとカートリッジが見られます。|Er is een back-up open. Lees om de cassette te zien.|Ein Backup ist offen. Lies, um das Modul zu sehen.|Une copie est ouverte. Lis pour voir la cartouche.|Um backup está aberto. Leia para ver o cartucho.|È aperto un backup. Leggi per vedere la cartuccia.
 Read songs|Leer canciones|曲を読み込む|Nummers lezen|Songs lesen|Lire les morceaux|Ler músicas|Leggi i brani
-Sample photos|Fotos de muestra|サンプル写真|Voorbeeldfoto's|Beispielfotos|Photos d'exemple|Fotos de exemplo|Foto di esempio
 Plug in a GBxCart RW with the camera cartridge to look through it.|Conecta un GBxCart RW con el cartucho de la cámara para mirar a través de ella.|カメラのカートリッジを挿したGBxCart RWをつなぐと、カメラで見られます。|Sluit een GBxCart RW met de cameracassette aan om erdoor te kijken.|Schließ ein GBxCart RW mit dem Kameramodul an, um hindurchzusehen.|Branche un GBxCart RW avec la cartouche de la caméra pour regarder à travers.|Conecte um GBxCart RW com o cartucho da câmera para olhar por ela.|Collega un GBxCart RW con la cartuccia della fotocamera per guardarci attraverso.
 Use the phone's camera|Usar la cámara del teléfono|スマホのカメラを使う|Camera van de telefoon gebruiken|Handykamera nutzen|Utiliser l'appareil photo du téléphone|Usar a câmera do celular|Usa la fotocamera del telefono
 Left {} · Top {}|Izquierda {} · Arriba {}|左 {} · 上 {}|Links {} · Boven {}|Links {} · Oben {}|Gauche {} · Haut {}|Esquerda {} · Topo {}|Sinistra {} · Alto {}
@@ -1728,3 +1726,7 @@ Square 1:1|Cuadrado 1:1|正方形 1:1|Vierkant 1:1|Quadrat 1:1|Carré 1:1|Quadra
 Post 4:5|Publicación 4:5|投稿 4:5|Post 4:5|Beitrag 4:5|Publication 4:5|Post 4:5|Post 4:5
 Story 9:16|Historia 9:16|ストーリー 9:16|Verhaal 9:16|Story 9:16|Story 9:16|Story 9:16|Storia 9:16
 Print 3:2|Foto 3:2|写真 3:2|Afdruk 3:2|Abzug 3:2|Tirage 3:2|Foto 3:2|Stampa 3:2
+New frame or border|Nuevo marco o borde|新しいフレームかボーダー|Nieuw kader of rand|Neuer Rahmen oder Rand|Nouveau cadre ou bordure|Nova moldura ou borda|Nuova cornice o bordo
+Came with Mario Paint|Venían con Mario Paint|マリオペイントに入っていた曲|Bij Mario Paint geleverd|Bei Mario Paint dabei|Fournis avec Mario Paint|Vieram com o Mario Paint|Inclusi in Mario Paint
+Pick a photo if it's not in line with the others.|Elige una foto si no está alineada con las demás.|ずれている写真を選んでください。|Kies een foto als die niet gelijk ligt met de rest.|Wähl ein Foto, wenn es nicht mit den anderen übereinstimmt.|Choisis une photo si elle n'est pas alignée avec les autres.|Escolha uma foto se ela não estiver alinhada com as outras.|Scegli una foto se non è allineata con le altre.
+Its own colors|Sus propios colores|元の色|Eigen kleuren|Eigene Farben|Ses propres couleurs|Cores próprias|I suoi colori

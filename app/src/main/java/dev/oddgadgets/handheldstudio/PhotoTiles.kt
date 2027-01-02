@@ -1,5 +1,6 @@
 package dev.oddgadgets.handheldstudio
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -56,6 +57,8 @@ private fun settleAt(k: Int) = 0.3f + 0.62f * ((k * 29 + 7) % FlyIn.N) / FlyIn.N
 
 @Composable
 private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = false, out: DeleteLook = DeleteLook.STAMP, back: ReviveLook = ReviveLook.GLOW, stayInPlace: Boolean = false,
+                  /** [exploding] is a delete that can be undone; [own]: how photos are deleted here, which says how a marked one lies ([ownMark]). */
+                  soft: Boolean = false, own: DeleteLook = DeleteLook.STAMP,
                   /** Marked as deleted, its tiles are partly wrong ([Glitch]). */
                   garbled: Boolean = false,
                   /** Not sent away or wiped: something to see here. */
@@ -85,21 +88,31 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
     // Explosion: a quick shake, then the picture flashes, shrinks away and bursts into palette-coloured pixels.
     val boom = remember(p.index) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(exploding, reviving) { if ((exploding || reviving) && (out == DeleteLook.CORRUPT || out == DeleteLook.GLITCH)) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { broke.mem } }
+    // Deleted with deleted photos shown: it goes into its look's own marked state and stays ([MarkFx]); recovered, it comes back out of it.
+    val marking = exploding && soft && stayInPlace && out.ownMark
+    val unmarking = reviving && back == ReviveLook.REWIND && stayInPlace && own.ownMark
     LaunchedEffect(exploding) {
-        if (exploding) { kotlinx.coroutines.delay(explodeDelay); boom.animateTo(1f, androidx.compose.animation.core.tween(out.ms.toInt() - 50, easing = androidx.compose.animation.core.LinearEasing)) }
+        if (exploding) { kotlinx.coroutines.delay(explodeDelay); boom.animateTo(1f, androidx.compose.animation.core.tween((if (marking) out.markMs else out.ms).toInt() - 50, easing = androidx.compose.animation.core.LinearEasing)) }
         else boom.snapTo(0f)
     }
     // Recovery: a beam of light, the picture fading in from white, and sparkles drifting up.
     val glow = remember(p.index) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(reviving) {
-        if (reviving) { glow.snapTo(0f); glow.animateTo(1f, androidx.compose.animation.core.tween((if (back == ReviveLook.REWIND) out.backMs else back.ms).toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing)) }
+        if (reviving) { glow.snapTo(0f); glow.animateTo(1f, androidx.compose.animation.core.tween((if (unmarking) own.markMs else if (back == ReviveLook.REWIND) out.backMs else back.ms).toInt().coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing)) }
         else glow.snapTo(0f)
     }
     // Rewinding: the way it was deleted ([out]), backwards.
     val rewinds = reviving && back == ReviveLook.REWIND
     val g = if (rewinds) 0f else glow.value
-    val t = if (rewinds) out.back(glow.value) else boom.value
-    val left by remember(boom, out, stayInPlace, rewinds) { androidx.compose.runtime.derivedStateOf { out.leaves(if (rewinds) out.back(glow.value) else boom.value, stayInPlace) } }
+    val t = if (marking || unmarking) 0f else if (rewinds) out.back(glow.value) else boom.value
+    val left by remember(boom, out, stayInPlace, rewinds, marking, unmarking) { androidx.compose.runtime.derivedStateOf { !marking && !unmarking && out.leaves(if (rewinds) out.back(glow.value) else boom.value, stayInPlace) } }
+    // How far into its marked state, and which: 1 while it lies there marked, also under Delete forever, which starts from there.
+    val markLook = if (marking) out else own
+    val mk = when { marking -> boom.value; unmarking -> 1f - glow.value; p.deleted && stayInPlace && own.ownMark -> 1f; else -> 0f }
+    val blocks = remember(bmp) { lazy { mosaic(bmp, MOSAIC) } }
+    // Crumbled in the Player: the loose cubes float, on a slow clock of their own.
+    val floating = if (cubed && mk > 0f && markLook == DeleteLook.SHRED) androidx.compose.animation.core.rememberInfiniteTransition("loose").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(7000, easing = androidx.compose.animation.core.LinearEasing)), "float") else null
     val shards = remember(p.index) {
         val r = java.util.Random(p.index * 7919L)
         List(28) { floatArrayOf(r.nextFloat() * 6.283f, 0.5f + r.nextFloat(), r.nextInt(4).toFloat(), 0.5f + r.nextFloat()) }
@@ -149,9 +162,11 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
             } else if (out == DeleteLook.EXPLODE) {
                 translationX += if (t in 0.001f..0.3f) kotlin.math.sin(t * 90f) * 6f * (1f - t / 0.3f) else 0f
             }
+            markMove(markLook, mk, !gb || FxLook.turns, size.width / 128f, if (p.index % 2 == 0) 1 else -1, if (exploding && !soft && out == DeleteLook.SHRED) (t / 0.12f).coerceAtMost(1f) else 0f)
         }
         // The whole print goes through the shredder, frame and all.
         .shredded(if (out == DeleteLook.SHRED && framed) t else 0f, dark, light)
+        .jammed(if (markLook == DeleteLook.SHRED && framed) mk else 0f, dark, light)
         .then(if (!framed) Modifier else with(CtrControls) {
             // Blown up, the print goes with the picture: its frame fades as the pieces fly.
             Modifier.print(picked, film = p.frames != null, fade = { if (out == DeleteLook.EXPLODE && t > 0.3f) 1f - ((t - 0.3f) / 0.2f).coerceIn(0f, 1f) else 1f }) })
@@ -161,6 +176,7 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                 drawContent()
                 val spotted = spot[0]; val o = spotted.topLeft; val pw = spotted.width; val ph = spotted.height
                 val cols = FlyIn.COLS; val rows = FlyIn.ROWS; val cw = pw / cols; val ch = ph / rows; val tw = bmp.width / cols; val th = bmp.height / rows
+                if (mk > 0f && markLook == DeleteLook.SHRED && !(out == DeleteLook.EXPLODE && t >= 0.3f)) drawLooseCubes(bmp, mk, spot[0].translate(Offset.Zero), floating?.value ?: 0f, p.index)
                 if (out == DeleteLook.EXPLODE && t >= 0.3f) {
                     // It breaks into 4 × 4 little glass blocks, each carrying its piece of the photo: thrown out, tumbling, falling, fading.
                     val q = (t - 0.3f) / 0.7f
@@ -192,6 +208,8 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
             }
             .then(with(PlayerLook) { Modifier.cube(true, p.index, part = { when {
                 out == DeleteLook.EXPLODE && t >= 0.3f -> PlayerLook.BlockPart(alpha = 0f)
+                // Its pieces float loose inside the glass ([drawLooseCubes]).
+                mk > 0f && markLook == DeleteLook.SHRED -> PlayerLook.BlockPart(photo = false)
                 out == DeleteLook.SHRED && t > 0f -> PlayerLook.BlockPart(cells = { t <= crumbleAt(it) })
                 // The deleted one goes first.
                 g > 0f && g < 1f && back == ReviveLook.DEVELOP -> if (g < 0.1f) PlayerLook.BlockPart(alpha = 1f - g / 0.1f) else PlayerLook.BlockPart(cells = { g >= settleAt(it) }, slot = 1f - g)
@@ -254,8 +272,11 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
     Box(Modifier
         // Player: the whole block crumbles instead.
         .shredded(if (out == DeleteLook.SHRED && !cubed && !framed) t else 0f, dark, light)
-        .drawWithContent { drawContent(); if (out == DeleteLook.EXPLODE && FxLook.look == IntroStyle.SGB) drawBlast(t, androidx.compose.ui.geometry.Rect(Offset.Zero, size)); if (out == DeleteLook.POOF) drawPoof(t, androidx.compose.ui.geometry.Rect(Offset.Zero, size)) }
+        .jammed(if (markLook == DeleteLook.SHRED && !cubed && !framed) mk else 0f, dark, light)
+        .drawWithContent { drawContent(); if (out == DeleteLook.EXPLODE && FxLook.look == IntroStyle.SGB) drawBlast(t, androidx.compose.ui.geometry.Rect(Offset.Zero, size)); if (out == DeleteLook.POOF) drawPoof(t, androidx.compose.ui.geometry.Rect(Offset.Zero, size))
+            if (markLook == DeleteLook.POOF) markSmoke(mk, androidx.compose.ui.geometry.Rect(Offset.Zero, size)) }
         .graphicsLayer {
+            if (markLook == DeleteLook.POOF) markSquash(mk)
             // Nothing of the picture is left: its frame and number go with it.
             if (t >= 0.96f && (out == DeleteLook.CORRUPT && !stayInPlace || out == DeleteLook.GLITCH || out == DeleteLook.TEAR)) alpha = 0f
             // Turning away into the distance, the way [LoadEffect.ZOOM] comes out of it.
@@ -285,11 +306,17 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
                     val wrong = when { t > 0f && out == DeleteLook.CORRUPT -> broke.show(Glitch.beat(t), true) { Glitch.marked(it, p.index, t, stayInPlace) }; t > 0f && out == DeleteLook.GLITCH -> broke.show(Glitch.dying(t, p.index), true) { Glitch.forGood(it, p.index, t, p.deleted && garbled, broke.keep) }
                         p.deleted && garbled -> Thumbs.garbled(bmp, p.index); else -> null }
                     if (wrong != null) drawImage(wrong, IntOffset.Zero, IntSize(wrong.width, wrong.height), IntOffset.Zero, IntSize(size.width.toInt(), size.height.toInt()), filterQuality = if (wrong.width == Glitch.W) FilterQuality.None else FilterQuality.Low)
-                    else if (t > 0f && out == DeleteLook.TEAR) drawTorn(bmp, t) else drawContent()
+                    else if (t > 0f && out == DeleteLook.TEAR) drawTorn(bmp, t)
+                    else if (mk > 0f && markLook == DeleteLook.TEAR) drawTornMark(bmp, mk, light, DELETED_DIM * mk)
+                    else if (mk >= MARK_POOF && markLook == DeleteLook.POOF) drawMosaic(blocks.value)
+                    // Its pieces are in the block's glass now.
+                    else if (mk > 0f && markLook == DeleteLook.SHRED && cubed) Unit
+                    else drawContent()
+                    if (mk > 0f && markLook != DeleteLook.TEAR && !(markLook == DeleteLook.SHRED && cubed)) markDim(mk)
                     // Staying where it is: it blinks dark.
                     if (!p.deleted && t >= 0.6f && stayInPlace && out == DeleteLook.CORRUPT && (t < 0.68f || t >= 0.78f)) drawRect(Color.Black.copy(alpha = DELETED_DIM))
                     // Deleted: darkened; in GB mode with a pixel X in the palette's lightest shade, unless what's gone wrong in it says so already.
-                    if (p.deleted && !(out == DeleteLook.GLITCH && t > 0.04f)) {
+                    if (p.deleted && mk == 0f && !(out == DeleteLook.GLITCH && t > 0.04f)) {
                         drawRect(Color.Black.copy(alpha = DELETED_DIM))
                         if (gb && garbled) Unit else if (gb) pixelX(light, dark) else if (cubed) amberCross() else if (printed) softCross()
                     }
@@ -317,7 +344,8 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         val lost = p.index in CameraSave.LOST_BASE until CameraSave.LIBRARY_BASE
         if (lost) Text("!", color = Color.White, style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.align(Alignment.Center).background(Color(0x99000000)).padding(horizontal = 12.dp))
-        val label = if (lost || p.index == CameraSave.ERASE_PREVIEW || p.stereo != null && !p.inLibrary) null else if (!p.inLibrary) "%02d".format(p.index + 1) else p.binnedAt?.let { Library.hoursLeft(it) }?.let { "$it h" }
+        // A cartridge photo marked as deleted has no place in the album: no number (it used to jump to one after the last).
+        val label = if (lost || p.index == CameraSave.ERASE_PREVIEW || p.stereo != null && !p.inLibrary) null else if (!p.inLibrary) "%02d".format(p.index + 1).takeIf { !p.deleted } else p.binnedAt?.let { Library.hoursLeft(it) }?.let { "$it h" }
         if (label != null) TileNumber(label, Modifier.align(Alignment.BottomEnd))
     }
     // An animation (play mark), a merge (layers mark) or a 3D photo, in the corner like the colour mark.
@@ -402,7 +430,7 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
     val elsewhere = if (p.stereo != null) !p.inLibrary && vm.stereoKept(p) else hash in if (p.inLibrary) vm.cartHashes else vm.libraryHashes
     // 3DS: each photo a print in a white frame; picked = the frame turns blue; animations on a strip of film.
     if (vm.ctrLook) Box(with(CtrControls) { Modifier.buildBounce() }) { CtrThumb(vm, p, boomAt, playful, elsewhere, shove, hop, cellPx, onPlaced, picked, onLongClick, tap, near, pics) }
-    else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = if (p.index in vm.reviving) vm.deleteLook else vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, there = !away && !wiped, garbled = vm.garbles, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
+    else Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = if (p.index in vm.reviving) vm.deleteLook else vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, soft = vm.stamping, own = vm.deleteLook, there = !away && !wiped, garbled = vm.garbles, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
         onPlaced = onPlaced, explodeDelay = 60L * boomAt.coerceIn(0, 10), reviving = playful && p.index in vm.reviving,
         picked = picked, onLongClick = onLongClick, onClick = tap, cubed = vm.playerLook, near = near, pictures = pics)
     }
@@ -412,7 +440,7 @@ internal fun GridThumb(vm: CamViewModel, p: CameraSave.Photo, picked: Boolean, s
 private fun CtrThumb(vm: CamViewModel, p: CameraSave.Photo, boomAt: Int, playful: Boolean, elsewhere: Boolean, shove: () -> Offset,
                      hop: () -> Float, cellPx: Float, onPlaced: (Offset) -> Unit, picked: Boolean,
                      onLongClick: (() -> Unit)?, tap: () -> Unit, near: PlayerLook.Near, pics: List<androidx.compose.ui.graphics.ImageBitmap>?) =
-    Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = if (p.index in vm.reviving) vm.deleteLook else vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
+    Thumb(p, vm.palette, exploding = playful && boomAt >= 0, out = if (p.index in vm.reviving) vm.deleteLook else vm.outLook, back = vm.reviveLook, stayInPlace = vm.showDeleted, soft = vm.stamping, own = vm.deleteLook, elsewhere = elsewhere, starred = vm.isFavorite(p), shove = { (if (playful) shove() else Offset.Zero) - Offset(0f, hop().times(3f).roundToInt() * cellPx) },
         onPlaced = onPlaced, explodeDelay = 60L * boomAt.coerceIn(0, 10), reviving = playful && p.index in vm.reviving,
         picked = picked, onLongClick = onLongClick, onClick = tap, cubed = false, near = near, framed = true, pictures = pics)
 
@@ -677,17 +705,17 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
                         if (img != null) drawImage(img, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low)
                     }
                     LoadEffect.DISSOLVE -> {
-                        // 4×4-pixel cells land in a random order, each with a quick flash.
+                        // Whole 8×8 tiles land in a random order, each with a quick flash: a Color writes its picture a tile at a time.
                         val px = size.width / 128f; val py = size.height / 112f
                         for (flash in listOf(false, true)) {
-                            for (c in 0 until 896) {
-                                val at = scatter[(c % 224) * 3 + 2] * 2.2f + (c / 224) * 0.03f
+                            for (c in 0 until 224) {
+                                val at = scatter[c * 3 + 2] * 2.2f
                                 val q = ((v * 1.05f - at) / 0.12f)
                                 if (q <= 0f || flash && q >= 1f) continue
-                                val cx = c % 32 * 4; val cy = c / 32 * 4
+                                val cx = c % 16 * 8; val cy = c / 16 * 8
                                 val x0 = (cx * px).roundToInt(); val y0 = (cy * py).roundToInt()
-                                if (flash) drawRect(Color.White.copy(alpha = 0.7f * (1f - q)), Offset(x0.toFloat(), y0.toFloat()), Size(4 * px, 4 * py))
-                                else sheet.add(cx * 3, cy * 3, 12, 12, x0, y0, ((cx + 4) * px).roundToInt(), ((cy + 4) * py).roundToInt())
+                                if (flash) drawRect(Color.White.copy(alpha = 0.7f * (1f - q)), Offset(x0.toFloat(), y0.toFloat()), Size(8 * px, 8 * py))
+                                else sheet.add(cx * 3, cy * 3, 24, 24, x0, y0, ((cx + 8) * px).roundToInt(), ((cy + 8) * py).roundToInt())
                             }
                             if (!flash) with(sheet) { flush() }
                         }
@@ -765,7 +793,7 @@ internal fun LiveThumb(index: Int, p: CameraSave.Photo?, palette: Palette, effec
 }
 
 /** How much deleted photos are darkened. */
-private const val DELETED_DIM = 0.42f
+internal const val DELETED_DIM = 0.42f
 
 /** A 40 × 40 pixel X, 3 pixels thick, and the 1-pixel outline around it, in photo pixels. */
 private val X_MASK = BooleanArray(1600) { i -> val x = i % 40; val y = i / 40; kotlin.math.abs(x - y) <= 1 || kotlin.math.abs(x + y - 39) <= 1 }

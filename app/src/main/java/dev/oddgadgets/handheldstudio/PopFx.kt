@@ -60,7 +60,7 @@ internal object Pop {
     /** A print: where its middle is, and how far it's turned about the level ([rx]) and the upright ([ry]). */
     class At(val x: Float, val y: Float, val z: Float, val rx: Float, val ry: Float)
     private fun mix(a: Float, b: Float, f: Float) = a + (b - a) * f
-    private fun smooth(f: Float) = f.coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+    private fun smooth(f: Float) = smoothstep(f)
     /** A weight on a spring, [t] ms after it's let go [from] its rest at [speed] (a second): [w] how stiff, [z] how soon it's still. */
     fun spring(t: Float, from: Float, speed: Float, w: Float, z: Float): Float {
         if (t < 0f) return from

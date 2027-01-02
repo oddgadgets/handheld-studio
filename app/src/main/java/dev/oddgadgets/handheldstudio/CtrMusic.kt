@@ -23,10 +23,7 @@ internal object CtrMusic {
     private const val BARS = 8
     val loopMs = BEAT * 4 * BARS
 
-    private fun hz(name: String): Double {
-        val n = "C C# D D# E F F# G G# A A# B".split(' ').indexOf(name.dropLast(1))
-        return 440.0 * 2.0.pow((n + 12 * (name.last().digitToInt() + 1) - 69) / 12.0)
-    }
+    private fun hz(name: String) = Pitch.hz(name)
 
     /** One chord a bar: its bass note, then the chord's own notes from low to high. */
     private class Chord(val bass: String, val tones: List<String>)

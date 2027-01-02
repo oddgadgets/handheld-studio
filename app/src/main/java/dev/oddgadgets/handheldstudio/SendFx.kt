@@ -318,7 +318,6 @@ private const val BONK_SQUASH = 110f
 private const val BONK_FLY = 700f
 
 private fun snap(v: Float, cell: Float) = fxSnap(v, cell)
-private fun ease(x: Float) = 1f - (1f - x.coerceIn(0f, 1f)).let { it * it * it }
 private fun quad(a: Offset, c: Offset, b: Offset, f: Float): Offset {
     val u = 1f - f
     return Offset(u * u * a.x + 2 * u * f * c.x + f * f * b.x, u * u * a.y + 2 * u * f * c.y + f * f * b.y)

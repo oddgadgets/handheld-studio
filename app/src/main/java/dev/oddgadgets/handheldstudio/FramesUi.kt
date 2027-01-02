@@ -144,7 +144,7 @@ internal class Inks(private val vm: CamViewModel, private val around: Boolean) {
     /** Game Boy frames are in the photo's palette by themselves; pictures and borders have colours of their own. */
     private val follows = !around && vm.myFrames.firstOrNull { it.id == vm.myFrame }?.shades == true && vm.frame == FrameMode.CUSTOM
     private val names: List<String?> = (if (follows) listOf(null) else listOf(null, CamViewModel.FOLLOW)) + vm.palettes.map { it.name }
-    val items: List<Pair<String, List<Int>?>> = (if (follows) listOf("As photo" to null) else listOf("Own colors" to null, "As photo" to null)) + vm.palettes.map { it.short to it.colors }
+    val items: List<Pair<String, List<Int>?>> = (if (follows) listOf("As photo" to null) else listOf("Its own colors" to null, "As photo" to null)) + vm.palettes.map { it.short to it.colors }
     val picked: Int = (if (around) vm.aroundInk else vm.frameInk).let { p -> if (follows && p == CamViewModel.FOLLOW) 0 else names.indexOf(p).coerceAtLeast(0) }
     fun pick(i: Int) { if (around) vm.pickAroundInk(names[i]) else vm.pickFrameInk(names[i]) }
 }
