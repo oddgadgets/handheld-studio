@@ -5,6 +5,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 /** One sideways-scrolling row of palettes; tapping one recolors the album right away. */
 @Composable
@@ -55,15 +57,36 @@ fun PaletteStrip(vm: CamViewModel, picked: Int = vm.paletteIndex, /** First: wha
 private fun AddPalette(vm: CamViewModel, onDone: () -> Unit) {
     var text by remember { mutableStateOf("") }; var flip by remember { mutableStateOf(false) }
     val got = remember(text, flip) { Palettes.read(text)?.let { if (flip) it.copy(colors = it.colors.reversed()) else it } }
+    val ctx = androidx.compose.ui.platform.LocalContext.current; val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var fetching by remember { mutableStateOf(false) }; var note by remember { mutableStateOf<String?>(null) }; var linked by remember { mutableStateOf<String?>(null) }
+    // A palette file: .hex, .pal, .gpl or any text with its colors.
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->
+        if (u != null) scope.launch { text = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(u)?.use { it.readBytes().take(8000).toByteArray().decodeToString() } }.getOrNull() }.orEmpty()
+            note = if (Palettes.read(text) == null) "That file doesn't have four colors." else null } }
+    // A Lospec page's link: its .hex, fetched only when asked.
+    val lospec = remember(text) { if (got == null) Palettes.lospecHex(text) else null }
     AppDialog(onDismissRequest = onDone, title = { Text("Add a palette") }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Paste its four colors, like #E0F8D0.", style = MaterialTheme.typography.bodySmall)
-            AppTextField(text, { text = it.take(2000) }, singleLine = false)
+            Text("Paste its four colors, like #E0F8D0, or a Lospec link.", style = MaterialTheme.typography.bodySmall)
+            AppTextField(text, { text = it.take(2000); note = null }, singleLine = false)
+            ChipRow {
+                if (lospec != null) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = !fetching, onClick = {
+                    vm.sfx(Sfx.CLICK); fetching = true
+                    scope.launch {
+                        val hex = withContext(Dispatchers.IO) { runCatching { (java.net.URL(lospec).openConnection() as java.net.HttpURLConnection).run {
+                            connectTimeout = 8000; readTimeout = 8000; inputStream.use { it.readBytes().take(8000).toByteArray().decodeToString() } } }.getOrNull() }
+                        fetching = false
+                        if (hex != null && Palettes.read(hex) != null) { linked = Palettes.lospecName(text); text = hex; note = null } else note = if (hex == null) "Couldn't reach Lospec." else "That palette doesn't have four colors."
+                    }
+                }) { GbIcon(Icons.Default.Download); Text(if (fetching) "Getting it…" else "Get from Lospec") }
+                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); pick.launch(arrayOf("*/*")) }) { GbIcon(Icons.Default.FolderOpen); Text("Open a file…") }
+            }
+            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             Row(Modifier.fillMaxWidth().height(32.dp).clip(pxShape(6.dp)).border(1.dp, MaterialTheme.colorScheme.outline, pxShape(6.dp))) {
                 got?.colors?.forEach { c -> Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF000000 or c.toLong()))) } }
             PxChip(flip, { vm.sfx(Sfx.CLICK); flip = !flip }, { Text("Light and dark swapped") })
         }
-    }, confirmButton = { AppButton(shape = btnShape(), enabled = got != null, onClick = { got?.let { vm.addPalette(it) }; onDone() }) { Text("Add") } },
+    }, confirmButton = { AppButton(shape = btnShape(), enabled = got != null, onClick = { got?.let { vm.addPalette(if (it.name.isBlank() && linked != null) it.copy(name = linked!!) else it) }; onDone() }) { Text("Add") } },
         dismissButton = { AppTextButton(shape = btnShape(), onClick = onDone) { Text("Cancel") } })
 }
 
@@ -99,17 +122,17 @@ internal fun PaletteTiles(items: List<Pair<String, List<Int>?>>, picked: Int, on
 private enum class SettingsPage(val title: String, val summary: String, val icon: ImageVector) {
     /** First, so it's found by someone who can't read the rest; its line says the language in use. */
     LANGUAGE("Language", "", Icons.Default.Language),
-    LOOK("Look", "Theme, screen, intro", Icons.Default.VideogameAsset),
+    LOOK("Look", "Theme, screen, intro", Icons.Default.Tv),
     PICTURES("Palettes", "Make your own colors", Icons.Default.Palette),
-    SOUND("Sound & feel", "Sounds and haptics", Icons.Default.MusicNote),
+    /** Not a page: opens printer setup straight away. Near the top: printing is one of the main things it does. */
+    PRINTERS("Printers", "Set up and calibrate", Icons.Default.Print),
+    SOUND("Sound & feel", "Sounds and haptics", Icons.Default.GraphicEq),
     EFFECTS("Effects", "What every action looks like", Icons.Default.AutoAwesome),
     PHOTOS("Photos & library", "Bin, color sets, phone", Icons.Default.PhotoLibrary),
-    CARTRIDGE("Cartridge", "Reading and the reader", Icons.Default.Usb),
+    CARTRIDGE("Cartridge", "Reading and the reader", CartridgeIcon),
     /** Listed once LSDj's game file was opened ([CamViewModel.songsUnlocked]). */
-    SONGS("Songs", "LSDj, Mario Paint", Icons.Default.MusicNote),
+    SONGS("Songs", "LSDj, Mario Paint", Icons.Default.LibraryMusic),
     STEREO("3D", "3D camera and photos", Icons.Default.ViewInAr),
-    /** Not a page: opens printer setup straight away. */
-    PRINTERS("Printers", "Set up printers", Icons.Default.Print),
     ABOUT("About", "Updates, backup, credits", Icons.Default.Info);
     /** Its colour in the 3DS theme: the list's icons and the page's rows, as its settings screens colour each part. */
     val ctrTint get() = when (this) {
@@ -163,7 +186,8 @@ internal fun SettingsScreen(
                     // 3DS: each a big pill on the grey page, as its System Settings lists them.
                     val ctr = LocalCtrLook.current
                     if (ctr) androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                    SettingsPage.entries.filter { it != SettingsPage.SONGS || vm.songsUnlocked }.forEach { pg ->
+                    // The plain look has one effect (plugging in): it sits with the haptics instead of on a page of its own.
+                    SettingsPage.entries.filter { (it != SettingsPage.SONGS || vm.songsUnlocked) && (it != SettingsPage.EFFECTS || vm.gbMode) }.forEach { pg ->
                         fun go() { vm.sfx(Sfx.CLICK); if (pg == SettingsPage.PRINTERS) onPrinters() else vm.openSettings(pg.name) }
                         Row(
                             Modifier.fillMaxWidth().then(if (ctr) with(CtrControls) { Modifier.padding(horizontal = 14.dp, vertical = 5.dp).buildBounce().pressPill(false) { go() } } else Modifier.clickable { go() }).padding(horizontal = 16.dp, vertical = 18.dp),
@@ -173,7 +197,7 @@ internal fun SettingsScreen(
                             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(pg.title, style = MaterialTheme.typography.titleMedium)
                                 if (pg == SettingsPage.LANGUAGE) Text("${vm.language.flag} ${tr(vm.language.label)}", style = MaterialTheme.typography.bodySmall, own = true)
-                                else Text(pg.summary, style = MaterialTheme.typography.bodySmall)
+                                else Text(if (pg == SettingsPage.SOUND && !vm.gbMode) "Haptics, plugging in" else pg.summary, style = MaterialTheme.typography.bodySmall)
                             }
                             Text(">", style = MaterialTheme.typography.titleMedium)
                         }
@@ -217,7 +241,7 @@ internal fun SettingsScreen(
                     SettingsPage.LANGUAGE -> Language.entries.forEach { l -> PxChip(vm.language == l, { vm.pickLanguage(l) }, label = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Text(l.flag, Modifier.clearAndSetSemantics { }); Text(l.label) } }) }
                     SettingsPage.LOOK -> {
-                        Group(vm, "Theme", Icons.Default.Palette) {
+                        Group(vm, if (vm.gbMode || vm.retroShown) "Theme" else "Menu", if (vm.gbMode || vm.retroShown) Icons.Default.Palette else Icons.Default.Menu) {
                             if (vm.retroShown) Spot(vm, "retro") { SettingRow("Retro mode", icon = Icons.Default.VideogameAsset, subtitle = null) { PxSwitch(vm.gbMode, { vm.switchGbMode() }) } }
                             // Each unlocked console's colours; Game Boy = the palette.
                             if (vm.unlocked.size > 1 || vm.unlocked.any { it != IntroStyle.DMG }) Spot(vm, "theme") {
@@ -250,6 +274,8 @@ internal fun SettingsScreen(
                             if (vm.playerLook) { val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u -> if (u != null) vm.useCubeFont(u) }
                                 SettingRow("GameCube font", icon = Icons.Default.TextFields, subtitle = "From your own IPL.bin".takeIf { vm.cubeFont == null }) {
                                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { if (vm.cubeFont != null) vm.forgetCubeFont() else { vm.sfx(Sfx.CLICK); pick.launch(arrayOf("*/*")) } }) { Text(if (vm.cubeFont == null) "Add…" else "Remove") } } }
+                            // All capitals in the pixel font are hard to read at length: the phone's own letters for all but titles.
+                            if (vm.gbMode && !vm.playerLook && !vm.ctrLook) SettingRow("Plain letters", icon = Icons.Default.TextFields, subtitle = "Easier to read") { PxSwitch(vm.plainLetters, { vm.togglePlainLetters() }) }
                             // Super and Player have their menu along the bottom: no side to pick.
                             if (!vm.docked) SettingRow("Menu on the right", icon = Icons.Default.Menu, subtitle = null) { PxSwitch(vm.menuRight, { vm.toggleMenuSide() }) }
                         }
@@ -293,11 +319,22 @@ internal fun SettingsScreen(
                         }
                         Group(vm, "Feel", Icons.Default.Vibration) {
                             SettingRow("Haptics", icon = Icons.Default.Vibration, subtitle = null) { PxSwitch(vm.haptics, { vm.toggleHaptics() }) }
+                            if (!vm.gbMode) {
+                                var plugs by remember { mutableIntStateOf(0) }
+                                Text("Plugging in", style = MaterialTheme.typography.titleSmall)
+                                ChipRow { PlugLook.shown.filter { !it.overlay }.forEach { l ->
+                                    PxChip(vm.plugLook == l || (l == PlugLook.BUMP && vm.plugLook.overlay), { vm.pickPlugLook(l); plugs++ }, { Text(l.label) }) } }
+                                if (plugs > 0 && vm.plugLook != PlugLook.OFF) androidx.compose.runtime.key(plugs) { PlugPreview(vm) }
+                            }
                         }
                     }
                     SettingsPage.EFFECTS -> {
-                        if (vm.gbMode && vm.fxPicked) PxChip(false, { vm.clearFxPicks() }, { Text("Use ${vm.theme.label} for all") })
-                        Group(vm, "Plugging in and reading", Icons.Default.SdCard) {
+                        if (vm.gbMode) ChipRow {
+                            if (vm.fxPicked) PxChip(false, { vm.clearFxPicks() }, { Text("Use ${vm.theme.label} for all") })
+                            // One tap for someone in a hurry (many songs or photos in a row): nothing plays, messages come at once.
+                            PxChip(false, { vm.allFxOff() }, { Text("All off") }, icon = Icons.Default.Speed)
+                        }
+                        Group(vm, "Plugging in and reading", CartridgeIcon) {
                             var plugs by remember { mutableIntStateOf(0) }
                             Text("Plugging in", style = MaterialTheme.typography.titleSmall)
                             if (vm.gbMode) FxRow(vm, vm.plugFx, PlugLook.shown, { it.label }) { vm.pickPlugLook(it); plugs++ }
@@ -313,7 +350,7 @@ internal fun SettingsScreen(
                             if (vm.gbMode) FxRow(vm, vm.loadFx, LoadEffect.choicesFor(vm.playerLook, vm.ctrLook, vm.turnsLook), { it.label }) { vm.pickLoadEffect(it); trying = vm.loadEffect; replay++ }
                             if (vm.gbMode) Text("Opening a backup", style = MaterialTheme.typography.titleSmall)
                             if (vm.gbMode) ChipRow {
-                                (listOf(-1 to "Same", -2 to "Off") + LoadEffect.choicesFor(vm.playerLook, vm.ctrLook, vm.turnsLook).map { it.ordinal to it.label }).forEach { (n, l) ->
+                                (listOf(-1 to "Same as reading", -2 to "Off") + LoadEffect.choicesFor(vm.playerLook, vm.ctrLook, vm.turnsLook).map { it.ordinal to it.label }).forEach { (n, l) ->
                                     PxChip(vm.backupEffectNow == n, { vm.pickBackupEffect(n); trying = when (n) { -1 -> vm.loadEffect; -2 -> null; else -> LoadEffect.entries.getOrNull(n) }; replay++ }, { Text(l) })
                                 }
                             }
@@ -336,9 +373,9 @@ internal fun SettingsScreen(
                             fun play(off: Boolean, show: () -> Unit) { vm.sfx(Sfx.CLICK); last = if (off) null else show; plays++ }
                             val at = CameraSave.ERASE_PREVIEW
                             Text("Deleting photos", style = MaterialTheme.typography.titleSmall)
-                            FxRow(vm, vm.deleteFx, DeleteLook.shownIn(!vm.playerLook && !vm.ctrLook, vm.turnsLook), { it.label }) { vm.pickDeleteLook(it); play(vm.deleteLook == DeleteLook.OFF) { vm.previewDelete(at) } }
+                            FxRow(vm, vm.deleteFx, DeleteLook.shownIn(!vm.playerLook && !vm.ctrLook, vm.turnsLook), { it.labelIn(vm.playerLook) }) { vm.pickDeleteLook(it); play(vm.deleteLook == DeleteLook.OFF) { vm.previewDelete(at) } }
                             Text("Deleting forever", style = MaterialTheme.typography.titleSmall)
-                            FxRow(vm, vm.eraseFx, EraseLook.shownIn(!vm.playerLook && !vm.ctrLook, vm.turnsLook), { it.label }) { vm.pickEraseLook(it); play(vm.eraseLook == EraseLook.OFF) { vm.previewErase(at) } }
+                            FxRow(vm, vm.eraseFx, EraseLook.shownIn(!vm.playerLook && !vm.ctrLook, vm.turnsLook), { it.labelIn(vm.playerLook) }) { vm.pickEraseLook(it); play(vm.eraseLook == EraseLook.OFF) { vm.previewErase(at) } }
                             Text("Recovering", style = MaterialTheme.typography.titleSmall)
                             FxRow(vm, vm.reviveFx, ReviveLook.shown, { it.label }) { vm.pickReviveLook(it); play(vm.reviveLook == ReviveLook.OFF) { vm.previewRevive(at) } }
                             if (last != null) {
@@ -460,7 +497,7 @@ internal fun SettingsScreen(
                         }
                         // The phone's own camera and pictures: an extra, not part of the cartridge.
                         Group(vm, "Phone", Icons.Default.PhotoCamera) {
-                            SettingRow("Phone features", icon = Icons.Default.PhotoCamera, subtitle = "Phone camera and pictures") { PxSwitch(vm.phoneCamera, { vm.togglePhoneCamera() }) }
+                            SettingRow("Phone camera", icon = Icons.Default.PhotoCamera, subtitle = "On the Camera page") { PxSwitch(vm.phoneCamera, { vm.togglePhoneCamera() }) }
                         }
                     }
                     SettingsPage.ABOUT -> {
@@ -510,9 +547,12 @@ internal fun SettingsScreen(
                                 subtitle = "Then frees the cartridge") {
                                 PxSwitch(vm.autoDump, { askNotify { vm.toggleAutoDump() } })
                             }
-                            SettingRow("Overwritten photos", icon = Icons.Default.Restore, subtitle = null) {}
+                            if (vm.autoRead && vm.songsUnlocked) SettingRow("Keep LSDj songs when plugged in", icon = Icons.Default.LibraryMusic, subtitle = null) {
+                                PxSwitch(vm.keepSongsIn, { vm.toggleKeepSongsIn() })
+                            }
+                            SettingRow("Photos the camera wrote over", icon = Icons.Default.Restore, subtitle = "How long they stay shown") {}
                             ChipRow {
-                                listOf(0 to "Off", 1 to "1 read", 3 to "3 reads", -1 to "Until closed").forEach { (n, l) ->
+                                listOf(0 to "Off", 1 to "Until next read", 3 to "For 3 reads", -1 to "Until closed").forEach { (n, l) ->
                                     PxChip(vm.lostReads == n, { vm.pickLostReads(n) }, label = { Text(l) })
                                 }
                             }
@@ -550,7 +590,7 @@ private fun FoundSettings(vm: CamViewModel, songs: Boolean) {
         SettingRow("LSDj game file", icon = Icons.Default.VideogameAsset, subtitle = vm.lsdjRomName ?: "To play songs") {
             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); pick.launch(arrayOf("*/*")) }) { Text(if (vm.lsdjRomName == null) "Add…" else "Change…") }
         }
-        SettingRow("LSDj copies", icon = Icons.Default.SdCard, subtitle = "Copy, rename and delete them on the SD card") { PxSwitch(vm.lsdjTool, { vm.turnLsdjTool(!vm.lsdjTool) }) }
+        SettingRow("LSDj copies tool", icon = Icons.Default.SdCard, subtitle = "On Songs: copy, rename, delete") { PxSwitch(vm.lsdjTool, { vm.turnLsdjTool(!vm.lsdjTool) }) }
         // Its licence doesn't allow passing it on: only the way to its maker.
         val links = androidx.compose.ui.platform.LocalUriHandler.current
         SettingRow("Get LSDj", icon = Icons.Default.Download, subtitle = "On its maker's site") {
@@ -679,12 +719,16 @@ private fun PlugPreview(vm: CamViewModel) {
     }
 }
 
-/** An effect's choices: first the look's own, by its name (it follows the look), then each one. */
+/**
+ * An effect's choices, each once, by what it plays. The look's own has a star: picked while nothing else is, and
+ * tapping it goes back to following the look.
+ */
 @Composable
 private fun <T : Enum<T>> FxRow(vm: CamViewModel, fx: FxPick<T>, choices: List<T>, label: (T) -> String, modifier: Modifier = Modifier, pick: (T?) -> Unit) {
-    val at = fx.pick
+    val at = fx.pick; val own = fx.lookOwn
     androidx.compose.runtime.key(vm.fxCleared) { ChipRow(modifier) {
-        PxChip(at == null, { pick(null) }, { Text(vm.theme.label) }, modifier = Modifier.chosen(at == null))
-        choices.forEach { l -> PxChip(at == l, { pick(l) }, { Text(label(l)) }, modifier = Modifier.chosen(at == l)) }
+        choices.forEach { l -> val on = if (at == null) l == own else at == l
+            PxChip(on, { pick(if (l == own) null else l) }, { Text(label(l)) }, icon = if (l == own) Icons.Default.Star else null,
+                modifier = Modifier.chosen(on).semantics { if (l == own) stateDescription = tr("The look's own") }) }
     } }
 }

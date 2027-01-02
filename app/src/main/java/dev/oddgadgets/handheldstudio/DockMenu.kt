@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -77,7 +78,9 @@ fun DockMenu(kind: IntroStyle, open: Boolean, actions: List<NavAction>, onClose:
             val ink = if (player) Color.White else MaterialTheme.colorScheme.onSurface
             val clock = if (player) menuClock(open, actions.size, UiSfx.tick) else null
             actions.forEachIndexed { k, a ->
-                CompositionLocalProvider(LocalContentColor provides if (a.enabled) ink else ink.copy(alpha = 0.38f)) {
+                if (firstDanger(actions, a)) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).height(1.dp).background(ink.copy(alpha = 0.3f)))
+                val tint = if (a.danger) MaterialTheme.colorScheme.error.let { if (player) Color(0xFFFF8A80) else it } else ink
+                CompositionLocalProvider(LocalContentColor provides if (a.enabled) tint else tint.copy(alpha = 0.38f)) {
                     Row(Modifier.fillMaxWidth().clickable(enabled = a.enabled) { onClose(); a.onClick() }.padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                         if (clock == null) GbIcon(a.icon, gap = false) else Box(Modifier.menuIn(k) { clock.value }) { GbIcon(a.icon, gap = false) }

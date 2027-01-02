@@ -79,6 +79,8 @@ object PixelIcons {
         "CropOriginal" to "####### #.....# #.###.# #.###.# #.###.# #.....# #######",
         "KeyboardArrowUp" to "....... ...#... ..###.. .##.##. ##...## ....... .......",
         "KeyboardArrowDown" to "....... ....... ##...## .##.##. ..###.. ...#... .......",
+        "KeyboardArrowLeft" to "....#.. ...##.. ..##... .##.... ..##... ...##.. ....#..",
+        "KeyboardArrowRight" to "..#.... ..##... ...##.. ....##. ...##.. ..##... ..#....",
         "Edit" to ".....## ....### ...###. ..###.. .###... ##..... #......",
         "VideogameAsset" to "....... .#####. ##.#### #...#.# ##.#### .#...#. .......",
         "ViewInAr" to "..##### .#...## #####.# #...#.# #...#.# #...##. #####..",
@@ -121,6 +123,7 @@ object PixelIcons {
         "Warning" to "...#... ..#.#.. ..#.#.. .#.#.#. .#...#. #..#..# #######",
         "Wifi" to ".#####. #.....# ..###.. .#...#. ...#... ...#... .......",
         "SdCard" to "#####.. #....#. #.###.# #.###.# #.....# #.....# #######",
+        "Cartridge" to "######. #.....# #.###.# #.###.# #.....# #.#.#.# #######",
         "Menu" to "....... ####### ....... ####### ....... ####### .......",
         "Mail" to "....... ####### ##...## #.#.#.# #..#..# ####### .......",
         "MoveToInbox" to "...#... ...#... .#.#.#. ..###.. #..#..# #.....# #######",
@@ -163,6 +166,23 @@ val FrameIcon: ImageVector by lazy {
         addPath(androidx.compose.ui.graphics.vector.PathData {
             fun box(a: Float, b: Float) { moveTo(a, a); lineTo(b, a); lineTo(b, b); lineTo(a, b); close() }
             box(2.5f, 21.5f); box(5.9f, 18.1f); box(7f, 17f); box(8.4f, 15.6f)
+        }, pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd, fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black))
+    }.build()
+}
+
+/**
+ * The cartridge's own icon (a Game Boy cartridge as a plain shape: its cut corner, the label, the grip lines), so the
+ * Cartridge page and its marks never borrow the SD card's. Named "Cartridge" so the pixel look finds its own drawing.
+ */
+val CartridgeIcon: ImageVector by lazy {
+    ImageVector.Builder("Filled.Cartridge", 24.dp, 24.dp, 24f, 24f).apply {
+        addPath(androidx.compose.ui.graphics.vector.PathData {
+            // The body, its top right corner cut off.
+            moveTo(5f, 2f); lineTo(17f, 2f); lineTo(20f, 5f); lineTo(20f, 20.5f); arcTo(1.5f, 1.5f, 0f, false, true, 18.5f, 22f)
+            lineTo(5.5f, 22f); arcTo(1.5f, 1.5f, 0f, false, true, 4f, 20.5f); lineTo(4f, 3f); arcTo(1f, 1f, 0f, false, true, 5f, 2f); close()
+            // The label, and the grip lines under it.
+            moveTo(7f, 5f); lineTo(17f, 5f); lineTo(17f, 13f); lineTo(7f, 13f); close()
+            for (x in listOf(7.5f, 10.5f, 13.5f)) { moveTo(x, 16f); lineTo(x + 1.5f, 16f); lineTo(x + 1.5f, 20f); lineTo(x, 20f); close() }
         }, pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd, fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black))
     }.build()
 }

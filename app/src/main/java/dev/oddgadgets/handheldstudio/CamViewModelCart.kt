@@ -65,7 +65,7 @@ internal fun CamViewModel.runOp(label: String, quiet: Boolean = false, onDone: (
             val cart = usb.open(); opened = true
             readerLabel = cart.firmware?.label
             try {
-                withContext(Dispatchers.IO) { block(CameraCart(cart).also { it.onCamera = { cartIn = true } }) }
+                withContext(Dispatchers.IO) { block(CameraCart(cart).also { it.onCamera = { cartIn = true; cartGame = null } }) }
                 worked = true
                 // The cartridge was read: the backup (if one was open) isn't what's shown anymore.
                 if (label.startsWith("Reading") || label.startsWith("Moving all")) { fileCart = null; backupUri = null; backupChanged = false }
@@ -74,7 +74,7 @@ internal fun CamViewModel.runOp(label: String, quiet: Boolean = false, onDone: (
             }
         } catch (e: Exception) {
             runCatching { android.util.Log.w("GBCamUsb", label, e) }
-            if (noCamera(e)) cartIn = false
+            if (noCamera(e)) { cartIn = false; cartGame = (e as? NotACamera)?.title }
             // LSDj in the reader: its songs instead.
             if (e is NotACamera && LsdjSave.isLsdj(e.title) && label.startsWith("Reading photos")) { lsdjNext = quiet; return@job }
             // Plugged in with Handheld Studio on screen: a flash cart says so by itself, as its card takes a moment to read.

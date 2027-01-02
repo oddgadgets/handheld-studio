@@ -67,7 +67,7 @@ internal fun SavedPreview(vm: CamViewModel) {
     val at = vm.previewPhoto.mod(choices.size)
     val photo = choices[at]
     fun step(d: Int) { vm.sfx(Sfx.CLICK); vm.previewPhoto = at + d }
-    val bmp by produceState<ImageBitmap?>(null, photo, vm.lookKey) { value = withContext(Dispatchers.Default) { vm.exportBitmap(photo, 0).asImageBitmap() } }
+    val bmp by produceState<ImageBitmap?>(null, photo, vm.lookKey) { value = withContext(Dispatchers.Default) { vm.exportBitmap(photo, 0, shaped = false).asImageBitmap() } }
     val tall = (LocalConfiguration.current.screenHeightDp * 0.3f).coerceIn(110f, 240f).dp
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).clipToBounds().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         AppTextButton(shape = btnShape(), onClick = { step(-1) }, enabled = choices.size > 1, modifier = Modifier.semantics { contentDescription = tr("Previous") }) { Text("<", style = MaterialTheme.typography.titleLarge) }
@@ -162,8 +162,8 @@ internal fun FramesScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     ChipRow {
                         @Composable fun add(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean = true, onClick: () -> Unit) =
                             AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = on, onClick = { vm.sfx(Sfx.CLICK); onClick() }) { GbIcon(icon); Text(label) }
-                        add("Cartridge", Icons.Default.SdCard, vm.busy == null) { vm.readBorder() }
-                        add("Game files…", Icons.Default.FolderOpen, vm.busy == null) { files.launch(arrayOf("*/*")) }
+                        add("From the cartridge", CartridgeIcon, vm.busy == null) { vm.readBorder() }
+                        add("From game files…", Icons.Default.FolderOpen, vm.busy == null) { files.launch(arrayOf("*/*")) }
                         add("Picture…", Icons.Default.Image) { picture.launch("image/*") }
                         add("Draw a border", Icons.Default.Brush) { vm.drawBorder() }
                     }

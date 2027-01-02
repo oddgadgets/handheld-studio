@@ -303,8 +303,8 @@ private fun Thumb(p: CameraSave.Photo, palette: Palette, exploding: Boolean = fa
         } else if (elsewhere && !p.deleted) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).background(Color(0x99000000)).padding(3.dp)) {
             // A cartridge photo already in the library shows the library's icon; a library photo on the cartridge, the cartridge's.
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
-                if (gb) GbIcon(if (p.inLibrary) Icons.Default.SdCard else Icons.Default.PhotoLibrary, gap = false)
-                else Icon(if (p.inLibrary) Icons.Default.SdCard else Icons.Default.PhotoLibrary,
+                if (gb) GbIcon(if (p.inLibrary) CartridgeIcon else Icons.Default.PhotoLibrary, gap = false)
+                else Icon(if (p.inLibrary) CartridgeIcon else Icons.Default.PhotoLibrary,
                     tr(if (p.inLibrary) "On the cartridge" else "In the library"), Modifier.size(14.dp), tint = Color.White)
             }
         }

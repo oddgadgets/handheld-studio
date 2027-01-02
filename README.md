@@ -23,7 +23,7 @@ Your handheld's photos, songs and saves on your Android phone.
 ## Start
 
 1. Install the APK from [Releases](../../releases/latest). It updates itself after that.
-2. Plug in the reader with a cartridge in it, and allow USB. Or open a backup, a DSi or 3DS photo or your LSDj game file with **Open a backup…**.
+2. Plug in the reader with a cartridge in it, and allow USB. Or open a backup, a DSi or 3DS photo or your LSDj game file with **Open a file…**. No reader yet? **Try sample photos** shows what it does.
 3. What's on it appears. Tap a photo to view, save or share it. Hold one and slide to pick more.
 
 **Coming from GBCam 0.5.4 or older?** In the old app, Settings → Version & backup → Back up. Then Restore… in this one.
@@ -31,11 +31,11 @@ Your handheld's photos, songs and saves on your Android phone.
 ## What it does
 
 **Game Boy Camera**
-- **Photos:** all 30, the Game Face, deleted photos and ones the camera just wrote over. Save or share them up to 10× with sharp pixels, in any palette, frame or border.
+- **Photos:** all 30, the Game Face, deleted photos and ones the camera just wrote over. Save or share them up to 10× with sharp pixels, in any palette, frame or border, and in the shape a post or story wants (square, 4:5, 9:16, 3:2: filled out round it, never cut). Palettes from Lospec links, .hex, .pal and .gpl files.
 - **The camera's album:** delete, recover and undo; put photos back on the cartridge; write comments and hotspots; turn any picture into a camera photo.
-- **Library:** keep photos on the phone, so you can empty the cartridge and shoot again. Tags, favorites, and a bin with undo.
+- **Library:** keep photos on the phone, so you can empty the cartridge and shoot again. Search, tags, favorites, and a bin with undo.
 - **Combine:** color from red, green and blue filter shots, HDR, panoramas, montages, contact sheets, GIFs and MP4s. All can be edited or split again later. GIFs open as animations too.
-- **Draw:** full screen, laid out like Mario Paint: pen, spray, lines, rectangles, circles, fills, eraser, text and stamps, on a photo, a border of your own or a blank sheet. In the photo's four shades, or in any color with the color picker. Copy or cut out a piece, turn it, keep it as a stamp of your own. Open your own Mario Paint game file and its music plays while you draw (or pick the theme's own music, or none). Turn your phone on its side for more room, here, in the Mario Paint song editor and in LSDj.
+- **Draw:** full screen, laid out like Mario Paint: pen, spray, lines, rectangles, circles, fills, eraser, text and stamps, on a photo, a border of your own or a blank sheet. In the photo's four shades, or in any color with the color picker. Copy or cut out a piece, turn it, keep it as a stamp of your own. Stamps snap to the middle and the edges, show how far they are from each edge while you move them, and the arrows move them a pixel at a time. Open your own Mario Paint game file and its music plays while you draw (or pick the theme's own music, or none). Turn your phone on its side for more room, here, in the Mario Paint song editor and in LSDj.
 - **Live camera:** see what the camera sees, on your phone. Take pictures, HDR and time-lapses, or stream it to OBS.
 - **Print:** Brother QL and PT label printers and the Epson TM-T70II, over Wi-Fi or USB, calibrated for your paper. Only the QL-710W has been tried so far.
 - **gb-printer-web:** export to it and import from it.
@@ -73,7 +73,7 @@ Your handheld's photos, songs and saves on your Android phone.
 - Take your own 3D photos with the phone, and put any 3D picture on the card for a 3DS to show.
 
 **And**
-- Open, edit and write back `.sav` backups; back up and restore other games' saves; back up a nanoloop one, two or mono (new, not tried on a real one yet); back up the whole app.
+- Open, edit and write back `.sav` backups; back up and restore other games' saves; back up a nanoloop one, two or mono (new, not tried on a real one yet); back up the whole app. If your phone backs up to your Google account, Android takes Handheld Studio along by itself (up to Android's 25 MB per app: game files and 3D copies stay out) and puts it back on a new phone.
 - Eight languages: English, Spanish, Dutch, German, French, Portuguese, Italian and Japanese.
 
 The Songs page shows up once you've opened a song, or your LSDj or Mario Paint game file, and 3D photos once you have some. There's more to find.

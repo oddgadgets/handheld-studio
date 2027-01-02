@@ -37,7 +37,7 @@ enum class LibraryHit(val label: String, val knock: Boolean, val poof: Boolean, 
 }
 
 enum class SendLook(val label: String) {
-    FULL("Full"), SHORT("Short"), OFF("Off"), BITS("Bits"), VACUUM("Vacuum");
+    FULL("Fly up and off"), SHORT("Fly off"), OFF("Off"), BITS("Piece by piece"), VACUUM("Vacuum");
     companion object {
         val shown = listOf(FULL, SHORT, BITS, VACUUM, OFF)
         /** In the Player look photos travel as glass blocks, never in a box: Blocks or Off. */

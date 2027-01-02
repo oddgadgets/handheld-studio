@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same as data_extraction_rules.xml, for Android 10 and 11. -->
+<full-backup-content>
+        <!-- Made again on the phone. -->
+        <exclude domain="file" path="fonts/" />
+        <!-- The owner's own game files and what comes out of them whole: they come back when the game is opened again. -->
+        <exclude domain="file" path="lsdj.gb" />
+        <exclude domain="file" path="mariopaint-music.bin" />
+        <exclude domain="file" path="mariopaint-sound.bin" />
+        <!-- Big copies of 3D photos and videos and the SD card's bin: they would fill the 25 MB Android keeps. -->
+        <exclude domain="file" path="stereo/" />
+        <exclude domain="file" path="stereo-between/" />
+        <exclude domain="file" path="card-bin/" />
+        <!-- The Wi-Fi login and the folders this phone was given stay on it. -->
+        <exclude domain="sharedpref" path="phone.xml" />
+</full-backup-content>

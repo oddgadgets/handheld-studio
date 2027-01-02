@@ -69,6 +69,11 @@ internal fun PrintDialog(vm: CamViewModel, photos: List<CameraSave.Photo>, onMan
                     Box(Modifier.weight(1f)) { ChipRow { vm.printers.forEach { p -> PxChip(p.id == printer?.id, { chosen = p.id }, { Text(printerName(vm, p)) }) } } }
                     AppTextButton(shape = btnShape(), onClick = onManage, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)) { Text("Printers…") }
                 }
+                // Not calibrated yet: where to do it, right here (each printer's card in the list has it).
+                if (printer != null && vm.printTone(printer) == PrintJobs.Tone(1.0)) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Not calibrated", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    AppTextButton(shape = btnShape(), onClick = onManage) { Text("Calibrate…") }
+                }
                 if (printer != null) {
                     val d = detected
                     val epson = printer.model == PrinterModel.EPSON
@@ -152,7 +157,7 @@ internal fun PrinterAdapterDialog(vm: CamViewModel, onDismiss: () -> Unit) {
         title = { Text("From printer") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (vm.printerListening) "Listening. Print from the Game Boy." else "A printer emulator on USB, at 115200 baud.",
+                Text(if (vm.printerListening) "Listening. Print from the Game Boy." else "A Game Boy Printer emulator on USB.",
                     style = MaterialTheme.typography.bodyMedium)
                 if (vm.printerReceived > 0) Text(if (vm.printerReceived == 1) "1 picture in the library." else "${vm.printerReceived} pictures in the library.",
                     style = MaterialTheme.typography.bodyMedium)

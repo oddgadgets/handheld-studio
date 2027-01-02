@@ -41,9 +41,11 @@ object SaveFx {
 
 /** Look & sound → Saving. Stored by ordinal: add at the end. */
 enum class SaveStyle(val label: String) {
-    FOLDER("Folder"), PHONE("Phone"), DROP("Drop"), OFF("Off"), BOOK("Photo book");
+    FOLDER("Folder"), PHONE("Phone"), DROP("Drop"), OFF("Off"), BOOK("Photo book"),
+    /** Super: a floppy disk jumps up, its shutter slides open, the print goes in shrinking in steps, it snaps shut and hops off. */
+    DISK("Floppy disk");
     companion object {
-        val shown = listOf(FOLDER, BOOK, PHONE, DROP, OFF)
+        val shown = listOf(FOLDER, BOOK, PHONE, DISK, DROP, OFF)
         /** In the Player look the folder is a card of glass slots, and there is no pixel phone or photo book. */
         fun shownIn(glass: Boolean) = if (glass) listOf(FOLDER, OFF) else shown
     }
@@ -136,6 +138,7 @@ fun SaveOverlay(vm: CamViewModel, inside: Boolean, centers: Map<Int, Offset>) {
         val solid = when (s.style) { SaveStyle.DROP -> null
             SaveStyle.PHONE -> { val pw = fw * 0.62f; Rect(mid - pw / 2f, size.height - pw * 1.36f, mid + pw / 2f, size.height) }
             SaveStyle.BOOK -> { val pw = fw * 1.05f; Rect(mid - pw - 2 * cell, size.height - pw * 1.05f - 9 * cell, mid + pw + 2 * cell, size.height) }
+            SaveStyle.DISK -> { val dw = fw * 0.85f; Rect(mid - dw / 2f, size.height - dw - 10 * cell, mid + dw / 2f, size.height) }
             else -> Rect(0f, size.height - fh - 10 * cell, size.width, size.height) }
         /** Where photo [k] waits above it, when it lies where that comes up: they slip out from under it before it's there. */
         fun above(k: Int, h: Float): Offset? { val at = from(k) ?: return null; if (solid == null || !at.overlaps(solid)) return null
@@ -211,6 +214,31 @@ fun SaveOverlay(vm: CamViewModel, inside: Boolean, centers: Map<Int, Offset>) {
                     val lw = snap(cw * 0.5f); if (lw > 2 * cell) { fxRect(shades[3], Offset(snap(spine + (cw - lw) / 2f), py + snap(ph * 0.3f)), Size(lw, snap(ph * 0.3f)), cell); fxRect(shades[0], Offset(snap(spine + (cw - lw) / 2f) + cell, py + snap(ph * 0.3f) + cell), Size(lw - 2 * cell, snap(ph * 0.3f) - 2 * cell), cell) }
                 } else { fxRect(shades[3], Offset(spine - cw - cell, py - cell), Size(cw + cell, ph + 2 * cell), cell); page(spine - cw, cw) }
                 prints(false)
+                return@drawBehind
+            }
+            SaveStyle.DISK -> {
+                // A floppy disk jumps up; its shutter slides aside, each print goes in shrinking a step at a time (it
+                // could scale, but in steps), the shutter snaps back and it hops once for the last before it drops away.
+                val dw = snap(fw * 0.85f); val dh = dw
+                val last = own(items - 1) - UP - DROP; val hop = if (last in 0f..260f) sin(Math.PI.toFloat() * last / 260f) * 7 * cell else 0f
+                val px = snap(mid - dw / 2f); val py = snap(size.height - rise * (dh + 8 * cell) - hop) + snap(squash * cell)
+                // The body.
+                fxRect(shades[3], Offset(px, py), Size(dw, dh), cell); fxRect(shades[2], Offset(px + cell, py + cell), Size(dw - 2 * cell, dh - 2 * cell), cell)
+                // The label, paper light, with a line for a name.
+                val lx = px + 3 * cell; val ly = snap(py + dh * 0.5f); val lw = dw - 6 * cell; val lh = snap(dh * 0.5f) - 2 * cell
+                fxRect(shades[0], Offset(lx, ly), Size(lw, lh), cell); fxRect(shades[1], Offset(lx + 2 * cell, ly + 2 * cell), Size(lw - 4 * cell, cell), cell)
+                // The hole the print goes into, and the metal shutter sliding off it while they go in.
+                val hw = snap(dw * 0.24f); val hh = snap(dh * 0.34f); val hx = snap(mid - hw / 2f); val hy = py + 2 * cell
+                val open = ease((t - UP * 0.6f) / 180f) * (1f - ease((t - UP - drop - 100f) / 120f))
+                fxRect(shades[3], Offset(hx, hy), Size(hw, hh), cell)
+                for (k in 0 until items) { val f = fallen(k, UP * 0.6f); if (f <= 0f) { lift(k, iw, ih, UP * 0.6f); continue }
+                    if (f >= 1f) continue
+                    // Four steps smaller on the way, the last one the size of the hole.
+                    val step = kotlin.math.floor(f * 4f) / 4f; val cw = snap(iw + (hw - iw) * step).coerceAtLeast(2 * cell); val ch = snap(cw * shape)
+                    val top = startY(k, ch); val cy = snap(top + (hy - top) * f * f)
+                    clipRect(bottom = if (cy + ch > hy) hy + hh else size.height) { item(startX(k, cw, snap(mid - cw / 2f), f), cy, cw, ch, pics.getOrNull(k)) } }
+                val sw = snap(dw * 0.5f); val sx = snap(mid - sw / 2f + open * dw * 0.3f)
+                fxRect(shades[1], Offset(sx, py), Size(sw, hh + 4 * cell), cell); fxRect(shades[3], Offset(sx + sw - snap(sw * 0.3f), hy + cell), Size(snap(sw * 0.16f), hh - 2 * cell), cell)
                 return@drawBehind
             }
             SaveStyle.DROP -> {

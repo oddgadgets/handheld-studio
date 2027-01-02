@@ -163,8 +163,15 @@ internal fun CamViewModel.addTags(all: List<Pair<String, String>>) {
     if (all.isNotEmpty()) keepTags()
 }
 /** [photos] as the page shows them: only the favorites or one tag's ([CamViewModel.only]), all of them once there are none left. */
-fun CamViewModel.shownOf(photos: List<CameraSave.Photo>): List<CameraSave.Photo> { val o = only ?: return photos
-    val keys = if (o == FAVORITES) favorites else tags[o].orEmpty(); return photos.filter { it.inLibrary && favoriteKey(it) in keys }.ifEmpty { photos } }
+fun CamViewModel.shownOf(photos: List<CameraSave.Photo>): List<CameraSave.Photo> = found(only?.let { o ->
+    val keys = if (o == FAVORITES) favorites else tags[o].orEmpty(); photos.filter { it.inLibrary && favoriteKey(it) in keys }.ifEmpty { photos } } ?: photos)
+
+/** [photos] with [CamViewModel.search] in their name, comment or one of their tags; all of them while nothing's typed. */
+internal fun CamViewModel.found(photos: List<CameraSave.Photo>): List<CameraSave.Photo> {
+    val q = search.trim(); if (q.isEmpty()) return photos
+    val tagged = tags.filterKeys { it.contains(q, ignoreCase = true) }.values.flatten().toSet()
+    return photos.filter { p -> tr(p.title).contains(q, ignoreCase = true) || p.info?.comment?.contains(q, ignoreCase = true) == true || (p.inLibrary && favoriteKey(p) in tagged) }
+}
 
 internal fun CamViewModel.loadCustom(): Palette {
     val s = prefs.getString("custom", null) ?: return Palettes.defaultCustom

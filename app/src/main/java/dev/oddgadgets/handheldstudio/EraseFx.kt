@@ -32,7 +32,9 @@ enum class EraseLook(val label: String) { EXPLODE("Explode"), WIPE("Wipe"), OFF(
     GLITCH("Glitch"),
     /** Advance and Super: pulled out into a beam of light that shoots away ([warp]). */
     WARP("Warp");
-    companion object { fun shownIn(pixels: Boolean, turns: Boolean = true) = listOf(EXPLODE, WIPE, SHRED) + (if (pixels) listOf(GLITCH) else emptyList()) + (if (pixels && turns) listOf(WARP) else emptyList()) + OFF } }
+    companion object { fun shownIn(pixels: Boolean, turns: Boolean = true) = listOf(EXPLODE, WIPE, SHRED) + (if (pixels) listOf(GLITCH) else emptyList()) + (if (pixels && turns) listOf(WARP) else emptyList()) + OFF }
+    /** As it looks there: the Player's explosion is glass flying apart. */
+    fun labelIn(glass: Boolean) = if (glass && this == EXPLODE) "Shatter" else label }
 
 /** Settings → Effects → Deleting photos (they can still be recovered). [ms]: how long one takes. Stored by ordinal. */
 enum class DeleteLook(val label: String, val ms: Long) { STAMP("Stamp", EXPLODE_MS), SHRED("Shredder", 1150), FALL("Falls off", 750), EXPLODE("Explode", EXPLODE_MS), OFF("Off", 0),
@@ -54,6 +56,8 @@ enum class DeleteLook(val label: String, val ms: Long) { STAMP("Stamp", EXPLODE_
     val backMs get() = (ms * seen).toLong()
     fun back(g: Float) = (1f - g) * seen
     companion object { fun shownIn(pixels: Boolean, turns: Boolean = true) = listOf(STAMP, SHRED, FALL, EXPLODE) + (if (pixels) listOf(CORRUPT, TEAR, POOF) + (if (turns) listOf(ZOOM) else emptyList()) else emptyList()) + OFF }
+    /** As it looks there: the Player's shredder crumbles the block into glass cubes. */
+    fun labelIn(glass: Boolean) = if (glass && this == SHRED) "Crumble" else label
 }
 
 /**

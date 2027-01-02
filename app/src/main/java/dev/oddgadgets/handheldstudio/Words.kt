@@ -20,7 +20,7 @@ import java.util.Locale
 
 /** The languages, by their own names and a [flag]. [code] is what's stored; "" = the phone's. [column]: where it is in words.txt. */
 enum class Language(val code: String, val label: String, val flag: String, val column: Int) {
-    PHONE("", "Phone's", "📱", 0), EN("en", "English", "🇬🇧", 0), ES("es", "Español", "🇪🇸", 1), NL("nl", "Nederlands", "🇳🇱", 3), DE("de", "Deutsch", "🇩🇪", 4), FR("fr", "Français", "🇫🇷", 5), PT("pt", "Português", "🇧🇷", 6), IT("it", "Italiano", "🇮🇹", 7), JA("ja", "日本語", "🇯🇵", 2);
+    PHONE("", "Phone language", "📱", 0), EN("en", "English", "🇬🇧", 0), ES("es", "Español", "🇪🇸", 1), NL("nl", "Nederlands", "🇳🇱", 3), DE("de", "Deutsch", "🇩🇪", 4), FR("fr", "Français", "🇫🇷", 5), PT("pt", "Português", "🇧🇷", 6), IT("it", "Italiano", "🇮🇹", 7), JA("ja", "日本語", "🇯🇵", 2);
     companion object { val COLUMNS = entries.maxOf { it.column } + 1 }
 }
 

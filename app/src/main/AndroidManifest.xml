@@ -33,7 +33,9 @@
         android:theme="@style/Theme.HandheldStudio"
         android:hasFragileUserData="true"
         android:largeHeap="true"
-        android:allowBackup="false">
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <service
             android:name=".CartService"
             android:exported="false"
@@ -49,6 +51,9 @@
             android:taskAffinity="dev.oddgadgets.handheldstudio.main"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:screenOrientation="portrait">
+            <!-- Android 16 ignores the portrait lock on tablets and open foldables; this keeps it until the app is made
+                 for landscape there (the property is gone with API 37: see CLAUDE.md, Backlog). -->
+            <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>

@@ -28,19 +28,28 @@ object Palettes {
     fun read(text: String): Palette? {
         val marked = Regex("(?:#|0x)([0-9a-fA-F]{6})(?![0-9a-fA-F])").findAll(text).toList()
         val c = marked.ifEmpty { Regex("(?<![0-9a-zA-Z])([0-9a-fA-F]{6})(?![0-9a-zA-Z])").findAll(text).toList() }.map { it.groupValues[1].toInt(16) }
+            // A JASC .pal (Paint Shop Pro, Aseprite) or GIMP .gpl: one "R G B" a line, in tens.
+            .ifEmpty { Regex("(?m)^[ \\t]*(\\d{1,3})[ \\t]+(\\d{1,3})[ \\t]+(\\d{1,3})(?:\\s|$)").findAll(text).map { m -> m.groupValues.drop(1).map { it.toInt() } }
+                .takeWhile { l -> l.all { it <= 255 } }.map { (r, g, b) -> (r shl 16) or (g shl 8) or b }.toList() }
         if (c.size != 4) return null
         fun luma(v: Int) = 299 * (v shr 16 and 255) + 587 * (v shr 8 and 255) + 114 * (v and 255)
         val name = (Regex("(?:GBCam|Handheld Studio) palette \"([^\"]*)\"").find(text) ?: Regex("\"name\"\\s*:\\s*\"([^\"]*)\"").find(text))?.groupValues?.get(1).orEmpty()
         return Palette(name.replace(Regex("\\s+"), " ").trim().take(24).trim(), if ("Handheld Studio palette" !in text && "GBCam palette" !in text && luma(c[0]) < luma(c[3])) c.reversed() else c)
     }
+    /** A Lospec palette's page ("lospec.com/palette-list/name"): where its .hex file is. Null for anything else. */
+    fun lospecHex(text: String): String? = Regex("lospec\\.com/palette-list/([a-z0-9-]+)").find(text.trim())?.groupValues?.get(1)
+        ?.removeSuffix(".hex")?.let { "https://lospec.com/palette-list/$it.hex" }
+    /** The palette's name from its Lospec link: "kirokaze-gameboy" is "Kirokaze Gameboy". */
+    fun lospecName(text: String): String? = Regex("lospec\\.com/palette-list/([a-z0-9-]+)").find(text.trim())?.groupValues?.get(1)?.removeSuffix(".hex")
+        ?.split('-')?.filter { it.isNotEmpty() }?.joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }?.take(24)
     // Same values as FlashGBX's PocketCamera.PALETTES.
     val builtIn = listOf(
         Palette("Grayscale", listOf(0xFFFFFF, 0xB0B0B0, 0x686868, 0x000000), "Gray"),
         Palette("Original screen", listOf(0xD0D93C, 0x78A46A, 0x545854, 0x244624), "Original"),
         Palette("Super screen", listOf(0xFFFFFF, 0xB5B3BD, 0x545367, 0x090713), "Super"),
-        Palette("Color (JPN)", listOf(0xF0F0F0, 0xDAC46A, 0x705834, 0x1E1E1E), "Color JP"),
+        Palette("Color (JPN)", listOf(0xF0F0F0, 0xDAC46A, 0x705834, 0x1E1E1E), "Color JPN"),
         Palette("Color (USA Gold)", listOf(0xF0F0F0, 0xDCA0A0, 0x884E4E, 0x1E1E1E), "Color Gold"),
-        Palette("Color (USA/EUR)", listOf(0xF0F0F0, 0x86C864, 0x3A6084, 0x1E1E1E), "Color US"),
+        Palette("Color (USA/EUR)", listOf(0xF0F0F0, 0x86C864, 0x3A6084, 0x1E1E1E), "Color USA"),
         // Other Game Boy screens.
         Palette("Pocket screen", listOf(0xC4CFA1, 0x8B956D, 0x4D533C, 0x1F1F1F), "Pocket"),
         Palette("Light screen", listOf(0x00B581, 0x009A71, 0x00694A, 0x004F3B), "Light"),

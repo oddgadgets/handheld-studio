@@ -106,9 +106,12 @@ fun PhotosHeader(
     /** Photos that look like one color picture: which ones, and what opens them. They take the hint's place, so nothing moves. */
     /** Found sets: their label (with an HDR one's icon) and what tapping does. */
     sets: List<Pair<String, () -> Unit>> = emptyList(),
+    /** What's typed in the search box, and what typing does; null: no search box. */
+    search: String? = null, onSearch: (String) -> Unit = {},
 ) {
     Column {
         if (title != null) Text(title, style = MaterialTheme.typography.titleLarge)
+        if (search != null) AppTextField(search, onSearch, Modifier.fillMaxWidth().padding(bottom = 4.dp), placeholder = { Text("Search names, comments, tags") }, singleLine = true)
         // Two lines reserved, so the big pixel font fits and nothing below moves when the text changes.
         if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (showDeleted != null) CheckRow(showDeleted, { onShowDeleted?.invoke() }, "Show deleted photos", enabled = onShowDeleted != null)

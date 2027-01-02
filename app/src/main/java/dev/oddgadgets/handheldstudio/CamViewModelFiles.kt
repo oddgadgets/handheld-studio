@@ -220,6 +220,12 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
         // Anything else (a log, a picture, a cut-off file) gets a plain message, not a parser error.
         val s = data.takeIf { it.size >= CameraSave.SAVE_SIZE }?.let { runCatching { CameraSave(it) }.getOrNull() }?.takeIf { it.real }
             ?: run { sfx(Sfx.ERROR); message = "That's not a Game Boy Camera backup."; return@launch }
+        showBackup(s, data, uri, "Opened from file")
+    } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
+}
+
+/** A backup's photos on the Cartridge page, played in like a read: [uri] is where edits are written back (none: a new file). */
+internal suspend fun CamViewModel.showBackup(s: CameraSave, data: ByteArray, uri: Uri?, source: String) {
         fileCart = FileCart(data.copyOf().copyOf(CameraSave.SAVE_SIZE)); backupUri = uri; backupChanged = false
         // Its photos are on the Cartridge page: go there first, so they're seen coming in.
         wantPage = Page.ALBUM
@@ -236,8 +242,19 @@ fun CamViewModel.openSaveFile(uri: Uri) = viewModelScope.launch {
             } finally { if (live === r) live = null; loadingBackup = null; openFrom = null }
         }
         letGo(); save = s
-        saveSource = "Opened from file"
+        saveSource = source
         sfx(Sfx.SHUTTER)
+}
+
+/**
+ * Made-up photos to try the app with, no reader or backup needed: a few drawn scenes opened like a backup (edits
+ * stay in memory until Save backup writes them as a new file). Nothing of anyone's, nothing from a game.
+ */
+fun CamViewModel.openSample() = viewModelScope.launch {
+    if (busy != null) return@launch
+    try {
+        val data = withContext(Dispatchers.Default) { SamplePhotos.save() }
+        showBackup(CameraSave(data), data, null, "Sample photos")
     } catch (e: Exception) { sfx(Sfx.ERROR); message = why(e) }
 }
 
@@ -289,10 +306,10 @@ fun CamViewModel.exportSav() = viewModelScope.launch {
 /** The size picked, or as much of it as fits in memory (a contact sheet at its biggest doesn't). */
 internal fun fitScale(w: Int, h: Int, scale: Int) = generateSequence(scale) { it - 1 }.first { it <= 1 || w.toLong() * h * it * it <= 24_000_000L }
 
-fun CamViewModel.exportBitmap(photo: CameraSave.Photo, turn: Int = turnOf(photo)): Bitmap = photo.stereo?.let { f ->
+fun CamViewModel.exportBitmap(photo: CameraSave.Photo, turn: Int = turnOf(photo), shaped: Boolean = true): Bitmap = photo.stereo?.let { f ->
     // A photo file is its own picture: no palette, frame or size.
     val b = java.io.ByteArrayOutputStream().also { stereoWrite(f, it) }.toByteArray(); BitmapFactory.decodeByteArray(b, 0, b.size) ?: error("Couldn't read ${f.name}.") } ?: framed(photo, scale = fitScale(photo.width, photo.height, scale), lcd = lcd).let { b ->
-    if (turn == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(turn * 90f) }, false) }
+    (if (shaped) shape else ExportShape.AS_IS).pad(if (turn == 0) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(turn * 90f) }, false)) }
 
 /** Quarter turns clockwise [p] is saved, shared and shown with (**Rotate**); an animation's are its first picture's. Prints stay as they are. */
 fun CamViewModel.turnOf(p: CameraSave.Photo): Int = if (turns.isEmpty() || p.stereo != null) 0 else turns[p.stills[0].pixels.contentHashCode()] ?: 0
@@ -316,6 +333,10 @@ fun CamViewModel.photoWindow(p: CameraSave.Photo): android.graphics.RectF = runC
     var w = if (r < 0) android.graphics.RectF(0f, 0f, 1f, 1f)
     else android.graphics.RectF(l.toFloat() / a.width, t.toFloat() / a.height, (r + 1f) / a.width, (bt + 1f) / a.height)
     repeat(turnOf(p)) { w = android.graphics.RectF(1f - w.bottom, w.left, 1f - w.top, w.right) }
+    // In its shape ([ExportShape]): the picture sits in the middle of a bigger one.
+    val (aw, ah) = if (turnOf(p) % 2 == 0) a.width to a.height else a.height to a.width
+    val (cw, ch) = shape.size(aw, ah); val ox = (cw - aw) / 2f; val oy = (ch - ah) / 2f
+    if (cw != aw || ch != ah) w = android.graphics.RectF((ox + w.left * aw) / cw, (oy + w.top * ah) / ch, (ox + w.right * aw) / cw, (oy + w.bottom * ah) / ch)
     w
 }.getOrElse { android.graphics.RectF(0f, 0f, 1f, 1f) }
 

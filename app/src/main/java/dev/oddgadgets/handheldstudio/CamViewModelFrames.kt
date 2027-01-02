@@ -270,7 +270,7 @@ fun CamViewModel.refreshReader() {
     val was = readerPresent
     readerPresent = usb.findDevice() != null
     val first = !everChecked; everChecked = true
-    if (!readerPresent) cartIn = null
+    if (!readerPresent) { cartIn = null; cartGame = null }
     if (readerPresent && !was && !first) plugCount++
     if (!readerPresent && was) unplugCount++
     val fresh = (!was && !first) || (first && save == null)
@@ -295,8 +295,8 @@ internal fun CamViewModel.probeCart() {
     viewModelScope.launch {
         try {
             val cart = usb.open()
-            try { withContext(Dispatchers.IO) { CameraCart(cart).checkCamera() }; cartIn = true }
-            catch (e: java.io.IOException) { if (noCamera(e)) cartIn = false }
+            try { withContext(Dispatchers.IO) { CameraCart(cart).checkCamera() }; cartIn = true; cartGame = null }
+            catch (e: java.io.IOException) { if (noCamera(e)) { cartIn = false; cartGame = (e as? NotACamera)?.title } }
             finally { withContext(Dispatchers.IO) { cart.close() } }
         } catch (_: Exception) {
         } finally { cartBusy = false }

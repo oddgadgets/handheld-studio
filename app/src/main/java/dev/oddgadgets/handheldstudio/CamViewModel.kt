@@ -88,6 +88,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     private val ctrMusic = CtrMusic.Mixer()
     internal val ctx get() = getApplication<Application>()
     internal val prefs = app.getSharedPreferences("settings", 0)
+    /** What only this phone was given (folder permissions, the Wi-Fi login): never in a backup, Android's or ours. */
+    internal val phone = app.getSharedPreferences("phone", 0)
+    init { val e = phone.edit(); val o = prefs.edit()
+        for (k in listOf("stereoTree", "lsdjTree", "wifiLogin")) prefs.getString(k, null)?.let { if (!phone.contains(k)) e.putString(k, it); o.remove(k) }
+        e.apply(); o.apply() }
     internal val usb = UsbAccess(app)
 
     // ----- state -----
@@ -186,7 +191,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** The borders and frames kept from one or more games, and how many of them are new. */
     internal class Kept(val all: List<KeptFrame>, val new: List<KeptFrame>)
     /** Everything that decides how a saved picture looks, for screens that redraw it when any of it changes. */
-    val lookKey: List<Any?> get() = listOf(playerStretch, palette, scale, frame, myFrames.firstOrNull { it.id == myFrame }, lcd, frameInk, aroundInk, pickedBorder, palettes, turns)
+    val lookKey: List<Any?> get() = listOf(playerStretch, palette, scale, frame, myFrames.firstOrNull { it.id == myFrame }, lcd, frameInk, aroundInk, pickedBorder, palettes, turns, shape)
 
     var lcd by mutableStateOf(LcdSpec.decode(prefs.getString("lcd", null))); internal set
     /** FlashGBX's own photo frame (res/pc_frame.png, GPL-3.0). */
@@ -217,6 +222,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Whether a camera cartridge is in the reader: null until it's known (or no reader). */
     var cartIn by mutableStateOf<Boolean?>(null); internal set
+    /** The title of the cartridge that's in when it isn't a camera (LSDj, a game), so the card can say what it found. */
+    var cartGame by mutableStateOf<String?>(null); internal set
     /** Counts the reader being plugged in, for the plug-in effect. */
     var plugCount by mutableIntStateOf(0); internal set
     /** Counts it being pulled out: the plug-in effect's ending ([PlugLight]). */
@@ -313,7 +320,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
 
     /** 3D photos: a 3DS's SD card (or any folder) picked once, searched for `.MPO` files; the 3D page shows them. */
     // Songs had its own card until 0.3.26 ("lsdjTree"): that one is the card now if none was picked here.
-    var stereoTree by mutableStateOf((prefs.getString("stereoTree", null) ?: prefs.getString("lsdjTree", null))?.let(Uri::parse)); internal set
+    var stereoTree by mutableStateOf((phone.getString("stereoTree", null) ?: phone.getString("lsdjTree", null))?.let(Uri::parse)); internal set
     /**
      * The SD card works like the cartridge: opened on the Cartridge page ([sdOpen]), its photos ([cardStereo]) are
      * kept into 3D photos, Handheld Studio's own ([ownStereo]: the library), and put back onto a card from there.
@@ -572,6 +579,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         selectPalette(palettes.size - 1)
     }
     fun updateScale(s: Int) { scale = s.coerceIn(1, 10); prefs.edit().putInt("scale", scale).apply() }
+    /** The shape saved and shared pictures come in ([ExportShape]); prints and the viewer stay as the picture is. */
+    var shape by mutableStateOf(ExportShape.entries.getOrElse(prefs.getInt("shape", 0)) { ExportShape.AS_IS }); private set
+    fun pickShape(s: ExportShape) { shape = s; prefs.edit().putInt("shape", s.ordinal).apply() }
     fun updateFrame(f: FrameMode) { if (f == FrameMode.CUSTOM && around != 0L && tall(myPick)) pickAround(0L); frame = f; prefs.edit().putString("frame", f.name).apply() }
     /**
      * GB mode: the Game Boy colours, the chiptune sounds and the start-up intro, all in one switch. Off, Handheld Studio
@@ -623,6 +633,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** The menu button and the menu on the right (default) or the left, the same in both looks. */
     var menuRight by mutableStateOf(prefs.getBoolean("menuRight", true)); private set
     fun toggleMenuSide() { menuRight = !menuRight; prefs.edit().putBoolean("menuRight", menuRight).apply(); sfx(Sfx.CLICK) }
+    /** Pixel looks: everything but titles in the phone's own letters, lower case and all (easier to read than capitals). */
+    var plainLetters by mutableStateOf(prefs.getBoolean("plainLetters", false)); private set
+    fun togglePlainLetters() { plainLetters = !plainLetters; prefs.edit().putBoolean("plainLetters", plainLetters).apply(); sfx(Sfx.CLICK) }
     /** Whether the Retro mode intro plays (the theme's console's); plain mode has its own splash, [plainIntro]. */
     var introWanted by mutableStateOf(prefs.getBoolean("introOn", prefs.getString("intro", null) != IntroStyle.OFF.name)); private set
     fun toggleIntro() { introWanted = !introWanted; prefs.edit().putBoolean("introOn", introWanted).apply(); sfx(Sfx.CLICK) }
@@ -882,6 +895,11 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     /** Counts them being put back, so the lists in Settings open at their start again. */
     var fxCleared by mutableIntStateOf(0); private set
     fun clearFxPicks() { fxPicks.forEach { it.set(null) }; fxCleared++; sfx(Sfx.POP) }
+    /** Everything at its quickest in one tap: no effect plays, so messages come at once (for many jobs in a row). */
+    fun allFxOff() {
+        fxPicks.forEach { it.off() }; moveTruck = false; extraFx = false
+        prefs.edit().putBoolean("moveTruck", false).putBoolean("extraFx", false).apply(); fxCleared++; sfx(Sfx.CLICK)
+    }
 
     /** While reading: the album filling up as photos come off the cart (by album index). */
     class LiveRead(val count: Int) {
@@ -940,6 +958,9 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var growPhotos by mutableStateOf(prefs.getBoolean("growPhotos", true)); internal set
     /** Move all to the library goes by truck ([TruckOverlay]); off, like any other send. */
     var moveTruck by mutableStateOf(prefs.getBoolean("moveTruck", true)); internal set
+    /** LSDj plugged in with Read when plugged in on: its songs are kept in Handheld Studio by themselves. */
+    var keepSongsIn by mutableStateOf(prefs.getBoolean("keepSongsIn", false)); private set
+    fun toggleKeepSongsIn() { keepSongsIn = !keepSongsIn; prefs.edit().putBoolean("keepSongsIn", keepSongsIn).apply(); sfx(Sfx.CLICK) }
     /** The truck plays (in the Player look it's built out of glass blocks). */
     val truckOn: Boolean get() = moveTruck
     /** What the truck does with the Library sign as it drives off. */
@@ -1646,7 +1667,7 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
         library.mapIndexed { i, it -> it.photo(i) }.filter { !it.deleted || showDeleted }
     }
     // ----- Photos off a 3DS over Wi-Fi ([ConsoleShare]): its login stays on this phone, never in a backup -----
-    internal var wifiLogin by mutableStateOf(ConsoleShare.Login.decode(prefs.getString("wifiLogin", null)))
+    internal var wifiLogin by mutableStateOf(ConsoleShare.Login.decode(phone.getString("wifiLogin", null)))
     var wifiAuto by mutableStateOf(prefs.getBoolean("wifiAuto", true)); internal set
     /** Its window; whether photos are coming in; how the last time went. */
     var wifiOpen by mutableStateOf(false)
@@ -1666,6 +1687,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
     var tags by mutableStateOf(prefs.getStringSet("tags", null).orEmpty().groupBy({ it.substringBefore('\n') }, { it.substringAfter('\n') }).mapValues { it.value.toSet() }); internal set
     /** Only these are shown: [FAVORITES], a tag, or null for all. */
     var only by mutableStateOf<String?>(null)
+    /** Typed in the Library's search: photos whose name, comment or tags have it. Not kept. */
+    var search by mutableStateOf("")
     /** The photos whose tags are being picked. */
     var tagging by mutableStateOf<List<CameraSave.Photo>?>(null)
     /** Photos taken with the Game Boy on its side: quarter turns clockwise, by their pixels, so a kept copy has them too. */
@@ -1738,6 +1761,8 @@ class CamViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The page the screen should turn to. */
     var wantPage by mutableStateOf<Page?>(null)
+    /** Asked from another page: the Library opens the phone's picture picker (Add a picture…) once it's there. */
+    var askPicture by mutableStateOf(false)
     /** Pictures and videos to make 3D, with the layout each looks like (null = not told): the question (null = none). */
     internal var importAsk by mutableStateOf<List<Triple<Uri, String, StereoImport.Split?>>?>(null)
     /** Photos waiting for Save in the preview (each shown as it will be saved), before [saveAll]. */

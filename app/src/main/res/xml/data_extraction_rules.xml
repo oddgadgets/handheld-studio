@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android's own backup to the owner's Google account (Android 12 on): photos, kept songs, frames and settings, nightly,
+    back on a new phone when it's set up. Handheld Studio sends nothing itself.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Made again on the phone. -->
+        <exclude domain="file" path="fonts/" />
+        <!-- The owner's own game files and what comes out of them whole: they come back when the game is opened again. -->
+        <exclude domain="file" path="lsdj.gb" />
+        <exclude domain="file" path="mariopaint-music.bin" />
+        <exclude domain="file" path="mariopaint-sound.bin" />
+        <!-- Big copies of 3D photos and videos and the SD card's bin: they would fill the 25 MB Android keeps. -->
+        <exclude domain="file" path="stereo/" />
+        <exclude domain="file" path="stereo-between/" />
+        <exclude domain="file" path="card-bin/" />
+        <!-- The Wi-Fi login and the folders this phone was given stay on it. -->
+        <exclude domain="sharedpref" path="phone.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="fonts/" />
+        <exclude domain="sharedpref" path="phone.xml" />
+    </device-transfer>
+</data-extraction-rules>

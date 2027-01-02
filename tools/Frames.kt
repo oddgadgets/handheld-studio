@@ -1112,6 +1112,13 @@ abstract class AnimBase {
     fun drag(a: Pair<Float, Float>, b: Pair<Float, Float>) { pic.performTouchInput { down(at(a.first, a.second)); moveTo(at((a.first + b.first) / 2, (a.second + b.second) / 2)); moveTo(at(b.first, b.second)); up() }; step(200) }
     drag(0.2f to 0.2f, 0.25f to 0.25f); snap("placed"); hit("Move"); drag(0.27f to 0.27f, 0.72f to 0.72f); snap("moved"); hit("Stamp"); drag(0.2f to 0.75f, 0.2f to 0.8f); snap("second"); hit("Move"); drag(0.7f to 0.7f, 0.5f to 0.4f); snap("first again")
     hit("Undo"); step(200); snap("undo"); hit("Pen"); drag(0.1f to 0.5f, 0.9f to 0.5f); hit("Stamp"); drag(0.7f to 0.7f, 0.4f to 0.2f); snap("fixed by pen, new one"); hit("Keep"); println("\nSTAMP kept ${kept?.count { it > 0 }}"); board("stampMove", 2, 3) }
+  /** Moving a stamp: pink lines and distances to the edges while dragged, the middle snapped to, arrows a pixel at a time, Middle across / down. */
+  fun stampGuides() { inLook(IntroStyle.DMG, 2); r.runOnUiThread { vm.drawing = Draw.Job(128, 112, ByteArray(128 * 112), "Draw", "Keep", null) { _, _ -> } }; step(400); hit("Stamp"); step(200)
+    val pic = r.onNodeWithContentDescription("Drawing"); fun at(f: Float, g: Float) = androidx.compose.ui.geometry.Offset(pic.fetchSemanticsNode().size.width * f, pic.fetchSemanticsNode().size.height * g)
+    pic.performTouchInput { down(at(0.2f, 0.2f)); moveTo(at(0.25f, 0.3f)) }; step(200); snap("placing"); pic.performTouchInput { up() }; step(200); hit("Move")
+    pic.performTouchInput { down(at(0.25f, 0.3f)); moveTo(at(0.4f, 0.45f)); moveTo(at(0.51f, 0.51f)) }; step(200); snap("dragged near the middle"); pic.performTouchInput { up() }; step(200); snap("let go")
+    repeat(3) { r.onNodeWithContentDescription("Move right").performClick(); step(60) }; step(200); snap("three right")
+    hit("Middle across"); step(300); snap("middle across"); step(2000); snap("lines gone"); board("stampGuides", 2, 3) }
   /** A 3D photo from a made-up slide (three depths, 21 frames): opens as a preview, asks when closed, Retake leaves nothing, Keep keeps it with its frames in between; the wiggle, its GIF, Cross-eyed and Parallel. */
   private fun fresh(t: IntroStyle) { inLook(t, 3); r.runOnUiThread { vm.wantPage = Page.CAMERA }; repeat(8) { Thread.sleep(40); step(120) }
     val w = 640; val h = 480; val far = java.util.Random(4).let { rnd -> IntArray(40) { rnd.nextInt() } }
@@ -2627,6 +2634,12 @@ fun flapOpen() { start(); hit("Later"); vm.addToLibrary(photos.take(5)); step(30
     r.runOnUiThread { vm.previewDelete(ph()[4].index) }; peeks("delete ${vm.deleteLook}", 7, 140); step(1500)
     r.runOnUiThread { vm.previewCombine() }; peeks("merge ${vm.combineLookNow}", 7, 260); step(3000)
     val l = CamViewModel.LiveRead(6); r.runOnUiThread { vm.live = l; l.photos[0] = photos[0]; l.photos[4] = photos[4] }; peeks("load ${vm.loadEffect}", 7, 130); board("own$t", 2, 7) }
+  /** Saving in a look: Super's floppy disk, Color's drop; one photo, then three. */
+  private fun savesIn(t: IntroStyle) { inLook(t, 9); fun ph() = vm.save!!.photos.filter { !it.empty && !it.deleted }
+    r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playSave(SaveFx.Kind.PHOTO, ph().take(1)) } }; peeks("save ${vm.saveStyleNow}", 6, 180); step(3000)
+    r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playSave(SaveFx.Kind.PHOTO, ph().take(3)) } }; peeks("three", 6, 220); step(3000)
+    r.runOnUiThread { kotlinx.coroutines.MainScope().launch { vm.playSend(ph().take(4), move = false) } }; peeks("send ${vm.sendLookNow} ${vm.bundleLook}", 6, 330); board("saves$t", 3, 6) }
+  fun savesSGB() = savesIn(IntroStyle.SGB); fun savesGBC() = savesIn(IntroStyle.GBC)
   fun ownDMG() = ownFx(IntroStyle.DMG)
   fun ownGBA() = ownFx(IntroStyle.GBA)
   fun ownGBP() = ownFx(IntroStyle.GBP)

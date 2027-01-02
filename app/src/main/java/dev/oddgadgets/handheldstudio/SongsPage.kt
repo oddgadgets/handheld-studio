@@ -186,7 +186,7 @@ fun SongsScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.sfx(Sfx.CLICK); add.launch(arrayOf("*/*")) }) { GbIcon(Icons.Default.Add); Text("Add songs…") }
                     if (s.songs.isNotEmpty()) { AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.keepSongs(s.songs.map { s.file(it.slot) }) }) { GbIcon(Icons.Default.LibraryAdd); Text("Keep all") }
                         SaveToButton(onClick = { vm.saveAllSongs() }) { GbIcon(Icons.Default.Download); Text("Save all") } }
-                    if (vm.songsUri == null && vm.readerPresent) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.readSongs() }) { GbIcon(Icons.Default.SdCard); Text("Read again") } }
+                    if (vm.songsUri == null && vm.readerPresent) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = idle, onClick = { vm.readSongs() }) { GbIcon(CartridgeIcon); Text("Read again") } }
             } } }
             val copies = vm.lsdjTool && vm.cardTree != null
             if (vm.cardSaves.isNotEmpty() || copies) {

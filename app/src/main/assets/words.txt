@@ -1662,3 +1662,69 @@ Down|Abajo|下|Omlaag|Runter|Bas|Baixo|Giù
 Channels|Canales|チャンネル|Kanalen|Kanäle|Canaux|Canais|Canali
 Without {}|Sin {}|{}なし|Zonder {}|Ohne {}|Sans {}|Sem {}|Senza {}
 Too many instruments for LSDj: some notes get one that's close.|Demasiados instrumentos para LSDj: algunas notas usan uno parecido.|LSDjには音色が多すぎます。一部の音は近い音色になります。|Te veel instrumenten voor LSDj: sommige noten krijgen er een die erop lijkt.|Zu viele Instrumente für LSDj: Manche Noten bekommen ein ähnliches.|Trop d'instruments pour LSDj : certaines notes en prennent un proche.|Instrumentos demais para o LSDj: algumas notas usam um parecido.|Troppi strumenti per LSDj: alcune note ne usano uno simile.
+Scooped up|Recogidas|すくい上げ|Opgeschept|Aufgeschaufelt|Ramassées|Recolhidas|Raccolte
+Swallowed|Tragadas|ごっくん|Opgeslokt|Verschluckt|Avalées|Engolidas|Inghiottite
+Open a file…|Abrir archivo…|ファイルを開く…|Bestand openen…|Datei öffnen…|Ouvrir un fichier…|Abrir arquivo…|Apri file…
+Move all off the cartridge|Sacar todo del cartucho|カートリッジから全部移動|Alles van de cassette halen|Alles vom Modul holen|Tout sortir de la cartouche|Tirar tudo do cartucho|Togli tutto dalla cartuccia
+This is the cartridge in the reader, not the open backup.|Es el cartucho del lector, no la copia abierta.|開いているバックアップではなく、リーダーのカートリッジです。|Dit is de cassette in de lezer, niet de open back-up.|Das ist das Modul im Lesegerät, nicht das offene Backup.|C'est la cartouche du lecteur, pas la copie ouverte.|É o cartucho no leitor, não o backup aberto.|È la cartuccia nel lettore, non il backup aperto.
+Erase the cartridge?|¿Borrar el cartucho?|カートリッジを消去しますか？|Cassette wissen?|Modul löschen?|Effacer la cartouche ?|Apagar o cartucho?|Cancellare la cartuccia?
+All its photos, Game Face, settings and scores.|Todas sus fotos, Game Face, ajustes y puntuaciones.|写真、Game Face、設定、スコアすべて。|Alle foto's, Game Face, instellingen en scores.|Alle Fotos, Game Face, Einstellungen und Punkte.|Toutes ses photos, Game Face, réglages et scores.|Todas as fotos, Game Face, ajustes e pontuações.|Tutte le foto, Game Face, impostazioni e punteggi.
+Put this backup on the cartridge?|¿Poner esta copia en el cartucho?|このバックアップをカートリッジに書き込みますか？|Deze back-up op de cassette zetten?|Dieses Backup aufs Modul schreiben?|Mettre cette copie sur la cartouche ?|Colocar este backup no cartucho?|Mettere questo backup sulla cartuccia?
+Replaces what's on the cartridge. What's on it now is backed up first.|Reemplaza lo que hay en el cartucho. Antes se hace una copia de lo que tiene.|カートリッジの中身を置き換えます。先に今の中身をバックアップします。|Vervangt wat op de cassette staat. Wat er nu op staat wordt eerst bewaard als back-up.|Ersetzt, was auf dem Modul ist. Vorher wird ein Backup davon gemacht.|Remplace ce qu'il y a sur la cartouche. Une copie de son contenu est faite d'abord.|Substitui o que está no cartucho. O que está nele agora é salvo em backup antes.|Sostituisce ciò che c'è sulla cartuccia. Prima viene fatto un backup di ciò che contiene.
+No reader?|¿Sin lector?|リーダーがない？|Geen lezer?|Kein Lesegerät?|Pas de lecteur ?|Sem leitor?|Nessun lettore?
+Try sample photos|Probar fotos de muestra|サンプル写真を試す|Voorbeeldfoto's proberen|Beispielfotos ansehen|Essayer des photos d'exemple|Testar fotos de exemplo|Prova le foto di esempio
+LSDj is in|LSDj está puesto|LSDjが入っています|LSDj zit erin|LSDj steckt drin|LSDj est insérée|LSDj está inserido|LSDj è inserita
+{} is in|{} está puesto|{}が入っています|{} zit erin|{} steckt drin|{} est insérée|{} está inserido|{} è inserita
+A backup is open. Read to see the cartridge.|Hay una copia abierta. Lee para ver el cartucho.|バックアップを開いています。読み込むとカートリッジが見られます。|Er is een back-up open. Lees om de cassette te zien.|Ein Backup ist offen. Lies, um das Modul zu sehen.|Une copie est ouverte. Lis pour voir la cartouche.|Um backup está aberto. Leia para ver o cartucho.|È aperto un backup. Leggi per vedere la cartuccia.
+Read songs|Leer canciones|曲を読み込む|Nummers lezen|Songs lesen|Lire les morceaux|Ler músicas|Leggi i brani
+Sample photos|Fotos de muestra|サンプル写真|Voorbeeldfoto's|Beispielfotos|Photos d'exemple|Fotos de exemplo|Foto di esempio
+Plug in a GBxCart RW with the camera cartridge to look through it.|Conecta un GBxCart RW con el cartucho de la cámara para mirar a través de ella.|カメラのカートリッジを挿したGBxCart RWをつなぐと、カメラで見られます。|Sluit een GBxCart RW met de cameracassette aan om erdoor te kijken.|Schließ ein GBxCart RW mit dem Kameramodul an, um hindurchzusehen.|Branche un GBxCart RW avec la cartouche de la caméra pour regarder à travers.|Conecte um GBxCart RW com o cartucho da câmera para olhar por ela.|Collega un GBxCart RW con la cartuccia della fotocamera per guardarci attraverso.
+Use the phone's camera|Usar la cámara del teléfono|スマホのカメラを使う|Camera van de telefoon gebruiken|Handykamera nutzen|Utiliser l'appareil photo du téléphone|Usar a câmera do celular|Usa la fotocamera del telefono
+Left {} · Top {}|Izquierda {} · Arriba {}|左 {} · 上 {}|Links {} · Boven {}|Links {} · Oben {}|Gauche {} · Haut {}|Esquerda {} · Topo {}|Sinistra {} · Alto {}
+Middle across|Centrar a lo ancho|左右中央|Midden in de breedte|Mitte waagrecht|Centrer en largeur|Centro na largura|Centro in orizzontale
+Middle down|Centrar a lo alto|上下中央|Midden in de hoogte|Mitte senkrecht|Centrer en hauteur|Centro na altura|Centro in verticale
+Shatter|Estallar|粉々|Versplinteren|Zersplittern|Éclater|Estilhaçar|Frantumare
+Crumble|Desmoronar|崩れる|Verbrokkelen|Zerbröseln|S'effriter|Desmoronar|Sgretolare
+Printer adapter…|Adaptador de impresora…|プリンターアダプター…|Printeradapter…|Druckeradapter…|Adaptateur d'imprimante…|Adaptador de impressora…|Adattatore stampante…
+Nothing found.|No se encontró nada.|見つかりません。|Niets gevonden.|Nichts gefunden.|Rien trouvé.|Nada encontrado.|Non trovato nulla.
+Mario Paint drawings and animations show up here.|Aquí aparecen los dibujos y animaciones de Mario Paint.|Mario Paintの絵とアニメはここに出ます。|Tekeningen en animaties van Mario Paint verschijnen hier.|Zeichnungen und Animationen aus Mario Paint erscheinen hier.|Les dessins et animations de Mario Paint apparaissent ici.|Desenhos e animações do Mario Paint aparecem aqui.|Disegni e animazioni di Mario Paint appaiono qui.
+Photos you keep show up here.|Aquí aparecen las fotos que conserves.|取り込んだ写真はここに出ます。|Foto's die je bewaart verschijnen hier.|Fotos, die du behältst, erscheinen hier.|Les photos que tu gardes apparaissent ici.|As fotos que você guardar aparecem aqui.|Le foto che tieni appaiono qui.
+Drawings, animations, songs|Dibujos, animaciones, canciones|絵、アニメ、曲|Tekeningen, animaties, nummers|Zeichnungen, Animationen, Songs|Dessins, animations, morceaux|Desenhos, animações, músicas|Disegni, animazioni, brani
+Look, sound, printers, more|Aspecto, sonido, impresoras y más|見た目、音、プリンターなど|Uiterlijk, geluid, printers, meer|Aussehen, Ton, Drucker, mehr|Apparence, son, imprimantes, plus|Visual, som, impressoras e mais|Aspetto, suono, stampanti e altro
+Shape|Forma|形|Vorm|Form|Forme|Formato|Forma
+Shape: {}|Forma: {}|形: {}|Vorm: {}|Form: {}|Forme : {}|Formato: {}|Forma: {}
+Search names, comments, tags|Buscar nombres, comentarios, etiquetas|名前、コメント、タグを検索|Zoek namen, opmerkingen, tags|Namen, Kommentare, Tags suchen|Chercher noms, commentaires, tags|Buscar nomes, comentários, tags|Cerca nomi, commenti, tag
+Color JPN|Color JPN|Color JPN|Color JPN|Color JPN|Color JPN|Color JPN|Color JPN
+Color USA|Color USA|Color USA|Color USA|Color USA|Color USA|Color USA|Color USA
+Calibrate…|Calibrar…|調整する…|Kalibreren…|Kalibrieren…|Calibrer…|Calibrar…|Calibra…
+A Game Boy Printer emulator on USB.|Un emulador de Game Boy Printer por USB.|USBのGame Boy Printerエミュレーター。|Een Game Boy Printer-emulator via USB.|Ein Game Boy Printer-Emulator über USB.|Un émulateur de Game Boy Printer en USB.|Um emulador de Game Boy Printer por USB.|Un emulatore di Game Boy Printer via USB.
+Floppy disk|Disquete|フロッピー|Diskette|Diskette|Disquette|Disquete|Floppy
+Fly up and off|Subir y salir volando|上がって飛んでいく|Omhoog en weg|Hoch und davon|Monter et s'envoler|Subir e voar|Su e via
+Fly off|Salir volando|飛んでいく|Wegvliegen|Davonfliegen|S'envoler|Voar|Vola via
+Piece by piece|Pieza a pieza|少しずつ|Stukje voor stukje|Stück für Stück|Morceau par morceau|Peça por peça|Pezzo per pezzo
+That file doesn't have four colors.|Ese archivo no tiene cuatro colores.|そのファイルには4色がありません。|Dat bestand heeft geen vier kleuren.|Die Datei hat keine vier Farben.|Ce fichier n'a pas quatre couleurs.|Esse arquivo não tem quatro cores.|Quel file non ha quattro colori.
+Paste its four colors, like #E0F8D0, or a Lospec link.|Pega sus cuatro colores, como #E0F8D0, o un enlace de Lospec.|4色（#E0F8D0など）かLospecのリンクを貼り付けます。|Plak de vier kleuren, zoals #E0F8D0, of een Lospec-link.|Füge die vier Farben ein, etwa #E0F8D0, oder einen Lospec-Link.|Colle ses quatre couleurs, comme #E0F8D0, ou un lien Lospec.|Cole as quatro cores, como #E0F8D0, ou um link do Lospec.|Incolla i quattro colori, come #E0F8D0, o un link di Lospec.
+Couldn't reach Lospec.|No se pudo conectar con Lospec.|Lospecにつながりませんでした。|Lospec is niet bereikbaar.|Lospec ist nicht erreichbar.|Impossible de joindre Lospec.|Não foi possível acessar o Lospec.|Impossibile raggiungere Lospec.
+That palette doesn't have four colors.|Esa paleta no tiene cuatro colores.|そのパレットは4色ではありません。|Dat palet heeft geen vier kleuren.|Die Palette hat keine vier Farben.|Cette palette n'a pas quatre couleurs.|Essa paleta não tem quatro cores.|Quella tavolozza non ha quattro colori.
+Getting it…|Obteniendo…|取得中…|Ophalen…|Wird geholt…|Récupération…|Buscando…|Recupero…
+Get from Lospec|Obtener de Lospec|Lospecから取得|Van Lospec halen|Von Lospec holen|Récupérer sur Lospec|Buscar no Lospec|Prendi da Lospec
+Set up and calibrate|Configurar y calibrar|設定と調整|Instellen en kalibreren|Einrichten und kalibrieren|Configurer et calibrer|Configurar e calibrar|Configura e calibra
+Haptics, plugging in|Vibración, al conectar|振動、接続|Trillen, aansluiten|Vibration, Einstecken|Vibrations, branchement|Vibração, ao conectar|Vibrazione, collegamento
+Plain letters|Letras sencillas|普通の文字|Gewone letters|Normale Schrift|Lettres simples|Letras simples|Lettere semplici
+Easier to read|Más fácil de leer|読みやすく|Makkelijker te lezen|Leichter zu lesen|Plus facile à lire|Mais fácil de ler|Più facile da leggere
+All off|Todo apagado|すべてオフ|Alles uit|Alles aus|Tout désactivé|Tudo desligado|Tutto spento
+Same as reading|Igual que al leer|読み込みと同じ|Zelfde als bij lezen|Wie beim Lesen|Comme à la lecture|Igual à leitura|Come in lettura
+On the Camera page|En la página Cámara|カメラのページで|Op de pagina Camera|Auf der Kamera-Seite|Sur la page Caméra|Na página Câmera|Nella pagina Fotocamera
+Keep LSDj songs when plugged in|Conservar canciones de LSDj al conectar|つないだらLSDjの曲を取り込む|LSDj-nummers bewaren bij aansluiten|LSDj-Songs beim Einstecken behalten|Garder les morceaux LSDj au branchement|Guardar músicas do LSDj ao conectar|Tieni i brani LSDj al collegamento
+Photos the camera wrote over|Fotos que la cámara sobrescribió|カメラが上書きした写真|Foto's die de camera overschreef|Fotos, die die Kamera überschrieben hat|Photos que la caméra a remplacées|Fotos que a câmera substituiu|Foto che la fotocamera ha sovrascritto
+How long they stay shown|Cuánto tiempo se muestran|表示しておく期間|Hoe lang ze te zien blijven|Wie lange sie zu sehen sind|Combien de temps elles restent affichées|Por quanto tempo aparecem|Per quanto restano visibili
+Until next read|Hasta la próxima lectura|次の読み込みまで|Tot de volgende keer lezen|Bis zum nächsten Lesen|Jusqu'à la prochaine lecture|Até a próxima leitura|Fino alla prossima lettura
+For 3 reads|Durante 3 lecturas|3回の読み込みまで|3 keer lezen|3-mal lesen|Pendant 3 lectures|Por 3 leituras|Per 3 letture
+LSDj copies tool|Herramienta de copias de LSDj|LSDjのコピーツール|LSDj-kopieën|LSDj-Kopien|Outil de copies LSDj|Ferramenta de cópias do LSDj|Strumento copie LSDj
+On Songs: copy, rename, delete|En Canciones: copiar, renombrar, borrar|曲のページで：コピー、名前の変更、削除|Bij Nummers: kopiëren, hernoemen, wissen|Unter Songs: kopieren, umbenennen, löschen|Dans Morceaux : copier, renommer, supprimer|Em Músicas: copiar, renomear, apagar|In Brani: copia, rinomina, elimina
+The look's own|La del aspecto|見た目に合わせる|Van het uiterlijk|Die des Aussehens|Celle de l'apparence|A do visual|Quella dell'aspetto
+Phone language|Idioma del teléfono|スマホの言語|Taal van telefoon|Sprache des Handys|Langue du téléphone|Idioma do celular|Lingua del telefono
+Square 1:1|Cuadrado 1:1|正方形 1:1|Vierkant 1:1|Quadrat 1:1|Carré 1:1|Quadrado 1:1|Quadrato 1:1
+Post 4:5|Publicación 4:5|投稿 4:5|Post 4:5|Beitrag 4:5|Publication 4:5|Post 4:5|Post 4:5
+Story 9:16|Historia 9:16|ストーリー 9:16|Verhaal 9:16|Story 9:16|Story 9:16|Story 9:16|Storia 9:16
+Print 3:2|Foto 3:2|写真 3:2|Afdruk 3:2|Abzug 3:2|Tirage 3:2|Foto 3:2|Stampa 3:2

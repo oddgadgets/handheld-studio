@@ -109,6 +109,14 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                 StereoShootPanel(vm)
                 return@Column
             }
+            // Nothing to look through yet: say what it needs, and offer the phone's own camera instead of controls that can't work.
+            if (!vm.phoneSource && !vm.readerPresent && !vm.liveRunning && !vm.liveStarting) {
+                Text("Plug in a GBxCart RW with the camera cartridge to look through it.", style = MaterialTheme.typography.bodyMedium)
+                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { if (!vm.phoneCamera) vm.togglePhoneCamera(); vm.pickSource(true) }) {
+                    GbIcon(Icons.Default.PhotoCamera); Text("Use the phone's camera")
+                }
+                return@Column
+            }
             Viewfinder(vm)
             val canStart = !vm.liveStarting && (vm.phoneSource || (vm.readerPresent && vm.busy == null))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -191,9 +199,9 @@ fun CameraScreen(vm: CamViewModel, onMenu: () -> Unit) {
                     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.White))
                 }
             }
+            // What the reader needs is said when it can't (LiveCapture), not all the time.
             Text(
-                if (vm.phoneSource) "Pictures go to the library."
-                else "Needs a GBxCart RW v1.4+ with firmware L16+. Pictures go to the library.",
+                "Pictures go to the library.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

@@ -53,6 +53,8 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -77,19 +79,24 @@ import androidx.compose.ui.unit.dp
 
 /** The app's pages, in menu order. */
 enum class Page(val label: String, val icon: ImageVector, val hint: String) {
-    ALBUM("Cartridge", Icons.Default.SdCard, "Photos on the cartridge"),
+    ALBUM("Cartridge", CartridgeIcon, "Photos on the cartridge"),
     LIBRARY("Library", Icons.Default.PhotoLibrary, "Photos kept on this phone"),
     // In the middle of the docks and menus (owner).
     CAMERA("Camera", Icons.Default.PhotoCamera, "See what the camera sees"),
     FRAMES("Frames", FrameIcon, "What goes around your photos"),
     SONGS("Songs", Icons.Default.LibraryMusic, "LSDj songs"),
     STEREO("3D photos", Icons.Default.ViewInAr, "From a 3DS or DSi"),
-    PAINT("Mario Paint", Icons.Default.Brush, "Mario Paint"),
-    SETTINGS("Settings", Icons.Default.Settings, "Pictures, printing, app, cartridge"),
+    PAINT("Mario Paint", Icons.Default.Brush, "Drawings, animations, songs"),
+    SETTINGS("Settings", Icons.Default.Settings, "Look, sound, printers, more"),
 }
 
 /** Something to do from the menu that isn't a page (open a save file, print everything…). */
-class NavAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
+class NavAction(val label: String, val icon: ImageVector, val enabled: Boolean = true,
+                /** Changes a whole cartridge: in red, below a line, after the everyday ones. */
+                val danger: Boolean = false, val onClick: () -> Unit)
+
+/** Whether [a] is the first of the red ones in [all]: a line goes above it. */
+internal fun firstDanger(all: List<NavAction>, a: NavAction) = a.danger && all.firstOrNull { it.danger } === a
 
 /**
  * The menu. In GB mode the page slides away to the left with a springy bounce and a swish, and the menu sits behind
@@ -188,10 +195,12 @@ private fun PlainNav(right: Boolean, open: Boolean, onOpenChange: (Boolean) -> U
                     }
                     HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
                     actions.forEach { a ->
+                        if (firstDanger(actions, a)) HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
+                        val ink = if (a.danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                         NavigationDrawerItem(
-                            label = { Text(a.label, color = if (a.enabled) androidx.compose.ui.graphics.Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) },
+                            label = { Text(a.label, color = if (!a.enabled) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else if (a.danger) ink else androidx.compose.ui.graphics.Color.Unspecified) },
                             selected = false, onClick = { if (a.enabled) { onOpenChange(false); a.onClick() } },
-                            icon = { Icon(a.icon, null, tint = if (a.enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) },
+                            icon = { Icon(a.icon, null, tint = if (a.enabled) ink else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) },
                             modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).then(if (a.enabled) Modifier else Modifier.semantics { disabled() }),
                         )
                     }
@@ -327,8 +336,11 @@ private fun GbNav(vm: CamViewModel, open: Boolean, onOpenChange: (Boolean) -> Un
             }
             HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outline)
             actions.forEach { a ->
-                GbMenuRow(right, rowSlide, row++, cell, a.icon, a.label, null, current = false, enabled = a.enabled) {
-                    vm.sfx(Sfx.CLICK); onOpenChange(false); a.onClick()
+                if (firstDanger(actions, a)) HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outline)
+                CompositionLocalProvider(LocalContentColor provides if (a.danger) MaterialTheme.colorScheme.error else LocalContentColor.current) {
+                    GbMenuRow(right, rowSlide, row++, cell, a.icon, a.label, null, current = false, enabled = a.enabled) {
+                        vm.sfx(Sfx.CLICK); onOpenChange(false); a.onClick()
+                    }
                 }
             }
             below.Marker()

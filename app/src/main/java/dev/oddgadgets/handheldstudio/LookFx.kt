@@ -20,14 +20,14 @@ internal class LookFx(
         private val DMG = LookFx(LoadEffect.BITS, PlugLook.BLINK, SendLook.SHORT, BundleLook.HOP, CombineLook.STACK,
             SaveStyle.FOLDER, DeleteLook.CORRUPT, EraseLook.GLITCH, PageLook.SLIDE, LibraryHit.POOF)
         /** Color: the same tiles with more life: lines of colour, each with its own scroll, and merges coloured in as its start-up name is. Still no turning or scaling: it couldn't. */
-        private val GBC = LookFx(LoadEffect.DISSOLVE, PlugLook.SPARKLES, SendLook.FULL, BundleLook.HOP, CombineLook.PAINT,
-            SaveStyle.BOOK, DeleteLook.TEAR, EraseLook.WIPE, PageLook.CURTAIN, LibraryHit.BOUNCE)
+        private val GBC = LookFx(LoadEffect.DISSOLVE, PlugLook.SPARKLES, SendLook.FULL, BundleLook.SCOOP, CombineLook.PAINT,
+            SaveStyle.DROP, DeleteLook.TEAR, EraseLook.WIPE, PageLook.CURTAIN, LibraryHit.BOUNCE)
         /** Advance: sprites that turn and scale: photos shrink onto the phone's screen, and leave for good as a beam of light. */
         private val GBA = LookFx(LoadEffect.ZOOM, PlugLook.CIRCUIT, SendLook.FULL, BundleLook.GULP, CombineLook.SPIN,
-            SaveStyle.PHONE, DeleteLook.ZOOM, EraseLook.WARP, PageLook.FADE, LibraryHit.BOUNCE)
+            SaveStyle.PHONE, DeleteLook.ZOOM, EraseLook.WARP, PageLook.FADE, LibraryHit.WIGGLE)
         /** Super: always moving. A TV, the mosaic, a vacuum and a scoop for the photos; they bounce onto a pile and go in a puff of smoke, or a cartoon bang for good. */
         private val SGB = LookFx(LoadEffect.MOSAIC, PlugLook.PLUG, SendLook.VACUUM, BundleLook.SCOOP, CombineLook.PILE,
-            SaveStyle.FOLDER, DeleteLook.POOF, EraseLook.EXPLODE, PageLook.MOSAIC, LibraryHit.WIGGLE)
+            SaveStyle.DISK, DeleteLook.POOF, EraseLook.EXPLODE, PageLook.MOSAIC, LibraryHit.WIGGLE)
         /** Player: shows off its cubes: they fly in and build the photo, crash and burst into a new one, and it breaks back into them. */
         private val GBP = LookFx(LoadEffect.FLY, PlugLook.RING, SendLook.BITS, BundleLook.SCOOP, CombineLook.BURST,
             SaveStyle.FOLDER, DeleteLook.SHRED, EraseLook.EXPLODE, PageLook.SLIDE, LibraryHit.WIGGLE)
@@ -52,7 +52,11 @@ internal class FxPick<T : Enum<T>>(private val prefs: SharedPreferences, private
     /** What you picked, if it plays here; null: the look's own. */
     val pick: T? get() = stored?.takeIf(fits)
     val now: T get() = pick ?: own()
+    /** What the look you're in plays when nothing else is picked. */
+    val lookOwn: T get() = own()
     val custom: Boolean get() = stored != null
     /** null: back to the look's own. */
     fun set(v: T?) { stored = v; prefs.edit().apply { if (v == null) remove(key) else putInt(key, v.ordinal) }.apply() }
+    /** To its quickest: Off where it has one. */
+    fun off() { all.firstOrNull { it.name == "OFF" }?.let { set(it) } }
 }

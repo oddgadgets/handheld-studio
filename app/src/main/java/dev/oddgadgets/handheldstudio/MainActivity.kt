@@ -111,7 +111,7 @@ class MainActivity : ComponentActivity() {
                                 gb -> gameBoyScheme(vm.palette, dark)
                                 else -> paletteAccentScheme(SuperColors.accent(vm.theme, vm.gameInks) ?: vm.palette, dark)
                             },
-                            typography = if (pixels) pixelTypography(unitPx / (dens.density * dens.fontScale), family) else if (player) PlayerLook.typography(vm.cubeFont) else if (ctr) CtrLook.typography() else Typography(),
+                            typography = if (pixels) pixelTypography(unitPx / (dens.density * dens.fontScale), family, plainBody = vm.plainLetters) else if (player) PlayerLook.typography(vm.cubeFont) else if (ctr) CtrLook.typography() else Typography(),
                             shapes = if (pixels) SquareShapes else if (player) PlayerLook.shapes else if (ctr) CtrLook.shapes else Shapes(),
                         ) {
                             CompositionLocalProvider(LocalScreenGrid provides if (gb) GridSpec(cell.toInt(), dark || player, show = (if (player) vm.tvScreen != TvScreen.OFF else vm.gbGrid && pixels) && !vm.photoOpen, fine = fine,

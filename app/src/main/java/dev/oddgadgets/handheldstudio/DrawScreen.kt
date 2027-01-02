@@ -76,6 +76,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.drawText
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.AlignHorizontalCenter
+import androidx.compose.material.icons.filled.AlignVerticalCenter
 import androidx.compose.ui.unit.toSize
 import kotlin.math.abs
 
@@ -121,6 +129,12 @@ fun DrawScreen(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     var pulled by remember { mutableStateOf<List<Int>?>(null) }
     // The stamp or text picked with Move, and whether there's another under the same finger.
     var tapped by remember(sheet) { mutableStateOf<Laid?>(null) }; var stacked by remember(sheet) { mutableStateOf(false) }
+    // While one is dragged or nudged: its distances to the edges, and the middle when it's there (as drawing programs show them).
+    var showing by remember(sheet) { mutableStateOf<Laid?>(null) }; var nudged by remember { mutableIntStateOf(0) }
+    LaunchedEffect(nudged) { if (nudged > 0) { kotlinx.coroutines.delay(1500); showing = null } }
+    /** Snapped to the middle, or flush with an edge, when it's nearly there: [c] is where the stamp's middle is, [b] how big it is, [n] the picture's size. */
+    fun snap(c: Int, b: Int, n: Int): Int { val l = c - b / 2; val mid = (n - b) / 2
+        return when { abs(l - mid) <= 2 -> mid + b / 2; abs(l) <= 1 -> b / 2; abs(l + b - n) <= 1 -> n - b + b / 2; else -> c } }
     val held = tapped?.takeIf { tool == Draw.Tool.MOVE && it in now.laid }; val heldNow by rememberUpdatedState(held)
     val loose = now.laid.any { it.ink == null }; if (tool == Draw.Tool.MOVE && !loose) tool = if (tapped?.word != null) Draw.Tool.TEXT else Draw.Tool.STAMP
     var mixing by remember { mutableStateOf(false) }; var dropper by remember { mutableStateOf(false) }; var asking by remember { mutableStateOf(false) }
@@ -130,6 +144,12 @@ fun DrawScreen(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
     /** Its size on show, or the other one when only that was drawn on. */
     fun keep() { (if (sheet.canUndo) sheet else sheets.first { it.canUndo }).keep(); onDismiss() }
     fun change(to: Laid) { val t = held ?: return; sheet.push(); sheet.now = sheet.lay(sheet.now, laid = sheet.now.laid.map { if (it === t) to else it }); tapped = to }
+    /** One pixel at a time (the arrows): never snapped, so it can sit one off the middle or an edge. */
+    fun nudge(dx: Int, dy: Int, first: Boolean) { val t = heldNow ?: return; if (first) sheet.push()
+        val to = t.to((t.x + dx).coerceIn(0, w - 1), (t.y + dy).coerceIn(0, h - 1)); sheet.now = sheet.lay(sheet.now, laid = sheet.now.laid.map { if (it === t) to else it }); tapped = to; showing = to; nudged++ }
+    /** To the middle across or down. */
+    fun center(across: Boolean) { val t = held ?: return; val bw = t.s.w * t.scale; val bh = t.s.h * t.scale
+        change(if (across) t.to(x = (w - bw) / 2 + bw / 2) else t.to(y = (h - bh) / 2 + bh / 2)); showing = tapped; nudged++ }
     fun take(c: Int) { mine = c; held?.let { t -> t.word?.let { k -> change(t.to(pal = null, s = t.s.inked(c, k))) } } }
 
     // Wiping it all away, seen for a moment: how it was, and how far along.
@@ -175,11 +195,11 @@ fun DrawScreen(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                     // The rubber goes through the stamps too; the rest goes on top of them.
                     val rubber = tool == Draw.Tool.ERASER; val first = if (rubber) was.over.copyOf() else if (stamping || selecting || idle) null else sheet.top(was); val stroke = first?.copyOf()
                     val offX = (caught?.x ?: lx) - lx; val offY = (caught?.y ?: ly) - ly
-                    // Text goes to the very middle when it's nearly there.
-                    fun mid(x: Int) = if ((if (caught != null) caught.word != null else tool == Draw.Tool.TEXT) && abs(x - w / 2) <= 2) w / 2 else x
+                    // It goes to the middle or an edge when it's nearly there.
+                    val bw = caught?.let { it.s.w * it.scale } ?: new?.let { it.w * size } ?: 0; val bh = caught?.let { it.s.h * it.scale } ?: new?.let { it.h * size } ?: 0
                     fun put(x: Int, y: Int) {
-                        if (stamping) { val put = caught?.to(mid(x + offX), y + offY) ?: Laid(new!!, mid(x), y, size, palNow.takeIf { new.argb == null || !own && tool != Draw.Tool.TEXT }, word = shadeNow.takeIf { tool == Draw.Tool.TEXT })
-                            if (caught != null) tapped = put
+                        if (stamping) { val put = caught?.to(snap(x + offX, bw, w), snap(y + offY, bh, h)) ?: Laid(new!!, snap(x, bw, w), snap(y, bh, h), size, palNow.takeIf { new.argb == null || !own && tool != Draw.Tool.TEXT }, word = shadeNow.takeIf { tool == Draw.Tool.TEXT })
+                            if (caught != null) tapped = put; showing = put
                             sheet.now = sheet.lay(was, laid = if (caught == null) was.laid + put else was.laid.map { if (it === caught) put else it })
                         } else if (rubber) { Draw.line(stroke!!, w, h, lx, ly, x, y, size, 0); sheet.now = sheet.lay(was, stroke, emptyList()) }
                         else { sheet.now = sheet.inked(was, when (tool) {
@@ -212,6 +232,7 @@ fun DrawScreen(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                         if (!moved && maxOf(abs(x - lx), abs(y - ly)) > 1) { moved = true; sheet.push() }
                         if (moved && (x != lx || y != ly)) put(x, y)
                     }
+                    showing = null
                     if (idle) return@awaitEachGesture
                     if (selecting) { pulled = null; if (abs(lx - fx) < 2 || abs(ly - fy) < 2) return@awaitEachGesture
                         val p = sheet.piece(fx, fy, lx, ly, cut, only); if (p == null) { vm.sfx(Sfx.ERROR); say = "Nothing drawn there." } else { vm.sfx(Sfx.LAND); own = true; stacked = false; tapped = p; tool = Draw.Tool.MOVE } }
@@ -220,6 +241,7 @@ fun DrawScreen(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                 }
             }) {
             val near by remember(zoom) { derivedStateOf { zoom.zoom > 1.5f } }
+            val measure = androidx.compose.ui.text.rememberTextMeasurer(); val label = MaterialTheme.typography.labelSmall.copy(color = Color.White)
             Image(bmp, null, Modifier.matchParentSize().drawWithContent { drawContent(); val c = this.size.width / w; val m = 1.dp.toPx()
                 // Close by: a line between the dots.
                 if (c * zoom.zoom >= 8 * m) { val a = zoom.under(Offset.Zero); val b = zoom.under(Offset(this.size.width, this.size.height)); val line = Color(0x70808080)
@@ -229,6 +251,16 @@ fun DrawScreen(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                 fun round(l: Int, t: Int, wide: Int, high: Int) { val o = zoom.shown(Offset(l * c, t * c)); val s = Size(wide * c, high * c) * zoom.zoom
                     for ((i, line) in listOf(Color.Black to 4 * m, Color.White to 2 * m)) drawRect(i, o, s, style = Stroke(line)) }
                 held?.let { t -> round(t.x - t.s.w * t.scale / 2, t.y - t.s.h * t.scale / 2, t.s.w * t.scale, t.s.h * t.scale) }
+                // Moving: pink lines to each edge with how far it is, and the middle's line once it's there.
+                showing?.let { t -> val bw = t.s.w * t.scale; val bh = t.s.h * t.scale; val l = t.x - bw / 2; val tp = t.y - bh / 2; val r = l + bw; val b = tp + bh
+                    val mx = l + bw / 2f; val my = tp + bh / 2f
+                    fun seg(x0: Float, y0: Float, x1: Float, y1: Float) { val a = zoom.shown(Offset(x0 * c, y0 * c)); val z = zoom.shown(Offset(x1 * c, y1 * c)); drawLine(Color.Black, a, z, 3 * m); drawLine(GUIDE, a, z, 1.5f * m) }
+                    if (l == (w - bw) / 2) seg(mx, 0f, mx, h.toFloat())
+                    if (tp == (h - bh) / 2) seg(0f, my, w.toFloat(), my)
+                    fun gap(n: Int, x0: Float, y0: Float, x1: Float, y1: Float) { if (n <= 0) return; seg(x0, y0, x1, y1)
+                        val said = measure.measure("$n", label); val at = zoom.shown(Offset((x0 + x1) / 2 * c, (y0 + y1) / 2 * c)) - Offset(said.size.width / 2f, said.size.height / 2f)
+                        drawRect(GUIDE, at - Offset(2 * m, m), Size(said.size.width + 4 * m, said.size.height + 2 * m)); drawText(said, topLeft = at) }
+                    gap(l, 0f, my, l.toFloat(), my); gap(w - r, r.toFloat(), my, w.toFloat(), my); gap(tp, mx, 0f, mx, tp.toFloat()); gap(h - b, mx, b.toFloat(), mx, h.toFloat()) }
                 pulled?.let { (a, b, x, y) -> round(minOf(a, x), minOf(b, y), abs(x - a) + 1, abs(y - b) + 1) } }
                 .zoomed(zoom), contentScale = ContentScale.FillBounds, filterQuality = if (near) FilterQuality.None else FilterQuality.Low)
         }
@@ -267,7 +299,18 @@ fun DrawScreen(vm: CamViewModel, given: Draw.Job, onDismiss: () -> Unit) {
                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = held != null, onClick = { vm.sfx(Sfx.SWISH); held?.let { change(it.to(s = it.s.flipped(true))) } }) { FlipIcon(false); Text("Flip") }
                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = held != null, onClick = { vm.sfx(Sfx.SWISH); held?.let { change(it.to(s = it.s.flipped(false))) } }) { FlipIcon(true); Text("Upside down") }
                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = held != null, onClick = { vm.sfx(Sfx.SWISH); held?.let { change(it.to(s = it.s.turned())) } }) { GbIcon(Icons.Default.RotateRight); Text("Rotate") }
-                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = held != null, onClick = { held?.let { t -> vm.sfx(Sfx.SAVED); vm.keepStamps(listOf(t.pal?.takeIf { color }?.let { Draw.Stamp(t.s.w, t.s.h, t.s.px, Draw.colors(t.s, it)) } ?: t.s) + vm.myStamps); say = "It's with your stamps." } }) { GbIcon(Icons.Default.EmojiEmotions); Text("Keep as stamp") } } }
+                AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = held != null, onClick = { held?.let { t -> vm.sfx(Sfx.SAVED); vm.keepStamps(listOf(t.pal?.takeIf { color }?.let { Draw.Stamp(t.s.w, t.s.h, t.s.px, Draw.colors(t.s, it)) } ?: t.s) + vm.myStamps); say = "It's with your stamps." } }) { GbIcon(Icons.Default.EmojiEmotions); Text("Keep as stamp") } }
+            // A pixel at a time, held down it goes on; and right to the middle.
+            held?.let { t -> val bw = t.s.w * t.scale; val bh = t.s.h * t.scale; val l = t.x - bw / 2; val tp = t.y - bh / 2
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Nudge(vm, Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Move left") { nudge(-1, 0, it) }; Nudge(vm, Icons.Default.KeyboardArrowUp, "Move up") { nudge(0, -1, it) }
+                    Nudge(vm, Icons.Default.KeyboardArrowDown, "Move down") { nudge(0, 1, it) }; Nudge(vm, Icons.AutoMirrored.Filled.KeyboardArrowRight, "Move right") { nudge(1, 0, it) }
+                    Text("Left $l · Top $tp", style = MaterialTheme.typography.bodySmall)
+                }
+                ChipRow {
+                    PxChip(l == (w - bw) / 2, { vm.sfx(Sfx.CLICK); center(true) }, { Text("Middle across") }, icon = Icons.Default.AlignHorizontalCenter)
+                    PxChip(tp == (h - bh) / 2, { vm.sfx(Sfx.CLICK); center(false) }, { Text("Middle down") }, icon = Icons.Default.AlignVerticalCenter)
+                } } }
         if (tool.sizes.isNotEmpty()) ChipRow {
             tool.sizes.forEach { n -> PxChip(size == n, { vm.sfx(Sfx.CLICK); sizes[tool] = n }, { Text(if (tool.puts) "×$n" else "$n px") }) }
             if (tool == Draw.Tool.BOX || tool == Draw.Tool.CIRCLE) PxChip(filled, { vm.sfx(Sfx.CLICK); filled = !filled }, { Text("Filled in") })
@@ -366,4 +409,17 @@ private fun LetterGlyph(c: String, g: PxGlyph) {
     androidx.compose.foundation.Canvas(Modifier.size(with(d) { (g.w * cell).toDp() }, with(d) { (g.h * cell).toDp() }).semantics { contentDescription = tr(c) }) {
         for (y in 0 until g.h) for (x in 0 until g.w) if (g[x, y]) drawRect(ink, Offset(x * cell.toFloat(), y * cell.toFloat()), Size(cell.toFloat(), cell.toFloat()))
     }
+}
+
+/** The guides' colour while moving a stamp: pink, as drawing programs have it, outlined so it shows on any picture. */
+private val GUIDE = Color(0xFFFF2E93)
+
+/** One step a tap; held down, it goes on. */
+@Composable
+private fun Nudge(vm: CamViewModel, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, step: (first: Boolean) -> Unit) {
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState(); val now by rememberUpdatedState(step); var going by remember { mutableStateOf(false) }
+    LaunchedEffect(pressed) { if (pressed) { going = false; kotlinx.coroutines.delay(400); going = true; var first = true; while (true) { now(first); first = false; kotlinx.coroutines.delay(50) } } }
+    AppOutlinedButton(onClick = { if (!going) { vm.sfx(Sfx.CLICK); now(true) }; going = false }, shape = btnShape(), border = outlineBorder(), interactionSource = src,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(44.dp).semantics { contentDescription = tr(label) }) { GbIcon(icon, gap = false) }
 }

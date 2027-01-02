@@ -214,20 +214,20 @@ fun CamScreen(vm: CamViewModel) {
 
     val pickCard = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let { t -> vm.useStereoTree(t) } }
     val navActions = listOf(
-        NavAction("Open a backup…", Icons.Default.FolderOpen) { vm.openFrom = vm.menuButton; openSav.launch(arrayOf("*/*")) },
+        NavAction("Open a file…", Icons.Default.FolderOpen) { vm.openFrom = vm.menuButton; openSav.launch(arrayOf("*/*")) },
         NavAction("Back up cartridge", Icons.Default.SaveAlt, enabled = vm.save != null) { vm.exportSav() },
         NavAction("Print all photos…", Icons.Default.Print, enabled = vm.save != null) { printing = vm.bulkPhotos() },
         NavAction("Copy all to the library", Icons.Default.LibraryAdd, enabled = vm.save != null && !vm.partial) { vm.addToLibrary(vm.bulkPhotos()) },
         // Read, keep everything in the library, free the camera: back to shooting in seconds.
-        NavAction("Move all to the library", Icons.Default.MoveToInbox, enabled = vm.readerPresent && vm.busy == null) { askNotify { vm.quickDump() } },
-        // These change the whole cartridge at once: actions, not settings, and each asks first.
-        NavAction("Put a backup on the cartridge…", Icons.Default.Download, enabled = vm.busy == null) { restoreSav.launch(arrayOf("*/*")) },
-        NavAction("Erase the cartridge…", Icons.Default.Warning, enabled = vm.busy == null) { confirm = ConfirmAction.EraseAll },
+        NavAction("Move all off the cartridge", Icons.Default.MoveToInbox, enabled = vm.readerPresent && vm.busy == null) { askNotify { vm.quickDump() } },
     ) + listOfNotNull(
         // An SD card opens on the Cartridge page like a cartridge: 3D photos, games, LSDj.
         NavAction(if (vm.sdOpen) "Close SD card" else "Open SD card…", Icons.Default.SdCard) {
             when { vm.sdOpen -> vm.sdOpen = false; vm.stereoTree == null -> pickCard.launch(null); else -> vm.openCard() } },
-        NavAction("3DS over Wi-Fi…", Icons.Default.Wifi) { vm.wifiOpen = true },
+        if (vm.has3d) NavAction("3DS over Wi-Fi…", Icons.Default.Wifi) { vm.wifiOpen = true } else null,
+        // These change the whole cartridge in the reader at once: last, in red, only with a reader, and each asks first.
+        NavAction("Put a backup on the cartridge…", Icons.Default.Download, enabled = vm.readerPresent && vm.busy == null, danger = true) { restoreSav.launch(arrayOf("*/*")) },
+        NavAction("Erase the cartridge…", Icons.Default.Warning, enabled = vm.readerPresent && vm.busy == null, danger = true) { confirm = ConfirmAction.EraseAll },
     )
     NavShell(vm, navOpen, { navOpen = it }, page, { go(it, tapped = true) }, navActions) {
     Box(Modifier.fillMaxSize()) {
@@ -353,6 +353,8 @@ fun CamScreen(vm: CamViewModel) {
                 item(span = { GridItemSpan(maxLineSpan) }) { UpdateCard(vm, r, update.progress, onUpdate = updater::install, onLater = { updateLater = true }) }
             }
             item(span = { GridItemSpan(maxLineSpan) }) { ReaderCard(vm, onOpenBackup = { openSav.launch(arrayOf("*/*")) }, onSdCard = { if (vm.stereoTree == null) pickCard.launch(null) else vm.openCard() }) }
+            // Nothing plugged in and nothing open: what can be done without a reader.
+            if (save == null && vm.live == null && !vm.readerPresent && !vm.backupOpen && vm.busy == null) item(span = { GridItemSpan(maxLineSpan) }) { NoReaderCard(vm) }
 
             // Player: the cartridge's 30 places from the start, each with a question mark until it's known what's there.
             val live = vm.live; val all = if (vm.playerLook) 30 else 0; val blank = live == null && vm.finding && save == null && all > 0
@@ -540,6 +542,9 @@ fun CamScreen(vm: CamViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(action.text)
+                    // What's on screen may be an opened backup: say which one this writes to.
+                    if ((action == ConfirmAction.EraseAll || action is ConfirmAction.Restore) && vm.backupOpen)
+                        Text("This is the cartridge in the reader, not the open backup.", fontWeight = FontWeight.Bold)
                     if (action == ConfirmAction.EraseAll) CheckRow(eraseBackup, { eraseBackup = !eraseBackup }, "Save a backup to Download/Handheld Studio first")
                 }
             },
@@ -582,8 +587,8 @@ internal sealed class ConfirmAction(val title: String, val text: String, val but
         "Delete", careful = listOf(photo).onCard() && Library.binHours == 0,
     )
     data object EraseAll : ConfirmAction(
-        "Erase all save data?",
-        "Photos, Game Face, settings, scores.",
+        "Erase the cartridge?",
+        "All its photos, Game Face, settings and scores.",
         "Erase everything",
     )
     class PutOnCamera(val photos: List<CameraSave.Photo>, overwrites: Int, colors: Boolean = false) : ConfirmAction(
@@ -601,12 +606,26 @@ internal sealed class ConfirmAction(val title: String, val text: String, val but
         "Delete forever",
     )
     class Restore(val uri: android.net.Uri) : ConfirmAction(
-        "Restore this backup?",
-        "Replaces what's on the cartridge. The current save is backed up first.",
+        "Put this backup on the cartridge?",
+        "Replaces what's on the cartridge. What's on it now is backed up first.",
         "Write",
     )
 }
 
+
+/** No reader: the app still does things. Made-up photos to try it with, or a picture of the phone's made into one. */
+@Composable
+private fun NoReaderCard(vm: CamViewModel) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("No reader?", style = MaterialTheme.typography.titleSmall)
+        ChipRow {
+            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.OPEN); vm.openSample() }) {
+                GbIcon(Icons.Default.AutoAwesome); Text("Try sample photos") }
+            AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); vm.askPicture = true; vm.wantPage = Page.LIBRARY }) {
+                GbIcon(Icons.Default.FolderOpen); Text("Add a picture…") }
+        }
+    }
+}
 
 /** A Game Boy cartridge in 8 × 8 blocks: body (#), label (o). */
 private val CART = listOf("#######.", "#.....##", "#.oooo.#", "#.oooo.#", "#.oooo.#", "#......#", "#......#", "########")
@@ -656,10 +675,12 @@ internal fun ReaderCard(vm: CamViewModel, onOpenBackup: () -> Unit, onSdCard: ()
     }
     // GB mode moves in whole grid cells.
     fun snap(px: Float) = if (gb) kotlin.math.round(px / cell) * cell else px
+    // LSDj in the reader: its songs can be read, so the button is lit too.
+    val songsIn = cartIn == false && vm.cartGame?.let { LsdjSave.isLsdj(it) } == true
     val lit by androidx.compose.animation.animateColorAsState(
-        if (present && cartIn != false) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, label = "lit")
+        if (present && (cartIn != false || songsIn)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, label = "lit")
     val litText by androidx.compose.animation.animateColorAsState(
-        if (present && cartIn != false) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, label = "litText")
+        if (present && (cartIn != false || songsIn)) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, label = "litText")
     AppCard(Modifier.fillMaxWidth().graphicsLayer { translationY = snap(bump.value) }) {
         Box(Modifier.fillMaxWidth().clipToBounds()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -668,7 +689,9 @@ internal fun ReaderCard(vm: CamViewModel, onOpenBackup: () -> Unit, onSdCard: ()
                 Spacer(Modifier.width(8.dp))
                 Text(
                     when {
-                        present && cartIn == false -> "Put the camera cartridge in"
+                        present && cartIn == false -> vm.cartGame?.takeIf { it.isNotBlank() }?.let { if (LsdjSave.isLsdj(it)) "LSDj is in" else "$it is in" } ?: "Put the camera cartridge in"
+                        // Plugged in while a backup is shown: the photos below aren't the cartridge's yet.
+                        present && vm.backupOpen -> "A backup is open. Read to see the cartridge."
                         present -> vm.readerLabel ?: "GBxCart RW connected"
                         vm.backupOpen && vm.save != null -> "A backup is open"
                         else -> "Plug in a GBxCart RW with the cartridge"
@@ -689,7 +712,7 @@ internal fun ReaderCard(vm: CamViewModel, onOpenBackup: () -> Unit, onSdCard: ()
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.openFrom = at; onOpenBackup() },
                         modifier = Modifier.weight(1f).height(52.dp).onGloballyPositioned { at = it.boundsInRoot().center },
                         contentPadding = PaddingValues(horizontal = 4.dp)) {
-                        GbIcon(Icons.Default.FolderOpen); Text("Open a backup…", maxLines = 2)
+                        GbIcon(Icons.Default.FolderOpen); Text("Open a file…", maxLines = 2)
                     }
                     // An SD card opens here like a cartridge: 3D photos, games, LSDj (Library is in the menu).
                     AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.sfx(Sfx.CLICK); onSdCard() }, modifier = Modifier.height(52.dp),  // as wide as its words: they never break
@@ -698,7 +721,7 @@ internal fun ReaderCard(vm: CamViewModel, onOpenBackup: () -> Unit, onSdCard: ()
                     }
                 } else AppButton(shape = btnShape(), onClick = { vm.readCamera() }, modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = lit, contentColor = litText)) {
-                    GbIcon(Icons.Default.Download); Text("Read cartridge")
+                    GbIcon(Icons.Default.Download); Text(if (songsIn) "Read songs" else "Read cartridge")
                 }
             }
         }
@@ -713,7 +736,7 @@ internal fun ReaderCard(vm: CamViewModel, onOpenBackup: () -> Unit, onSdCard: ()
                 CART.forEachIndexed { y, row -> row.forEachIndexed { x, c ->
                     if (c != '.') drawRect(if (c == 'o') label else body, Offset(x * cell, y * cell), androidx.compose.ui.geometry.Size(cell, cell))
                 } }
-            } else Icon(Icons.Default.SdCard, null, Modifier.matchParentSize(), tint = body)
+            } else Icon(CartridgeIcon, null, Modifier.matchParentSize(), tint = body)
         }
         }
     }

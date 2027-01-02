@@ -27,6 +27,14 @@ class PaletteTextTest {
         assertEquals(c, Palettes.read("0xE0F8D0 0x88C070 0x346856 0x081820")!!.colors)
     }
 
+    @Test fun palFilesAndLospecLinks() {
+        assertEquals(c, Palettes.read("JASC-PAL\r\n0100\r\n4\r\n224 248 208\r\n136 192 112\r\n52 104 86\r\n8 24 32\r\n")!!.colors)
+        assertEquals(c, Palettes.read("GIMP Palette\nName: x\n#\n  8  24  32\tdark\n 52 104  86\n136 192 112\n224 248 208\n")!!.colors)
+        assertEquals("https://lospec.com/palette-list/night-walk.hex", Palettes.lospecHex("https://lospec.com/palette-list/night-walk"))
+        assertEquals("https://lospec.com/palette-list/night-walk.hex", Palettes.lospecHex("lospec.com/palette-list/night-walk.hex"))
+        assertNull(Palettes.lospecHex("https://example.com/palette-list/x"))
+    }
+
     @Test fun nothingElse() {
         for (t in listOf("", "hello there", "#E0F8D0", "#E0F8D0 #88C070 #346856", "#E0F8D0 #88C070 #346856 #081820 #000000", "#E0F8D0FF #88C070FF #346856FF #081820FF")) assertNull(t, Palettes.read(t))
     }

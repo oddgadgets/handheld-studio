@@ -73,7 +73,7 @@ val PixelFamily = FontFamily(Font(R.font.pixel5x7), Font(R.font.pixel5x7_bold, a
  * every size is a whole number of cells per font pixel, so the grid splits letters cleanly into their pixels.
  * Null: the plain sizes.
  */
-fun pixelTypography(unitSp: Float? = null, family: FontFamily = PixelFamily): Typography {
+fun pixelTypography(unitSp: Float? = null, family: FontFamily = PixelFamily, plainBody: Boolean = false): Typography {
     // The font's em is 8 font pixels. Every text style is 1 cell per font pixel: bigger titles would mean bigger pixels
     // next to smaller ones (mixels). Titles stand out by the pixel bold, their place and colour instead.
     fun snap(size: Int): Float = if (unitSp == null) 16f else 8f * unitSp
@@ -92,7 +92,11 @@ fun pixelTypography(unitSp: Float? = null, family: FontFamily = PixelFamily): Ty
         titleSmall = s(16).copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
         bodyLarge = s(16), bodyMedium = s(16), bodySmall = s(16),
         labelLarge = s(16), labelMedium = s(16), labelSmall = s(16),
-    )
+    ).let { t ->
+        // Plain letters: titles stay pixels, the rest is the phone's own type at its usual sizes.
+        if (!plainBody) t else Typography().let { m -> t.copy(bodyLarge = m.bodyLarge, bodyMedium = m.bodyMedium, bodySmall = m.bodySmall,
+            labelLarge = m.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), labelMedium = m.labelMedium, labelSmall = m.labelSmall) }
+    }
 }
 
 private val Sq = RoundedCornerShape(0.dp)
@@ -176,7 +180,11 @@ val LocalSwitchRow = androidx.compose.runtime.compositionLocalOf<SwitchRow?> { n
     val click = LocalClick.current
     val onChange: (Boolean) -> Unit = { click(); onChanged(it) }
     val named = named(checked, true, onChange)
-    if (LocalPlayerLook.current) { PlayerLook.CubeSwitch(checked, named, onChange); return }
+    // Player: the cube's place alone says on or off only by its colour, so the word goes beside it.
+    if (LocalPlayerLook.current) { androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(if (checked) "On" else "Off", Modifier.padding(end = 6.dp).clearAndSetSemantics { }, style = MaterialTheme.typography.labelMedium,
+            color = if (checked) Color(0xFFB4F034) else MaterialTheme.colorScheme.onSurfaceVariant)
+        PlayerLook.CubeSwitch(checked, named, onChange) }; return }
     if (LocalCtrLook.current) { CtrControls.Toggle(checked, named, onChange); return }
     if (!LocalGbLook.current) { Switch(checked, onChange, named); return }
     val c = MaterialTheme.colorScheme

@@ -253,7 +253,7 @@ internal fun DrawScope.drawPhoto(pic: ImageBitmap, c: Offset, sz: Size, cell: Fl
 }
 
 /** How several photos get into their bundle (Settings → Effects → Several at once). Stored by ordinal: add at the end. */
-enum class BundleLook(val label: String) { SCOOP("Scoop"), GULP("Gulp"), HOP("Hop in") }
+enum class BundleLook(val label: String) { SCOOP("Scooped up"), GULP("Swallowed"), HOP("Hop in") }
 
 /**
  * The scoop: the bundle swoops up from below the screen with its mouth open upwards, leaning towards the photos it's

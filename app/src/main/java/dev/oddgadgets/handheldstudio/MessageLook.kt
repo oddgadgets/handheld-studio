@@ -60,7 +60,7 @@ fun ConsoleMessage(data: SnackbarData) {
     Row(Modifier.padding(12.dp).fillMaxWidth().then(box).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         BoxWithConstraints(Modifier.weight(1f).padding(vertical = 8.dp)) {
             val base = MaterialTheme.typography.bodyLarge.copy(color = ink)
-            // Player: spread the letters out so one line fills the bar (as far as half a letter apart).
+            // Player: spread the letters out so one line fills the bar (a little apart, so words stay words).
             val style = if (player) spread(tr(data.visuals.message), base, constraints.maxWidth.toFloat()) else base
             Text(data.visuals.message, style = style)
         }
@@ -71,7 +71,10 @@ fun ConsoleMessage(data: SnackbarData) {
     }
 }
 
-/** [base] with the letter spacing that makes [text] fill [width] on one line, up to 0.5 em; unchanged if it doesn't fit. */
+/**
+ * [base] with the letter spacing that makes [text] fill [width] on one line, up to 0.12 em (wider and words fall apart
+ * into letters, hard to read); unchanged if it doesn't fit.
+ */
 @Composable
 private fun spread(text: String, base: TextStyle, width: Float): TextStyle {
     val m = rememberTextMeasurer()
@@ -80,5 +83,5 @@ private fun spread(text: String, base: TextStyle, width: Float): TextStyle {
     if (plain >= width) return base
     val px = (width * 0.96f - plain) / gaps
     val em = with(androidx.compose.ui.platform.LocalDensity.current) { px / base.fontSize.toPx() }
-    return base.copy(letterSpacing = (base.letterSpacing.takeIf { it.isEm }?.value ?: 0f).plus(em).coerceAtMost(0.5f).em)
+    return base.copy(letterSpacing = (base.letterSpacing.takeIf { it.isEm }?.value ?: 0f).plus(em).coerceAtMost(0.12f).em)
 }

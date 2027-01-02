@@ -32,7 +32,7 @@ fun CamViewModel.wipeSongs() = viewModelScope.launch {
     cardSaves = emptyList(); cardRoms = emptyList(); romHeld = null; lsdjRomName = null; kitsState = ""; keptSongs = emptyList(); paintSound = null
     changeLists { emptyList() }
     withContext(Dispatchers.IO) { keptDir.deleteRecursively(); lsdjRomFile.delete(); paintSoundFile.delete(); ctx.filesDir.listFiles { f -> f.name.startsWith("lsdj-new-") }?.forEach { it.delete() } }
-    songsUnlocked = false; MenuPages.songs = false; prefs.edit().remove("songsUnlocked").remove("lsdjTree").apply()
+    songsUnlocked = false; MenuPages.songs = false; prefs.edit().remove("songsUnlocked").apply(); phone.edit().remove("lsdjTree").apply()
     sfx(Sfx.DELETED); message = "Songs' data is deleted."
 }
 internal fun CamViewModel.showSongs(s: LsdjSave, uri: Uri?, go: Boolean) {
@@ -51,7 +51,9 @@ fun CamViewModel.readSongs(auto: Boolean = false) = runOp("Reading songs…", qu
     val data = cam.readSave(CameraCart.Progress { d, t -> progress = d.toFloat() / t })
     val s = LsdjSave(data)
     val copy = if (s.valid) null else LsdjRescue.repair(data) ?: throw java.io.IOException("No songs on \"$title\" yet. Save one on the Game Boy first.")
-    withContext(Dispatchers.Main) { if (copy != null) showRepaired(copy) else { showSongs(s, null, go = !auto || CartService.onScreen); sfx(Sfx.SAVED) } }
+    withContext(Dispatchers.Main) { if (copy != null) showRepaired(copy) else { showSongs(s, null, go = !auto || CartService.onScreen); sfx(Sfx.SAVED)
+        // Plugged in: every song kept in Handheld Studio at once, like the camera's Move all (only what isn't kept yet).
+        if (auto && keepSongsIn && s.songs.isNotEmpty()) keepSongs(s.songs.map { s.file(it.slot) }) } }
 }
 
 /** An LSDj backup (.sav): shown on the Songs page; changes are written back to it. */
@@ -305,7 +307,7 @@ fun CamViewModel.wipeStereo(taken: Boolean) = viewModelScope.launch {
     val left = withContext(Dispatchers.IO) { stereoDir.listFiles().orEmpty().forEach { if (stereoName(it.name)) it.delete() }; cardDir.deleteRecursively()
         if (taken) Storage.taken3d(ctx).count { runCatching { ctx.contentResolver.delete(it.uri, null, null) }.getOrDefault(0) == 0 } else Storage.taken3d(ctx).size }
     // The flat ones are Photos', and stay.
-    loadOwnStereo(); cardStereo = emptyList(); sdOpen = false; prefs.edit().remove("stereoTree").apply()
+    loadOwnStereo(); cardStereo = emptyList(); sdOpen = false; phone.edit().remove("stereoTree").apply()
     // Photos left to show keep the page.
     if (left == 0) { stereoFound = false; MenuPages.stereo = false; prefs.edit().remove("stereoOpen").apply() } else scanStereo()
     if (taken && left > 0) { sfx(Sfx.ERROR); message = "Couldn't delete $left. They're in Download/Handheld Studio/3D." } else { sfx(Sfx.DELETED); message = "3D photos' data is deleted." }
@@ -360,7 +362,7 @@ fun CamViewModel.useStereoTree(tree: Uri, open: Boolean = true) {
     runCatching { ctx.contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         .onFailure { runCatching { ctx.contentResolver.takePersistableUriPermission(tree, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
     if (tree != stereoTree) runCatching { cardDir.deleteRecursively() }
-    stereoTree = tree; prefs.edit().putString("stereoTree", tree.toString()).apply()
+    stereoTree = tree; phone.edit().putString("stereoTree", tree.toString()).apply()
     // Opened like a cartridge: on the Cartridge page.
     if (open) { sdOpen = true; wantPage = Page.ALBUM; scanStereo(said = true); scanCard() } else scanStereo()
 }

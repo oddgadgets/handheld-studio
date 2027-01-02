@@ -43,7 +43,7 @@ fun CamViewModel.wifiLook(on: Boolean) {
 }
 fun CamViewModel.turnWifiAuto(on: Boolean) { wifiAuto = on; prefs.edit().putBoolean("wifiAuto", on).apply(); sfx(Sfx.CLICK); wifiLook(on) }
 
-private fun CamViewModel.keepLogin(l: Login) { wifiLogin = l; prefs.edit().putString("wifiLogin", l.encode()).apply() }
+private fun CamViewModel.keepLogin(l: Login) { wifiLogin = l; phone.edit().putString("wifiLogin", l.encode()).apply() }
 
 /** The homebrew console [l] where it is now: at its last address, else looked for all over the network (by itself no more than every two minutes, unless [often]). */
 private suspend fun CamViewModel.found(l: Login, often: Boolean): Login? {
@@ -63,7 +63,7 @@ fun CamViewModel.wifiConnect(name: String, user: String, password: String, ftp: 
     keepLogin(Login(name.trim().trimStart('\\'), user.trim(), password, ftp))
     wifiGet(said = true); wifiLook(true)
 }
-fun CamViewModel.wifiForget() { wifiStop(); wifiLook(false); wifiLogin = null; wifiSays = null; wifiDone = false; prefs.edit().remove("wifiLogin").apply(); wifiSeen.delete() }
+fun CamViewModel.wifiForget() { wifiStop(); wifiLook(false); wifiLogin = null; wifiSays = null; wifiDone = false; phone.edit().remove("wifiLogin").apply(); wifiSeen.delete() }
 fun CamViewModel.wifiStop() { wifiJob?.cancel() }
 
 /** The console's photos Handheld Studio hasn't had yet, one at a time, newest first; [said] = someone asked, so it also says when there's nothing. */

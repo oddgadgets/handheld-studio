@@ -47,6 +47,21 @@ class LookFxTest {
         assertTrue("$t page", f.page in PageLook.shown)
     }
 
+    /** No two looks tell the same story at any moment: what a photo travels in, saving, merging, deleting, erasing, loading, and (where there's a menu to land on or a page to turn) landing and page changes. */
+    @Test fun everyLookHasItsOwnStoryAtEveryMoment() {
+        val looks = IntroStyle.entries - IntroStyle.OFF
+        fun <T> own(what: String, of: (LookFx) -> T, among: List<IntroStyle> = looks) { val l = among.map { of(LookFx.of(it)) }; assertEquals("$what: $among = $l", l.size, l.toSet().size) }
+        // The Player's photos go as glass blocks and the Super's by vacuum: what carries them only counts where a bundle does.
+        own("sending", { f -> f.send to f.bundle.takeIf { f.send == SendLook.FULL || f.send == SendLook.SHORT } })
+        // The Player's folder is a memory card of glass slots.
+        own("saving", { it.save }, looks - IntroStyle.GBP)
+        own("merging", { it.combine }); own("loading", { it.load })
+        // The Player's explosion is glass flying apart, the Super's a cartoon bang.
+        own("erasing", { it.erase }, looks - IntroStyle.GBP)
+        // Docked looks knock their dock's button and don't turn pages as the others do.
+        own("landing", { it.hit }, listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA))
+        own("page changes", { it.page }, listOf(IntroStyle.DMG, IntroStyle.GBC, IntroStyle.GBA, IntroStyle.SGB))
+    }
     @Test fun everyLookPlugsInItsOwnWay() { val l = (IntroStyle.entries - IntroStyle.OFF).map { LookFx.of(it).plug }; assertEquals(l.toString(), l.size, l.toSet().size) }
 
     @Test fun burstIsForPlayerOnly() = IntroStyle.entries.forEach { t ->

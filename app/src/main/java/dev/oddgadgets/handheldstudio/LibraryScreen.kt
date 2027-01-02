@@ -45,6 +45,7 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
     var fromPrinter by remember { mutableStateOf(false) }
     // Your own picture: picked here, turned into a camera photo in the convert dialog, kept in the library.
     val pickPicture = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::startConvert) }
+    LaunchedEffect(vm.askPicture) { if (vm.askPicture) { vm.askPicture = false; pickPicture.launch("image/*") } }
     val openSave = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::openSaveFile) }
     // Each photo once: the grid crashes on a key used twice (owner's phone).
     val tab = when (shelf) { Shelf.THREE_D -> Page.STEREO; Shelf.PAINT -> Page.PAINT; else -> Page.LIBRARY }
@@ -144,17 +145,20 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                         onShareAll = if (ready) ({ sharePhotos(context, scope, vm, photos); Unit }) else null,
                         showAll = photos.isNotEmpty(), hint = if (photos.isEmpty()) "" else null,
                         showDeleted = if (bin > 0) vm.showDeletedOn else null, onShowDeleted = { vm.toggleShowDeleted() }, filters = filters, only = vm.only, onOnly = { vm.sfx(Sfx.CLICK); vm.only = it },
+                        // Only once there's enough to look for something in.
+                        search = if (everything.size > 12 || vm.search.isNotEmpty()) vm.search else null, onSearch = { vm.search = it.take(40) },
                         more = {
                             ChipRow {
                                 AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { vm.drawNew(paint) }) { GbIcon(Icons.Default.Brush); Text("New drawing") }
                                 if (paint) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.CLICK); openSave.launch(arrayOf("*/*")) }) {
                                     GbIcon(Icons.Default.FolderOpen); Text("Open save…")
                                 }
-                                if (!paint && vm.phoneCamera) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { pickPicture.launch("image/*") }) {
+                                // Any picture of the phone's, turned into a Game Boy photo: there for everyone, with or without a camera cartridge.
+                                if (!paint) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { pickPicture.launch("image/*") }) {
                                     GbIcon(Icons.Default.FolderOpen); Text("Add a picture…")
                                 }
                                 if (!paint) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), onClick = { fromPrinter = true }) {
-                                    GbIcon(Icons.Default.Print); Text("From printer…")
+                                    GbIcon(Icons.Default.Print); Text("Printer adapter…")
                                 }
                                 // The camera's own pictures, or Mario Paint's on its tab, once the cartridge or game file has been read.
                                 if (vm.cameraAlbum.keys.any { (it == MarioPaint.NAME) == paint }) AppOutlinedButton(shape = btnShape(), border = outlineBorder(), enabled = vm.busy == null, onClick = { vm.sfx(Sfx.OPEN); vm.albumOpen = true }) {
@@ -167,7 +171,9 @@ internal fun LibraryScreen(vm: CamViewModel, onMenu: () -> Unit, onPrint: (List<
                 }
             }
             if (photos.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                EmptyNote(vm, "Nothing here yet.")
+                // What fills it, so an empty page says where to start.
+                EmptyNote(vm, when { vm.search.isNotBlank() && shelf != Shelf.CARD -> "Nothing found."; shelf == Shelf.CARD -> "Nothing here yet."; three -> "3D photos from a 3DS card or files show up here."
+                    paint -> "Mario Paint drawings and animations show up here."; else -> "Photos you keep show up here." })
             }
             // Grouped by the day they came in: a header per day with Save (that day to the phone) and Select.
             days.forEach { (day, list) ->

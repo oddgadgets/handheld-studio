@@ -286,6 +286,9 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                             PxChip(sc == n, { vm.sfx(Sfx.CLICK); vm.updateScale(n) }, { Text("×$n") })
                         }
                     }
+                    // The shape it's saved and shared in, for where it's going: filled out round it, never cut.
+                    if (p.stereo == null) { GroupLabel("Shape"); ChipRow { ExportShape.entries.forEach { e ->
+                        PxChip(vm.shape == e, { vm.sfx(Sfx.CLICK); vm.pickShape(e) }, { Text(e.label) }, modifier = Modifier.chosen(vm.shape == e)) } } }
                 } else {
                     // Without GB mode: ordinary drop-down menus.
                     ChipRow {
@@ -307,6 +310,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                         if (sgb.any { it.id == vm.around && it.player }) PxChip(vm.playerStretch, { vm.togglePlayerStretch() }, { Text("Stretch") }, icon = Icons.Default.Fullscreen)
                         val sizes = ((if (l.enabled) LcdSpec.MIN_SCALE else 1)..10).toList()
                         MenuChip("Size: ×$sc", Icons.Default.PhotoSizeSelectLarge, sizes.map { "×$it" }, sizes.indexOf(sc)) { vm.updateScale(sizes[it]) }
+                        if (p.stereo == null) MenuChip("Shape: ${tr(vm.shape.label)}", Icons.Default.CropSquare, ExportShape.entries.map { it.label }, vm.shape.ordinal) { vm.pickShape(ExportShape.entries[it]) }
                         PxChip(false, { vm.turnPhoto(p) }, { Text("Rotate") }, icon = Icons.Default.RotateRight)
                         if (vm.framePickedOwn) PxChip(false, { vm.drawPicked() }, { Text("Edit border") }, icon = Icons.Default.Edit)
                     }
@@ -410,7 +414,7 @@ internal fun PhotoDialog(vm: CamViewModel, photo: CameraSave.Photo?, around: Lis
                     Text("Save original (${p.width} × ${p.height})", style = MaterialTheme.typography.bodySmall)
                 }
                 // The saved file's real size.
-                b?.let { Text("${it.width} × ${it.height} px · ${frameLine(vm)}${l.label?.let { " · $it" } ?: ""}",
+                b?.let { val (w, h) = if (p.stereo == null) vm.shape.size(it.width, it.height) else it.width to it.height; Text("$w × $h px · ${frameLine(vm)}${l.label?.let { " · $it" } ?: ""}",
                     style = MaterialTheme.typography.bodySmall) }
                 p.info?.line?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }

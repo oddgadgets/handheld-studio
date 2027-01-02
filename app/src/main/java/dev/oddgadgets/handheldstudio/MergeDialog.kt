@@ -10,6 +10,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.drawWithContent
@@ -331,8 +333,17 @@ fun ScrollRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp = 
     LaunchedEffect(start.aim) { if (start.aim > 0) state.scrollTo(start.aim) }
     // Only as it opens: picking something later doesn't move it.
     LaunchedEffect(Unit) { repeat(3) { withFrameNanos { } }; start.done = true }
-    androidx.compose.runtime.CompositionLocalProvider(LocalRowStart provides start) { androidx.compose.foundation.layout.Box(modifier) {
-        Row(Modifier.fillMaxWidth().onPlaced { start.box = it }
+    // Pixel looks: a "<" / ">" block on each side, beside the row (never over a chip's words); tapping it scrolls.
+    val over = gb && state.maxValue > 24
+    val scope = rememberCoroutineScope()
+    var wide by remember { mutableStateOf(0) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalRowStart provides start) { Row(modifier, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        @Composable fun arrow(text: String, on: Boolean, by: Int) = Text(text,
+            Modifier.alpha(if (on) 1f else 0f).clickable(enabled = on) { scope.launch { state.animateScrollBy(by * wide * 0.7f) } }
+                .background(MaterialTheme.colorScheme.primary).padding(horizontal = 4.dp),
+            color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge)
+        if (over) { arrow("<", less, -1); androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp)) }
+        Row(Modifier.weight(1f).onPlaced { start.box = it; wide = it.size.width }
             .then(if (gb) Modifier else Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -344,12 +355,6 @@ fun ScrollRow(modifier: Modifier = Modifier, gap: androidx.compose.ui.unit.Dp = 
                 })
             .horizontalScroll(state), horizontalArrangement = Arrangement.spacedBy(if (tight) gap / 3 else gap),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, content = content)
-        if (gb && (more || less)) {
-            @Composable fun arrow(text: String, at: androidx.compose.ui.Alignment) = Text(text,
-                Modifier.align(at).background(MaterialTheme.colorScheme.primary).padding(horizontal = 4.dp),
-                color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelLarge)
-            if (more) arrow(">", androidx.compose.ui.Alignment.CenterEnd)
-            if (less) arrow("<", androidx.compose.ui.Alignment.CenterStart)
-        }
+        if (over) { androidx.compose.foundation.layout.Spacer(Modifier.width(4.dp)); arrow(">", more, 1) }
     } }
 }

@@ -228,4 +228,4 @@ object Library {
 }
 
 /** A bin time as shown in Settings: Instant, 1 h, 24 h, 7 days, Never. */
-fun binLabel(hours: Int) = when (hours) { 0 -> "Instant"; -1 -> "Never"; 168 -> "7 days"; else -> "$hours h" }
+fun binLabel(hours: Int) = when (hours) { 0 -> "Off"; -1 -> "Never"; 168 -> "7 days"; else -> "$hours h" }
